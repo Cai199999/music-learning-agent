@@ -207,6 +207,12 @@
       label: '表达',
       keywords: [],
       techniques: ['motif', 'space', 'layer', 'minorColor']
+    },
+    uncertain: {
+      key: 'uncertain',
+      label: '说不清 / 混合',
+      keywords: [],
+      techniques: ['motif', 'space', 'layer', 'minorColor']
     }
   };
 
@@ -549,27 +555,34 @@
 
   function classify(text) {
     const value = String(text || '');
-    let best = INTENTS.generic;
-    let bestHits = 0;
-    // 具体表达（对不起 / 受够了 / 告别）在并列时优先于泛化感受。
     const SPECIFIC = { apology: 0.5, fedup: 0.5, summerEnd: 0.5 };
+    const scored = [];
     Object.keys(INTENTS).forEach(function (key) {
       const intent = INTENTS[key];
       if (!intent.keywords.length) return;
       const hits = intent.keywords.filter(function (word) { return value.indexOf(word) !== -1; }).length;
-      const score = hits + (hits > 0 && SPECIFIC[intent.key] ? SPECIFIC[intent.key] : 0);
-      if (score > bestHits) {
-        best = intent;
-        bestHits = score;
-      }
+      if (!hits) return;
+      const score = hits + (SPECIFIC[intent.key] ? SPECIFIC[intent.key] : 0);
+      scored.push({ intent: intent, score: score });
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    if (!scored.length) scored.push({ intent: INTENTS.generic, score: 0.5 });
+    const total = scored.reduce(function (sum, item) { return sum + item.score; }, 0);
+    const candidates = scored.slice(0, 3).map(function (item) {
+      return {
+        key: item.intent.key,
+        label: item.intent.label,
+        score: Math.round((item.score / total) * 100)
+      };
     });
     const keywords = unique(Object.keys(INTENTS).reduce(function (list, key) {
       return list.concat(INTENTS[key].keywords);
     }, []).filter(function (word) { return value.indexOf(word) !== -1; })).slice(0, 6);
     return {
-      intent: best,
-      keywords: keywords.length ? keywords : (best.keywords.length ? best.keywords.slice(0, 3) : ['表达']),
-      hits: bestHits
+      intent: scored[0].intent,
+      candidates: candidates,
+      keywords: keywords.length ? keywords : (scored[0].intent.keywords.length ? scored[0].intent.keywords.slice(0, 3) : ['表达']),
+      hits: scored[0].score
     };
   }
 
@@ -622,11 +635,70 @@
     return ids.filter(function (id, index, arr) { return arr.indexOf(id) === index; });
   }
 
+  const TECHNIQUE_AXES = {
+    space: { density: -0.8, distance: 0.6 },
+    descending: { brightness: -0.6 },
+    minorColor: { brightness: -0.4, warmth: -0.2 },
+    lowPulse: { density: 0.2, tension: 0.1 },
+    motif: { density: 0.3 },
+    lift: { brightness: 0.8, energy: 0.7 },
+    layer: { density: 0.7, energy: 0.4 },
+    openEnd: { tension: 0.4 },
+    sync: { tension: 0.8, energy: 0.5 },
+    fixedPattern: { tension: 0.7, density: 0.4 },
+    dissonance: { tension: 0.9, brightness: -0.3 },
+    warm: { warmth: 0.8, brightness: -0.3 },
+    stepwise: { energy: -0.2 },
+    endingSpace: { density: -0.7, distance: 0.5 },
+    softTimbre: { warmth: 0.7, brightness: -0.4 },
+    shortMotif: { density: 0.4, energy: 0.8 },
+    repeat: { density: 0.5, tension: 0.3 },
+    distortion: { roughness: 0.9 },
+    pause: { density: -0.7, tension: 0.4 },
+    verseRestraint: { density: -0.6, energy: -0.5 },
+    outroSpace: { density: -0.7, distance: 0.6 }
+  };
+
+  const AXIS_KEYS = ['brightness', 'warmth', 'density', 'tension', 'distance', 'roughness'];
+
+  function axesForTechniques(ids) {
+    const sums = {};
+    AXIS_KEYS.forEach(function (key) { sums[key] = 0; });
+    let count = 0;
+    ids.forEach(function (id) {
+      const axes = TECHNIQUE_AXES[id];
+      if (!axes) return;
+      count += 1;
+      Object.keys(axes).forEach(function (key) {
+        if (sums[key] !== undefined) sums[key] += axes[key];
+      });
+    });
+    const out = {};
+    AXIS_KEYS.forEach(function (key) {
+      out[key] = count ? Math.max(-1, Math.min(1, sums[key] / count)) : 0;
+    });
+    return out;
+  }
+
   function buildRoute(input) {
     const safe = input || {};
     const text = String(safe.text || '').trim();
     const classified = classify(text);
-    const lessonIds = lessonIdsForIntent(classified.intent, safe.target || '8 小节草稿');
+    const selectedKeys = Array.isArray(safe.selectedIntents) && safe.selectedIntents.length
+      ? safe.selectedIntents
+      : [classified.intent.key];
+    const selectedIntents = selectedKeys.map(function (key) { return INTENTS[key]; }).filter(Boolean);
+    const mergedTechniques = unique(selectedIntents.reduce(function (list, intent) {
+      return list.concat(intent.techniques);
+    }, []));
+    const mergedLabel = selectedIntents.map(function (intent) { return intent.label; }).join(' + ');
+    const mergedIntent = {
+      key: selectedKeys[0],
+      label: mergedLabel,
+      keywords: classified.keywords,
+      techniques: mergedTechniques
+    };
+    const lessonIds = lessonIdsForIntent(mergedIntent, safe.target || '8 小节草稿');
     const lessons = lessonIds.map(function (id, index) {
       const template = LESSONS[id];
       return {
@@ -657,10 +729,15 @@
       title: title,
       mode: safe.mode || 'inspiration',
       modeLabel: modeLabel,
-      intentLabel: classified.intent.label,
-      intentKey: classified.intent.key,
+      intentLabel: mergedLabel,
+      intentKey: selectedKeys[0],
+      selectedIntents: selectedKeys,
+      candidates: classified.candidates,
+      guessedIntent: classified.intent.label,
+      axes: axesForTechniques(mergedTechniques),
       keywords: classified.keywords,
-      summary: 'AI 读到：' + classified.keywords.join('、') + '。不再按固定风格选课，而是从这些感受反推技法。',
+      summary: '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
+        '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
       level: safe.level || '完全零基础',
       target: safe.target || '8 小节草稿',
       lessons: lessons,
@@ -806,6 +883,8 @@
     buildRoute: buildRoute,
     lessonIdsForIntent: lessonIdsForIntent,
     TECHNIQUE_LESSONS: TECHNIQUE_LESSONS,
+    axesForTechniques: axesForTechniques,
+    AXIS_KEYS: AXIS_KEYS,
     createProject: createProject,
     applyMotif: applyMotif,
     applyParams: applyParams,

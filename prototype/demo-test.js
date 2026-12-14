@@ -224,4 +224,51 @@ test('新感受工程继承对应片段的速度与和声', function () {
   assert.strictEqual(p3.tracks.chords[0], 'C');
 });
 
+console.log('\n[5] 不确定与多选');
+
+test('分析给出多个候选，而不是一个确定标签', function () {
+  const result = DEMO.classify('我想对一个人说对不起，但不想太直接。');
+  assert.ok(result.candidates.length >= 2);
+  assert.ok(result.candidates.some(function (c) { return c.key === 'apology'; }));
+  assert.ok(result.candidates.some(function (c) { return c.key === 'lonely'; }));
+});
+
+test('可以多选感受并合并技法', function () {
+  const route = DEMO.buildRoute({
+    mode: 'express',
+    text: '我想对一个人说对不起，但不想太直接。',
+    level: '完全零基础',
+    target: '8 小节草稿',
+    selectedIntents: ['apology', 'lonely']
+  });
+  assert.ok(route.intentLabel.includes('抱歉'));
+  assert.ok(route.intentLabel.includes('孤独'));
+  assert.ok(route.lessons.some(function (l) { return l.id === 'apology'; }));
+  assert.ok(route.lessons.some(function (l) { return l.id === 'space-descending'; }));
+});
+
+test('可以选择“说不清 / 混合”走通用路线', function () {
+  const route = DEMO.buildRoute({
+    mode: 'express',
+    text: '我也说不清，就是有点堵。',
+    level: '完全零基础',
+    target: '8 小节草稿',
+    selectedIntents: ['uncertain']
+  });
+  assert.strictEqual(route.intentLabel, '说不清 / 混合');
+  assert.strictEqual(route.lessons.length, 6);
+});
+
+test('路线带有表达轴，不是单一标签', function () {
+  const route = DEMO.buildRoute({
+    mode: 'express',
+    text: '我想对一个人说对不起，但不想太直接。',
+    level: '完全零基础',
+    target: '8 小节草稿'
+  });
+  assert.ok(route.axes);
+  assert.strictEqual(typeof route.axes.brightness, 'number');
+  assert.strictEqual(typeof route.axes.density, 'number');
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

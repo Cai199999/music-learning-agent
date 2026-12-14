@@ -650,6 +650,83 @@
   line-height: 1.5;
 }
 
+
+.candidate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.candidate-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 10px;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.candidate-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.candidate-chip b {
+  color: var(--amber);
+  font-size: 9px;
+}
+
+.candidate-chip.selected {
+  border-color: rgba(245, 179, 92, 0.6);
+  color: var(--text);
+  background: var(--amber-soft);
+}
+
+.axis-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.axis-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.axis-label {
+  width: 12px;
+  color: var(--muted);
+  font-size: 9px;
+  text-align: center;
+}
+
+.axis-bar {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(120, 169, 255, 0.25), rgba(245, 179, 92, 0.25));
+}
+
+.axis-dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--amber);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 10px rgba(245, 179, 92, 0.5);
+}
+
 /* ---------- 学习面板 ---------- */
 
 .learn-grid {

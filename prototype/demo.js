@@ -100,7 +100,8 @@
         fileName: '',
         audioUrl: '',
         recordingName: '',
-        route: null
+        route: null,
+        selectedIntents: []
       },
       toastTimer: null
     };
@@ -487,6 +488,7 @@
       }
       p.text = textarea.value.trim();
       p.route = DEMO.buildRoute(p);
+      p.selectedIntents = [p.route.intentKey];
       p.route.progress = { completed: [], active: null };
       p.step = 3;
       renderActive();
@@ -517,11 +519,14 @@
     const p = state.planner;
     const route = p.route;
     if (!route) { p.step = 2; renderActive(); return; }
+    if (!Array.isArray(p.selectedIntents) || !p.selectedIntents.length) {
+      p.selectedIntents = (route.selectedIntents || [route.intentKey]).slice();
+    }
 
     const card = el('div', 'demo-card');
     const head = el('div', 'demo-section-head');
     const title = el('div');
-    title.appendChild(el('span', 'eyebrow', 'AI 分析'));
+    title.appendChild(el('span', 'eyebrow', '我先猜一猜'));
     title.appendChild(el('h2', '', route.intentLabel));
     head.appendChild(title);
     head.appendChild(el('span', 'demo-muted', route.modeLabel));
@@ -529,24 +534,85 @@
 
     const grid = el('div', 'analysis-grid');
     const read = el('div', 'analysis-block');
-    read.appendChild(el('h4', '', '我读到的'));
+    read.appendChild(el('h4', '', '我猜你可能在表达'));
     read.appendChild(el('p', '', route.summary));
     const keywords = el('div', 'keyword-row');
     route.keywords.forEach(function (word) { keywords.appendChild(el('span', 'keyword', word)); });
     read.appendChild(keywords);
+    read.appendChild(el('p', 'demo-fine', '不一定准。你可以改，也可以多选。'));
     grid.appendChild(read);
+
+    const candidatesBlock = el('div', 'analysis-block');
+    candidatesBlock.appendChild(el('h4', '', '更像哪一个？'));
+    const candidateRow = el('div', 'candidate-row');
+    const options = (route.candidates || []).concat([{ key: 'uncertain', label: '说不清 / 混合', score: null }]);
+    options.forEach(function (cand) {
+      const selected = p.selectedIntents.indexOf(cand.key) !== -1;
+      const chip = el('button', 'candidate-chip' + (selected ? ' selected' : ''));
+      chip.type = 'button';
+      chip.appendChild(el('span', '', cand.label));
+      if (cand.score !== null && cand.score !== undefined) chip.appendChild(el('b', '', cand.score + '%'));
+      chip.addEventListener('click', function () {
+        const index = p.selectedIntents.indexOf(cand.key);
+        if (index !== -1) {
+          if (p.selectedIntents.length === 1) {
+            toast('至少保留一个感受；也可以选“说不清”');
+            return;
+          }
+          p.selectedIntents.splice(index, 1);
+        } else {
+          p.selectedIntents.push(cand.key);
+        }
+        p.route = DEMO.buildRoute(Object.assign({}, p, { selectedIntents: p.selectedIntents }));
+        p.route.progress = { completed: [], active: null };
+        renderActive();
+        save();
+      });
+      candidateRow.appendChild(chip);
+    });
+    candidatesBlock.appendChild(candidateRow);
+    candidatesBlock.appendChild(el('p', 'demo-fine', '多选会合并对应的技法；选“说不清”会走更通用的路线。'));
+    grid.appendChild(candidatesBlock);
+    card.appendChild(grid);
+
+    const axesBlock = el('div', 'analysis-block');
+    axesBlock.appendChild(el('h4', '', '表达轴（不是标签）'));
+    const axes = route.axes || {};
+    const axisDefs = [
+      ['brightness', '明', '暗'],
+      ['warmth', '冷', '暖'],
+      ['density', '疏', '密'],
+      ['tension', '松', '紧'],
+      ['distance', '近', '远'],
+      ['roughness', '细', '粗']
+    ];
+    const axisGrid = el('div', 'axis-grid');
+    axisDefs.forEach(function (def) {
+      const value = typeof axes[def[0]] === 'number' ? axes[def[0]] : 0;
+      const row = el('div', 'axis-row');
+      row.appendChild(el('span', 'axis-label', def[1]));
+      const bar = el('div', 'axis-bar');
+      const dot = el('i', 'axis-dot');
+      dot.style.left = Math.round(((value + 1) / 2) * 100) + '%';
+      bar.appendChild(dot);
+      row.appendChild(bar);
+      row.appendChild(el('span', 'axis-label', def[2]));
+      axisGrid.appendChild(row);
+    });
+    axesBlock.appendChild(axisGrid);
+    axesBlock.appendChild(el('p', 'demo-fine', '同一个感受可以同时偏冷、偏疏、偏紧；它不是单选题。'));
+    card.appendChild(axesBlock);
 
     const grade = el('div', 'analysis-block');
     grade.appendChild(el('h4', '', '路线分级'));
     grade.appendChild(el('p', '', route.level + ' × ' + route.target + ' → ' + route.lessons.length + ' 节课。'));
     grade.appendChild(el('p', '', '不按固定风格选课，按你想表达的东西反推技法。'));
-    grid.appendChild(grade);
-    card.appendChild(grid);
+    card.appendChild(grade);
 
     const techBlock = el('div', 'analysis-block');
     techBlock.appendChild(el('h4', '', '感受 → 技法'));
     const techList = el('div', 'tech-list');
-    uniqueTechniques(route).slice(0, 5).forEach(function (tech) {
+    uniqueTechniques(route).slice(0, 6).forEach(function (tech) {
       const row = el('div', 'tech-row');
       row.appendChild(el('h5', '', tech.name));
       row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
@@ -561,7 +627,13 @@
     back.addEventListener('click', function () { p.step = 2; renderActive(); save(); });
     const next = el('button', 'primary', '生成学习路线');
     next.type = 'button';
-    next.addEventListener('click', function () { p.step = 4; renderActive(); save(); });
+    next.addEventListener('click', function () {
+      p.route = DEMO.buildRoute(Object.assign({}, p, { selectedIntents: p.selectedIntents }));
+      p.route.progress = { completed: [], active: null };
+      p.step = 4;
+      renderActive();
+      save();
+    });
     footer.append(back, next);
     card.appendChild(footer);
     shell.appendChild(card);
