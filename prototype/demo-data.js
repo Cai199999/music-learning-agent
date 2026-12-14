@@ -100,6 +100,62 @@
       why: '让语气像说话',
       use: '相邻音级进，少跳进。',
       ref: 'warm-step'
+    },
+    endingSpace: {
+      id: 'endingSpace',
+      name: '句尾留白',
+      why: '让话停在半空',
+      use: '最后一句不要填满，留半拍。',
+      ref: 'apology-fall'
+    },
+    softTimbre: {
+      id: 'softTimbre',
+      name: '柔和音色',
+      why: '让语气不刺人',
+      use: '低通、慢起音、少高频。',
+      ref: 'apology-fall'
+    },
+    shortMotif: {
+      id: 'shortMotif',
+      name: '短促动机',
+      why: '像一句话卡在喉咙',
+      use: '2–3 个短音，不要连成句。',
+      ref: 'fedup-pulse'
+    },
+    repeat: {
+      id: 'repeat',
+      name: '重复',
+      why: '让压力累积',
+      use: '同一句重复，直到它变成压力。',
+      ref: 'fedup-pulse'
+    },
+    distortion: {
+      id: 'distortion',
+      name: '失真',
+      why: '让音色变粗糙',
+      use: '不是更响，是更破。',
+      ref: 'fedup-pulse'
+    },
+    pause: {
+      id: 'pause',
+      name: '突然停顿',
+      why: '让情绪断掉',
+      use: '在最高点突然静音半秒。',
+      ref: 'fedup-pulse'
+    },
+    verseRestraint: {
+      id: 'verseRestraint',
+      name: '主歌克制',
+      why: '先收住，副歌才有空间',
+      use: '主歌少乐器、低音区、留白。',
+      ref: 'summer-end'
+    },
+    outroSpace: {
+      id: 'outroSpace',
+      name: '尾奏留白',
+      why: '让结束慢慢走远',
+      use: '最后 2 小节只留一个音或空白。',
+      ref: 'summer-end'
     }
   };
 
@@ -125,8 +181,26 @@
     warm: {
       key: 'warm',
       label: '温柔 / 怀念',
-      keywords: ['温柔', '暖', '旧', '照片', '想念', '告别', '夏天', '车站'],
+      keywords: ['温柔', '暖', '旧', '照片', '想念'],
       techniques: ['warm', 'stepwise', 'space', 'minorColor']
+    },
+    apology: {
+      key: 'apology',
+      label: '抱歉 / 对不起',
+      keywords: ['对不起', '抱歉', '道歉', '原谅', '愧疚', '错了'],
+      techniques: ['descending', 'motif', 'endingSpace', 'softTimbre']
+    },
+    fedup: {
+      key: 'fedup',
+      label: '受够了 / 愤怒',
+      keywords: ['受够了', '受够', '够了', '忍不了', '烦死', '很烦', '生气', '气死', '爆炸'],
+      techniques: ['shortMotif', 'repeat', 'distortion', 'pause', 'lowPulse']
+    },
+    summerEnd: {
+      key: 'summerEnd',
+      label: '告别 / 夏天结束',
+      keywords: ['夏天结束', '毕业', '告别', '结束', '舍不得', '车站', '最后一天', '夏天'],
+      techniques: ['verseRestraint', 'lift', 'outroSpace', 'space']
     },
     generic: {
       key: 'generic',
@@ -237,6 +311,88 @@
         ],
         chords: ['F', 'C', 'Dm', 'Am'],
         bass: ['F2', 'C3', 'D3', 'A2']
+      }
+    },
+    'apology-fall': {
+      id: 'apology-fall',
+      title: '对不起片段 E',
+      annotation: '0:00 起：下行旋律 + 句尾留白，像把话收住。',
+      config: {
+        bars: 4,
+        tempo: 64,
+        space: 0.38,
+        bassLevel: 0.42,
+        pulse: 1,
+        melody: [
+          { bar: 0, step: 0, pitch: 67 },
+          { bar: 0, step: 4, pitch: 64 },
+          { bar: 1, step: 0, pitch: 62 },
+          { bar: 1, step: 6, pitch: 60 },
+          { bar: 2, step: 0, pitch: 64 },
+          { bar: 2, step: 4, pitch: 62 },
+          { bar: 3, step: 0, pitch: 60 }
+        ],
+        chords: ['Am', 'F', 'C', 'G'],
+        bass: ['A2', 'F2', 'C3', 'G2']
+      }
+    },
+    'fedup-pulse': {
+      id: 'fedup-pulse',
+      title: '受够了片段 F',
+      annotation: '0:00 起：短促重复 + 第 4 小节突然停顿。',
+      config: {
+        bars: 4,
+        tempo: 96,
+        space: 0.12,
+        bassLevel: 0.62,
+        pulse: 4,
+        melodyType: 'sawtooth',
+        melodyFilter: 2600,
+        melodyDuration: 0.7,
+        melody: [
+          { bar: 0, step: 0, pitch: 69 },
+          { bar: 0, step: 1, pitch: 69 },
+          { bar: 0, step: 3, pitch: 69 },
+          { bar: 1, step: 0, pitch: 69 },
+          { bar: 1, step: 1, pitch: 69 },
+          { bar: 1, step: 3, pitch: 69 },
+          { bar: 2, step: 0, pitch: 72 },
+          { bar: 2, step: 1, pitch: 72 },
+          { bar: 2, step: 3, pitch: 72 }
+        ],
+        chords: ['Em', 'C', 'Am', 'Em'],
+        bass: ['E3', 'C3', 'A2', 'E3']
+      }
+    },
+    'summer-end': {
+      id: 'summer-end',
+      title: '夏天结束片段 G',
+      annotation: '0:00–0:12 主歌克制；0:12 起副歌抬升；最后 2 小节留白。',
+      config: {
+        bars: 8,
+        tempo: 78,
+        space: 0.32,
+        bassLevel: 0.48,
+        pulse: 1,
+        melody: [
+          { bar: 0, step: 0, pitch: 60 },
+          { bar: 0, step: 4, pitch: 64 },
+          { bar: 1, step: 0, pitch: 62 },
+          { bar: 1, step: 4, pitch: 64 },
+          { bar: 2, step: 0, pitch: 67 },
+          { bar: 2, step: 2, pitch: 72 },
+          { bar: 2, step: 4, pitch: 71 },
+          { bar: 3, step: 0, pitch: 69 },
+          { bar: 3, step: 4, pitch: 67 },
+          { bar: 4, step: 0, pitch: 72 },
+          { bar: 4, step: 2, pitch: 76 },
+          { bar: 4, step: 4, pitch: 74 },
+          { bar: 5, step: 0, pitch: 72 },
+          { bar: 5, step: 4, pitch: 71 },
+          { bar: 6, step: 0, pitch: 72 }
+        ],
+        chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'C'],
+        bass: ['C3', 'A2', 'F2', 'G2', 'C3', 'A2', 'F2', 'C3']
       }
     }
   };
@@ -354,6 +510,36 @@
       techniques: ['stepwise'],
       ref: 'warm-step',
       why: '最后一步不是“再改一点”，是把它发出去。'
+    },
+    apology: {
+      id: 'apology',
+      title: '下行 + 句尾留白',
+      duration: '6 分钟',
+      outcome: '一句收住的“对不起”',
+      type: 'motif',
+      techniques: ['descending', 'motif', 'endingSpace', 'softTimbre'],
+      ref: 'apology-fall',
+      why: '对不起不是解释，是把话收住。写 3 个下行音，句尾停住。'
+    },
+    fedup: {
+      id: 'fedup',
+      title: '短促动机 + 突然停顿',
+      duration: '6 分钟',
+      outcome: '一个卡在喉咙里的短句',
+      type: 'motif',
+      techniques: ['shortMotif', 'repeat', 'distortion', 'pause', 'lowPulse'],
+      ref: 'fedup-pulse',
+      why: '受够了不是喊得响，是短促、重复，然后突然停。'
+    },
+    summer: {
+      id: 'summer',
+      title: '8 小节：克制 → 抬升 → 留白',
+      duration: '8 分钟',
+      outcome: '一个 8 小节的情绪曲线',
+      type: 'choice',
+      techniques: ['verseRestraint', 'lift', 'outroSpace', 'space'],
+      ref: 'summer-end',
+      why: '夏天结束不是一直伤感，是主歌克制、副歌抬升、尾奏留白。'
     }
   };
 
@@ -365,20 +551,21 @@
     const value = String(text || '');
     let best = INTENTS.generic;
     let bestHits = 0;
+    // 具体表达（对不起 / 受够了 / 告别）在并列时优先于泛化感受。
+    const SPECIFIC = { apology: 0.5, fedup: 0.5, summerEnd: 0.5 };
     Object.keys(INTENTS).forEach(function (key) {
       const intent = INTENTS[key];
       if (!intent.keywords.length) return;
       const hits = intent.keywords.filter(function (word) { return value.indexOf(word) !== -1; }).length;
-      if (hits > bestHits) {
+      const score = hits + (hits > 0 && SPECIFIC[intent.key] ? SPECIFIC[intent.key] : 0);
+      if (score > bestHits) {
         best = intent;
-        bestHits = hits;
+        bestHits = score;
       }
     });
-    const keywords = unique(INTENTS.lonely.keywords.concat(
-      INTENTS.hope.keywords,
-      INTENTS.tension.keywords,
-      INTENTS.warm.keywords
-    ).filter(function (word) { return value.indexOf(word) !== -1; })).slice(0, 6);
+    const keywords = unique(Object.keys(INTENTS).reduce(function (list, key) {
+      return list.concat(INTENTS[key].keywords);
+    }, []).filter(function (word) { return value.indexOf(word) !== -1; })).slice(0, 6);
     return {
       intent: best,
       keywords: keywords.length ? keywords : (best.keywords.length ? best.keywords.slice(0, 3) : ['表达']),
@@ -386,25 +573,60 @@
     };
   }
 
-  function routeLessonsForTarget(target) {
-    const base = ['intent-map', 'space-descending', 'low-pulse', 'motif'];
+  // 技法 → 对应课程。新增技法时在这里登记，路线会自动选课。
+  const TECHNIQUE_LESSONS = {
+    space: 'space-descending',
+    descending: 'space-descending',
+    lowPulse: 'low-pulse',
+    motif: 'motif',
+    sync: 'motif',
+    fixedPattern: 'motif',
+    lift: 'structure',
+    layer: 'structure',
+    openEnd: 'structure',
+    dissonance: 'structure',
+    warm: 'mix',
+    stepwise: 'mix',
+    endingSpace: 'apology',
+    softTimbre: 'apology',
+    shortMotif: 'fedup',
+    repeat: 'fedup',
+    distortion: 'fedup',
+    pause: 'fedup',
+    verseRestraint: 'summer',
+    outroSpace: 'summer'
+  };
+
+  function lessonIdsForIntent(intent, target) {
+    const techniqueLessons = [];
+    intent.techniques.forEach(function (t) {
+      const id = TECHNIQUE_LESSONS[t];
+      if (id && id !== 'structure' && id !== 'finish' && techniqueLessons.indexOf(id) === -1) {
+        techniqueLessons.push(id);
+      }
+    });
+    ['motif', 'space-descending', 'low-pulse', 'apology', 'fedup', 'summer'].forEach(function (id) {
+      if (techniqueLessons.length < 3 && techniqueLessons.indexOf(id) === -1) techniqueLessons.push(id);
+    });
+
+    let ids = ['intent-map'].concat(techniqueLessons.slice(0, 3));
     if (target === '完整 3 分钟歌') {
-      return base.concat(['lyrics-hook', 'vocal-melody', 'structure', 'feedback', 'finish']);
+      ids = ids.concat(['lyrics-hook', 'vocal-melody', 'structure', 'feedback', 'finish']);
+    } else if (target === '30 秒副歌') {
+      ids = ids.concat(['lyrics-hook', 'vocal-melody', 'structure', 'finish']);
+    } else if (target === '纯音乐') {
+      ids = ids.concat(['arrangement', 'mix', 'structure', 'finish']);
+    } else {
+      ids = ids.concat(['structure', 'finish']);
     }
-    if (target === '30 秒副歌') {
-      return base.concat(['lyrics-hook', 'vocal-melody', 'structure', 'finish']);
-    }
-    if (target === '纯音乐') {
-      return base.concat(['arrangement', 'mix', 'structure', 'finish']);
-    }
-    return base.concat(['structure', 'finish']);
+    return ids.filter(function (id, index, arr) { return arr.indexOf(id) === index; });
   }
 
   function buildRoute(input) {
     const safe = input || {};
     const text = String(safe.text || '').trim();
     const classified = classify(text);
-    const lessonIds = routeLessonsForTarget(safe.target || '8 小节草稿');
+    const lessonIds = lessonIdsForIntent(classified.intent, safe.target || '8 小节草稿');
     const lessons = lessonIds.map(function (id, index) {
       const template = LESSONS[id];
       return {
@@ -451,19 +673,44 @@
   // 轻量工程层
   // ============================================================
 
+  function repeatTo8(list) {
+    const out = [];
+    for (let i = 0; i < 8; i += 1) out.push(list[i % list.length]);
+    return out;
+  }
+
   function createProject(route) {
+    let reference = null;
+    if (route && route.lessons && route.lessons.length) {
+      const caseLessonId = route.intentKey === 'apology' ? 'apology'
+        : route.intentKey === 'fedup' ? 'fedup'
+          : route.intentKey === 'summerEnd' ? 'summer' : null;
+      const caseLesson = caseLessonId
+        ? route.lessons.filter(function (l) { return l.id === caseLessonId; })[0]
+        : null;
+      const firstLesson = route.lessons.filter(function (l) { return l.id !== 'intent-map'; })[0] || route.lessons[0];
+      const chosen = caseLesson || firstLesson;
+      reference = chosen && chosen.reference ? chosen.reference.config : null;
+    }
+    const chords = reference && reference.chords ? repeatTo8(reference.chords) : ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
+    const bass = reference && reference.bass ? repeatTo8(reference.bass) : ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3'];
     return {
       id: 'project-' + Date.now(),
       title: route ? route.title : '系统学习工程',
       bars: 8,
-      tempo: 70,
+      tempo: reference && reference.tempo ? reference.tempo : 70,
       key: 'A minor',
       tracks: {
         melody: [],
-        chords: ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'],
-        bass: ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3']
+        chords: chords,
+        bass: bass
       },
-      effects: { space: 0.34, density: 2, bassLevel: 0.48, pulse: 1 },
+      effects: {
+        space: reference && typeof reference.space === 'number' ? reference.space : 0.34,
+        density: 2,
+        bassLevel: reference && typeof reference.bassLevel === 'number' ? reference.bassLevel : 0.48,
+        pulse: reference && reference.pulse ? reference.pulse : 1
+      },
       versions: [],
       updatedAt: new Date().toISOString()
     };
@@ -557,6 +804,8 @@
     LESSONS: LESSONS,
     classify: classify,
     buildRoute: buildRoute,
+    lessonIdsForIntent: lessonIdsForIntent,
+    TECHNIQUE_LESSONS: TECHNIQUE_LESSONS,
     createProject: createProject,
     applyMotif: applyMotif,
     applyParams: applyParams,

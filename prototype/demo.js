@@ -1208,6 +1208,13 @@
         { id: 'high', label: '高音区', desc: '像呼喊', feedback: '高音区更有呼喊感；适合副歌，但别整首都在高处。' }
       ];
     }
+    if (lessonId === 'summer') {
+      return [
+        { id: 'AABA', label: '克制—重复—抬升—回来', desc: '主歌克制，副歌抬升，最后回到主歌', feedback: '最像“夏天结束”：先收住，再抬起来，最后回来。' },
+        { id: 'ABAC', label: '更开放', desc: '主歌—对比—主歌—新段', feedback: '更开放，但需要更强的动机，不然会散。' },
+        { id: 'AAAA', label: '一直克制', desc: '从头到尾都收着', feedback: '一直克制会变成静态；至少在中间抬一次。' }
+      ];
+    }
     if (lessonId === 'structure') {
       return [
         { id: 'AABA', label: 'A A B A', desc: '动机—重复—对比—回来', feedback: '最容易听懂的结构；8 小节先这样。' },
@@ -1600,6 +1607,32 @@
       button.classList.toggle('active', button.dataset.view === state.view);
     });
     renderActive();
+
+    const caseTexts = {
+      apology: '我想对一个人说对不起，但不想太直接。',
+      fedup: '我受够了，真的受够了。',
+      summer: '夏天结束的那天，我们在车站告别，有点舍不得。'
+    };
+
+    if (caseTexts[demo]) {
+      state.planner.mode = 'express';
+      state.planner.text = caseTexts[demo];
+      state.planner.route = DEMO.buildRoute({ mode: 'express', text: caseTexts[demo], level: '完全零基础', target: '8 小节草稿' });
+      state.planner.route.progress = { completed: [], active: null };
+      state.planner.step = 4;
+      showView('planner');
+    }
+    if (demo && demo.indexOf('-learn') !== -1 && caseTexts[demo.replace('-learn', '')]) {
+      const key = demo.replace('-learn', '');
+      const route = DEMO.buildRoute({ mode: 'express', text: caseTexts[key], level: '完全零基础', target: '8 小节草稿' });
+      route.progress = { completed: [], active: key };
+      if (!state.routes.some(function (r) { return r.id === route.id; })) state.routes.push(route);
+      state.activeRouteId = route.id;
+      const lesson = route.lessons.filter(function (l) { return l.id === key; })[0] || route.lessons[0];
+      state.activeLessonId = lesson.id;
+      state.practice = freshPractice(lesson);
+      showView('learn');
+    }
 
     if (demo === 'center') {
       state.system = { completed: [], active: null };

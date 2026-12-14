@@ -120,9 +120,13 @@
       this.wet.gain.setValueAtTime(0.06 + space * 0.55, start);
     }
 
+    const melodyType = config.melodyType || 'triangle';
+    const melodyFilter = config.melodyFilter || 1800;
+    const melodyDuration = config.melodyDuration || 1.8;
+    const melodyPeak = config.melodyPeak || 0.14;
     (config.melody || []).forEach((note) => {
       const when = start + (note.bar * 8 + note.step) * stepSec;
-      this.scheduleVoice(note.pitch, when, stepSec * 1.8, 'triangle', 0.14, 1800, 0.12);
+      this.scheduleVoice(note.pitch, when, stepSec * melodyDuration, melodyType, melodyPeak, melodyFilter, 0.12);
     });
 
     (config.chords || []).forEach((name, bar) => {

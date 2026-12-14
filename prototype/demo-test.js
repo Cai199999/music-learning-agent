@@ -36,6 +36,21 @@ test('紧张文本被识别为 tension', function () {
   assert.strictEqual(result.intent.key, 'tension');
 });
 
+test('对不起文本被识别为 apology', function () {
+  const result = DEMO.classify('我想对一个人说对不起，但不想太直接。');
+  assert.strictEqual(result.intent.key, 'apology');
+});
+
+test('受够了文本被识别为 fedup', function () {
+  const result = DEMO.classify('我受够了，真的受够了。');
+  assert.strictEqual(result.intent.key, 'fedup');
+});
+
+test('夏天结束文本被识别为 summerEnd', function () {
+  const result = DEMO.classify('夏天结束的那天，我们在车站告别。');
+  assert.strictEqual(result.intent.key, 'summerEnd');
+});
+
 test('没有关键词时回退到通用表达', function () {
   const result = DEMO.classify('今天天气不错');
   assert.strictEqual(result.intent.key, 'generic');
@@ -88,6 +103,18 @@ test('每节课都有技法与预置参考片段', function () {
     assert.ok(lesson.techniques.length > 0, lesson.id + ' should have techniques');
     assert.ok(lesson.reference && lesson.reference.config, lesson.id + ' should have reference');
   });
+});
+
+test('三个新感受生成对应的技法课', function () {
+  const apology = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const fedup = DEMO.buildRoute({ mode: 'express', text: '我受够了。', level: '完全零基础', target: '8 小节草稿' });
+  const summer = DEMO.buildRoute({ mode: 'express', text: '夏天结束的那天，我们在车站告别。', level: '完全零基础', target: '8 小节草稿' });
+  assert.ok(apology.lessons.some(function (l) { return l.id === 'apology'; }));
+  assert.ok(fedup.lessons.some(function (l) { return l.id === 'fedup'; }));
+  assert.ok(summer.lessons.some(function (l) { return l.id === 'summer'; }));
+  assert.strictEqual(apology.lessons.length, 6);
+  assert.strictEqual(fedup.lessons.length, 6);
+  assert.strictEqual(summer.lessons.length, 6);
 });
 
 test('08 小节路线的技法来自意图，而不是风格包', function () {
@@ -180,6 +207,21 @@ test('有动机的工程可以通过检查', function () {
   ]);
   const result = DEMO.analyzeProject(project);
   assert.strictEqual(result.level, 'good');
+});
+
+test('新感受工程继承对应片段的速度与和声', function () {
+  const apology = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const fedup = DEMO.buildRoute({ mode: 'express', text: '我受够了。', level: '完全零基础', target: '8 小节草稿' });
+  const summer = DEMO.buildRoute({ mode: 'express', text: '夏天结束的那天，我们在车站告别。', level: '完全零基础', target: '8 小节草稿' });
+  const p1 = DEMO.createProject(apology);
+  const p2 = DEMO.createProject(fedup);
+  const p3 = DEMO.createProject(summer);
+  assert.strictEqual(p1.tempo, 64);
+  assert.strictEqual(p1.tracks.chords[0], 'Am');
+  assert.strictEqual(p2.effects.pulse, 4);
+  assert.strictEqual(p2.tracks.chords[0], 'Em');
+  assert.strictEqual(p3.tempo, 78);
+  assert.strictEqual(p3.tracks.chords[0], 'C');
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');
