@@ -377,10 +377,10 @@
     const textarea = document.createElement('textarea');
     textarea.value = p.text;
     textarea.placeholder = p.mode === 'make'
-      ? '例如：像凌晨一个人走回家，孤独但不悲伤，电子氛围，慢一点。'
+      ? '例如：我想要一种温柔但有前进感的电子氛围，慢一点。'
       : p.mode === 'express'
         ? '例如：我想对一个人说对不起，但不想太直接。'
-        : '例如：我有一段 10 秒的哼唱 / 一张雨夜的照片 / 一句“门还没开”。';
+        : '例如：我有一段 10 秒的哼唱 / 一张雨天的照片 / 一句“我还在”。';
     textarea.addEventListener('input', function () {
       p.text = textarea.value;
       save();
@@ -943,11 +943,11 @@
       level = 'warn';
     }
     if (hasBass && settings.bassLevel < 0.3) {
-      messages.push('低频太弱，夜路会飘。');
+      messages.push('低频太弱，音乐会飘。');
       level = 'warn';
     }
     if (settings.tempo > 92) {
-      messages.push('速度有点急；如果你想表达“慢慢走”，可以降到 70 左右。');
+      messages.push('速度有点急；如果你想表达“安静、克制”，可以降到 70 左右。');
       level = 'warn';
     }
     if (!messages.length) messages.push('方向对了：密度、空间、速度都在支撑你的表达。');
@@ -1029,7 +1029,7 @@
     if (notes.length > 8) return { level: 'warn', message: '动机太散；先留 3–5 个音，重复比堆叠更有用。' };
     const secondHalf = notes.filter(function (n) { return n.bar >= 2; });
     if (!secondHalf.length) return { level: 'warn', message: '动机有了，但还没回来。把第 1 小节的音搬到第 3 小节。' };
-    return { level: 'good', message: '有重复，动机开始成立了。再听一遍：它像脚步，还是像一句没说完的话？' };
+    return { level: 'good', message: '有重复，动机开始成立了。再听一遍：它像一个动机，还是像一句没说完的话？' };
   }
 
   // ---------- 选择 / 文本 / 清单 ----------
@@ -1082,7 +1082,7 @@
     const wrap = el('div');
     const area = document.createElement('textarea');
     area.value = state.practice.text;
-    area.placeholder = '写一句能被记住的话，例如：门还没开，我已经听见你走了。';
+    area.placeholder = '写一句能被记住的话，例如：雨停了，我还站在这里。';
     area.addEventListener('input', function () {
       state.practice.text = area.value;
       save();
@@ -1339,7 +1339,7 @@
   function seedDemo() {
     const sample = DEMO.buildRoute({
       mode: 'express',
-      text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+      text: '我想做一首温柔但有前进感的歌，像早上慢慢变亮。',
       level: '完全零基础',
       target: '8 小节草稿'
     });
@@ -1351,7 +1351,7 @@
       lessonId: 'intent-map',
       lessonTitle: sample.lessons[0].title,
       level: 'good',
-      message: '速度、密度、空间都在支撑“夜色但不悲”。下一步把留白再拉开一点。',
+      message: '速度、密度、空间都在支撑“温柔但不悲”。下一步把留白再拉开一点。',
       createdAt: new Date().toISOString()
     });
     state.works.unshift({
@@ -1403,7 +1403,7 @@
     }
     if (demo === 'analysis') {
       state.planner.mode = 'express';
-      state.planner.text = '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。';
+      state.planner.text = '我想做一首温柔但有前进感的歌，像早上慢慢变亮。';
       state.planner.route = DEMO.buildRoute(state.planner);
       state.planner.route.progress = { completed: [], active: null };
       state.planner.step = 3;
@@ -1411,7 +1411,7 @@
     }
     if (demo === 'route') {
       state.planner.mode = 'express';
-      state.planner.text = '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。';
+      state.planner.text = '我想做一首温柔但有前进感的歌，像早上慢慢变亮。';
       state.planner.route = DEMO.buildRoute(state.planner);
       state.planner.route.progress = { completed: [], active: null };
       state.planner.step = 4;
@@ -1430,7 +1430,7 @@
     if (demo === 'route-learn') {
       const route = DEMO.buildRoute({
         mode: 'express',
-        text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+        text: '我想做一首温柔但有前进感的歌，像早上慢慢变亮。',
         level: '完全零基础',
         target: '8 小节草稿'
       });

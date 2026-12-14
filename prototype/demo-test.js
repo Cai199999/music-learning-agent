@@ -24,14 +24,14 @@ function test(name, fn) {
 
 console.log('\n[1] 意图分类');
 
-test('孤独/夜色文本被识别为 lonely', function () {
-  const result = DEMO.classify('凌晨下班回家，路灯把影子拉得很长，一个人走，很孤独。');
+test('孤独/安静文本被识别为 lonely', function () {
+  const result = DEMO.classify('最近很空，一个人待着，有点孤独，也很安静。');
   assert.strictEqual(result.intent.key, 'lonely');
   assert.ok(result.keywords.includes('孤独'));
 });
 
 test('紧张文本被识别为 tension', function () {
-  const result = DEMO.classify('门还没开，心跳很快，我很紧张，怕来不及。');
+  const result = DEMO.classify('心跳很快，我很紧张，怕来不及。');
   assert.strictEqual(result.intent.key, 'tension');
 });
 
@@ -44,7 +44,7 @@ console.log('\n[2] 路线分级');
 
 const base = {
   mode: 'express',
-  text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+  text: '一个人待着，有点孤独，也很安静。',
   level: '完全零基础'
 };
 
@@ -78,7 +78,7 @@ console.log('\n[3] 表达导向');
 test('路线没有固定风格字段', function () {
   const route = DEMO.buildRoute(Object.assign({}, base, { target: '8 小节草稿' }));
   assert.ok(!('style' in route));
-  assert.strictEqual(route.intentLabel, '孤独 / 夜色');
+  assert.strictEqual(route.intentLabel, '孤独 / 安静');
 });
 
 test('每节课都有技法与预置参考片段', function () {
@@ -99,7 +99,7 @@ test('08 小节路线的技法来自意图，而不是风格包', function () {
 });
 
 test('三种输入模式生成不同标题', function () {
-  const make = DEMO.buildRoute({ mode: 'make', text: '凌晨的城市', level: '完全零基础', target: '8 小节草稿' });
+  const make = DEMO.buildRoute({ mode: 'make', text: '雨后的城市', level: '完全零基础', target: '8 小节草稿' });
   const express = DEMO.buildRoute({ mode: 'express', text: '对不起', level: '完全零基础', target: '8 小节草稿' });
   assert.ok(make.title.indexOf('做一首') === 0);
   assert.ok(express.title.indexOf('表达') === 0);

@@ -13,7 +13,7 @@
     space: {
       id: 'space',
       name: '留白',
-      why: '让听众走进去',
+      why: '让音乐有呼吸',
       use: '把音符删到每小节 1–2 个，留出呼吸。',
       ref: 'lonely-space'
     },
@@ -27,21 +27,21 @@
     minorColor: {
       id: 'minorColor',
       name: '小调 / 多利亚',
-      why: '夜色但不悲',
+      why: '暗色但不悲',
       use: '用 A 小调或 D 多利亚，不用大调。',
       ref: 'lonely-space'
     },
     lowPulse: {
       id: 'lowPulse',
       name: '低频脉冲',
-      why: '给夜路重量',
+      why: '给音乐重量',
       use: '每小节一个低频根音，不要填满。',
       ref: 'lonely-space'
     },
     motif: {
       id: 'motif',
       name: '3 音动机',
-      why: '让脚步重复',
+      why: '让动机重复',
       use: '写 3 个音，在第 2、4 小节重复。',
       ref: 'lonely-space'
     },
@@ -98,7 +98,7 @@
       id: 'stepwise',
       name: '级进旋律',
       why: '让语气像说话',
-      use: '相邻音走动，少跳进。',
+      use: '相邻音级进，少跳进。',
       ref: 'warm-step'
     }
   };
@@ -106,8 +106,8 @@
   const INTENTS = {
     lonely: {
       key: 'lonely',
-      label: '孤独 / 夜色',
-      keywords: ['孤独', '夜', '路灯', '影子', '走', '回家', '空', '冷', '末班车'],
+      label: '孤独 / 安静',
+      keywords: ['孤独', '空', '冷', '安静', '失落', '一个人'],
       techniques: ['space', 'descending', 'minorColor', 'lowPulse', 'motif']
     },
     hope: {
@@ -119,7 +119,7 @@
     tension: {
       key: 'tension',
       label: '紧张 / 不安',
-      keywords: ['紧张', '门', '心跳', '压', '不安', '怕', '等', '追'],
+      keywords: ['紧张', '心跳', '压', '不安', '怕', '等', '追'],
       techniques: ['sync', 'fixedPattern', 'dissonance', 'lowPulse']
     },
     warm: {
@@ -139,8 +139,8 @@
   const FRAGMENTS = {
     'lonely-space': {
       id: 'lonely-space',
-      title: '夜路片段 A',
-      annotation: '0:08 起：留白 + 下行旋律，制造“一个人走”的空。',
+      title: '留白片段 A',
+      annotation: '0:08 起：留白 + 下行旋律，制造空间。',
       config: {
         bars: 4,
         tempo: 70,
@@ -185,7 +185,7 @@
     },
     'tension-pulse': {
       id: 'tension-pulse',
-      title: '门口片段 C',
+      title: '紧张片段 C',
       annotation: '0:04 起：固定音型 + 切分，让身体不安。',
       config: {
         bars: 4,
@@ -261,7 +261,7 @@
       type: 'motif',
       techniques: ['space', 'descending'],
       ref: 'lonely-space',
-      why: '夜路不是靠音符多，是靠空出来的地方。写 3 个下行音，然后停住。'
+      why: '留白不是靠音符多，是靠空出来的地方。写 3 个下行音，然后停住。'
     },
     'low-pulse': {
       id: 'low-pulse',
@@ -276,13 +276,13 @@
     },
     motif: {
       id: 'motif',
-      title: '3 个音就能走路',
+      title: '3 个音就能成立',
       duration: '6 分钟',
       outcome: '一个能重复的 3 音动机',
       type: 'motif',
       techniques: ['motif'],
       ref: 'lonely-space',
-      why: '脚步感来自重复。写 3 个音，在第 3 小节重复一次。'
+      why: '重复让动机成立。写 3 个音，在第 3 小节重复一次。'
     },
     'lyrics-hook': {
       id: 'lyrics-hook',
