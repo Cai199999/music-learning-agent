@@ -16,6 +16,17 @@
 
   const $ = function (id) { return document.getElementById(id); };
   const STORAGE_KEY = 'music-learning-journey-v1';
+  const SYSTEM_STORAGE_KEY = 'music-learning-system-v1';
+  const SYSTEM_ROUTE = ['emotion-map', 'minor-color', 'space', 'motif', 'low-pulse', 'reverb', 'structure', 'finish'];
+  const SYSTEM_CAPTURE = {
+    text: '系统学习路线',
+    scene: '系统学习',
+    feelings: ['孤独'],
+    styles: ['氛围电子'],
+    level: '完全零基础'
+  };
+  const SYSTEM_STAGE_TITLES = ['表达地基', '夜路与动机', '低频与空间', '8 小节成品'];
+  const SYSTEM_STAGE_SUBTITLES = ['先把感受变成 4 个选择', '让和声、节奏和空间服务意图', '把音色做成你想要的空间', '把 8 小节收成一个作品'];
 
   const SAMPLES = [
     {
@@ -80,6 +91,8 @@
 
   const state = {
     step: 1,
+    systemMode: false,
+    storageKey: STORAGE_KEY,
     sampleIndex: 0,
     capture: Object.assign({}, SAMPLES[0]),
     analysis: null,
@@ -117,7 +130,7 @@
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      localStorage.setItem(state.storageKey, JSON.stringify({
         step: state.step,
         capture: state.capture,
         analysis: state.analysis,
@@ -133,7 +146,7 @@
 
   function load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(state.storageKey);
       if (!raw) return false;
       const saved = JSON.parse(raw);
       if (saved.capture) state.capture = saved.capture;
@@ -432,6 +445,33 @@
   // ============================================================
   // 步骤 4：上课
   // ============================================================
+
+  function buildSystemPlan() {
+    const analysis = J.analyzeInspiration(SYSTEM_CAPTURE);
+    const lessons = SYSTEM_ROUTE.map(function (id, index) {
+      const lesson = J.getLesson(id, analysis);
+      lesson.order = index + 1;
+      lesson.stageIndex = Math.floor(index / 2);
+      lesson.stageTitle = SYSTEM_STAGE_TITLES[Math.floor(index / 2)];
+      lesson.why = '系统路线第 ' + (index + 1) + ' 课：这一步练的是“' + lesson.title + '”。先做出来，再谈风格。';
+      return lesson;
+    });
+    const stages = [0, 1, 2, 3].map(function (i) {
+      return {
+        title: SYSTEM_STAGE_TITLES[i],
+        subtitle: SYSTEM_STAGE_SUBTITLES[i],
+        lessons: lessons.slice(i * 2, i * 2 + 2)
+      };
+    });
+    return {
+      goal: '系统学习：从听见一首歌到做出 8 小节',
+      totalMinutes: lessons.reduce(function (sum, lesson) { return sum + parseInt(lesson.duration, 10); }, 0),
+      stages: stages,
+      lessons: lessons,
+      startLessonId: lessons[0].id,
+      why: '按固定顺序走完基础能力；有想表达的东西时，再用 AI 路线规划。'
+    };
+  }
 
   function startLesson(lessonId) {
     if (!state.plan) return;
@@ -963,7 +1003,12 @@
 
     els.resetBtn.addEventListener('click', function () {
       if (!window.confirm('重新开始？当前分析和进度会清空。')) return;
-      localStorage.removeItem(STORAGE_KEY);
+      if (state.systemMode) {
+        localStorage.removeItem(state.storageKey);
+        window.location.reload();
+        return;
+      }
+      localStorage.removeItem(state.storageKey);
       state.step = 1;
       state.sampleIndex = 0;
       state.capture = Object.assign({}, SAMPLES[0]);
@@ -985,6 +1030,15 @@
   function syncCenterLink() {
     const link = document.querySelector('.topbar-actions a[href^="center.html"]');
     if (!link || !state.capture) return;
+    if (state.systemMode) {
+      const systemParams = new URLSearchParams({
+        system: '1',
+        completed: state.progress.completed.join(','),
+        active: state.activeLessonId || ''
+      });
+      link.href = 'center.html?' + systemParams.toString();
+      return;
+    }
     const params = new URLSearchParams({
       scene: state.capture.scene,
       text: state.capture.text,
@@ -1006,10 +1060,54 @@
   state.currentLesson = currentLesson;
 
   function init() {
+    const urlParams = new URLSearchParams(window.location.search);
+    state.systemMode = urlParams.get('system') === '1';
+    state.storageKey = state.systemMode ? SYSTEM_STORAGE_KEY : STORAGE_KEY;
+    if (urlParams.get('no-transition') === '1') document.body.classList.add('no-transition');
+
     const restored = load();
     fillForm(state.capture);
     bindCapture();
     bindNavigation();
+
+    // 系统学习模式：不经过 AI 规划，直接打开固定路线。
+    if (state.systemMode) {
+      if (!state.plan) {
+        state.capture = SYSTEM_CAPTURE;
+        state.analysis = J.analyzeInspiration(SYSTEM_CAPTURE);
+        state.plan = buildSystemPlan();
+        state.activeLessonId = state.plan.startLessonId;
+        state.progress = { completed: [], currentLessonId: state.plan.startLessonId };
+        state.exercise = null;
+        fillForm(state.capture);
+        renderAnalysis();
+        renderPlan();
+      }
+
+      // 学习中心会通过 URL 带回系统进度；它比 localStorage 更可靠。
+      if (urlParams.get('completed') !== null) {
+        const completedParam = (urlParams.get('completed') || '').split(',').filter(Boolean);
+        state.progress = {
+          completed: completedParam,
+          currentLessonId: state.progress.currentLessonId || state.plan.startLessonId
+        };
+      }
+      const activeParam = urlParams.get('active');
+      if (activeParam) state.activeLessonId = activeParam;
+
+      document.body.classList.add('system-mode');
+      const brandTitle = document.querySelector('.brand h1');
+      const brandSub = document.querySelector('.brand p');
+      if (brandTitle) brandTitle.textContent = '系统课程';
+      if (brandSub) brandSub.textContent = '按固定路线学习';
+
+      const systemLesson = urlParams.get('lesson');
+      const target = systemLesson && state.plan.lessons.some(function (l) { return l.id === systemLesson; })
+        ? systemLesson
+        : (state.activeLessonId || state.plan.startLessonId);
+      startLesson(target);
+      return;
+    }
 
     if (state.analysis) renderAnalysis();
     if (state.plan) renderPlan();
@@ -1029,8 +1127,6 @@
     }
 
     // 从学习中心跳转：?from=center 打开当前课；?lesson=<id> 打开指定课
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('no-transition') === '1') document.body.classList.add('no-transition');
     if (urlParams.get('from') === 'center' && !state.plan && urlParams.get('scene')) {
       const capture = {
         text: urlParams.get('text') || '',

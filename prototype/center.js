@@ -13,6 +13,29 @@
   const J = window.JourneyLogic;
   const CURRICULUM = window.CENTER_CURRICULUM;
   const STORAGE_KEY = 'music-learning-journey-v1';
+  const SYSTEM_STORAGE_KEY = 'music-learning-system-v1';
+
+  // 系统学习路线：固定顺序，不依赖 AI 规划。
+  const SYSTEM_ROUTE = ['emotion-map', 'minor-color', 'space', 'motif', 'low-pulse', 'reverb', 'structure', 'finish'];
+  const SYSTEM_CAPTURE = {
+    text: '系统学习路线',
+    scene: '系统学习',
+    feelings: ['孤独'],
+    styles: ['氛围电子'],
+    level: '完全零基础'
+  };
+  const SYSTEM_ANALYSIS = J.analyzeInspiration(SYSTEM_CAPTURE);
+  const SYSTEM_STAGE_TITLES = ['表达地基', '夜路与动机', '低频与空间', '8 小节成品'];
+  const SYSTEM_LESSONS = SYSTEM_ROUTE.map(function (id, index) {
+    const lesson = J.getLesson(id, SYSTEM_ANALYSIS);
+    lesson.order = index + 1;
+    lesson.stageIndex = Math.floor(index / 2);
+    lesson.stageTitle = SYSTEM_STAGE_TITLES[Math.floor(index / 2)];
+    return lesson;
+  });
+  const SYSTEM_MINUTES = SYSTEM_LESSONS.reduce(function (sum, lesson) {
+    return sum + parseInt(lesson.duration, 10);
+  }, 0);
 
   if (!J || !CURRICULUM) {
     console.error('JourneyLogic 或 CENTER_CURRICULUM 未加载');
@@ -46,9 +69,12 @@
   ];
 
   const els = {
-    topStart: $('top-start'),
-    heroStart: $('hero-start'),
-    heroContinue: $('hero-continue'),
+    topAiRoute: $('top-ai-route'),
+    heroSystem: $('hero-system'),
+    heroAiRoute: $('hero-ai-route'),
+    systemList: $('system-list'),
+    systemProgressFill: $('system-progress-fill'),
+    systemProgressText: $('system-progress-text'),
     routeTitle: $('route-title'),
     routeContent: $('route-content'),
     routeReplan: $('route-replan'),
@@ -84,6 +110,7 @@
 
   const state = {
     saved: loadSaved(),
+    system: null,
     capture: Object.assign({}, SAMPLES[0]),
     sampleIndex: 0,
     analysis: null,
@@ -128,6 +155,32 @@
       console.warn('load saved failed', err);
       return null;
     }
+  }
+
+  function loadSystem() {
+    try {
+      const raw = localStorage.getItem(SYSTEM_STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.plan) return null;
+      return {
+        completed: saved.progress && Array.isArray(saved.progress.completed) ? saved.progress.completed : [],
+        active: saved.activeLessonId || (saved.progress && saved.progress.currentLessonId) || null
+      };
+    } catch (err) {
+      console.warn('load system failed', err);
+      return null;
+    }
+  }
+
+  function systemFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('system') !== '1') return null;
+    const completed = (params.get('completed') || '').split(',').filter(Boolean);
+    return {
+      completed: completed,
+      active: params.get('active') || null
+    };
   }
 
   function savePayload(payload) {
@@ -221,21 +274,66 @@
   // ============================================================
 
   function renderAll() {
+    renderSystem();
     renderRoute();
     renderCurriculum();
     renderProgress();
-    renderHeroContinue();
+  }
+
+  function systemState() {
+    return state.system || { completed: [], active: null };
+  }
+
+  function systemCompleted() {
+    return systemState().completed || [];
+  }
+
+  function systemActive() {
+    return systemState().active || null;
+  }
+
+  function goToSystemLesson(lessonId) {
+    const params = new URLSearchParams({
+      system: '1',
+      lesson: lessonId,
+      completed: systemCompleted().join(','),
+      active: systemActive() || ''
+    });
+    window.location.href = 'journey.html?' + params.toString();
+  }
+
+  function renderSystem() {
+    clear(els.systemList);
+    const done = systemCompleted();
+    const active = systemActive();
+
+    SYSTEM_LESSONS.forEach(function (lesson) {
+      const isDone = done.indexOf(lesson.id) !== -1;
+      const isActive = lesson.id === active;
+      const item = el('button', 'system-item' + (isDone ? ' done' : '') + (isActive ? ' active' : ''));
+      item.type = 'button';
+      item.appendChild(el('span', 'system-order', '第 ' + lesson.order + ' 课'));
+      item.appendChild(el('h4', '', lesson.title));
+      item.appendChild(el('span', '', lesson.duration + (isDone ? ' · 已完成' : isActive ? ' · 学习中' : '')));
+      item.addEventListener('click', function () { goToSystemLesson(lesson.id); });
+      els.systemList.appendChild(item);
+    });
+
+    const total = SYSTEM_LESSONS.length;
+    els.systemProgressFill.style.width = Math.round((done.length / total) * 100) + '%';
+    els.systemProgressText.textContent = done.length + ' / ' + total;
   }
 
   function renderRoute() {
     const p = plan();
     clear(els.routeContent);
+    els.routeReplan.textContent = p ? '重新规划' : '从灵感开始';
 
     if (!p) {
-      els.routeTitle.textContent = '还没有个人路线';
+      els.routeTitle.textContent = 'AI 路线规划';
       const empty = el('div', 'route-empty');
       const text = el('div');
-      text.appendChild(el('p', '', '先从一句话、一个画面或一种感觉开始。AI 会分析你要什么声音，再给你一条 8 节课的最短路线。'));
+      text.appendChild(el('p', '', '有想表达的东西？写一句话、一个画面或一种感觉。AI 会从完整课程里选一条 8 节课的最短路线，目标是帮你完成一次表达。'));
       const button = el('button', 'primary small', '从灵感开始');
       button.type = 'button';
       button.addEventListener('click', openCapture);
@@ -244,9 +342,9 @@
       return;
     }
 
-    const done = completedIds();
-    els.routeTitle.textContent = '我的路线';
+    els.routeTitle.textContent = '我的 AI 路线';
 
+    const done = completedIds();
     const meta = el('div', 'route-meta');
     meta.appendChild(el('span', '', p.goal));
     meta.appendChild(el('span', '', p.lessons.length + ' 节课'));
@@ -291,9 +389,12 @@
   function renderCurriculum() {
     clear(els.stageList);
     const p = plan();
-    const routeIds = p ? p.lessons.map(function (l) { return l.id; }) : [];
-    const done = completedIds();
-    const active = activeId();
+    const aiIds = p ? p.lessons.map(function (l) { return l.id; }) : [];
+    const aiDone = completedIds();
+    const aiActive = activeId();
+    const sysDone = systemCompleted();
+    const sysActive = systemActive();
+    const sysIds = SYSTEM_ROUTE;
     let total = 0;
 
     CURRICULUM.forEach(function (stage, stageIndex) {
@@ -311,11 +412,12 @@
 
       const lessons = el('div', 'stage-lessons');
       stage.lessons.forEach(function (lesson) {
-        const inRoute = routeIds.indexOf(lesson.id) !== -1;
-        const isDone = done.indexOf(lesson.id) !== -1;
-        const isActive = lesson.id === active;
+        const inSystem = sysIds.indexOf(lesson.id) !== -1;
+        const inAI = aiIds.indexOf(lesson.id) !== -1;
+        const isDone = (inSystem && sysDone.indexOf(lesson.id) !== -1) || (inAI && aiDone.indexOf(lesson.id) !== -1);
+        const isActive = (inSystem && lesson.id === sysActive) || (inAI && lesson.id === aiActive);
         const card = el('div', 'curriculum-lesson' +
-          (inRoute ? ' is-route' : '') +
+          (inSystem || inAI ? ' is-route' : '') +
           (isDone ? ' is-done' : '') +
           (isActive ? ' is-active' : ''));
         card.appendChild(el('h4', '', lesson.title));
@@ -326,13 +428,19 @@
           card.appendChild(el('span', 'lesson-badge done', '已完成'));
         } else if (isActive) {
           card.appendChild(el('span', 'lesson-badge active', '学习中'));
-        } else if (inRoute) {
-          card.appendChild(el('span', 'lesson-badge route', '路线'));
+        } else if (inSystem && inAI) {
+          card.appendChild(el('span', 'lesson-badge route', '系统 + AI'));
+        } else if (inSystem) {
+          card.appendChild(el('span', 'lesson-badge route', '系统'));
+        } else if (inAI) {
+          card.appendChild(el('span', 'lesson-badge ai', 'AI 路线'));
         } else if (stage.advanced) {
           card.appendChild(el('span', 'lesson-badge advanced', '进阶'));
         }
 
-        if (inRoute) {
+        if (inSystem) {
+          card.addEventListener('click', function () { goToSystemLesson(lesson.id); });
+        } else if (inAI) {
           card.addEventListener('click', function () { goToLesson(lesson.id); });
         } else if (stage.advanced) {
           card.addEventListener('click', function () {
@@ -340,7 +448,7 @@
           });
         } else {
           card.addEventListener('click', function () {
-            toast('这节属于完整课程。先用你的路线，或从灵感开始生成一条新路线。');
+            toast('这节属于完整课程。先用系统路线，或从灵感开始生成一条 AI 路线。');
           });
         }
         lessons.appendChild(card);
@@ -353,32 +461,24 @@
   }
 
   function renderProgress() {
-    const p = plan();
-    if (!p) {
-      els.progressTitle.textContent = '还没有开始';
-      els.progressFill.style.width = '0%';
-      els.progressSummary.textContent = '从灵感开始，AI 会给你一条 8 节课的路线。';
-      return;
-    }
+    const sysDone = systemCompleted();
+    const sysTotal = SYSTEM_LESSONS.length;
+    const current = SYSTEM_LESSONS.filter(function (l) { return l.id === systemActive(); })[0] ||
+      SYSTEM_LESSONS.filter(function (l) { return sysDone.indexOf(l.id) === -1; })[0] ||
+      SYSTEM_LESSONS[0];
 
-    const done = completedIds();
-    const total = p.lessons.length;
-    const current = p.lessons.filter(function (l) { return l.id === activeId(); })[0] || p.lessons[0];
-    els.progressTitle.textContent = done.length >= total ? '路线完成' : '我的路线进度';
-    els.progressFill.style.width = Math.round((done.length / total) * 100) + '%';
-    els.progressSummary.textContent = done.length >= total
-      ? '8 节课走完了。去 8 小节工作室，把草稿做成作品。'
-      : '已完成 ' + done.length + ' / ' + total + ' 节。下一节：' + (current ? current.title : '继续学习') + '。';
-  }
+    els.progressTitle.textContent = sysDone.length >= sysTotal ? '系统路线完成' : '系统学习进度';
+    els.progressFill.style.width = Math.round((sysDone.length / sysTotal) * 100) + '%';
 
-  function renderHeroContinue() {
-    if (plan() && state.capture) {
-      els.heroContinue.textContent = '继续上次学习';
-      els.heroContinue.href = 'journey.html?' + captureQuery(state.capture);
+    let summary = sysDone.length >= sysTotal
+      ? '8 节系统路线走完了。可以继续进阶轨道。'
+      : '已完成 ' + sysDone.length + ' / ' + sysTotal + ' 节。下一节：' + current.title + '。';
+    if (plan()) {
+      summary += ' AI 路线：' + completedIds().length + ' / ' + plan().lessons.length + '。';
     } else {
-      els.heroContinue.textContent = '先看路径演示';
-      els.heroContinue.href = 'journey.html';
+      summary += ' 有想表达的东西时，再用 AI 路线规划。';
     }
+    els.progressSummary.textContent = summary;
   }
 
   // ============================================================
@@ -615,14 +715,21 @@
   // ============================================================
 
   function bindStatic() {
-    [els.topStart, els.heroStart, els.routeReplan].forEach(function (button) {
+    [els.topAiRoute, els.heroAiRoute, els.routeReplan].forEach(function (button) {
       button.addEventListener('click', openCapture);
     });
+    if (els.heroSystem) {
+      els.heroSystem.addEventListener('click', function () {
+        const system = document.getElementById('system');
+        if (system) system.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
     bindCapture();
   }
 
   function init() {
     bindStatic();
+    state.system = systemFromUrl() || loadSystem() || { completed: [], active: null };
     const fromUrl = routeFromUrl();
     if (fromUrl) {
       state.saved = fromUrl;

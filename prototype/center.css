@@ -174,7 +174,91 @@
   font-size: 20px;
 }
 
-/* ---------- 路线 ---------- */
+
+.system-card {
+  border-color: rgba(120, 169, 255, 0.3);
+  background:
+    linear-gradient(150deg, rgba(120, 169, 255, 0.09), transparent 55%),
+    var(--panel);
+}
+
+.system-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.system-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--panel-2);
+  text-align: left;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.system-item:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.system-item.done {
+  border-color: rgba(116, 214, 168, 0.35);
+}
+
+.system-item.active {
+  border-color: rgba(245, 179, 92, 0.55);
+  background: var(--amber-soft);
+}
+
+.system-order {
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.system-item h4 {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.system-item span:last-child {
+  color: var(--dim);
+  font-size: 9px;
+}
+
+.system-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.system-progress .progress-bar {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+#system-progress-text {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lesson-badge.ai {
+  color: #1b1408;
+  background: var(--amber);
+}
+
+/* ---------- AI 路线 ---------- */
 
 .route-card {
   border-color: rgba(245, 179, 92, 0.3);
@@ -768,7 +852,8 @@
     flex: 0 0 30%;
   }
 
-  .route-list {
+  .route-list,
+  .system-list {
     grid-template-columns: 1fr 1fr;
   }
 

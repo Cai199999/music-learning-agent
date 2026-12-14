@@ -10,6 +10,10 @@
     var(--bg);
 }
 
+.system-mode .stepper {
+  display: none;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;

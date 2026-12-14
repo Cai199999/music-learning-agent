@@ -18,23 +18,23 @@
     </div>
     <nav class="center-nav" aria-label="学习中心导航">
       <a href="#top">学习中心</a>
-      <a href="#route">我的路线</a>
+      <a href="#route">AI 路线</a>
       <a href="#curriculum">全部课程</a>
     </nav>
-    <button type="button" class="primary small" id="top-start">从灵感开始</button>
+    <button type="button" class="primary small" id="top-ai-route">AI 路线规划</button>
   </header>
 
   <main class="center-main" id="top">
     <section class="center-hero">
       <div class="hero-copy">
-        <span class="eyebrow">从零到一首歌</span>
-        <h1>先想表达什么，<br>再决定学什么。</h1>
-        <p>学习中心把“做一首歌”拆成 6 个基础阶段，再加一条作品实战轨道。你可以从完整课程走，也可以先用 60 秒捕获灵感，让 AI 为你规划一条最短路线。</p>
+        <span class="eyebrow">系统学习</span>
+        <h1>系统学习<br>音乐创作。</h1>
+        <p>6 个基础阶段 + 1 个进阶轨道。按阶段学，按能力练。有想表达的东西时，再用 AI 路线规划选一条最短路径。</p>
         <div class="hero-actions">
-          <button type="button" class="primary" id="hero-start">从灵感开始</button>
-          <a class="ghost" id="hero-continue" href="journey.html">继续上次学习</a>
+          <button type="button" class="primary" id="hero-system">开始系统学习</button>
+          <button type="button" class="ghost" id="hero-ai-route">AI 路线规划</button>
         </div>
-        <p class="fineprint">AI 只做分析和建议；所有音乐决定由你做。不生成音频。</p>
+        <p class="fineprint">学习中心是系统学习平台；AI 路线规划是其中一个功能，目标是帮你完成一次表达。AI 不生成音频。</p>
       </div>
 
       <div class="hero-path" aria-label="学习阶段">
@@ -51,13 +51,29 @@
 
     <div class="center-grid">
       <div class="center-main-col">
+        <section class="card system-card" id="system">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">系统学习</span>
+              <h2>零基础系统路线</h2>
+            </div>
+            <span class="muted">8 节 · 约 45 分钟</span>
+          </div>
+          <p class="muted">不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再用下面的 AI 路线规划。</p>
+          <div class="system-list" id="system-list"></div>
+          <div class="system-progress">
+            <div class="progress-bar"><span id="system-progress-fill"></span></div>
+            <span id="system-progress-text">0 / 8</span>
+          </div>
+        </section>
+
         <section class="card route-card" id="route">
           <div class="section-head">
             <div>
-              <span class="eyebrow">我的路线</span>
-              <h2 id="route-title">还没有个人路线</h2>
+              <span class="eyebrow">功能</span>
+              <h2 id="route-title">AI 路线规划</h2>
             </div>
-            <button type="button" class="ghost small" id="route-replan">重新规划</button>
+            <button type="button" class="ghost small" id="route-replan">从灵感开始</button>
           </div>
           <div id="route-content"></div>
         </section>
@@ -84,12 +100,12 @@
 
         <section class="card">
           <span class="eyebrow">学习方式</span>
-          <h2>不是先学完，再开始</h2>
+          <h2>系统学，也按需学</h2>
           <ul class="principle-list">
-            <li><b>先捕获</b><span>一句话、一个画面、一种感觉。</span></li>
-            <li><b>再分析</b><span>AI 读出你要什么声音、缺什么能力。</span></li>
-            <li><b>按需学</b><span>只学能立刻用上的那一课。</span></li>
-            <li><b>马上做</b><span>每节课都产出一小段音乐。</span></li>
+            <li><b>按阶段</b><span>6 个基础阶段 + 1 个进阶轨道。</span></li>
+            <li><b>按能力</b><span>每节课产出一个可检查的练习。</span></li>
+            <li><b>按需规划</b><span>有想表达的东西时，用 AI 路线规划选最短路径。</span></li>
+            <li><b>动手做</b><span>课程播放器 + 8 小节工作室。</span></li>
           </ul>
         </section>
       </aside>
