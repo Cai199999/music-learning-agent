@@ -10,6 +10,16 @@
     var(--bg);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-actions a {
+  text-decoration: none;
+}
+
 .journey-topbar .stepper .step {
   cursor: pointer;
   background: transparent;

@@ -90,6 +90,7 @@
     toastTimer: null
   };
 
+
   // ============================================================
   // 工具
   // ============================================================
@@ -917,10 +918,12 @@
       state.exercise = createExerciseState(next);
       save();
       renderLearn();
+      syncCenterLink();
       toast('完成一课。下一课：' + next.title);
     } else {
       save();
       renderLearn();
+      syncCenterLink();
       toast('8 节课走完了。去工作室把草稿做成作品。');
     }
   }
@@ -979,6 +982,21 @@
   // 启动
   // ============================================================
 
+  function syncCenterLink() {
+    const link = document.querySelector('.topbar-actions a[href^="center.html"]');
+    if (!link || !state.capture) return;
+    const params = new URLSearchParams({
+      scene: state.capture.scene,
+      text: state.capture.text,
+      feelings: state.capture.feelings.join(','),
+      styles: state.capture.styles.join(','),
+      level: state.capture.level,
+      completed: state.progress.completed.join(','),
+      active: state.activeLessonId || ''
+    });
+    link.href = 'center.html?' + params.toString();
+  }
+
   function currentLesson() {
     if (!state.plan || !state.activeLessonId) return null;
     return state.plan.lessons.filter(function (l) { return l.id === state.activeLessonId; })[0] || null;
@@ -1010,9 +1028,39 @@
       showStep(1);
     }
 
+    // 从学习中心跳转：?from=center 打开当前课；?lesson=<id> 打开指定课
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('no-transition') === '1') document.body.classList.add('no-transition');
+    if (urlParams.get('from') === 'center' && !state.plan && urlParams.get('scene')) {
+      const capture = {
+        text: urlParams.get('text') || '',
+        scene: urlParams.get('scene'),
+        feelings: (urlParams.get('feelings') || '孤独').split(',').filter(Boolean),
+        styles: (urlParams.get('styles') || '').split(',').filter(Boolean),
+        level: urlParams.get('level') || '完全零基础'
+      };
+      state.capture = capture;
+      state.analysis = J.analyzeInspiration(capture);
+      state.plan = J.buildLearningPlan(state.analysis, capture);
+      state.activeLessonId = state.plan.startLessonId;
+      state.progress = { completed: [], currentLessonId: state.plan.startLessonId };
+      state.exercise = null;
+      fillForm(capture);
+      renderAnalysis();
+      renderPlan();
+      startLesson(state.plan.startLessonId);
+    }
+
+    const lessonParam = urlParams.get('lesson');
+    if (lessonParam && state.plan) {
+      const exists = state.plan.lessons.some(function (l) { return l.id === lessonParam; });
+      if (exists) startLesson(lessonParam);
+    }
+    syncCenterLink();
+
     // 无头浏览器截图/自测：?demo=analysis / plan / learn / learn-choice / learn-motif
     try {
-      const demo = new URLSearchParams(window.location.search).get('demo');
+      const demo = urlParams.get('demo');
       if (demo) {
         document.body.classList.add('no-transition');
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }

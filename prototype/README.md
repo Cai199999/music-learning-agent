@@ -1,17 +1,58 @@
-# 表达教学原型 · 两个入口
+# 学习中心 · 表达教学原型
 
-两个可以直接打开的单页原型，验证同一条主线：
+主入口是学习中心：先看完整的创作阶段，再用“灵感捕获”让 AI 规划一条最短路线，规划完自动跳到课程播放器。
 
-> **先有想表达的东西 → AI 分析 → 规划要学什么 → 边做边学 → 最后真的表达出来。**
+| 入口 | 文件 | 作用 |
+|---|---|---|
+| 学习中心（主入口） | `center.html` | 6 阶段完整课程地图 + 灵感捕获 + 路线规划 |
+| 课程播放器 | `journey.html` | 执行个性化路线 |
+| 8 小节工作室 | `index.html` | 写 8 小节 + 诊断 + 报告 |
 
 它们都不生成音频，不替用户写音符。所有音乐决定由用户做。
 
-| 原型 | 文件 | 验证什么 |
-|---|---|---|
-| A. 从灵感到第一课 | `journey.html` | 捕获 → 分析 → 规划 → 上课 |
-| B. 8 小节工作室 | `index.html` | 写 8 小节 → 诊断 → 再表达 |
+## 主入口：学习中心（`center.html`）
 
-## A. 从灵感到第一课（`journey.html`）
+### 怎么打开
+
+```bash
+firefox prototype/center.html
+```
+
+不需要服务器。这是整个原型的主入口。
+
+### 结构
+
+1. **完整课程地图**：6 个阶段、23 节课，从“听见与感受”到“录音、混音与发行”。
+2. **我的路线**：生成过的个性化路线会显示在这里，标出已完成、学习中、下一课。
+3. **灵感捕获（功能）**：左上角“从灵感开始”打开弹窗；写一句话、选感受和声音方向。
+4. **AI 分析**：弹窗里显示关键词、情绪走向、音乐方向、能力清单（必学/选学/部分具备/已具备）。
+5. **生成路线**：从分析结果生成 4 阶段、8 节课的路线。
+6. **自动跳转**：路线生成后 1.2 秒自动跳到课程播放器，第一课直接打开。
+
+#### 它验证了什么
+
+- 学习中心不是课程列表，而是“完整地图 + 个人路线”两层。
+- 灵感捕获不是一个独立产品，而是学习中心里的一个入口。
+- 个性化路线来自“想表达的东西 + 当前水平”，不是固定课表。
+- 路线生成后，用户不需要再找入口，系统自动把他送到第一课。
+
+### 界面
+
+- [学习中心首页](screenshots/20-center-home.png)
+- [灵感捕获弹窗](screenshots/21-center-modal.png)
+- [AI 分析](screenshots/22-center-analysis.png)
+- [路线生成成功](screenshots/23-center-route-success.png)
+- [学习中心里的个人路线](screenshots/24-center-with-route.png)
+- [自动跳转后的第一课](screenshots/25-journey-from-center.png)
+- [从课程返回学习中心（进度带回）](screenshots/26-center-return.png)
+
+### demo 模式
+
+`?demo=modal`、`analysis`、`route`、`with-route`、`route-jump`。
+
+## 课程播放器：从灵感到第一课（`journey.html`）
+
+这个页面现在由学习中心自动跳转进入；也可以直接打开。
 
 这条路是：
 
@@ -71,7 +112,7 @@ node prototype/journey-test.js
 
 `?demo=analysis`、`plan`、`learn-params`、`learn-choice`、`learn-motif`、`tense`、`params-bad`、`complete`、`choice-selected`。
 
-## B. 凌晨回家 8 小节工作室（`index.html`）
+## 工作室：凌晨回家 8 小节（`index.html`）
 
 这个原型验证“写 8 小节 + AI 诊断 + 再表达”：
 
@@ -98,7 +139,7 @@ firefox --headless --screenshot out.png \
 
 `demo` 可选：`diagnose`、`ghost`、`report`、`tense`。
 
-## 界面
+### 工作室界面
 
 - [初始：意图与课程](screenshots/01-intent.png)
 - [诊断：只指出一个卡点](screenshots/02-diagnose.png)
@@ -106,7 +147,7 @@ firefox --headless --screenshot out.png \
 - [换感受：课程跟着变](screenshots/04-tense-course.png)
 - [表达报告：意图 vs 听感](screenshots/05-report.png)
 
-## 5 分钟怎么用
+### 5 分钟怎么用
 
 1. 左侧选感受（“孤独”“疲惫”……），可以写一句“想说的话”，点 **生成我的课程**。
 2. 看三节课，点第一课 **让空间说话**。
@@ -115,7 +156,7 @@ firefox --headless --screenshot out.png \
 5. 点 **显示建议**，虚线是候选；点击虚线，它才会变成你的音符。
 6. 点 **生成表达报告**，改一改创作说明；导出 JSON 或 MIDI。
 
-## 它验证了什么
+### 它验证了什么
 
 ### 1. 意图 → 课程
 
@@ -156,7 +197,7 @@ firefox --headless --screenshot out.png \
 
 - 默认草稿：3 个旋律音 + 8 小节 × 3 个和弦音 + 8 个贝斯音 = 35 个 note-on。
 
-## 测试结果
+### 测试结果
 
 运行：
 
@@ -181,7 +222,7 @@ node prototype/test-logic.js
 - 表达报告包含意图、观察与下一步
 - MIDI 头部、速度、音符数正确
 
-## 这个原型故意不做什么
+### 这个原型故意不做什么
 
 - **不接 LLM**：课程文本是规则生成，先验证结构。正式版可换 LLM，但输出仍必须是只读的 `CoachResponse`。
 - **不接音频生成模型**：没有 Suno / Udio / MusicGen。
@@ -189,7 +230,7 @@ node prototype/test-logic.js
 - **不做账号、社区、支付、课堂**。
 - **不判断“正确情绪”**：只指出可观察的音乐特征，最终判断交给用户、同伴和老师。
 
-## 设计判断
+### 设计判断
 
 - **先给 3 个音**：空白网格会劝退新手；给一个可改的动机，比给一张白纸容易开始。
 - **一次只指出一个卡点**：新手同时听到五个问题会关掉页面。
@@ -215,16 +256,18 @@ node prototype/test-logic.js
 node prototype/journey-test.js
 ```
 
-两个原型都是纯静态页面，不需要安装依赖。
+三个入口都是纯静态页面，不需要安装依赖。
 
 ## 文件
 
 | 文件 | 作用 |
 |---|---|
-| `journey.html` / `journey.css` / `journey.js` | A：捕获、分析、规划、上课 |
-| `journey-logic.js` | A：意图分析、学习规划、练习反馈、音频配置 |
-| `journey-audio.js` | A：Web Audio 播放 |
-| `journey-test.js` | A：纯逻辑测试 |
-| `index.html` / `styles.css` / `app.js` | B：8 小节工作室 |
-| `logic.js` | B：课程生成、诊断、ghost 建议、表达报告、MIDI 导出 |
-| `test-logic.js` | B：纯逻辑测试 |
+| `center.html` / `center.css` / `center.js` | 主入口：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
+| `center-data.js` | 6 个阶段、23 节课的完整课程地图 |
+| `journey.html` / `journey.css` / `journey.js` | 课程播放器：捕获、分析、规划、上课 |
+| `journey-logic.js` | 意图分析、学习规划、练习反馈、音频配置 |
+| `journey-audio.js` | Web Audio 播放 |
+| `journey-test.js` | 路径逻辑测试 |
+| `index.html` / `styles.css` / `app.js` | 8 小节工作室 |
+| `logic.js` | 课程生成、诊断、ghost 建议、表达报告、MIDI 导出 |
+| `test-logic.js` | 工作室逻辑测试 |
