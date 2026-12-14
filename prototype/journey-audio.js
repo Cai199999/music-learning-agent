@@ -1,0 +1,163 @@
+/*
+ * 从灵感到学习规划 · 音频引擎
+ * ------------------------------------------------------------
+ * 只用 Web Audio 合成器 + 卷积混响播放用户/课程设置。
+ * 不接任何生成式音频模型。
+ */
+(function (root) {
+  'use strict';
+
+  function JourneyAudio() {
+    this.ctx = null;
+    this.master = null;
+    this.comp = null;
+    this.reverb = null;
+    this.wet = null;
+    this.sources = [];
+  }
+
+  JourneyAudio.prototype.ensure = function () {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error('浏览器不支持 Web Audio');
+      this.ctx = new Ctx();
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.8;
+
+      this.comp = this.ctx.createDynamicsCompressor();
+      this.comp.threshold.value = -18;
+      this.comp.knee.value = 18;
+      this.comp.ratio.value = 3;
+      this.comp.attack.value = 0.01;
+      this.comp.release.value = 0.25;
+
+      this.master.connect(this.comp);
+      this.comp.connect(this.ctx.destination);
+
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = this.makeImpulse(2.4, 2.8);
+      this.wet = this.ctx.createGain();
+      this.wet.gain.value = 0.24;
+      this.reverb.connect(this.wet);
+      this.wet.connect(this.master);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  };
+
+  JourneyAudio.prototype.makeImpulse = function (duration, decay) {
+    const rate = this.ctx.sampleRate;
+    const length = Math.floor(rate * duration);
+    const buffer = this.ctx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+      }
+    }
+    return buffer;
+  };
+
+  JourneyAudio.prototype.scheduleVoice = function (pitch, start, duration, type, peak, filterFreq, pan) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+
+    const dur = Math.max(duration, 0.24);
+    const attack = type === 'sawtooth' ? 0.42 : type === 'sine' ? 0.04 : 0.03;
+    const release = type === 'sawtooth' ? 1.15 : type === 'sine' ? 0.45 : 0.5;
+    const att = Math.min(attack, dur * 0.3);
+    const relStart = Math.min(dur - 0.02, Math.max(att + 0.02, dur - Math.min(release, dur * 0.45)));
+
+    osc.type = type;
+    osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
+
+    filter.type = 'lowpass';
+    filter.frequency.value = filterFreq;
+    filter.Q.value = 0.7;
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + att);
+    gain.gain.setValueAtTime(Math.max(0.0002, peak * 0.7), start + relStart);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+
+    if (panner) {
+      panner.pan.value = pan;
+      gain.connect(panner);
+      panner.connect(this.master);
+      panner.connect(this.reverb);
+    } else {
+      gain.connect(this.master);
+      gain.connect(this.reverb);
+    }
+
+    osc.start(start);
+    osc.stop(start + dur + 0.1);
+    this.sources.push(osc);
+  };
+
+  JourneyAudio.prototype.playLoop = function (config) {
+    this.stop();
+    this.ensure();
+
+    const ctx = this.ctx;
+    const bars = config.bars || 4;
+    const tempo = Math.max(30, Math.min(240, config.tempo || 72));
+    const beat = 60 / tempo;
+    const stepSec = beat / 2;
+    const total = bars * 4 * beat;
+    const start = ctx.currentTime + 0.08;
+
+    if (this.wet) {
+      const space = typeof config.space === 'number' ? config.space : 0.3;
+      this.wet.gain.setValueAtTime(0.06 + space * 0.55, start);
+    }
+
+    (config.melody || []).forEach((note) => {
+      const when = start + (note.bar * 8 + note.step) * stepSec;
+      this.scheduleVoice(note.pitch, when, stepSec * 1.8, 'triangle', 0.14, 1800, 0.12);
+    });
+
+    (config.chords || []).forEach((name, bar) => {
+      if (bar >= bars || !name) return;
+      const chord = window.MusicLogic && window.MusicLogic.CHORDS ? window.MusicLogic.CHORDS[name] : null;
+      if (!chord) return;
+      const when = start + bar * 4 * beat;
+      chord.intervals.forEach((interval) => {
+        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12);
+      });
+    });
+
+    (config.bass || []).forEach((name, bar) => {
+      if (bar >= bars || !name) return;
+      const pitch = window.MusicLogic && window.MusicLogic.BASS_NOTES ? window.MusicLogic.BASS_NOTES[name] : null;
+      if (!pitch) return;
+      const pulse = config.pulse || 1;
+      const bassLevel = typeof config.bassLevel === 'number' ? config.bassLevel : 0.5;
+      const peak = 0.06 + bassLevel * 0.16;
+      const noteDur = (4 / pulse) * beat;
+      for (let i = 0; i < pulse; i += 1) {
+        const when = start + bar * 4 * beat + i * noteDur;
+        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0);
+      }
+    });
+
+    return { start: start, total: total };
+  };
+
+  JourneyAudio.prototype.stop = function () {
+    (this.sources || []).forEach((source) => {
+      try { source.stop(); } catch (err) { /* 已结束 */ }
+    });
+    this.sources = [];
+  };
+
+  root.JourneyAudio = JourneyAudio;
+})(window);

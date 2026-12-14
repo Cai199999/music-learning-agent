@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6084b563-094a-408d-83fb-b04a5f090e23",
+  "status": "current",
+  "command": "deliver",
+  "type": "explainer",
+  "input": "/home/admin1/Workspace/music-learning/.archify/explainer-music-learning-20261214-101948/candidate.archify.md",
+  "output": "/home/admin1/Workspace/music-learning/docs/explainer.html",
+  "specification": {
+    "sha256": "e88d4f3781d1da5c652cd247d971c0ecb2822dfedf86fcb26b9802021043e2aa",
+    "bytes": 10817
+  },
+  "artifact": {
+    "sha256": "042c7d028387963786d11e8cd7f92007ebb7bd53a86dc5c1c8ef13ef50b1d6e7",
+    "bytes": 1389279
+  },
+  "explainer": {
+    "preparedSha256": "4473e2b41785255798e292b207bff977ac70963d8772d236c847e3cef5876547",
+    "dependencies": [
+      {
+        "kind": "diagram-spec",
+        "id": "express-loop",
+        "inline": true,
+        "sha256": "1b62ce54223509cdb61f0335581e4e9e5678701474914da4cee4e1bccd39c701",
+        "bytes": 946
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "coach-loop",
+        "inline": true,
+        "sha256": "01eff844046f0a884b926dcbc512e0c5004729331ee98f53d162885b33f2bdff",
+        "bytes": 971
+      },
+      {
+        "kind": "diagram-spec",
+        "id": "song-pipeline",
+        "inline": true,
+        "sha256": "1e1f0f19eb63fad840cc83f256b8bdf522cfa78a9dc7f7f93b7ca9fed9d8fe2a",
+        "bytes": 1552
+      }
+    ]
+  }
+}

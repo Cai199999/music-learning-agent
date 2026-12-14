@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>凌晨回家 · 表达教学原型</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◐</span>
+      <div>
+        <h1>凌晨回家</h1>
+        <p>表达意图 → 课程 → 草稿 → 诊断 → 再表达</p>
+      </div>
+    </div>
+    <nav class="stepper" id="stepper" aria-label="学习流程">
+      <span class="step active" data-step="1">1 说清意图</span>
+      <span class="step" data-step="2">2 生成课程</span>
+      <span class="step" data-step="3">3 写 8 小节</span>
+      <span class="step" data-step="4">4 诊断</span>
+      <span class="step" data-step="5">5 再表达</span>
+    </nav>
+    <div class="badge">规则原型 · 无 AI 生成音频</div>
+  </header>
+
+  <main class="layout">
+    <aside class="column left">
+      <section class="card" id="intent-card">
+        <div class="card-head">
+          <span class="eyebrow">1 · 起点</span>
+          <h2>你想表达什么？</h2>
+        </div>
+        <p class="muted">不是先选课程。先说你想让人听到什么。</p>
+
+        <label class="field">
+          <span>场景 / 一句话</span>
+          <input id="scene-input" type="text" value="凌晨回家" maxlength="40">
+        </label>
+
+        <div class="field">
+          <span>感受（最多选两个）</span>
+          <div class="chips" id="feeling-chips">
+            <button type="button" class="chip active" data-feeling="孤独">孤独</button>
+            <button type="button" class="chip active" data-feeling="疲惫">疲惫</button>
+            <button type="button" class="chip" data-feeling="平静">平静</button>
+            <button type="button" class="chip" data-feeling="释然">释然</button>
+            <button type="button" class="chip" data-feeling="紧张">紧张</button>
+            <button type="button" class="chip" data-feeling="怀念">怀念</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>想让谁听到</span>
+          <select id="listener-select">
+            <option>自己</option>
+            <option>一个朋友</option>
+            <option>某个人</option>
+            <option>所有人</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>想说的话（可选）</span>
+          <input id="message-input" type="text" placeholder="例如：想让自己被理解" maxlength="60">
+        </label>
+
+        <button type="button" class="primary" id="generate-course">生成我的课程</button>
+        <p class="fineprint">课程由你的意图生成；你可以随时改。</p>
+      </section>
+
+      <section class="card" id="course-card">
+        <div class="card-head">
+          <span class="eyebrow">2 · 路径</span>
+          <h2 id="course-title">等待生成</h2>
+        </div>
+        <p class="intent-summary" id="intent-summary"></p>
+        <p class="why" id="course-why"></p>
+        <div class="lesson-list" id="lesson-list"></div>
+        <div class="course-actions">
+          <button type="button" class="ghost" id="export-course">导出课程 JSON</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="column center">
+      <section class="card studio" id="studio-card">
+        <div class="card-head studio-head">
+          <div>
+            <span class="eyebrow">3 · 草稿</span>
+            <h2>写 8 小节</h2>
+          </div>
+          <div class="transport">
+            <button type="button" class="primary" id="play-btn">▶ 播放</button>
+            <button type="button" class="ghost" id="stop-btn">停止</button>
+            <button type="button" class="ghost" id="clear-btn">清空</button>
+          </div>
+        </div>
+
+        <div class="studio-controls">
+          <label class="mini-field">
+            <span>速度 <b id="tempo-value">72</b> BPM</span>
+            <input id="tempo-slider" type="range" min="60" max="100" value="72" step="1">
+          </label>
+          <label class="mini-field">
+            <span>调式</span>
+            <select id="scale-select"></select>
+          </label>
+          <div class="mini-field">
+            <span>课程示例</span>
+            <button type="button" class="ghost small" id="play-example">▶ 试听示例</button>
+          </div>
+        </div>
+
+        <p class="studio-hint" id="studio-hint">点击格子画音符；右键删除。虚线是建议，点击后才成为你的音符。</p>
+
+        <div class="roll-shell" id="roll-shell">
+          <div class="roll-labels" id="roll-labels" aria-hidden="true"></div>
+          <div class="roll-scroll" id="roll-scroll">
+            <div class="roll-bars" id="roll-bars"></div>
+            <div class="roll-grid" id="roll-grid"></div>
+            <div class="playhead" id="playhead" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="track-block" id="chord-block">
+          <div class="track-title"><span>和弦</span><small>每小节一个；你自己选</small></div>
+          <div class="slots" id="chord-slots"></div>
+        </div>
+
+        <div class="track-block" id="bass-block">
+          <div class="track-title"><span>贝斯</span><small>每小节一个根音</small></div>
+          <div class="slots" id="bass-slots"></div>
+        </div>
+
+        <div class="studio-footer">
+          <span id="note-count">0 个音符</span>
+          <span>·</span>
+          <span id="space-count">留白 100%</span>
+          <span>·</span>
+          <span>所有音符由你写入</span>
+        </div>
+      </section>
+    </section>
+
+    <aside class="column right">
+      <section class="card coach" id="coach-card">
+        <div class="card-head">
+          <span class="eyebrow">4 · 教练</span>
+          <h2>AI 表达教练</h2>
+        </div>
+        <div class="coach-status" id="coach-status">先写 3 个音，再点诊断。</div>
+        <button type="button" class="primary" id="diagnose-btn">诊断我的草稿</button>
+        <div class="issue-list" id="issue-list"></div>
+
+        <div class="micro-lesson" id="micro-lesson">
+          <span class="eyebrow">微课</span>
+          <h3 id="micro-title">等待诊断</h3>
+          <p id="micro-body"></p>
+          <div class="micro-actions">
+            <button type="button" class="ghost small" id="show-ghost" disabled>显示建议</button>
+            <button type="button" class="ghost small" id="lesson-example" disabled>试听示例</button>
+          </div>
+        </div>
+
+        <div class="coach-note">
+          <strong>边界</strong>：AI 只指出问题、给候选；不写音符、不生成音频。虚线建议需要你点击才会成为你的音符。
+        </div>
+      </section>
+
+      <section class="card" id="report-card">
+        <div class="card-head">
+          <span class="eyebrow">5 · 再表达</span>
+          <h2>表达报告</h2>
+        </div>
+        <p class="muted">写完草稿后，生成一份“意图 vs 听感”的复盘。</p>
+        <button type="button" class="primary" id="report-btn">生成表达报告</button>
+        <textarea id="report-output" rows="12" placeholder="报告会出现在这里。你可以修改创作说明。"></textarea>
+        <div class="report-actions">
+          <button type="button" class="ghost small" id="download-json">导出草稿 JSON</button>
+          <button type="button" class="ghost small" id="download-midi">导出 MIDI</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>原型 · 2026-12-14</span>
+    <span>无 AI 生成音频 · 课程示例为预置素材 · 你的草稿属于你</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

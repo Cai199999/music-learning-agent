@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>从灵感到第一课 · 表达学习路径</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="journey.css">
+</head>
+<body class="journey-body">
+  <header class="topbar journey-topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◐</span>
+      <div>
+        <h1>从灵感到第一课</h1>
+        <p>捕获 → 分析 → 规划 → 学习</p>
+      </div>
+    </div>
+    <nav class="stepper" id="stepper" aria-label="学习路径">
+      <button type="button" class="step active" data-step="1">1 捕获</button>
+      <button type="button" class="step" data-step="2">2 分析</button>
+      <button type="button" class="step" data-step="3">3 规划</button>
+      <button type="button" class="step" data-step="4">4 学习</button>
+    </nav>
+    <button type="button" class="ghost small" id="reset-btn">重新开始</button>
+  </header>
+
+  <main class="journey-main">
+    <!-- 步骤 1：快速捕获 -->
+    <section class="journey-panel" id="panel-capture">
+      <div class="journey-hero">
+        <span class="eyebrow">步骤 1 · 捕获</span>
+        <h1>60 秒，先把灵感抓住</h1>
+        <p>不用先想“我要学什么”。写下一句话、一个画面、一种感觉。</p>
+      </div>
+
+      <div class="card capture-card">
+        <label class="field">
+          <span>灵感 / 感受</span>
+          <textarea id="inspiration-text" rows="5" maxlength="220"></textarea>
+        </label>
+
+        <div class="capture-row">
+          <label class="field">
+            <span>场景 / 一句话</span>
+            <input id="scene-input" type="text" maxlength="40" value="凌晨回家">
+          </label>
+          <label class="field">
+            <span>你现在的水平</span>
+            <select id="level-select">
+              <option>完全零基础</option>
+              <option>会一点乐器</option>
+              <option>用过 DAW</option>
+              <option>能独立做歌</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field">
+          <span>感受（最多选两个）</span>
+          <div class="chips" id="feeling-chips">
+            <button type="button" class="chip active" data-feeling="孤独">孤独</button>
+            <button type="button" class="chip" data-feeling="疲惫">疲惫</button>
+            <button type="button" class="chip active" data-feeling="平静">平静</button>
+            <button type="button" class="chip" data-feeling="释然">释然</button>
+            <button type="button" class="chip" data-feeling="紧张">紧张</button>
+            <button type="button" class="chip" data-feeling="怀念">怀念</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>你想要什么声音（可多选）</span>
+          <div class="chips" id="style-chips">
+            <button type="button" class="chip active" data-style="氛围电子">氛围电子</button>
+            <button type="button" class="chip active" data-style="低保真">低保真</button>
+            <button type="button" class="chip" data-style="城市流行">城市流行</button>
+            <button type="button" class="chip" data-style="电影感">电影感</button>
+            <button type="button" class="chip" data-style="说唱">说唱</button>
+            <button type="button" class="chip" data-style="摇滚">摇滚</button>
+            <button type="button" class="chip" data-style="不确定">不确定</button>
+          </div>
+        </div>
+
+        <div class="capture-actions">
+          <button type="button" class="primary" id="analyze-btn">让 AI 分析这段灵感</button>
+          <button type="button" class="ghost" id="example-btn">换一个例子</button>
+        </div>
+        <p class="fineprint">本原型用规则模拟 AI；正式版接 LLM，但不接音频生成模型。所有音乐决定仍由你来做。</p>
+      </div>
+    </section>
+
+    <!-- 步骤 2：AI 分析 -->
+    <section class="journey-panel" id="panel-analysis" hidden>
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">步骤 2 · 分析</span>
+          <h1>AI 读到的东西</h1>
+        </div>
+        <button type="button" class="ghost small" data-goto="1">改灵感</button>
+      </div>
+
+      <div class="analysis-grid">
+        <section class="card">
+          <h2>这段灵感在说什么</h2>
+          <p class="analysis-summary" id="analysis-summary"></p>
+          <div class="keyword-list" id="keyword-list"></div>
+          <div class="direction-grid" id="direction-grid"></div>
+          <div class="analysis-note" id="analysis-note"></div>
+        </section>
+
+        <section class="card">
+          <h2>实现它需要什么</h2>
+          <p class="muted" id="gap-summary"></p>
+          <div class="skill-list" id="skill-list"></div>
+        </section>
+      </div>
+
+      <div class="panel-actions">
+        <button type="button" class="primary" id="plan-btn">生成我的学习规划</button>
+      </div>
+    </section>
+
+    <!-- 步骤 3：学习规划 -->
+    <section class="journey-panel" id="panel-plan" hidden>
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">步骤 3 · 规划</span>
+          <h1>你的学习路径</h1>
+        </div>
+        <button type="button" class="ghost small" data-goto="2">回看分析</button>
+      </div>
+
+      <section class="card plan-goal" id="plan-goal"></section>
+      <div class="plan-timeline" id="plan-timeline"></div>
+
+      <div class="panel-actions">
+        <button type="button" class="primary" id="start-first-btn">开始第一课</button>
+      </div>
+    </section>
+
+    <!-- 步骤 4：上课 -->
+    <section class="journey-panel" id="panel-learn" hidden>
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">步骤 4 · 学习</span>
+          <h1 id="learn-title">开始上课</h1>
+        </div>
+        <button type="button" class="ghost small" data-goto="3">回到规划</button>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar"><span id="progress-fill"></span></div>
+        <span id="progress-text">0 / 8</span>
+      </div>
+
+      <div class="learn-layout">
+        <aside class="card lesson-outline" id="lesson-outline" aria-label="课程目录"></aside>
+        <section class="card lesson-stage" id="lesson-stage"></section>
+        <aside class="card coach-panel" id="coach-panel"></aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>原型 · 2026-12-14</span>
+    <span>无 AI 生成音频 · 课程示例由合成器/采样播放 · 你的作品属于你</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="logic.js"></script>
+  <script src="journey-logic.js"></script>
+  <script src="journey-audio.js"></script>
+  <script src="journey.js"></script>
+</body>
+</html>
