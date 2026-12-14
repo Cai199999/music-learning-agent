@@ -124,6 +124,16 @@
   line-height: 1.4;
 }
 
+.path-stage.advanced b {
+  border-color: rgba(120, 169, 255, 0.45);
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.path-stage.advanced span {
+  color: var(--blue);
+}
+
 /* ---------- 布局 ---------- */
 
 .center-grid {
@@ -286,6 +296,22 @@
   border-top: 0;
 }
 
+.stage-block.advanced {
+  border-top-style: dashed;
+}
+
+.stage-badge {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid rgba(120, 169, 255, 0.35);
+  border-radius: 999px;
+  color: var(--blue);
+  background: var(--blue-soft);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .stage-header {
   display: flex;
   align-items: flex-start;
@@ -397,6 +423,11 @@
 .lesson-badge.active {
   color: #1b1408;
   background: var(--amber);
+}
+
+.lesson-badge.advanced {
+  color: var(--muted);
+  background: var(--panel-3);
 }
 
 /* ---------- 进度 / 原则 ---------- */

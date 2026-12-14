@@ -298,13 +298,15 @@
 
     CURRICULUM.forEach(function (stage, stageIndex) {
       total += stage.lessons.length;
-      const block = el('div', 'stage-block');
+      const block = el('div', 'stage-block' + (stage.advanced ? ' advanced' : ''));
+      if (stage.advanced) block.id = 'advanced-track';
       const header = el('div', 'stage-header');
       header.appendChild(el('div', 'stage-index', String(stageIndex + 1)));
       const headText = el('div');
       headText.appendChild(el('h3', '', stage.title));
       headText.appendChild(el('p', '', stage.subtitle));
       header.appendChild(headText);
+      if (stage.advanced) header.appendChild(el('span', 'stage-badge', '进阶'));
       block.appendChild(header);
 
       const lessons = el('div', 'stage-lessons');
@@ -326,10 +328,16 @@
           card.appendChild(el('span', 'lesson-badge active', '学习中'));
         } else if (inRoute) {
           card.appendChild(el('span', 'lesson-badge route', '路线'));
+        } else if (stage.advanced) {
+          card.appendChild(el('span', 'lesson-badge advanced', '进阶'));
         }
 
         if (inRoute) {
           card.addEventListener('click', function () { goToLesson(lesson.id); });
+        } else if (stage.advanced) {
+          card.addEventListener('click', function () {
+            toast('这节属于进阶轨道。先完成基础路线，或从灵感开始生成包含它的目标路线。');
+          });
         } else {
           card.addEventListener('click', function () {
             toast('这节属于完整课程。先用你的路线，或从灵感开始生成一条新路线。');
@@ -341,7 +349,7 @@
       els.stageList.appendChild(block);
     });
 
-    els.curriculumMeta.textContent = CURRICULUM.length + ' 个阶段 · ' + total + ' 节课';
+    els.curriculumMeta.textContent = CURRICULUM.length + ' 个阶段 · ' + total + ' 节课（含进阶）';
   }
 
   function renderProgress() {
@@ -648,6 +656,28 @@
           exercise: null
         };
         renderAll();
+      }
+      if (demo === 'advanced') {
+        const analysis = J.analyzeInspiration(SAMPLES[0]);
+        const plan = J.buildLearningPlan(analysis, SAMPLES[0]);
+        state.saved = {
+          step: 4,
+          capture: SAMPLES[0],
+          analysis: analysis,
+          plan: plan,
+          activeLessonId: plan.lessons[1].id,
+          progress: { completed: [plan.lessons[0].id], currentLessonId: plan.lessons[1].id },
+          exercise: null
+        };
+        renderAll();
+        const hero = document.querySelector('.center-hero');
+        const routeCard = document.querySelector('.route-card');
+        if (hero) hero.style.display = 'none';
+        if (routeCard) routeCard.style.display = 'none';
+        Array.from(document.querySelectorAll('.stage-block')).forEach(function (block) {
+          if (block.id !== 'advanced-track') block.style.display = 'none';
+        });
+        window.scrollTo(0, 0);
       }
       if (demo === 'route-jump') {
         openCapture();

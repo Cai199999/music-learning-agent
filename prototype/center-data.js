@@ -72,6 +72,50 @@
         { id: 'mastering', title: '母带与响度', duration: '8 分钟', outcome: '让作品在不同设备上都能听' },
         { id: 'release', title: '发行与版权', duration: '6 分钟', outcome: '知道怎么把歌发出去' }
       ]
+    },
+    {
+      id: 'project',
+      title: '作品实战（进阶）',
+      subtitle: '从 8 小节走到完整流行歌',
+      advanced: true,
+      lessons: [
+        // 歌词写作
+        { id: 'lyrics-theme', title: '歌词：主题与叙事', duration: '10 分钟', outcome: '写出一句能撑起整首歌的核心句' },
+        { id: 'lyrics-rhyme', title: '歌词：押韵与语气', duration: '10 分钟', outcome: '让词唱起来不别扭' },
+        { id: 'lyrics-hook', title: '歌词：Hook 与副歌记忆点', duration: '12 分钟', outcome: '写出一个能被记住的副歌句' },
+
+        // 人声旋律与演唱
+        { id: 'vocal-melody', title: '人声旋律：音区与呼吸', duration: '10 分钟', outcome: '写出适合人声的旋律线' },
+        { id: 'vocal-diction', title: '咬字、语气与情绪', duration: '10 分钟', outcome: '让一句话听起来像在说，而不是在念' },
+        { id: 'vocal-recording', title: '人声录音与 comping', duration: '12 分钟', outcome: '录一条可用的人声主唱' },
+
+        // DAW 实操
+        { id: 'daw-project', title: 'DAW：工程与轨道管理', duration: '12 分钟', outcome: '建立不乱的工程结构' },
+        { id: 'daw-midi', title: 'DAW：MIDI 编辑与自动化', duration: '12 分钟', outcome: '用自动化做出变化' },
+        { id: 'daw-audio', title: 'DAW：音频剪辑与人声修音', duration: '14 分钟', outcome: '剪出干净的段落与人声' },
+        { id: 'daw-bus', title: 'DAW：总线与导出', duration: '10 分钟', outcome: '知道总线、发送和导出怎么设' },
+
+        // 流行曲式深度
+        { id: 'form-verses', title: '曲式：Verse / Pre / Chorus', duration: '12 分钟', outcome: '写出主歌到副歌的抬升' },
+        { id: 'form-bridge', title: '曲式：Bridge / Outro / Hook 重复', duration: '12 分钟', outcome: '让 3 分钟不塌' },
+        { id: 'form-energy', title: '曲式：3 分钟能量图', duration: '10 分钟', outcome: '画出整首歌的紧张与释放' },
+
+        // 编曲实战
+        { id: 'arrange-reference', title: '编曲：参考曲拆解', duration: '14 分钟', outcome: '从一首歌拆出 3 个可复用的编曲手段' },
+        { id: 'arrange-layers', title: '编曲：三层法与频率空间', duration: '12 分钟', outcome: '知道什么时候加、什么时候减' },
+        { id: 'arrange-rewrite', title: '编曲：同一段改 3 版', duration: '15 分钟', outcome: '用同一段素材做出 3 种情绪' },
+
+        // 混音母带深度
+        { id: 'mix-gain', title: '混音：增益、声场与总线', duration: '12 分钟', outcome: '建立稳定的混音起点' },
+        { id: 'mix-eq-comp', title: '混音：EQ 与压缩', duration: '14 分钟', outcome: '让人声和伴奏各就各位' },
+        { id: 'mix-space', title: '混音：混响、延迟与自动化', duration: '12 分钟', outcome: '用空间和变化撑住情绪' },
+        { id: 'master-reference', title: '母带：参考、响度与限制器', duration: '12 分钟', outcome: '让作品在不同设备上站得住' },
+
+        // 反馈迭代
+        { id: 'feedback-v1', title: '反馈：写 v1 并说清意图', duration: '10 分钟', outcome: '拿到第一版可听的草稿' },
+        { id: 'feedback-listen', title: '反馈：找人听，收集具体意见', duration: '10 分钟', outcome: '把“好听/不好听”变成可改的点' },
+        { id: 'feedback-revise', title: '反馈：改 v2 / v3 并对比', duration: '15 分钟', outcome: '用版本对比证明自己改对了' }
+      ]
     }
   ];
 })(window);
