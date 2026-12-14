@@ -10,6 +10,47 @@
 
 它们都不生成音频，不替用户写音符。所有音乐决定由用户做。
 
+## 需求 Demo（推荐先看）
+
+**[打开 `demo.html`](demo.html)**
+
+这是按最新需求做的单页 Demo，四个视图：
+
+1. **学习中心**：系统路线 + 完整课程地图。
+2. **AI 路线规划**：3 种输入模式（我想做一种音乐 / 我想表达一件事 / 我有一个灵感）+ 参考曲/音频/录音输入（只接收，不做真实音频分析）。
+3. **学习面板**：感受 → 对应技法 → 免费示例片段 → 你来用这个技法 → AI 反馈。
+4. **个人中心**：路线、作品、反馈的持久化列表。
+
+Demo 里明确不做的事：
+
+- 不按固定风格选课；路线由“想表达的东西”反推技法。
+- 不生成音频；片段是预置示例。
+- 不做真实音频分析；上传/录音只验证输入通路。
+- 不接登录/后端；所有数据存 `localStorage`。
+
+Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`learn`、`motif`、`route-learn`、`complete`、`personal`。
+
+### 界面
+
+- [学习中心](screenshots/40-demo-center.png)
+- [AI 路线规划：选择输入](screenshots/41-demo-planner.png)
+- [AI 分析：感受 → 技法](screenshots/42-demo-analysis.png)
+- [学习路线](screenshots/43-demo-route.png)
+- [学习面板：感受 → 技法 → 片段 → 练习](screenshots/44-demo-learn.png)
+- [动机练习](screenshots/45-demo-motif.png)
+- [个人中心：路线/作品/反馈](screenshots/46-demo-personal.png)
+- [输入表单：文字 + 参考曲/录音](screenshots/47-demo-form.png)
+- [AI 路线进入学习面板](screenshots/48-demo-route-learn.png)
+- [完成一课，进度推进](screenshots/49-demo-complete.png)
+
+### 测试
+
+```bash
+node prototype/demo-test.js
+```
+
+当前结果：**11 项通过**。覆盖意图分类、路线分级（6/8/9 节）、表达导向（无固定风格）、技法与预置片段、三种输入模式标题。
+
 ## 主入口：学习中心（`center.html`）
 
 ### 怎么打开
@@ -261,16 +302,20 @@ node prototype/test-logic.js
 ```bash
 node prototype/test-logic.js
 node prototype/journey-test.js
+node prototype/demo-test.js
 ```
 
-三个入口都是纯静态页面，不需要安装依赖。
+四个入口都是纯静态页面，不需要安装依赖。
 
 ## 文件
 
 | 文件 | 作用 |
 |---|---|
-| `center.html` / `center.css` / `center.js` | 主入口：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
-| `center-data.js` | 6 个阶段、23 节课的完整课程地图 |
+| `demo.html` / `demo.css` / `demo.js` | 需求 Demo：学习中心 + AI 路线规划 + 学习面板 + 个人中心 |
+| `demo-data.js` | 意图分类、技法库、预置片段、路线分级 |
+| `demo-test.js` | 需求 Demo 的纯逻辑测试 |
+| `center.html` / `center.css` / `center.js` | 上一版学习中心：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
+| `center-data.js` | 7 个阶段、46 节课的完整课程地图 |
 | `journey.html` / `journey.css` / `journey.js` | 课程播放器：捕获、分析、规划、上课 |
 | `journey-logic.js` | 意图分析、学习规划、练习反馈、音频配置 |
 | `journey-audio.js` | Web Audio 播放 |

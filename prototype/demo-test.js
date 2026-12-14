@@ -1,0 +1,108 @@
+/*
+ * 需求 Demo · 纯逻辑测试
+ * 运行：node prototype/demo-test.js
+ */
+'use strict';
+
+const assert = require('assert');
+global.window = {};
+require('./demo-data.js');
+const DEMO = global.window.DEMO;
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('  ✓ ' + name);
+  } catch (err) {
+    console.error('  ✗ ' + name);
+    console.error('    ' + err.message);
+    process.exitCode = 1;
+  }
+}
+
+console.log('\n[1] 意图分类');
+
+test('孤独/夜色文本被识别为 lonely', function () {
+  const result = DEMO.classify('凌晨下班回家，路灯把影子拉得很长，一个人走，很孤独。');
+  assert.strictEqual(result.intent.key, 'lonely');
+  assert.ok(result.keywords.includes('孤独'));
+});
+
+test('紧张文本被识别为 tension', function () {
+  const result = DEMO.classify('门还没开，心跳很快，我很紧张，怕来不及。');
+  assert.strictEqual(result.intent.key, 'tension');
+});
+
+test('没有关键词时回退到通用表达', function () {
+  const result = DEMO.classify('今天天气不错');
+  assert.strictEqual(result.intent.key, 'generic');
+});
+
+console.log('\n[2] 路线分级');
+
+const base = {
+  mode: 'express',
+  text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+  level: '完全零基础'
+};
+
+test('8 小节草稿生成 6 节课', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '8 小节草稿' }));
+  assert.strictEqual(route.lessons.length, 6);
+  assert.strictEqual(route.lessons[0].id, 'intent-map');
+});
+
+test('30 秒副歌生成 8 节课', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '30 秒副歌' }));
+  assert.strictEqual(route.lessons.length, 8);
+  assert.ok(route.lessons.some(function (l) { return l.id === 'lyrics-hook'; }));
+});
+
+test('完整 3 分钟歌生成 9 节课', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '完整 3 分钟歌' }));
+  assert.strictEqual(route.lessons.length, 9);
+  assert.ok(route.lessons.some(function (l) { return l.id === 'feedback'; }));
+});
+
+test('纯音乐生成 8 节课，包含编曲/混音', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '纯音乐' }));
+  assert.strictEqual(route.lessons.length, 8);
+  assert.ok(route.lessons.some(function (l) { return l.id === 'arrangement'; }));
+  assert.ok(route.lessons.some(function (l) { return l.id === 'mix'; }));
+});
+
+console.log('\n[3] 表达导向');
+
+test('路线没有固定风格字段', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '8 小节草稿' }));
+  assert.ok(!('style' in route));
+  assert.strictEqual(route.intentLabel, '孤独 / 夜色');
+});
+
+test('每节课都有技法与预置参考片段', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '8 小节草稿' }));
+  route.lessons.forEach(function (lesson) {
+    assert.ok(lesson.techniques.length > 0, lesson.id + ' should have techniques');
+    assert.ok(lesson.reference && lesson.reference.config, lesson.id + ' should have reference');
+  });
+});
+
+test('08 小节路线的技法来自意图，而不是风格包', function () {
+  const route = DEMO.buildRoute(Object.assign({}, base, { target: '8 小节草稿' }));
+  const names = route.lessons.reduce(function (list, lesson) {
+    return list.concat(lesson.techniques.map(function (t) { return t.id; }));
+  }, []);
+  assert.ok(names.includes('space'));
+  assert.ok(names.includes('descending'));
+});
+
+test('三种输入模式生成不同标题', function () {
+  const make = DEMO.buildRoute({ mode: 'make', text: '凌晨的城市', level: '完全零基础', target: '8 小节草稿' });
+  const express = DEMO.buildRoute({ mode: 'express', text: '对不起', level: '完全零基础', target: '8 小节草稿' });
+  assert.ok(make.title.indexOf('做一首') === 0);
+  assert.ok(express.title.indexOf('表达') === 0);
+});
+
+console.log('\n通过 ' + passed + ' 项测试。\n');

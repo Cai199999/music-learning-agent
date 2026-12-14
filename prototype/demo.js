@@ -1,0 +1,1466 @@
+/*
+ * 表达 Demo · 单页应用
+ * ------------------------------------------------------------
+ * 四个视图：学习中心 / AI 路线规划 / 学习面板 / 个人中心
+ * 所有数据持久化在 localStorage；所有音频是预置片段或用户设置，不是 AI 生成。
+ */
+(function () {
+  'use strict';
+
+  const DEMO = window.DEMO;
+  const CURRICULUM = window.CENTER_CURRICULUM;
+  const audio = new window.JourneyAudio();
+  const STORAGE_KEY = 'music-expression-demo-v1';
+
+  if (!DEMO || !CURRICULUM) {
+    console.error('DEMO 或 CENTER_CURRICULUM 未加载');
+    return;
+  }
+
+  const $ = function (id) { return document.getElementById(id); };
+  const SYSTEM_IDS = ['emotion-map', 'space', 'low-pulse', 'motif', 'structure', 'finish'];
+  const TEMPLATE_MAP = { 'emotion-map': 'intent-map', 'space': 'space-descending' };
+  const SYSTEM_MINUTES = SYSTEM_IDS.reduce(function (sum, id) {
+    const template = DEMO.LESSONS[TEMPLATE_MAP[id] || id];
+    return sum + parseInt(template.duration, 10);
+  }, 0);
+  const TOTAL_LESSONS = CURRICULUM.reduce(function (sum, stage) { return sum + stage.lessons.length; }, 0);
+  const SYSTEM_LESSONS = SYSTEM_IDS.map(function (id, index) {
+    const template = DEMO.LESSONS[TEMPLATE_MAP[id] || id];
+    return {
+      id: id,
+      title: template.title,
+      duration: template.duration,
+      outcome: template.outcome,
+      type: template.type,
+      controls: template.controls || [],
+      techniques: template.techniques.map(function (tid) { return DEMO.TECHNIQUES[tid]; }),
+      reference: DEMO.FRAGMENTS[template.ref],
+      why: template.why,
+      order: index + 1
+    };
+  });
+
+  const els = {
+    nav: $('demo-nav'),
+    toast: $('toast'),
+    reset: $('reset-demo'),
+    views: {
+      center: $('view-center'),
+      planner: $('view-planner'),
+      learn: $('view-learn'),
+      personal: $('view-personal')
+    }
+  };
+
+  let state = load() || defaultState();
+  let recorder = null;
+
+  // ============================================================
+  // 工具
+  // ============================================================
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function toast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add('show');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      els.toast.classList.remove('show');
+    }, 2600);
+  }
+
+  function defaultState() {
+    return {
+      view: 'center',
+      system: { completed: [], active: null },
+      routes: [],
+      works: [],
+      feedback: [],
+      activeRouteId: null,
+      activeLessonId: null,
+      practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
+      planner: {
+        step: 1,
+        mode: null,
+        text: '',
+        level: '完全零基础',
+        target: '8 小节草稿',
+        fileName: '',
+        audioUrl: '',
+        recordingName: '',
+        route: null
+      },
+      toastTimer: null
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      const base = defaultState();
+      const merged = Object.assign(base, saved);
+      merged.planner = Object.assign(base.planner, saved.planner || {});
+      merged.planner.audioUrl = '';
+      merged.practice = Object.assign(base.practice, saved.practice || {});
+      return merged;
+    } catch (err) {
+      console.warn('load demo failed', err);
+      return null;
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.warn('save demo failed', err);
+    }
+  }
+
+  function freshPractice(lesson) {
+    const settings = {};
+    lesson.controls.forEach(function (key) {
+      if (key === 'tempo') settings.tempo = lesson.reference.config.tempo;
+      if (key === 'density') settings.density = 2;
+      if (key === 'space') settings.space = lesson.reference.config.space;
+      if (key === 'bassLevel') settings.bassLevel = lesson.reference.config.bassLevel;
+      if (key === 'pulse') settings.pulse = lesson.reference.config.pulse;
+    });
+    return { notes: [], settings: settings, choice: null, text: '', checks: {} };
+  }
+
+  // ============================================================
+  // 视图
+  // ============================================================
+
+  function showView(view) {
+    if (view === 'learn' && !state.activeLessonId) {
+      state.activeLessonId = SYSTEM_IDS[0];
+      state.system.active = SYSTEM_IDS[0];
+      state.activeRouteId = null;
+      state.practice = freshPractice(SYSTEM_LESSONS[0]);
+    }
+    state.view = view;
+    Object.keys(els.views).forEach(function (key) {
+      els.views[key].hidden = key !== view;
+    });
+    Array.from(els.nav.children).forEach(function (button) {
+      button.classList.toggle('active', button.dataset.view === view);
+    });
+    audio.stop();
+    renderActive();
+    save();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderActive() {
+    if (state.view === 'center') renderCenter();
+    else if (state.view === 'planner') renderPlanner();
+    else if (state.view === 'learn') renderLearn();
+    else renderPersonal();
+  }
+
+  // ============================================================
+  // 学习中心
+  // ============================================================
+
+  function renderCenter() {
+    const root = els.views.center;
+    clear(root);
+
+    const hero = el('section', 'demo-hero');
+    const copy = el('div');
+    copy.appendChild(el('span', 'eyebrow', '学习中心'));
+    copy.appendChild(el('h1', '', '零基础，也能用音乐表达。'));
+    copy.appendChild(el('p', '', '学习中心提供完整创作课程；AI 路线规划根据“你想表达的东西”反推技法，选一条最短路径。'));
+    const actions = el('div', 'demo-actions');
+    const start = el('button', 'primary', '开始系统路线');
+    start.type = 'button';
+    start.addEventListener('click', function () {
+      openSystemLesson(SYSTEM_IDS[0]);
+    });
+    const plan = el('button', 'ghost', 'AI 路线规划');
+    plan.type = 'button';
+    plan.addEventListener('click', function () { showView('planner'); });
+    actions.append(start, plan);
+    copy.appendChild(actions);
+    copy.appendChild(el('p', 'demo-fine', 'AI 只做分析、规划、反馈；不生成音频。所有音乐决定由你做。'));
+
+    const art = el('div', 'demo-hero-art');
+    [
+      ['感受', '孤独 / 想说的话 / 一个画面'],
+      ['技法', '留白、下行旋律、低频脉冲……'],
+      ['片段', '听一段免费示例，标注用了什么'],
+      ['练习', '自己动手，AI 只给反馈']
+    ].forEach(function (item) {
+      const line = el('div', 'art-line');
+      line.appendChild(el('div', 'art-dot'));
+      line.appendChild(el('b', '', item[0]));
+      line.appendChild(el('span', '', item[1]));
+      art.appendChild(line);
+    });
+    hero.append(copy, art);
+    root.appendChild(hero);
+
+    const system = el('section', 'demo-card');
+    const systemHead = el('div', 'demo-section-head');
+    const systemTitle = el('div');
+    systemTitle.appendChild(el('span', 'eyebrow', '系统学习'));
+    systemTitle.appendChild(el('h2', '', '零基础系统路线'));
+    systemHead.appendChild(systemTitle);
+    systemHead.appendChild(el('span', 'demo-muted', SYSTEM_LESSONS.length + ' 节 · 约 ' + SYSTEM_MINUTES + ' 分钟'));
+    system.appendChild(systemHead);
+    system.appendChild(el('p', 'demo-muted', '不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再用 AI 路线规划。'));
+
+    const list = el('div', 'demo-system');
+    SYSTEM_LESSONS.forEach(function (lesson) {
+      const done = state.system.completed.indexOf(lesson.id) !== -1;
+      const active = state.system.active === lesson.id;
+      const item = el('button', 'demo-system-item' + (done ? ' done' : '') + (active ? ' active' : ''));
+      item.type = 'button';
+      item.appendChild(el('span', 'order', '第 ' + lesson.order + ' 课'));
+      item.appendChild(el('h4', '', lesson.title));
+      item.appendChild(el('span', '', lesson.duration + (done ? ' · 已完成' : active ? ' · 学习中' : '')));
+      item.addEventListener('click', function () { openSystemLesson(lesson.id); });
+      list.appendChild(item);
+    });
+    system.appendChild(list);
+
+    const progress = el('div', 'demo-progress');
+    const bar = el('div', 'bar');
+    const fill = el('span');
+    fill.style.width = Math.round((state.system.completed.length / SYSTEM_LESSONS.length) * 100) + '%';
+    bar.appendChild(fill);
+    progress.append(bar, el('span', '', state.system.completed.length + ' / ' + SYSTEM_LESSONS.length));
+    system.appendChild(progress);
+    root.appendChild(system);
+
+    const curriculum = el('section', 'demo-card');
+    const curriculumHead = el('div', 'demo-section-head');
+    const curriculumTitle = el('div');
+    curriculumTitle.appendChild(el('span', 'eyebrow', '完整课程'));
+    curriculumTitle.appendChild(el('h2', '', '全部创作阶段'));
+    curriculumHead.appendChild(curriculumTitle);
+    curriculumHead.appendChild(el('span', 'demo-muted', CURRICULUM.length + ' 个阶段 · ' + TOTAL_LESSONS + ' 节课'));
+    curriculum.appendChild(curriculumHead);
+
+    CURRICULUM.forEach(function (stage, index) {
+      const block = el('div', 'demo-stage');
+      const head = el('div', 'demo-stage-head');
+      head.appendChild(el('div', 'demo-stage-index', String(index + 1)));
+      const text = el('div');
+      text.appendChild(el('h3', '', stage.title));
+      text.appendChild(el('p', '', stage.subtitle));
+      head.appendChild(text);
+      if (stage.advanced) head.appendChild(el('span', 'demo-badge advanced', '进阶'));
+      block.appendChild(head);
+
+      const lessons = el('div', 'demo-lessons');
+      stage.lessons.forEach(function (lesson) {
+        const isSystem = SYSTEM_IDS.indexOf(lesson.id) !== -1;
+        const card = el('div', 'demo-lesson' + (isSystem ? ' clickable' : ''));
+        card.appendChild(el('h4', '', lesson.title));
+        card.appendChild(el('span', '', lesson.duration));
+        card.appendChild(el('p', '', lesson.outcome));
+        if (isSystem) {
+          card.appendChild(el('span', 'demo-badge system', '系统'));
+          card.addEventListener('click', function () { openSystemLesson(lesson.id); });
+        } else if (stage.advanced) {
+          card.appendChild(el('span', 'demo-badge advanced', '进阶'));
+          card.addEventListener('click', function () {
+            toast('进阶课在 Demo 里先展示地图；正式版按风格/目标开放。');
+          });
+        } else {
+          card.addEventListener('click', function () {
+            toast('先用系统路线或 AI 路线规划；完整课程后续开放。');
+          });
+        }
+        lessons.appendChild(card);
+      });
+      block.appendChild(lessons);
+      curriculum.appendChild(block);
+    });
+    root.appendChild(curriculum);
+  }
+
+  function openSystemLesson(lessonId) {
+    state.activeRouteId = null;
+    state.activeLessonId = lessonId;
+    state.system.active = lessonId;
+    const lesson = SYSTEM_LESSONS.filter(function (l) { return l.id === lessonId; })[0] || SYSTEM_LESSONS[0];
+    state.practice = freshPractice(lesson);
+    showView('learn');
+  }
+
+  // ============================================================
+  // AI 路线规划
+  // ============================================================
+
+  function renderPlanner() {
+    const root = els.views.planner;
+    clear(root);
+    const p = state.planner;
+    if (!p.step) p.step = 1;
+
+    const shell = el('div', 'planner-shell');
+    const head = el('div', 'demo-section-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', 'AI 路线规划'));
+    title.appendChild(el('h2', '', '从你想表达的东西出发'));
+    head.appendChild(title);
+    const back = el('button', 'ghost small', '回学习中心');
+    back.type = 'button';
+    back.addEventListener('click', function () { showView('center'); });
+    head.appendChild(back);
+    shell.appendChild(head);
+
+    const steps = el('div', 'planner-steps');
+    ['1 选择输入', '2 说清楚', '3 AI 分析', '4 学习路线'].forEach(function (label, index) {
+      steps.appendChild(el('span', 'planner-step' + (p.step === index + 1 ? ' active' : ''), label));
+    });
+    shell.appendChild(steps);
+
+    if (p.step === 1) renderPlannerMode(shell);
+    else if (p.step === 2) renderPlannerForm(shell);
+    else if (p.step === 3) renderPlannerAnalysis(shell);
+    else renderPlannerRoute(shell);
+
+    root.appendChild(shell);
+  }
+
+  function renderPlannerMode(shell) {
+    const p = state.planner;
+    const card = el('div', 'demo-card');
+    card.appendChild(el('p', 'demo-muted', '先选一个入口。三种入口最后都会变成“想表达的东西 → 对应技法 → 学习路线”。'));
+    const grid = el('div', 'mode-grid');
+    [
+      { id: 'make', icon: '♪', title: '我想做一种音乐', desc: '描述你想要的音乐：氛围、场景、感觉。' },
+      { id: 'express', icon: '…', title: '我想表达一件事', desc: '一句想说的话、一个故事、一种情绪。' },
+      { id: 'inspiration', icon: '✦', title: '我有一个灵感', desc: '一个画面、一段参考曲、一段录音。' }
+    ].forEach(function (mode) {
+      const button = el('button', 'mode-card' + (p.mode === mode.id ? ' selected' : ''));
+      button.type = 'button';
+      button.appendChild(el('div', 'mode-icon', mode.icon));
+      button.appendChild(el('h3', '', mode.title));
+      button.appendChild(el('p', '', mode.desc));
+      button.addEventListener('click', function () {
+        p.mode = mode.id;
+        p.step = 2;
+        renderActive();
+        save();
+      });
+      grid.appendChild(button);
+    });
+    card.appendChild(grid);
+    shell.appendChild(card);
+  }
+
+  function renderPlannerForm(shell) {
+    const p = state.planner;
+    const card = el('div', 'demo-card planner-form');
+
+    const textField = el('label', 'field');
+    textField.appendChild(el('span', '', p.mode === 'make' ? '你想要的音乐是什么样？' : p.mode === 'express' ? '你想表达什么？' : '你的灵感是什么？'));
+    const textarea = document.createElement('textarea');
+    textarea.value = p.text;
+    textarea.placeholder = p.mode === 'make'
+      ? '例如：像凌晨一个人走回家，孤独但不悲伤，电子氛围，慢一点。'
+      : p.mode === 'express'
+        ? '例如：我想对一个人说对不起，但不想太直接。'
+        : '例如：我有一段 10 秒的哼唱 / 一张雨夜的照片 / 一句“门还没开”。';
+    textarea.addEventListener('input', function () {
+      p.text = textarea.value;
+      save();
+    });
+    textField.appendChild(textarea);
+    card.appendChild(textField);
+
+    const row = el('div', 'form-row');
+    row.appendChild(makePlannerSelect('你现在的水平', p.level, ['完全零基础', '会一点乐器', '用过 DAW', '能独立做歌'], function (value) {
+      p.level = value;
+      save();
+    }));
+    row.appendChild(makePlannerSelect('你想做到什么程度', p.target, ['8 小节草稿', '30 秒副歌', '完整 3 分钟歌', '纯音乐'], function (value) {
+      p.target = value;
+      save();
+    }));
+    card.appendChild(row);
+
+    const upload = el('div', 'upload-box');
+    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。Demo 只验证输入通路，不做真实音频分析；正式版接音频分析。'));
+    const uploadActions = el('div', 'upload-actions');
+
+    const fileLabel = el('label', 'ghost small', '上传参考曲/音频');
+    fileLabel.style.cursor = 'pointer';
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'audio/*';
+    fileInput.style.display = 'none';
+    fileInput.addEventListener('change', function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      p.fileName = file.name;
+      p.audioUrl = URL.createObjectURL(file);
+      p.recordingName = '';
+      renderActive();
+      save();
+    });
+    fileLabel.appendChild(fileInput);
+    uploadActions.appendChild(fileLabel);
+
+    const recordBtn = el('button', 'ghost small', recorder && recorder.mediaRecorder && recorder.mediaRecorder.state === 'recording' ? '停止录音' : '开始录音');
+    recordBtn.type = 'button';
+    recordBtn.addEventListener('click', toggleRecording);
+    uploadActions.appendChild(recordBtn);
+
+    if (p.fileName || p.recordingName) {
+      const name = p.recordingName || p.fileName;
+      const clearBtn = el('button', 'ghost small', '移除');
+      clearBtn.type = 'button';
+      clearBtn.addEventListener('click', function () {
+        p.fileName = '';
+        p.recordingName = '';
+        p.audioUrl = '';
+        renderActive();
+        save();
+      });
+      uploadActions.appendChild(clearBtn);
+      upload.appendChild(el('div', 'upload-status', '已接收：' + name + '（演示版只接收，不做真实分析）'));
+      if (p.audioUrl) {
+        const player = document.createElement('audio');
+        player.controls = true;
+        player.src = p.audioUrl;
+        player.style.width = '100%';
+        player.style.marginTop = '8px';
+        upload.appendChild(player);
+      }
+    }
+    upload.appendChild(uploadActions);
+    card.appendChild(upload);
+
+    const footer = el('div', 'planner-footer');
+    const back = el('button', 'ghost small', '上一步');
+    back.type = 'button';
+    back.addEventListener('click', function () { p.step = 1; renderActive(); save(); });
+    const analyze = el('button', 'primary', '分析我的意图');
+    analyze.type = 'button';
+    analyze.addEventListener('click', function () {
+      if (p.text.trim().length < 4) {
+        toast('先写一句话，哪怕只有几个字');
+        textarea.focus();
+        return;
+      }
+      p.text = textarea.value.trim();
+      p.route = DEMO.buildRoute(p);
+      p.route.progress = { completed: [], active: null };
+      p.step = 3;
+      renderActive();
+      save();
+    });
+    footer.append(back, analyze);
+    card.appendChild(footer);
+    shell.appendChild(card);
+  }
+
+  function makePlannerSelect(label, value, options, onChange) {
+    const field = el('label', 'field');
+    field.appendChild(el('span', '', label));
+    const select = document.createElement('select');
+    options.forEach(function (option) {
+      const node = document.createElement('option');
+      node.value = option;
+      node.textContent = option;
+      select.appendChild(node);
+    });
+    select.value = value;
+    select.addEventListener('change', function () { onChange(select.value); });
+    field.appendChild(select);
+    return field;
+  }
+
+  function renderPlannerAnalysis(shell) {
+    const p = state.planner;
+    const route = p.route;
+    if (!route) { p.step = 2; renderActive(); return; }
+
+    const card = el('div', 'demo-card');
+    const head = el('div', 'demo-section-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', 'AI 分析'));
+    title.appendChild(el('h2', '', route.intentLabel));
+    head.appendChild(title);
+    head.appendChild(el('span', 'demo-muted', route.modeLabel));
+    card.appendChild(head);
+
+    const grid = el('div', 'analysis-grid');
+    const read = el('div', 'analysis-block');
+    read.appendChild(el('h4', '', '我读到的'));
+    read.appendChild(el('p', '', route.summary));
+    const keywords = el('div', 'keyword-row');
+    route.keywords.forEach(function (word) { keywords.appendChild(el('span', 'keyword', word)); });
+    read.appendChild(keywords);
+    grid.appendChild(read);
+
+    const grade = el('div', 'analysis-block');
+    grade.appendChild(el('h4', '', '路线分级'));
+    grade.appendChild(el('p', '', route.level + ' × ' + route.target + ' → ' + route.lessons.length + ' 节课。'));
+    grade.appendChild(el('p', '', '不按固定风格选课，按你想表达的东西反推技法。'));
+    grid.appendChild(grade);
+    card.appendChild(grid);
+
+    const techBlock = el('div', 'analysis-block');
+    techBlock.appendChild(el('h4', '', '感受 → 技法'));
+    const techList = el('div', 'tech-list');
+    uniqueTechniques(route).slice(0, 5).forEach(function (tech) {
+      const row = el('div', 'tech-row');
+      row.appendChild(el('h5', '', tech.name));
+      row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
+      techList.appendChild(row);
+    });
+    techBlock.appendChild(techList);
+    card.appendChild(techBlock);
+
+    const footer = el('div', 'planner-footer');
+    const back = el('button', 'ghost small', '改一改');
+    back.type = 'button';
+    back.addEventListener('click', function () { p.step = 2; renderActive(); save(); });
+    const next = el('button', 'primary', '生成学习路线');
+    next.type = 'button';
+    next.addEventListener('click', function () { p.step = 4; renderActive(); save(); });
+    footer.append(back, next);
+    card.appendChild(footer);
+    shell.appendChild(card);
+  }
+
+  function renderPlannerRoute(shell) {
+    const p = state.planner;
+    const route = p.route;
+    if (!route) { p.step = 2; renderActive(); return; }
+    const card = el('div', 'demo-card');
+    const head = el('div', 'route-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', '学习路线'));
+    title.appendChild(el('h2', '', route.title));
+    title.appendChild(el('p', 'demo-muted', route.summary));
+    head.appendChild(title);
+    const restart = el('button', 'ghost small', '重新规划');
+    restart.type = 'button';
+    restart.addEventListener('click', function () {
+      p.step = 1;
+      p.mode = null;
+      p.text = '';
+      p.route = null;
+      renderActive();
+      save();
+    });
+    head.appendChild(restart);
+    card.appendChild(head);
+
+    const meta = el('div', 'route-meta');
+    meta.appendChild(el('span', '', route.intentLabel));
+    meta.appendChild(el('span', '', route.level));
+    meta.appendChild(el('span', '', route.target));
+    meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
+    card.appendChild(meta);
+
+    const list = el('div', 'route-lessons');
+    route.lessons.forEach(function (lesson) {
+      const item = el('div', 'route-lesson');
+      item.appendChild(el('div', 'num', String(lesson.order)));
+      const body = el('div');
+      body.appendChild(el('h4', '', lesson.title));
+      body.appendChild(el('p', '', lesson.techniques.map(function (t) { return t.name; }).join(' · ') + ' · ' + lesson.duration));
+      item.appendChild(body);
+      item.addEventListener('click', function () {
+        saveRoute(route);
+        state.activeRouteId = route.id;
+        state.activeLessonId = lesson.id;
+        state.practice = freshPractice(lesson);
+        showView('learn');
+      });
+      list.appendChild(item);
+    });
+    card.appendChild(list);
+
+    const footer = el('div', 'planner-footer');
+    const saveBtn = el('button', 'ghost', '保存到个人中心');
+    saveBtn.type = 'button';
+    saveBtn.addEventListener('click', function () {
+      saveRoute(route);
+      toast('已保存到个人中心');
+      save();
+    });
+    const start = el('button', 'primary', '开始第一课');
+    start.type = 'button';
+    start.addEventListener('click', function () {
+      saveRoute(route);
+      state.activeRouteId = route.id;
+      state.activeLessonId = route.lessons[0].id;
+      state.practice = freshPractice(route.lessons[0]);
+      showView('learn');
+    });
+    footer.append(saveBtn, start);
+    card.appendChild(footer);
+    shell.appendChild(card);
+  }
+
+  function uniqueTechniques(route) {
+    const seen = {};
+    const list = [];
+    route.lessons.forEach(function (lesson) {
+      lesson.techniques.forEach(function (tech) {
+        if (!seen[tech.id]) {
+          seen[tech.id] = true;
+          list.push(tech);
+        }
+      });
+    });
+    return list;
+  }
+
+  function saveRoute(route) {
+    if (!route.progress) route.progress = { completed: [], active: null };
+    const existing = state.routes.filter(function (r) { return r.id === route.id; })[0];
+    if (!existing) state.routes.push(route);
+    state.planner.route = null;
+    state.planner.step = 1;
+    state.planner.mode = null;
+    state.planner.text = '';
+    save();
+  }
+
+  // ============================================================
+  // 学习面板
+  // ============================================================
+
+  function activeContext() {
+    if (state.activeRouteId) {
+      const route = state.routes.filter(function (r) { return r.id === state.activeRouteId; })[0];
+      if (route) {
+        if (!route.progress) route.progress = { completed: [], active: null };
+        return { type: 'route', title: route.title, lessons: route.lessons, completed: route.progress.completed, route: route };
+      }
+    }
+    return { type: 'system', title: '零基础系统路线', lessons: SYSTEM_LESSONS, completed: state.system.completed };
+  }
+
+  function activeLesson() {
+    const context = activeContext();
+    return context.lessons.filter(function (l) { return l.id === state.activeLessonId; })[0] || context.lessons[0];
+  }
+
+  function renderLearn() {
+    const root = els.views.learn;
+    clear(root);
+    const context = activeContext();
+    const lesson = activeLesson();
+    if (!lesson) {
+      root.appendChild(el('p', 'demo-muted', '还没有选择课程。'));
+      return;
+    }
+    if (state.activeLessonId !== lesson.id) {
+      state.activeLessonId = lesson.id;
+      state.practice = freshPractice(lesson);
+    }
+
+    const grid = el('div', 'learn-grid');
+
+    const outline = el('aside', 'demo-card learn-outline');
+    outline.appendChild(el('h3', '', context.type === 'route' ? 'AI 路线' : '系统路线'));
+    const progress = el('div', 'demo-progress');
+    const bar = el('div', 'bar');
+    const fill = el('span');
+    fill.style.width = Math.round((context.completed.length / context.lessons.length) * 100) + '%';
+    bar.appendChild(fill);
+    progress.append(bar, el('span', '', context.completed.length + ' / ' + context.lessons.length));
+    outline.appendChild(progress);
+
+    context.lessons.forEach(function (item) {
+      const done = context.completed.indexOf(item.id) !== -1;
+      const active = item.id === lesson.id;
+      const button = el('button', 'outline-item' + (active ? ' active' : '') + (done ? ' done' : ''));
+      button.type = 'button';
+      button.appendChild(el('span', 'outline-dot', done ? '✓' : String(item.order)));
+      button.appendChild(el('span', '', item.title));
+      button.addEventListener('click', function () { openLesson(item.id); });
+      outline.appendChild(button);
+    });
+
+    const stage = el('section', 'demo-card learn-stage');
+    stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? 'AI 路线' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
+    stage.appendChild(el('h2', '', lesson.title));
+    stage.appendChild(el('p', 'demo-muted', lesson.why));
+    stage.appendChild(el('div', 'learn-intent', context.type === 'route' ? context.route.summary : '系统学习：先把“感受 → 技法 → 使用技法”练成习惯。'));
+
+    const techs = el('div', 'tech-cards');
+    lesson.techniques.forEach(function (tech) {
+      const card = el('div', 'tech-card');
+      card.appendChild(el('h4', '', tech.name));
+      card.appendChild(el('p', '', tech.why + ' · ' + tech.use));
+      techs.appendChild(card);
+    });
+    stage.appendChild(techs);
+
+    const fragment = el('div', 'fragment');
+    const fragmentBody = el('div');
+    fragmentBody.appendChild(el('h4', '', lesson.reference.title));
+    fragmentBody.appendChild(el('p', '', lesson.reference.annotation + '（免费示例片段，Demo 占位）'));
+    fragment.appendChild(fragmentBody);
+    const playFrag = el('button', 'primary small', '播放片段');
+    playFrag.type = 'button';
+    playFrag.addEventListener('click', function () {
+      audio.playLoop(lesson.reference.config);
+      toast('播放预置示例片段，不是 AI 生成');
+    });
+    const stopFrag = el('button', 'ghost small', '停止');
+    stopFrag.type = 'button';
+    stopFrag.addEventListener('click', function () { audio.stop(); });
+    fragment.append(playFrag, stopFrag);
+    stage.appendChild(fragment);
+
+    stage.appendChild(renderPractice(lesson));
+
+    const actions = el('div', 'learn-actions');
+    const saveWorkBtn = el('button', 'ghost small', '保存草稿');
+    saveWorkBtn.type = 'button';
+    saveWorkBtn.addEventListener('click', function () {
+      saveWork(lesson, context);
+      toast('草稿已保存到个人中心');
+    });
+    const complete = el('button', 'primary', context.completed.indexOf(lesson.id) !== -1 ? '已完成，进入下一课' : '完成本课');
+    complete.type = 'button';
+    complete.addEventListener('click', function () { completeLesson(context, lesson); });
+    actions.append(saveWorkBtn, complete);
+    stage.appendChild(actions);
+
+    const coach = el('aside', 'demo-card learn-coach');
+    coach.appendChild(el('h2', '', 'AI 教练'));
+    const feedback = state.feedback.filter(function (f) {
+      return f.lessonId === lesson.id && (context.type === 'system' ? !f.routeId : f.routeId === context.route.id);
+    })[0];
+    if (feedback) {
+      coach.appendChild(coachMessage(feedback.level, '反馈', feedback.message));
+    } else {
+      coach.appendChild(coachMessage('', '先做一步', practicePrompt(lesson.type)));
+    }
+    coach.appendChild(coachMessage('', '本课产出', lesson.outcome));
+    const note = el('div', 'coach-note');
+    note.appendChild(el('strong', '', '边界'));
+    note.appendChild(document.createTextNode('：AI 只指出问题、给候选；不写音符、不生成音频。所有决定由你做。'));
+    coach.appendChild(note);
+
+    grid.append(outline, stage, coach);
+    root.appendChild(grid);
+  }
+
+  function openLesson(lessonId) {
+    const context = activeContext();
+    const lesson = context.lessons.filter(function (l) { return l.id === lessonId; })[0];
+    if (!lesson) return;
+    state.activeLessonId = lesson.id;
+    state.practice = freshPractice(lesson);
+    if (context.type === 'system') state.system.active = lesson.id;
+    else if (context.route) context.route.progress.active = lesson.id;
+    renderActive();
+    save();
+  }
+
+  function renderPractice(lesson) {
+    const box = el('div', 'practice-box');
+    const head = el('div', 'practice-head');
+    head.appendChild(el('h3', '', '你来用这个技法'));
+    head.appendChild(el('span', '', practiceLabel(lesson.type)));
+    box.appendChild(head);
+
+    if (lesson.type === 'params') box.appendChild(renderParams(lesson));
+    else if (lesson.type === 'motif') box.appendChild(renderMotif(lesson));
+    else if (lesson.type === 'choice') box.appendChild(renderChoice(lesson));
+    else if (lesson.type === 'text') box.appendChild(renderText(lesson));
+    else if (lesson.type === 'checklist') box.appendChild(renderChecklist(lesson));
+    else box.appendChild(el('p', 'demo-muted', '这一课的练习类型在 Demo 里暂未实现。'));
+    return box;
+  }
+
+  function practiceLabel(type) {
+    if (type === 'params') return '调参数，听变化';
+    if (type === 'motif') return '写 3 个音';
+    if (type === 'choice') return '听/选';
+    if (type === 'text') return '写一句';
+    if (type === 'checklist') return '收尾清单';
+    return '';
+  }
+
+  function practicePrompt(type) {
+    if (type === 'params') return '先动一个参数，再点“播放我的设置”。';
+    if (type === 'motif') return '先在网格里点 3 个音，再点“检查”。';
+    if (type === 'choice') return '先听/看两个选项，再选。';
+    if (type === 'text') return '先写一句能被记住的话，不要写一段。';
+    return '先把清单上的事做一件。';
+  }
+
+  function coachMessage(level, label, text) {
+    const box = el('div', 'coach-msg' + (level ? ' ' + level : ''));
+    box.appendChild(el('span', 'coach-label', label));
+    box.appendChild(document.createTextNode(text));
+    return box;
+  }
+
+  // ---------- 参数练习 ----------
+
+  function renderParams(lesson) {
+    const wrap = el('div');
+    const settings = state.practice.settings;
+    lesson.controls.forEach(function (key) {
+      if (key === 'tempo') {
+        wrap.appendChild(makeRange('速度', settings.tempo, 60, 110, 1, ' BPM', function (value) {
+          settings.tempo = value;
+          save();
+        }));
+      }
+      if (key === 'density') {
+        wrap.appendChild(makeRange('密度', settings.density, 1, 6, 1, ' 个音/小节', function (value) {
+          settings.density = value;
+          save();
+        }));
+      }
+      if (key === 'space') {
+        wrap.appendChild(makeRange('空间', Math.round(settings.space * 100), 0, 100, 1, '%', function (value) {
+          settings.space = value / 100;
+          save();
+        }));
+      }
+      if (key === 'bassLevel') {
+        wrap.appendChild(makeRange('低频', Math.round(settings.bassLevel * 100), 0, 100, 1, '%', function (value) {
+          settings.bassLevel = value / 100;
+          save();
+        }));
+      }
+      if (key === 'pulse') {
+        wrap.appendChild(makeSelect('低频脉冲', String(settings.pulse), ['1', '2', '4'], function (value) {
+          settings.pulse = Number(value);
+          save();
+        }));
+      }
+    });
+
+    const actions = el('div', 'practice-actions');
+    const play = el('button', 'primary small', '播放我的设置');
+    play.type = 'button';
+    play.addEventListener('click', function () {
+      audio.playLoop(buildPracticeConfig(lesson, settings));
+      toast('播放你的设置');
+    });
+    const stop = el('button', 'ghost small', '停止');
+    stop.type = 'button';
+    stop.addEventListener('click', function () { audio.stop(); });
+    const check = el('button', 'ghost small', '检查');
+    check.type = 'button';
+    check.addEventListener('click', function () {
+      const feedback = evaluateParams(lesson, settings);
+      addFeedback(lesson, feedback.level, feedback.message);
+      renderActive();
+    });
+    actions.append(play, stop, check);
+    wrap.appendChild(actions);
+    return wrap;
+  }
+
+  function makeRange(label, value, min, max, step, unit, onChange) {
+    const row = el('div', 'param-row');
+    const labelNode = el('label');
+    labelNode.appendChild(el('span', '', label));
+    const valueNode = el('b', '', value + unit);
+    labelNode.appendChild(valueNode);
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(value);
+    input.addEventListener('input', function () {
+      const next = Number(input.value);
+      valueNode.textContent = next + unit;
+      onChange(next);
+    });
+    row.append(labelNode, input);
+    return row;
+  }
+
+  function makeSelect(label, value, options, onChange) {
+    const row = el('div', 'param-row');
+    const labelNode = el('label');
+    labelNode.appendChild(el('span', '', label));
+    const select = document.createElement('select');
+    options.forEach(function (option) {
+      const node = document.createElement('option');
+      node.value = option;
+      node.textContent = option;
+      select.appendChild(node);
+    });
+    select.value = value;
+    select.addEventListener('change', function () { onChange(select.value); });
+    row.append(labelNode, select);
+    return row;
+  }
+
+  function buildPracticeConfig(lesson, settings) {
+    const config = JSON.parse(JSON.stringify(lesson.reference.config));
+    if (settings.tempo) config.tempo = settings.tempo;
+    if (typeof settings.space === 'number') config.space = settings.space;
+    if (typeof settings.bassLevel === 'number') config.bassLevel = settings.bassLevel;
+    if (settings.pulse) config.pulse = settings.pulse;
+    if (settings.density) {
+      const every = settings.density >= 3 ? 1 : settings.density === 2 ? 2 : 3;
+      config.melody = config.melody.filter(function (note, index) { return index % every === 0; });
+    }
+    return config;
+  }
+
+  function evaluateParams(lesson, settings) {
+    const messages = [];
+    let level = 'good';
+    const hasSpace = lesson.techniques.some(function (t) { return t.id === 'space'; });
+    const hasBass = lesson.techniques.some(function (t) { return t.id === 'lowPulse'; });
+    if (hasSpace && settings.density > 3) {
+      messages.push('音符有点多。留白会更有空间。');
+      level = 'warn';
+    }
+    if (hasSpace && settings.space < 0.24) {
+      messages.push('空间有点干，试试 30–40% 混响。');
+      level = 'warn';
+    }
+    if (hasBass && settings.bassLevel < 0.3) {
+      messages.push('低频太弱，夜路会飘。');
+      level = 'warn';
+    }
+    if (settings.tempo > 92) {
+      messages.push('速度有点急；如果你想表达“慢慢走”，可以降到 70 左右。');
+      level = 'warn';
+    }
+    if (!messages.length) messages.push('方向对了：密度、空间、速度都在支撑你的表达。');
+    return { level: level, message: messages.join(' ') };
+  }
+
+  // ---------- 动机练习 ----------
+
+  const MOTIF_PITCHES = [69, 67, 65, 64, 62, 60, 59, 57];
+
+  function renderMotif(lesson) {
+    const wrap = el('div');
+    const shell = el('div', 'mini-roll-shell');
+    const grid = el('div', 'mini-roll');
+    for (let row = 0; row < MOTIF_PITCHES.length; row += 1) {
+      for (let gs = 0; gs < 32; gs += 1) {
+        const pitch = MOTIF_PITCHES[row];
+        const bar = Math.floor(gs / 8);
+        const step = gs % 8;
+        const has = state.practice.notes.some(function (n) {
+          return n.bar === bar && n.step === step && n.pitch === pitch;
+        });
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'mini-cell' + (has ? ' on' : '') + (gs % 8 === 0 ? ' bar-start' : '') + (gs % 2 === 0 ? ' beat-start' : '');
+        cell.addEventListener('click', function () {
+          const index = state.practice.notes.findIndex(function (n) {
+            return n.bar === bar && n.step === step && n.pitch === pitch;
+          });
+          if (index !== -1) state.practice.notes.splice(index, 1);
+          else state.practice.notes.push({ bar: bar, step: step, pitch: pitch });
+          save();
+          renderActive();
+        });
+        grid.appendChild(cell);
+      }
+    }
+    shell.appendChild(grid);
+    wrap.appendChild(shell);
+    wrap.appendChild(el('p', 'demo-muted', '上排音高更高，下排更低。先写 3 个音，再把它们重复到第 3 小节。'));
+
+    const actions = el('div', 'practice-actions');
+    const play = el('button', 'primary small', '播放动机');
+    play.type = 'button';
+    play.addEventListener('click', function () {
+      if (!state.practice.notes.length) {
+        toast('先点 3 个音');
+        return;
+      }
+      audio.playLoop(buildMotifConfig(lesson));
+      toast('播放你的动机');
+    });
+    const stop = el('button', 'ghost small', '停止');
+    stop.type = 'button';
+    stop.addEventListener('click', function () { audio.stop(); });
+    const check = el('button', 'ghost small', '检查动机');
+    check.type = 'button';
+    check.addEventListener('click', function () {
+      const feedback = evaluateMotif();
+      addFeedback(lesson, feedback.level, feedback.message);
+      renderActive();
+    });
+    actions.append(play, stop, check);
+    wrap.appendChild(actions);
+    return wrap;
+  }
+
+  function buildMotifConfig(lesson) {
+    const config = JSON.parse(JSON.stringify(lesson.reference.config));
+    config.melody = state.practice.notes.map(function (n) {
+      return { bar: n.bar, step: n.step, pitch: n.pitch };
+    });
+    return config;
+  }
+
+  function evaluateMotif() {
+    const notes = state.practice.notes;
+    if (notes.length < 3) return { level: 'warn', message: '先写 3 个音，形成一个动机。' };
+    if (notes.length > 8) return { level: 'warn', message: '动机太散；先留 3–5 个音，重复比堆叠更有用。' };
+    const secondHalf = notes.filter(function (n) { return n.bar >= 2; });
+    if (!secondHalf.length) return { level: 'warn', message: '动机有了，但还没回来。把第 1 小节的音搬到第 3 小节。' };
+    return { level: 'good', message: '有重复，动机开始成立了。再听一遍：它像脚步，还是像一句没说完的话？' };
+  }
+
+  // ---------- 选择 / 文本 / 清单 ----------
+
+  function renderChoice(lesson) {
+    const wrap = el('div');
+    const options = choiceOptions(lesson.id);
+    const grid = el('div', 'tech-cards');
+    options.forEach(function (option) {
+      const card = el('button', 'tech-card' + (state.practice.choice === option.id ? ' selected' : ''));
+      card.type = 'button';
+      card.appendChild(el('h4', '', option.label));
+      card.appendChild(el('p', '', option.desc));
+      card.addEventListener('click', function () {
+        state.practice.choice = option.id;
+        addFeedback(lesson, 'good', option.feedback);
+        save();
+        renderActive();
+      });
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    wrap.appendChild(el('p', 'demo-muted', '没有唯一正确答案；先选一个，再听它和你的意图合不合。'));
+    return wrap;
+  }
+
+  function choiceOptions(lessonId) {
+    if (lessonId === 'vocal-melody') {
+      return [
+        { id: 'low', label: '低音区', desc: '像自言自语', feedback: '低音区更近、更私密；适合“说给自己听”。' },
+        { id: 'mid', label: '中音区', desc: '像说话', feedback: '中音区最像说话；适合叙事。' },
+        { id: 'high', label: '高音区', desc: '像呼喊', feedback: '高音区更有呼喊感；适合副歌，但别整首都在高处。' }
+      ];
+    }
+    if (lessonId === 'structure') {
+      return [
+        { id: 'AABA', label: 'A A B A', desc: '动机—重复—对比—回来', feedback: '最容易听懂的结构；8 小节先这样。' },
+        { id: 'ABAC', label: 'A B A C', desc: '更开放', feedback: '更开放，但需要更强的动机，不然会散。' },
+        { id: 'AAAA', label: 'A A A A', desc: '静态', feedback: '静态适合冥想；至少在第 5 小节加一个音色变化。' }
+      ];
+    }
+    return [
+      { id: 'drums', label: '先鼓后和声', desc: '先立节奏', feedback: '先鼓后和声，能让身体先动起来；但注意别把低频填满。' },
+      { id: 'vocal', label: '先人声后伴奏', desc: '先让话成立', feedback: '先人声后伴奏，适合歌词/语气优先的表达。' },
+      { id: 'together', label: '一起进', desc: '更有冲击', feedback: '一起进更有冲击；但 8 小节里容易没有层次。' }
+    ];
+  }
+
+  function renderText(lesson) {
+    const wrap = el('div');
+    const area = document.createElement('textarea');
+    area.value = state.practice.text;
+    area.placeholder = '写一句能被记住的话，例如：门还没开，我已经听见你走了。';
+    area.addEventListener('input', function () {
+      state.practice.text = area.value;
+      save();
+    });
+    wrap.appendChild(area);
+    const actions = el('div', 'practice-actions');
+    const check = el('button', 'primary small', '检查这句话');
+    check.type = 'button';
+    check.addEventListener('click', function () {
+      const text = state.practice.text.trim();
+      if (text.length < 6) {
+        addFeedback(lesson, 'warn', '太短了；再具体一点，让听众看见一个画面。');
+      } else if (text.length < 12) {
+        addFeedback(lesson, 'warn', '有方向了；试试加一个具体的名词或动作。');
+      } else {
+        addFeedback(lesson, 'good', '这句话有画面。下一步把它放到副歌第一句，唱一遍听听顺不顺。');
+      }
+      renderActive();
+    });
+    actions.appendChild(check);
+    wrap.appendChild(actions);
+    return wrap;
+  }
+
+  function renderChecklist(lesson) {
+    const wrap = el('div');
+    const items = [
+      ['export', '导出/保存一版草稿。'],
+      ['note', '写一句创作说明：这首想表达什么？'],
+      ['share', '发给一个朋友听，问他听到了什么。']
+    ];
+    items.forEach(function (item) {
+      const label = document.createElement('label');
+      label.className = 'checklist-row';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = !!state.practice.checks[item[0]];
+      input.addEventListener('change', function () {
+        state.practice.checks[item[0]] = input.checked;
+        save();
+      });
+      label.append(input, el('span', '', item[1]));
+      wrap.appendChild(label);
+    });
+    return wrap;
+  }
+
+  function addFeedback(lesson, level, message) {
+    const context = activeContext();
+    const entry = {
+      id: 'fb-' + Date.now(),
+      routeId: context.type === 'route' ? context.route.id : null,
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      level: level,
+      message: message,
+      createdAt: new Date().toISOString()
+    };
+    state.feedback = state.feedback.filter(function (f) {
+      return !(f.lessonId === lesson.id && f.routeId === entry.routeId);
+    });
+    state.feedback.unshift(entry);
+    save();
+  }
+
+  function saveWork(lesson, context) {
+    const work = {
+      id: 'work-' + Date.now(),
+      routeId: context.type === 'route' ? context.route.id : null,
+      routeTitle: context.title,
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      practice: JSON.parse(JSON.stringify(state.practice)),
+      createdAt: new Date().toISOString()
+    };
+    state.works.unshift(work);
+    save();
+  }
+
+  function completeLesson(context, lesson) {
+    const list = context.type === 'route' ? context.route.progress.completed : state.system.completed;
+    if (list.indexOf(lesson.id) === -1) list.push(lesson.id);
+    const index = context.lessons.findIndex(function (l) { return l.id === lesson.id; });
+    const next = context.lessons[index + 1];
+    if (next) {
+      state.activeLessonId = next.id;
+      state.practice = freshPractice(next);
+      if (context.type === 'system') state.system.active = next.id;
+      else context.route.progress.active = next.id;
+      toast('完成一课。下一课：' + next.title);
+    } else {
+      toast('路线完成。去个人中心看看你的作品和反馈。');
+    }
+    save();
+    renderActive();
+  }
+
+  // ============================================================
+  // 个人中心
+  // ============================================================
+
+  function renderPersonal() {
+    const root = els.views.personal;
+    clear(root);
+    const head = el('div', 'demo-section-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', '个人中心'));
+    title.appendChild(el('h2', '', '你的路线、作品和反馈'));
+    head.appendChild(title);
+    const back = el('button', 'ghost small', '回学习中心');
+    back.type = 'button';
+    back.addEventListener('click', function () { showView('center'); });
+    head.appendChild(back);
+    root.appendChild(head);
+
+    const grid = el('div', 'personal-grid');
+
+    const routesCard = el('section', 'demo-card personal-card');
+    routesCard.appendChild(el('h2', '', '我的路线'));
+    const routesList = el('div', 'personal-list');
+    if (!state.routes.length) {
+      routesList.appendChild(el('div', 'empty', '还没有路线。去“AI 路线规划”生成一条，或从学习中心开始系统路线。'));
+    } else {
+      state.routes.forEach(function (route) {
+        const done = route.progress ? route.progress.completed.length : 0;
+        const item = el('div', 'personal-item');
+        item.appendChild(el('h4', '', route.title));
+        item.appendChild(el('p', '', route.intentLabel + ' · ' + route.level + ' × ' + route.target));
+        const meta = el('div', 'meta');
+        meta.appendChild(el('span', '', done + ' / ' + route.lessons.length + ' 节'));
+        meta.appendChild(el('span', '', formatDate(route.createdAt)));
+        item.appendChild(meta);
+        const open = el('button', 'ghost small', done >= route.lessons.length ? '复习' : '继续');
+        open.type = 'button';
+        open.addEventListener('click', function () {
+          state.activeRouteId = route.id;
+          state.activeLessonId = route.progress && route.progress.active ? route.progress.active : route.lessons[0].id;
+          const activeLesson = route.lessons.filter(function (l) { return l.id === state.activeLessonId; })[0] || route.lessons[0];
+          state.activeLessonId = activeLesson.id;
+          state.practice = freshPractice(activeLesson);
+          showView('learn');
+        });
+        item.appendChild(open);
+        routesList.appendChild(item);
+      });
+    }
+    routesCard.appendChild(routesList);
+    grid.appendChild(routesCard);
+
+    const worksCard = el('section', 'demo-card personal-card');
+    worksCard.appendChild(el('h2', '', '我的作品'));
+    const worksList = el('div', 'personal-list');
+    if (!state.works.length) {
+      worksList.appendChild(el('div', 'empty', '还没有保存的草稿。学习面板里点“保存草稿”会出现在这里。'));
+    } else {
+      state.works.slice(0, 6).forEach(function (work) {
+        const item = el('div', 'personal-item');
+        item.appendChild(el('h4', '', work.lessonTitle));
+        item.appendChild(el('p', '', work.routeTitle));
+        const meta = el('div', 'meta');
+        meta.appendChild(el('span', '', formatDate(work.createdAt)));
+        item.appendChild(meta);
+        worksList.appendChild(item);
+      });
+    }
+    worksCard.appendChild(worksList);
+    grid.appendChild(worksCard);
+
+    const feedbackCard = el('section', 'demo-card personal-card');
+    feedbackCard.appendChild(el('h2', '', '反馈记录'));
+    const feedbackList = el('div', 'personal-list');
+    if (!state.feedback.length) {
+      feedbackList.appendChild(el('div', 'empty', '还没有反馈。学习面板里点“检查”会出现在这里。'));
+    } else {
+      state.feedback.slice(0, 8).forEach(function (fb) {
+        const item = el('div', 'personal-item');
+        item.appendChild(el('h4', '', fb.lessonTitle));
+        item.appendChild(el('p', '', fb.message));
+        const meta = el('div', 'meta');
+        meta.appendChild(el('span', '', formatDate(fb.createdAt)));
+        item.appendChild(meta);
+        feedbackList.appendChild(item);
+      });
+    }
+    feedbackCard.appendChild(feedbackList);
+    grid.appendChild(feedbackCard);
+
+    root.appendChild(grid);
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return '';
+    return (date.getMonth() + 1) + '月' + date.getDate() + '日';
+  }
+
+  // ============================================================
+  // 录音
+  // ============================================================
+
+  function toggleRecording() {
+    const p = state.planner;
+    if (recorder && recorder.mediaRecorder && recorder.mediaRecorder.state === 'recording') {
+      recorder.mediaRecorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      toast('当前浏览器不支持录音');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      const chunks = [];
+      const mediaRecorder = new MediaRecorder(stream);
+      recorder = { mediaRecorder: mediaRecorder, chunks: chunks, stream: stream };
+      mediaRecorder.ondataavailable = function (event) {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      mediaRecorder.onstop = function () {
+        const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : 'audio/webm' });
+        p.audioUrl = URL.createObjectURL(blob);
+        p.recordingName = '录音 ' + new Date().toLocaleTimeString();
+        p.fileName = '';
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        recorder = null;
+        renderActive();
+        save();
+      };
+      mediaRecorder.start();
+      toast('开始录音。再点一次停止。');
+      renderActive();
+    }).catch(function () {
+      toast('没有拿到麦克风权限');
+    });
+  }
+
+  // ============================================================
+  // 启动
+  // ============================================================
+
+  function bind() {
+    Array.from(els.nav.children).forEach(function (button) {
+      button.addEventListener('click', function () { showView(button.dataset.view); });
+    });
+    els.reset.addEventListener('click', function () {
+      if (!window.confirm('重置 Demo？所有路线、作品、反馈都会清空。')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      showView('center');
+      toast('Demo 已重置');
+    });
+  }
+
+  function seedDemo() {
+    const sample = DEMO.buildRoute({
+      mode: 'express',
+      text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+      level: '完全零基础',
+      target: '8 小节草稿'
+    });
+    sample.progress = { completed: ['intent-map'], active: 'space-descending' };
+    state.routes.push(sample);
+    state.feedback.unshift({
+      id: 'fb-seed',
+      routeId: sample.id,
+      lessonId: 'intent-map',
+      lessonTitle: sample.lessons[0].title,
+      level: 'good',
+      message: '速度、密度、空间都在支撑“夜色但不悲”。下一步把留白再拉开一点。',
+      createdAt: new Date().toISOString()
+    });
+    state.works.unshift({
+      id: 'work-seed',
+      routeId: sample.id,
+      routeTitle: sample.title,
+      lessonId: 'intent-map',
+      lessonTitle: sample.lessons[0].title,
+      practice: { notes: [], settings: { tempo: 70, density: 2, space: 0.34 }, choice: null, text: '', checks: {} },
+      createdAt: new Date().toISOString()
+    });
+    state.activeRouteId = sample.id;
+    state.activeLessonId = sample.lessons[1].id;
+    state.system.active = SYSTEM_IDS[1];
+    save();
+  }
+
+  function init() {
+    bind();
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    if (demo) {
+      document.body.classList.add('no-transition');
+      if (demo === 'personal' && !state.routes.length) seedDemo();
+    }
+
+    if (state.view === 'learn' && !state.activeLessonId) {
+      state.view = 'center';
+    }
+    Object.keys(els.views).forEach(function (key) {
+      els.views[key].hidden = key !== state.view;
+    });
+    Array.from(els.nav.children).forEach(function (button) {
+      button.classList.toggle('active', button.dataset.view === state.view);
+    });
+    renderActive();
+
+    if (demo === 'center') {
+      state.system = { completed: [], active: null };
+      state.activeRouteId = null;
+      state.activeLessonId = null;
+      state.practice = freshPractice(SYSTEM_LESSONS[0]);
+      showView('center');
+    }
+    if (demo === 'planner') showView('planner');
+    if (demo === 'form') {
+      state.planner.mode = 'express';
+      state.planner.step = 2;
+      showView('planner');
+    }
+    if (demo === 'analysis') {
+      state.planner.mode = 'express';
+      state.planner.text = '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。';
+      state.planner.route = DEMO.buildRoute(state.planner);
+      state.planner.route.progress = { completed: [], active: null };
+      state.planner.step = 3;
+      showView('planner');
+    }
+    if (demo === 'route') {
+      state.planner.mode = 'express';
+      state.planner.text = '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。';
+      state.planner.route = DEMO.buildRoute(state.planner);
+      state.planner.route.progress = { completed: [], active: null };
+      state.planner.step = 4;
+      showView('planner');
+    }
+    if (demo === 'complete') {
+      state.activeRouteId = null;
+      state.activeLessonId = SYSTEM_IDS[0];
+      state.practice = freshPractice(SYSTEM_LESSONS[0]);
+      showView('learn');
+      const ctx = activeContext();
+      const lesson = activeLesson();
+      addFeedback(lesson, 'good', '方向对了：密度、空间、速度都在支撑你的表达。');
+      completeLesson(ctx, lesson);
+    }
+    if (demo === 'route-learn') {
+      const route = DEMO.buildRoute({
+        mode: 'express',
+        text: '凌晨下班回家，路灯把影子拉得很长。我想做一首孤独但不悲伤的歌。',
+        level: '完全零基础',
+        target: '8 小节草稿'
+      });
+      route.progress = { completed: [], active: route.lessons[0].id };
+      if (!state.routes.some(function (r) { return r.id === route.id; })) state.routes.push(route);
+      state.activeRouteId = route.id;
+      state.activeLessonId = route.lessons[0].id;
+      state.practice = freshPractice(route.lessons[0]);
+      showView('learn');
+    }
+    if (demo === 'learn') {
+      state.activeRouteId = null;
+      state.activeLessonId = SYSTEM_IDS[0];
+      state.system.active = SYSTEM_IDS[0];
+      state.practice = freshPractice(SYSTEM_LESSONS[0]);
+      showView('learn');
+    }
+    if (demo === 'motif') {
+      state.activeRouteId = null;
+      state.activeLessonId = 'space';
+      state.practice = freshPractice(SYSTEM_LESSONS[1]);
+      state.practice.notes = [
+        { bar: 0, step: 0, pitch: 69 },
+        { bar: 0, step: 3, pitch: 67 },
+        { bar: 0, step: 5, pitch: 64 }
+      ];
+      showView('learn');
+    }
+    if (demo === 'personal') showView('personal');
+  }
+
+  init();
+})();
