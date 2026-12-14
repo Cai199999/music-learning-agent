@@ -8,6 +8,7 @@ const assert = require('assert');
 global.window = {};
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
+const L = require('./logic.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -103,6 +104,82 @@ test('三种输入模式生成不同标题', function () {
   const express = DEMO.buildRoute({ mode: 'express', text: '对不起', level: '完全零基础', target: '8 小节草稿' });
   assert.ok(make.title.indexOf('做一首') === 0);
   assert.ok(express.title.indexOf('表达') === 0);
+});
+
+
+console.log('\n[4] 轻量工程层');
+
+test('工程默认有 8 小节、3 轨', function () {
+  const project = DEMO.createProject({ title: '测试工程' });
+  assert.strictEqual(project.bars, 8);
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.strictEqual(project.tracks.bass.length, 8);
+  assert.ok(Array.isArray(project.tracks.melody));
+});
+
+test('用户动机可以写入工程', function () {
+  const project = DEMO.createProject(null);
+  DEMO.applyMotif(project, [
+    { bar: 0, step: 0, pitch: 69 },
+    { bar: 0, step: 2, pitch: 67 },
+    { bar: 0, step: 4, pitch: 64 }
+  ]);
+  assert.strictEqual(project.tracks.melody.length, 3);
+});
+
+test('参数可以写入工程', function () {
+  const project = DEMO.createProject(null);
+  DEMO.applyParams(project, { tempo: 82, space: 0.5, bassLevel: 0.62, pulse: 2 });
+  assert.strictEqual(project.tempo, 82);
+  assert.strictEqual(project.effects.space, 0.5);
+  assert.strictEqual(project.effects.bassLevel, 0.62);
+  assert.strictEqual(project.effects.pulse, 2);
+});
+
+test('工程可以转成播放配置', function () {
+  const project = DEMO.createProject(null);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.bars, 8);
+  assert.strictEqual(loop.chords.length, 8);
+  assert.strictEqual(loop.bass.length, 8);
+});
+
+test('工程可以转成 MIDI 数据', function () {
+  const project = DEMO.createProject(null);
+  const midi = DEMO.projectToMidiProject(project);
+  assert.ok(Array.isArray(midi.melody));
+  assert.strictEqual(midi.chords.length, 8);
+  assert.strictEqual(midi.bass.length, 8);
+});
+
+test('空工程会被提示先写动机', function () {
+  const project = DEMO.createProject(null);
+  const result = DEMO.analyzeProject(project);
+  assert.strictEqual(result.level, 'warn');
+  assert.ok(result.message.includes('先写 3 个音'));
+});
+
+test('工程可以导出 MIDI 字节', function () {
+  const project = DEMO.createProject(null);
+  DEMO.applyMotif(project, [
+    { bar: 0, step: 0, pitch: 69 },
+    { bar: 0, step: 2, pitch: 67 },
+    { bar: 0, step: 4, pitch: 64 }
+  ]);
+  const bytes = L.buildMidi(DEMO.projectToMidiProject(project));
+  assert.ok(bytes.length > 0);
+  assert.strictEqual(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]), 'MThd');
+});
+
+test('有动机的工程可以通过检查', function () {
+  const project = DEMO.createProject(null);
+  DEMO.applyMotif(project, [
+    { bar: 0, step: 0, pitch: 69 },
+    { bar: 0, step: 2, pitch: 67 },
+    { bar: 0, step: 4, pitch: 64 }
+  ]);
+  const result = DEMO.analyzeProject(project);
+  assert.strictEqual(result.level, 'good');
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

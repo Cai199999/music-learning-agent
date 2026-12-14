@@ -87,6 +87,7 @@
       routes: [],
       works: [],
       feedback: [],
+      projects: {},
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -115,6 +116,7 @@
       merged.planner = Object.assign(base.planner, saved.planner || {});
       merged.planner.audioUrl = '';
       merged.practice = Object.assign(base.practice, saved.practice || {});
+      merged.projects = saved.projects || {};
       return merged;
     } catch (err) {
       console.warn('load demo failed', err);
@@ -140,6 +142,26 @@
       if (key === 'pulse') settings.pulse = lesson.reference.config.pulse;
     });
     return { notes: [], settings: settings, choice: null, text: '', checks: {} };
+  }
+
+  function getProject() {
+    const key = state.activeRouteId || 'system';
+    if (!state.projects[key]) {
+      const context = activeContext();
+      state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
+    }
+    return state.projects[key];
+  }
+
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
   }
 
   // ============================================================
@@ -732,6 +754,7 @@
     stage.appendChild(fragment);
 
     stage.appendChild(renderPractice(lesson));
+    stage.appendChild(renderProjectStrip(lesson, context));
 
     const actions = el('div', 'learn-actions');
     const saveWorkBtn = el('button', 'ghost small', '保存草稿');
@@ -792,6 +815,120 @@
     else if (lesson.type === 'checklist') box.appendChild(renderChecklist(lesson));
     else box.appendChild(el('p', 'demo-muted', '这一课的练习类型在 Demo 里暂未实现。'));
     return box;
+  }
+
+  function renderProjectStrip(lesson, context) {
+    const project = getProject();
+    const strip = el('div', 'project-strip');
+
+    const head = el('div', 'project-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', '当前工程'));
+    title.appendChild(el('h3', '', project.title));
+    head.appendChild(title);
+    const meta = el('div', 'project-meta');
+    meta.appendChild(el('span', '', project.bars + ' 小节'));
+    meta.appendChild(el('span', '', project.tempo + ' BPM'));
+    meta.appendChild(el('span', '', project.tracks.melody.length + ' 个旋律音'));
+    head.appendChild(meta);
+    strip.appendChild(head);
+
+    const bars = el('div', 'project-bars');
+    for (let bar = 0; bar < project.bars; bar += 1) {
+      const cell = el('div', 'project-bar');
+      cell.appendChild(el('span', 'project-bar-num', '第 ' + (bar + 1) + ' 小节'));
+      const melody = el('div', 'project-melody');
+      const notes = project.tracks.melody.filter(function (n) { return n.bar === bar; });
+      if (notes.length) {
+        notes.forEach(function () { melody.appendChild(el('i', 'project-dot')); });
+      } else {
+        melody.appendChild(el('span', 'project-empty', '—'));
+      }
+      cell.appendChild(melody);
+      cell.appendChild(el('div', 'project-chord', project.tracks.chords[bar] || '—'));
+      cell.appendChild(el('div', 'project-bass', project.tracks.bass[bar] || '—'));
+      bars.appendChild(cell);
+    }
+    strip.appendChild(bars);
+
+    const actions = el('div', 'project-actions');
+    const play = el('button', 'primary small', '播放工程');
+    play.type = 'button';
+    play.addEventListener('click', function () {
+      DEMO.applyParams(project, state.practice.settings || {});
+      save();
+      audio.playLoop(DEMO.projectToLoopConfig(project));
+      toast('播放你的 8 小节工程');
+    });
+    const stop = el('button', 'ghost small', '停止');
+    stop.type = 'button';
+    stop.addEventListener('click', function () { audio.stop(); });
+    const check = el('button', 'ghost small', '检查工程');
+    check.type = 'button';
+    check.addEventListener('click', function () {
+      DEMO.applyParams(project, state.practice.settings || {});
+      const feedback = DEMO.analyzeProject(project);
+      addFeedback(lesson, feedback.level, feedback.message);
+      renderActive();
+    });
+    const saveVer = el('button', 'ghost small', '保存版本');
+    saveVer.type = 'button';
+    saveVer.addEventListener('click', function () { saveVersion(project); });
+    const midi = el('button', 'ghost small', '导出 MIDI');
+    midi.type = 'button';
+    midi.addEventListener('click', function () { exportProjectMidi(project); });
+    const json = el('button', 'ghost small', '导出 JSON');
+    json.type = 'button';
+    json.addEventListener('click', function () { exportProjectJson(project); });
+    const reset = el('button', 'ghost small', '清空工程');
+    reset.type = 'button';
+    reset.addEventListener('click', function () { resetProject(project); });
+    actions.append(play, stop, check, saveVer, midi, json, reset);
+    strip.appendChild(actions);
+    strip.appendChild(el('p', 'demo-fine', '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
+    return strip;
+  }
+
+  function saveVersion(project) {
+    const note = window.prompt('这一版想记录什么？', 'v' + (project.versions.length + 1) + ' 草稿');
+    if (note === null) return;
+    project.versions.unshift({
+      id: 'ver-' + Date.now(),
+      note: note || '草稿',
+      snapshot: JSON.parse(JSON.stringify(project)),
+      createdAt: new Date().toISOString()
+    });
+    save();
+    renderActive();
+    toast('版本已保存');
+  }
+
+  function exportProjectMidi(project) {
+    if (!window.MusicLogic) {
+      toast('MIDI 模块未加载');
+      return;
+    }
+    const bytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(project));
+    downloadBlob('expression-project.mid', new Blob([bytes], { type: 'audio/midi' }));
+    toast('MIDI 已导出：这是你自己的音符');
+  }
+
+  function exportProjectJson(project) {
+    downloadBlob(
+      'expression-project.json',
+      new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+    );
+    toast('工程 JSON 已导出');
+  }
+
+  function resetProject(project) {
+    if (!window.confirm('清空当前 8 小节工程？')) return;
+    const key = state.activeRouteId || 'system';
+    const context = activeContext();
+    state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
+    save();
+    renderActive();
+    toast('工程已清空');
   }
 
   function practiceLabel(type) {
@@ -860,6 +997,8 @@
     const play = el('button', 'primary small', '播放我的设置');
     play.type = 'button';
     play.addEventListener('click', function () {
+      DEMO.applyParams(getProject(), settings);
+      save();
       audio.playLoop(buildPracticeConfig(lesson, settings));
       toast('播放你的设置');
     });
@@ -869,6 +1008,7 @@
     const check = el('button', 'ghost small', '检查');
     check.type = 'button';
     check.addEventListener('click', function () {
+      DEMO.applyParams(getProject(), settings);
       const feedback = evaluateParams(lesson, settings);
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
@@ -979,6 +1119,7 @@
           });
           if (index !== -1) state.practice.notes.splice(index, 1);
           else state.practice.notes.push({ bar: bar, step: step, pitch: pitch });
+          DEMO.applyMotif(getProject(), state.practice.notes);
           save();
           renderActive();
         });
@@ -997,6 +1138,8 @@
         toast('先点 3 个音');
         return;
       }
+      DEMO.applyMotif(getProject(), state.practice.notes);
+      save();
       audio.playLoop(buildMotifConfig(lesson));
       toast('播放你的动机');
     });
@@ -1006,6 +1149,7 @@
     const check = el('button', 'ghost small', '检查动机');
     check.type = 'button';
     check.addEventListener('click', function () {
+      DEMO.applyMotif(getProject(), state.practice.notes);
       const feedback = evaluateMotif();
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
@@ -1271,6 +1415,60 @@
     grid.appendChild(feedbackCard);
 
     root.appendChild(grid);
+    renderVersionsCard(root);
+  }
+
+  function renderVersionsCard(root) {
+    const versions = [];
+    Object.keys(state.projects || {}).forEach(function (key) {
+      const project = state.projects[key];
+      (project.versions || []).forEach(function (version) {
+        versions.push({ key: key, project: project, version: version });
+      });
+    });
+    versions.sort(function (a, b) {
+      return new Date(b.version.createdAt) - new Date(a.version.createdAt);
+    });
+
+    const card = el('section', 'demo-card personal-card project-versions');
+    card.appendChild(el('h2', '', '工程版本'));
+    const list = el('div', 'personal-list');
+    if (!versions.length) {
+      list.appendChild(el('div', 'empty', '还没有工程版本。学习面板的“保存版本”会出现在这里。'));
+    } else {
+      versions.slice(0, 10).forEach(function (item) {
+        const version = item.version;
+        const row = el('div', 'personal-item');
+        row.appendChild(el('h4', '', item.project.title));
+        row.appendChild(el('p', '', version.note));
+        const meta = el('div', 'meta');
+        meta.appendChild(el('span', '', formatDate(version.createdAt)));
+        meta.appendChild(el('span', '', item.project.tracks.melody.length + ' 个旋律音'));
+        row.appendChild(meta);
+        const restore = el('button', 'ghost small', '恢复');
+        restore.type = 'button';
+        restore.addEventListener('click', function () {
+          restoreVersion(item.key, version);
+        });
+        row.appendChild(restore);
+        list.appendChild(row);
+      });
+    }
+    card.appendChild(list);
+    root.appendChild(card);
+  }
+
+  function restoreVersion(key, version) {
+    const project = state.projects[key];
+    if (!project) return;
+    const snapshot = version.snapshot;
+    project.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
+    project.effects = JSON.parse(JSON.stringify(snapshot.effects));
+    project.tempo = snapshot.tempo;
+    project.updatedAt = new Date().toISOString();
+    save();
+    toast('已恢复：' + version.note);
+    renderActive();
   }
 
   function formatDate(iso) {
@@ -1345,6 +1543,21 @@
     });
     sample.progress = { completed: ['intent-map'], active: 'space-descending' };
     state.routes.push(sample);
+
+    const project = DEMO.createProject(sample);
+    project.tracks.melody = [
+      { bar: 0, step: 0, pitch: 69 },
+      { bar: 0, step: 2, pitch: 67 },
+      { bar: 0, step: 4, pitch: 64 }
+    ];
+    project.versions.unshift({
+      id: 'ver-seed',
+      note: 'v1 草稿',
+      snapshot: JSON.parse(JSON.stringify(project)),
+      createdAt: new Date().toISOString()
+    });
+    state.projects[sample.id] = project;
+
     state.feedback.unshift({
       id: 'fb-seed',
       routeId: sample.id,
@@ -1457,6 +1670,8 @@
         { bar: 0, step: 3, pitch: 67 },
         { bar: 0, step: 5, pitch: 64 }
       ];
+      DEMO.applyMotif(getProject(), state.practice.notes);
+      save();
       showView('learn');
     }
     if (demo === 'personal') showView('personal');

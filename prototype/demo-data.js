@@ -446,12 +446,122 @@
     };
   }
 
+
+  // ============================================================
+  // 轻量工程层
+  // ============================================================
+
+  function createProject(route) {
+    return {
+      id: 'project-' + Date.now(),
+      title: route ? route.title : '系统学习工程',
+      bars: 8,
+      tempo: 70,
+      key: 'A minor',
+      tracks: {
+        melody: [],
+        chords: ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'],
+        bass: ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3']
+      },
+      effects: { space: 0.34, density: 2, bassLevel: 0.48, pulse: 1 },
+      versions: [],
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function applyMotif(project, notes) {
+    project.tracks.melody = notes.map(function (n) {
+      return { bar: n.bar, step: n.step, pitch: n.pitch };
+    });
+    project.updatedAt = new Date().toISOString();
+    return project;
+  }
+
+  function applyParams(project, settings) {
+    if (settings.tempo) project.tempo = settings.tempo;
+    if (typeof settings.space === 'number') project.effects.space = settings.space;
+    if (settings.density) project.effects.density = settings.density;
+    if (typeof settings.bassLevel === 'number') project.effects.bassLevel = settings.bassLevel;
+    if (settings.pulse) project.effects.pulse = settings.pulse;
+    project.updatedAt = new Date().toISOString();
+    return project;
+  }
+
+  function projectToLoopConfig(project) {
+    return {
+      bars: 8,
+      tempo: project.tempo,
+      space: project.effects.space,
+      bassLevel: project.effects.bassLevel,
+      pulse: project.effects.pulse || 1,
+      melody: project.tracks.melody.slice(),
+      chords: project.tracks.chords.slice(),
+      bass: project.tracks.bass.slice()
+    };
+  }
+
+  function projectToMidiProject(project) {
+    return {
+      tempo: project.tempo,
+      scale: project.key,
+      melody: project.tracks.melody.slice(),
+      chords: project.tracks.chords.slice(),
+      bass: project.tracks.bass.slice()
+    };
+  }
+
+  function analyzeProject(project) {
+    const melody = project.tracks.melody;
+    const messages = [];
+    let level = 'good';
+
+    if (melody.length < 3) {
+      messages.push('先写 3 个音，让工程有一个可听的动机。');
+      level = 'warn';
+    }
+    if (melody.length > 24) {
+      messages.push('音符有点满，试试删掉一半，留出空间。');
+      level = 'warn';
+    }
+
+    const first = melody.filter(function (n) { return n.bar < 4; });
+    const second = melody.filter(function (n) { return n.bar >= 4; });
+    if (first.length && second.length) {
+      const avg = function (list) {
+        return list.reduce(function (sum, n) { return sum + n.pitch; }, 0) / list.length;
+      };
+      if (avg(second) - avg(first) > 3) {
+        messages.push('旋律整体上行；如果想收住，可以试试下行。');
+        level = 'warn';
+      }
+    }
+
+    const chords = project.tracks.chords.filter(Boolean);
+    const minor = chords.filter(function (c) { return ['Am', 'Dm', 'Em'].indexOf(c) !== -1; }).length;
+    const major = chords.length - minor;
+    if (major > minor && chords.length) {
+      messages.push('大和弦偏多；想要更收，可以换 2 个小和弦。');
+      level = 'warn';
+    }
+
+    if (!messages.length) {
+      messages.push('工程有旋律、和声、低频；下一步只改一个参数，听它怎么变。');
+    }
+    return { level: level, message: messages.join(' ') };
+  }
+
   root.DEMO = {
     TECHNIQUES: TECHNIQUES,
     INTENTS: INTENTS,
     FRAGMENTS: FRAGMENTS,
     LESSONS: LESSONS,
     classify: classify,
-    buildRoute: buildRoute
+    buildRoute: buildRoute,
+    createProject: createProject,
+    applyMotif: applyMotif,
+    applyParams: applyParams,
+    projectToLoopConfig: projectToLoopConfig,
+    projectToMidiProject: projectToMidiProject,
+    analyzeProject: analyzeProject
   };
 })(window);

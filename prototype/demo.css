@@ -985,6 +985,107 @@
   line-height: 1.6;
 }
 
+
+/* ---------- 轻量工程层 ---------- */
+
+.project-strip {
+  margin-top: 12px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.project-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-head h3 {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+.project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.project-meta span {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.project-bars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 9px;
+}
+
+.project-bar {
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+
+.project-bar-num {
+  display: block;
+  color: var(--dim);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.project-melody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 12px;
+  margin: 4px 0;
+}
+
+.project-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.project-empty {
+  color: var(--dim);
+  font-size: 8px;
+}
+
+.project-chord {
+  color: var(--text);
+  font-size: 9px;
+}
+
+.project-bass {
+  color: var(--blue);
+  font-size: 8px;
+}
+
+.project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.project-versions {
+  margin-top: 12px;
+}
+
 /* ---------- 个人中心 ---------- */
 
 .personal-grid {
@@ -1095,6 +1196,10 @@
   .form-row,
   .demo-lessons {
     grid-template-columns: 1fr;
+  }
+
+  .project-bars {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .learn-grid {
