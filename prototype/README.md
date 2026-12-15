@@ -405,6 +405,16 @@ node prototype/audio-analysis-test.js
 
 15 项通过：安静小调片段（小调/逐层/下行/柔和/二段式反差）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、单音旋律 6 音提取、噪声不误报、48kHz 旋律一致性、MIDI 导出（format 0 / 速度 / 音符数 / 结束标记）、借用和弦检测（C 大调中加入 Ab）、空音频报错。
 
+## 评估基线（Phase 2 起步）
+
+```bash
+node prototype/eval-audio.js    # 音频分析回归基线
+node prototype/eval-intent.js   # 文本意图规则分类基线
+```
+
+- `eval-audio.js`：读取 16-bit WAV，对比调性/BPM/和弦序列/技法/单音旋律标注，输出 `docs/eval/audio-baseline.json`；当前 2 个合成示例全部命中（C 大调/99 BPM/`F→G→Em→Am→Dm→G→C`/6 技法 F1=1；单音旋律 6/6、0.6 cents）。仅作回归基线，不代表商业原曲准确率。
+- `eval-intent.js`：46 条中文表达 → 期望意图，输出 `docs/eval/intent-baseline.json`；补充同义词后当前 Top-1 100%。数据集为自建，后续需用真实用户语料扩充并与 LLM 对比。
+
 ## 文件
 
 | 文件 | 作用 |
@@ -414,6 +424,9 @@ node prototype/audio-analysis-test.js
 | `song-cases-data.js` | 4 个真实歌曲 / 编曲案例数据（文字拆解与平台映射，不含原曲音频） |
 | `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
 | `assessment-test.js` | 形成性评估逻辑测试（7 项） |
+| `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
+| `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
+| `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent`（无额外依赖） |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
 | `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选；实验性单音扒谱（YIN）与 MIDI 导出 |
 | `audio-analysis-test.js` | 音频分析逻辑测试（15 项） |

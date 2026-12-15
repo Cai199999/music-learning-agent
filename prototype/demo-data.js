@@ -177,37 +177,37 @@
     lonely: {
       key: 'lonely',
       label: '孤独 / 安静',
-      keywords: ['孤独', '空', '冷', '安静', '失落', '一个人'],
+      keywords: ['孤独', '孤单', '空', '冷', '安静', '失落', '一个人', '独自', '陌生', '冷清'],
       techniques: ['space', 'descending', 'minorColor', 'lowPulse', 'motif']
     },
     hope: {
       key: 'hope',
       label: '希望 / 释然',
-      keywords: ['希望', '光', '亮', '松开', '释然', '重新', '开始', '呼吸'],
+      keywords: ['希望', '期待', '盼', '变好', '光', '亮', '松开', '释然', '重新', '开始', '呼吸'],
       techniques: ['lift', 'layer', 'openEnd', 'motif']
     },
     tension: {
       key: 'tension',
       label: '紧张 / 不安',
-      keywords: ['紧张', '心跳', '压', '不安', '怕', '等', '追'],
+      keywords: ['紧张', '心跳', '压', '压力', '不安', '怕', '等', '追', '慌', '七上八下'],
       techniques: ['sync', 'fixedPattern', 'dissonance', 'lowPulse']
     },
     warm: {
       key: 'warm',
       label: '温柔 / 怀念',
-      keywords: ['温柔', '暖', '旧', '照片', '想念'],
+      keywords: ['温柔', '暖', '温暖', '柔软', '旧', '照片', '想念', '怀念', '小时候'],
       techniques: ['warm', 'stepwise', 'space', 'minorColor']
     },
     apology: {
       key: 'apology',
       label: '抱歉 / 对不起',
-      keywords: ['对不起', '抱歉', '道歉', '原谅', '愧疚', '错了'],
+      keywords: ['对不起', '抱歉', '道歉', '原谅', '愧疚', '错了', '冲动', '伤了', '不该'],
       techniques: ['descending', 'motif', 'endingSpace', 'softTimbre']
     },
     fedup: {
       key: 'fedup',
       label: '受够了 / 愤怒',
-      keywords: ['受够了', '受够', '够了', '忍不了', '烦死', '很烦', '生气', '气死', '爆炸'],
+      keywords: ['受够了', '受够', '够了', '忍不了', '受不了', '烦死', '很烦', '生气', '气死', '爆炸', '炸了', '逼疯'],
       techniques: ['shortMotif', 'repeat', 'distortion', 'pause', 'lowPulse']
     },
     summerEnd: {

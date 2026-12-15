@@ -1,0 +1,150 @@
+{
+  "summary": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-12-15T06:23:28.541Z",
+    "caveat": "当前仅评估平台自带合成示例（demo-4536251.wav / demo-monophonic-melody.wav），只能作为回归基线，不能代表商业原曲准确率。",
+    "caseCount": 2,
+    "cases": [
+      {
+        "id": "demo-4536251",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": 1,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "demo-monophonic-melody",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": null,
+        "techniquesF1": null,
+        "melodyNoteAccuracy": 1
+      }
+    ]
+  },
+  "reports": [
+    {
+      "id": "demo-4536251",
+      "file": "demo-4536251.wav",
+      "note": "合成 4536251 二段式前奏（多和弦 + 二段式反差）",
+      "durationSec": 17,
+      "metrics": {
+        "key": {
+          "expected": [
+            "C 大调"
+          ],
+          "actual": "C 大调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 99,
+          "actual": 99,
+          "error": 0,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "F",
+            "G",
+            "Em",
+            "Am",
+            "Dm",
+            "G",
+            "C"
+          ],
+          "actual": [
+            "F",
+            "G",
+            "Em",
+            "Am",
+            "Dm",
+            "G",
+            "C"
+          ],
+          "exactSequence": true,
+          "lcs": 7,
+          "expectedCount": 7,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "techniques": {
+          "expected": [
+            "contrast",
+            "warm",
+            "softTimbre",
+            "layer",
+            "descending",
+            "verseRestraint"
+          ],
+          "actual": [
+            "contrast",
+            "warm",
+            "softTimbre",
+            "layer",
+            "descending",
+            "verseRestraint"
+          ],
+          "hits": [
+            "contrast",
+            "warm",
+            "softTimbre",
+            "layer",
+            "descending",
+            "verseRestraint"
+          ],
+          "missing": [],
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        }
+      }
+    },
+    {
+      "id": "demo-monophonic-melody",
+      "file": "demo-monophonic-melody.wav",
+      "note": "合成单音旋律 C4 D4 E4 G4 E4 C4",
+      "durationSec": 6.6,
+      "metrics": {
+        "key": {
+          "expected": [
+            "C 大调",
+            "A 小调"
+          ],
+          "actual": "A 小调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 60,
+          "actual": 60,
+          "error": 0,
+          "hit": true
+        },
+        "melody": {
+          "expected": [
+            "C4",
+            "D4",
+            "E4",
+            "G4",
+            "E4",
+            "C4"
+          ],
+          "actual": [
+            "C4",
+            "D4",
+            "E4",
+            "G4",
+            "E4",
+            "C4"
+          ],
+          "extracted": 6,
+          "exactSequence": true,
+          "matchedNotes": 6,
+          "noteAccuracy": 1,
+          "meanAbsCents": 0.6
+        }
+      }
+    }
+  ]
+}

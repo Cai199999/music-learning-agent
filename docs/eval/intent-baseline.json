@@ -1,0 +1,785 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-15T06:23:29.223Z",
+  "dataset": "prototype/eval-intent-data.js",
+  "total": 46,
+  "top1Accuracy": 1,
+  "top3Recall": 1,
+  "byClass": {
+    "lonely": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "hope": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "tension": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "warm": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "apology": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "fedup": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "summerEnd": {
+      "total": 6,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    },
+    "generic": {
+      "total": 4,
+      "top1Accuracy": 1,
+      "top3Recall": 1
+    }
+  },
+  "failures": [],
+  "rows": [
+    {
+      "id": "L1",
+      "expected": "lonely",
+      "text": "最近很空，一个人待着，有点孤独，也很安静。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "孤独",
+        "空",
+        "安静",
+        "一个人"
+      ]
+    },
+    {
+      "id": "L2",
+      "expected": "lonely",
+      "text": "夜里房间只剩我一个人，窗外很冷。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "冷",
+        "一个人"
+      ]
+    },
+    {
+      "id": "L3",
+      "expected": "lonely",
+      "text": "觉得没人懂我，心里空落落的。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "空"
+      ]
+    },
+    {
+      "id": "L4",
+      "expected": "lonely",
+      "text": "周末一个人在家，什么都不想做。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "一个人"
+      ]
+    },
+    {
+      "id": "L5",
+      "expected": "lonely",
+      "text": "有点失落，想安静地待一会儿。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "安静",
+        "失落"
+      ]
+    },
+    {
+      "id": "L6",
+      "expected": "lonely",
+      "text": "搬家后到了陌生的城市，晚上很孤单。",
+      "predictedTop1": "lonely",
+      "predictedTop3": [
+        "lonely"
+      ],
+      "top1": "孤独 / 安静",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "孤单",
+        "陌生"
+      ]
+    },
+    {
+      "id": "H1",
+      "expected": "hope",
+      "text": "希望一切慢慢好起来，重新开始。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "希望",
+        "重新",
+        "开始"
+      ]
+    },
+    {
+      "id": "H2",
+      "expected": "hope",
+      "text": "像清晨的光照进来，想松开一点。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "光",
+        "松开"
+      ]
+    },
+    {
+      "id": "H3",
+      "expected": "hope",
+      "text": "想写一首明亮的歌，让人呼吸顺畅。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "亮",
+        "呼吸"
+      ]
+    },
+    {
+      "id": "H4",
+      "expected": "hope",
+      "text": "熬过这段之后，我觉得释然了。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "释然"
+      ]
+    },
+    {
+      "id": "H5",
+      "expected": "hope",
+      "text": "春天来了，想重新出发。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "重新"
+      ]
+    },
+    {
+      "id": "H6",
+      "expected": "hope",
+      "text": "虽然很难，但我还抱着一点期待。",
+      "predictedTop1": "hope",
+      "predictedTop3": [
+        "hope"
+      ],
+      "top1": "希望 / 释然",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "期待"
+      ]
+    },
+    {
+      "id": "T1",
+      "expected": "tension",
+      "text": "心跳很快，我很紧张，怕来不及。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "紧张",
+        "心跳",
+        "怕"
+      ]
+    },
+    {
+      "id": "T2",
+      "expected": "tension",
+      "text": "有人在身后追，我不安地等。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "不安",
+        "等",
+        "追"
+      ]
+    },
+    {
+      "id": "T3",
+      "expected": "tension",
+      "text": "压力很大，像压着一块石头。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "压",
+        "压力"
+      ]
+    },
+    {
+      "id": "T4",
+      "expected": "tension",
+      "text": "明天要考试，心里七上八下。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "七上八下"
+      ]
+    },
+    {
+      "id": "T5",
+      "expected": "tension",
+      "text": "我在等一个结果，越等越怕。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "怕",
+        "等"
+      ]
+    },
+    {
+      "id": "T6",
+      "expected": "tension",
+      "text": "时间快到了，很慌。",
+      "predictedTop1": "tension",
+      "predictedTop3": [
+        "tension"
+      ],
+      "top1": "紧张 / 不安",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "慌"
+      ]
+    },
+    {
+      "id": "W1",
+      "expected": "warm",
+      "text": "想写给旧照片里的那个人，很温柔。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "温柔",
+        "旧",
+        "照片"
+      ]
+    },
+    {
+      "id": "W2",
+      "expected": "warm",
+      "text": "想起小时候的院子，有点怀念。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "怀念",
+        "小时候"
+      ]
+    },
+    {
+      "id": "W3",
+      "expected": "warm",
+      "text": "冬天里一杯热茶，暖暖的。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "暖"
+      ]
+    },
+    {
+      "id": "W4",
+      "expected": "warm",
+      "text": "想念外婆做的饭。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "想念"
+      ]
+    },
+    {
+      "id": "W5",
+      "expected": "warm",
+      "text": "想对旧朋友说一句，谢谢你还在。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "旧"
+      ]
+    },
+    {
+      "id": "W6",
+      "expected": "warm",
+      "text": "很柔软的夜晚，想轻轻说晚安。",
+      "predictedTop1": "warm",
+      "predictedTop3": [
+        "warm"
+      ],
+      "top1": "温柔 / 怀念",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "柔软"
+      ]
+    },
+    {
+      "id": "A1",
+      "expected": "apology",
+      "text": "我想对一个人说对不起，但不想太直接。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology",
+        "lonely"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "一个人",
+        "对不起"
+      ]
+    },
+    {
+      "id": "A2",
+      "expected": "apology",
+      "text": "那句抱歉一直没说出口。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "抱歉"
+      ]
+    },
+    {
+      "id": "A3",
+      "expected": "apology",
+      "text": "我知道是我错了，想请求原谅。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "原谅",
+        "错了"
+      ]
+    },
+    {
+      "id": "A4",
+      "expected": "apology",
+      "text": "愧疚了很久，想道歉。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "道歉",
+        "愧疚"
+      ]
+    },
+    {
+      "id": "A5",
+      "expected": "apology",
+      "text": "当时太冲动，伤了你的心。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "冲动",
+        "伤了"
+      ]
+    },
+    {
+      "id": "A6",
+      "expected": "apology",
+      "text": "对不起，那天我不该那样说。",
+      "predictedTop1": "apology",
+      "predictedTop3": [
+        "apology"
+      ],
+      "top1": "抱歉 / 对不起",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "对不起",
+        "不该"
+      ]
+    },
+    {
+      "id": "F1",
+      "expected": "fedup",
+      "text": "我受够了，真的受够了。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "受够了",
+        "受够",
+        "够了"
+      ]
+    },
+    {
+      "id": "F2",
+      "expected": "fedup",
+      "text": "每天都很烦，快爆炸了。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "很烦",
+        "爆炸",
+        "炸了"
+      ]
+    },
+    {
+      "id": "F3",
+      "expected": "fedup",
+      "text": "忍不了了，气得想摔东西。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "忍不了"
+      ]
+    },
+    {
+      "id": "F4",
+      "expected": "fedup",
+      "text": "这种事真的让人很生气。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "生气"
+      ]
+    },
+    {
+      "id": "F5",
+      "expected": "fedup",
+      "text": "我快被逼疯了，够了。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "够了",
+        "逼疯"
+      ]
+    },
+    {
+      "id": "F6",
+      "expected": "fedup",
+      "text": "再这样下去我要炸了。",
+      "predictedTop1": "fedup",
+      "predictedTop3": [
+        "fedup"
+      ],
+      "top1": "受够了 / 愤怒",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "炸了"
+      ]
+    },
+    {
+      "id": "S1",
+      "expected": "summerEnd",
+      "text": "夏天结束的那天，我们在车站告别。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "夏天结束",
+        "告别",
+        "结束",
+        "车站",
+        "夏天"
+      ]
+    },
+    {
+      "id": "S2",
+      "expected": "summerEnd",
+      "text": "毕业了，有点舍不得。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "毕业",
+        "舍不得"
+      ]
+    },
+    {
+      "id": "S3",
+      "expected": "summerEnd",
+      "text": "最后一天，想把这段时光收好。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd",
+        "hope"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "光",
+        "最后一天"
+      ]
+    },
+    {
+      "id": "S4",
+      "expected": "summerEnd",
+      "text": "那天在车站告别，我有点舍不得。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "告别",
+        "舍不得",
+        "车站"
+      ]
+    },
+    {
+      "id": "S5",
+      "expected": "summerEnd",
+      "text": "毕业那天大家都走了，夏天也结束了。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "毕业",
+        "结束",
+        "夏天"
+      ]
+    },
+    {
+      "id": "S6",
+      "expected": "summerEnd",
+      "text": "想起最后一天的教室，还是舍不得。",
+      "predictedTop1": "summerEnd",
+      "predictedTop3": [
+        "summerEnd"
+      ],
+      "top1": "告别 / 夏天结束",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "舍不得",
+        "最后一天"
+      ]
+    },
+    {
+      "id": "G1",
+      "expected": "generic",
+      "text": "想写一首下雨天的歌。",
+      "predictedTop1": "generic",
+      "predictedTop3": [
+        "generic"
+      ],
+      "top1": "表达",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "表达"
+      ]
+    },
+    {
+      "id": "G2",
+      "expected": "generic",
+      "text": "我在雨里走了很久。",
+      "predictedTop1": "generic",
+      "predictedTop3": [
+        "generic"
+      ],
+      "top1": "表达",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "表达"
+      ]
+    },
+    {
+      "id": "G3",
+      "expected": "generic",
+      "text": "想做一点轻快的电子音乐。",
+      "predictedTop1": "generic",
+      "predictedTop3": [
+        "generic"
+      ],
+      "top1": "表达",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "表达"
+      ]
+    },
+    {
+      "id": "G4",
+      "expected": "generic",
+      "text": "先随便试试这个工具。",
+      "predictedTop1": "generic",
+      "predictedTop3": [
+        "generic"
+      ],
+      "top1": "表达",
+      "hitTop1": true,
+      "hitTop3": true,
+      "keywords": [
+        "表达"
+      ]
+    }
+  ]
+}

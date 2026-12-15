@@ -719,3 +719,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - 微理论展开、探索音/写入工程/即兴、自评/CAT/哼唱/节拍拍击、展示作品保存（输入说明/版本 + 输出快照摘要）
 - 个人中心过程记录 UI：8 类筛选（分析路线/课程练习/工程编辑/检查版本/导入导出/评估展示/会话视图）、最近 30 条、每条可展开查看 input/output JSON 明细（展开动作也记录 `event_detail_opened`）、导出 schemaVersion 2 完整 JSON（记录 `events_exported`）。
 - 验证：原有 144 项测试全部通过；无头 Firefox E2E 验证事件字段齐全（seq/sessionId/input/output）、分析完整输出 7 个顶层字段、检查事件输入/输出齐全、筛选与明细展开正常。
+
+
+### 2026-12-15 Phase 2 起步：音频与文本意图评估基线
+
+- 新增 `prototype/eval-audio.js`（WAV 16-bit PCM 解析 + 调性/BPM/和弦/技法/单音旋律标注对比）与 `docs/eval/audio-baseline.json`：2 个合成示例全部命中（demo-4536251：C 大调/99 BPM/和弦 exact F1=1/6 技法 F1=1；demo-monophonic-melody：A 小调命中允许集合/60 BPM/旋律 6/6、0.6 cents）。明确仅回归基线，不代表商业原曲。
+- 新增 `prototype/eval-intent-data.js`（46 条中文表达，7 类意图 + generic）与 `prototype/eval-intent.js`、`docs/eval/intent-baseline.json`：初版规则 Top-1 83%，补充常见同义词（孤单/怀念/期待/慌/炸了 等）后 100%。
+- 新增 `package.json` npm 脚本 `test / eval:audio / eval:intent / sample:audio / sample:midi`（无依赖），新增 `docs/eval/README.md` 说明基线与缺口。
+- 测试：全部 144 项通过；评估脚本可重复运行。

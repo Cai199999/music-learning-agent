@@ -14,6 +14,7 @@
 - [平台理论基础与差距分析](docs/theory/01_platform_theory_and_gaps.md) — 理论如何约束平台设计、当前缺什么、P0/P1 路线
 - [平台演进计划](docs/theory/02_evolution_plan.md) — 整合理论、真实歌曲案例与差距的分阶段路线图与评估设计
 - [用户测试 v0 执行包](docs/research/user-test-v0.md) — 知情同意、前测/后测、任务脚本、访谈提纲、成功标准与记录模板
+- [评估基线（Phase 2 起步）](docs/eval/README.md) — 音频合成样本基线 + 46 条文本意图规则分类基线
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
 - [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
@@ -30,6 +31,8 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 ```
+
+也可以使用 `npm test`、`npm run eval:audio`、`npm run eval:intent`（无额外依赖）。
 
 ## 边界
 
