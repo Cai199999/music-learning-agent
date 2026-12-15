@@ -542,3 +542,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 音频分析候选支持多选；点击“用音频分析生成路线”后，`buildRoute({ mode: 'audio', ... })` 把音频实测技法排在路线技法前面，通过 `TECHNIQUE_LESSONS` 生成课程，并把来源文件、调性、BPM、和弦走向与表达轴写入 `route.audio`。
 - 分析页显示“音频实测技法 → 路线课程”；路线页显示音频实测摘要；学习面板中途调整感受时 `adjustRoute` 保留 `route.audio` 证据与候选。
 - 需求 Demo 测试增至 37 项（新增音频候选过滤、多选合并、adjustRoute 保留音频证据）。
+
+### 2026-12-15 追加：实验性单音扒谱（哼唱 → 音符 → MIDI）
+
+- `audio-analysis.js` 新增 `extractMelody`：YIN 音高跟踪（CMND、抛物线插值、3 帧中值平滑、静音门限、同音合并），输出 `{notes:[{start,dur,midi,note,freq,cents,confidence}], range, limitations}`；`buildMelodyMidi` 导出 format 0 MIDI（PPQ 480，含速度/拍号/钢琴音色）。
+- 需求 Demo 上传/录音/示例分析时同步生成 `analysis.melody`，在分析报告新增“单音旋律提取（实验性扒谱）”区块，展示音名/起始/时值/音域和“导出旋律 MIDI”按钮；新增 `?demo=melody` 与 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）。
+- 边界：只适合清唱/哼唱/单音乐器；复音混音会跟错声部，不做多声部逐音扒谱；时值未按拍量化。
+- 测试：`audio-analysis-test.js` 增至 14 项（单音提取 6 音、噪声不误报、48kHz 一致、MIDI 解析校验）。

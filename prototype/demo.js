@@ -440,7 +440,14 @@
         const data = buffer.getChannelData(ch);
         for (let i = 0; i < length; i += 1) mono[i] += data[i] / channels;
       }
-      return window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
+      const analysis = window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
+      // 实验性单音扒谱：和主分析共用同一段单声道 PCM
+      try {
+        analysis.melody = window.AudioAnalysis.extractMelody(mono, buffer.sampleRate, { maxDurationSec: 60 });
+      } catch (err) {
+        analysis.melody = null;
+      }
+      return analysis;
     });
   }
 
@@ -470,6 +477,28 @@
       renderActive();
       save();
     });
+  }
+
+  // 导出实验性单音扒谱结果为 MIDI 文件（用户点击才下载）
+  function exportMelodyMidi(melody) {
+    if (!melody || !melody.notes || !melody.notes.length) {
+      toast('没有可导出的旋律音符');
+      return;
+    }
+    const p = state.planner;
+    const bpm = (p.audioAnalysis && p.audioAnalysis.features && p.audioAnalysis.features.bpm) || 100;
+    const bytes = window.AudioAnalysis.buildMelodyMidi(melody.notes, bpm);
+    const blob = new Blob([bytes], { type: 'audio/midi' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const baseName = (p.fileName || p.recordingName || 'clip').replace(/\.[^.]+$/, '');
+    link.href = url;
+    link.download = 'melody-' + baseName + '.mid';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('已导出旋律 MIDI：' + melody.notes.length + ' 个音符（约 ' + bpm + ' BPM）');
   }
 
   // 只保留能存进 localStorage 的紧凑音频摘要（挂在 route.audio 上）
@@ -516,14 +545,15 @@
     return DEMO.buildRoute(Object.assign({}, p, { selectedIntents: selected }));
   }
 
-  function loadSampleAudio() {
+  function loadSampleAudio(sampleFile) {
     const p = state.planner;
+    const file = sampleFile || 'samples/demo-4536251.wav';
     toast('正在载入示例片段…');
-    fetch('samples/demo-4536251.wav').then(function (res) {
+    fetch(file).then(function (res) {
       if (!res.ok) throw new Error('示例文件加载失败（' + res.status + '）');
       return res.blob();
     }).then(function (blob) {
-      p.fileName = 'demo-4536251.wav';
+      p.fileName = file.split('/').pop();
       p.audioUrl = URL.createObjectURL(blob);
       p.recordingName = '';
       startAudioAnalysis(blob);
@@ -657,6 +687,35 @@
     }).join(' · ')));
     block.appendChild(segSection);
 
+    if (result.melody) {
+      const melSection = el('div', 'audio-section');
+      melSection.appendChild(el('h4', '', '单音旋律提取（实验性扒谱）'));
+      if (result.melody.notes && result.melody.notes.length) {
+        const rangeText = result.melody.range
+          ? result.melody.range.minNote + '–' + result.melody.range.maxNote
+          : '—';
+        melSection.appendChild(el('p', 'demo-fine', '提取到 ' + result.melody.noteCount + ' 个音符 · 音域 ' + rangeText +
+          ' · 当前 BPM ' + (f.bpm || '未确定') + '（MIDI 未按拍量化）'));
+        const noteLine = result.melody.notes.slice(0, 24).map(function (note) {
+          return note.note + '@' + note.start.toFixed(2) + 's/' + note.dur.toFixed(2) + 's';
+        }).join('  ');
+        const notesBox = el('p', 'audio-notes', noteLine + (result.melody.notes.length > 24 ? ' …（共 ' + result.melody.notes.length + ' 个）' : ''));
+        melSection.appendChild(notesBox);
+        if (opts.onExportMelody) {
+          const exportBtn = el('button', 'ghost small', '导出旋律 MIDI（' + result.melody.notes.length + ' 个音）');
+          exportBtn.type = 'button';
+          exportBtn.addEventListener('click', function () { opts.onExportMelody(result.melody); });
+          melSection.appendChild(exportBtn);
+        }
+      } else {
+        melSection.appendChild(el('p', 'demo-fine', '没有提取到稳定的单音旋律（复音混音 / 噪声 / 节奏较密时不可靠）；上面的和弦与技法分析仍然可用。'));
+      }
+      (result.melody.limitations || []).forEach(function (line) {
+        melSection.appendChild(el('p', 'demo-fine', '· ' + line));
+      });
+      block.appendChild(melSection);
+    }
+
     const limitList = el('ul', 'audio-limits');
     result.limitations.forEach(function (line) {
       limitList.appendChild(el('li', '', line));
@@ -734,8 +793,13 @@
 
     const sampleBtn = el('button', 'ghost small', '载入示例片段并分析');
     sampleBtn.type = 'button';
-    sampleBtn.addEventListener('click', loadSampleAudio);
+    sampleBtn.addEventListener('click', function () { loadSampleAudio(); });
     uploadActions.appendChild(sampleBtn);
+
+    const melodySampleBtn = el('button', 'ghost small', '载入单音旋律试扒谱');
+    melodySampleBtn.type = 'button';
+    melodySampleBtn.addEventListener('click', function () { loadSampleAudio('samples/demo-monophonic-melody.wav'); });
+    uploadActions.appendChild(melodySampleBtn);
 
     const recordBtn = el('button', 'ghost small', recorder && recorder.mediaRecorder && recorder.mediaRecorder.state === 'recording' ? '停止录音' : '开始录音');
     recordBtn.type = 'button';
@@ -777,6 +841,7 @@
     if (p.audioAnalysis) {
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
+        onExportMelody: exportMelodyMidi,
         onToggle: function (cand) {
           const index = p.audioSelectedIntents.indexOf(cand.key);
           if (index !== -1) {
@@ -976,7 +1041,10 @@
     card.appendChild(techBlock);
 
     if (p.audioAnalysis) {
-      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, { selectedKeys: p.audioSelectedIntents }));
+      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
+        selectedKeys: p.audioSelectedIntents,
+        onExportMelody: exportMelodyMidi
+      }));
     }
 
     const footer = el('div', 'planner-footer');
@@ -2254,6 +2322,12 @@
       state.planner.step = 2;
       showView('planner');
       loadSampleAudio();
+    }
+    if (demo === 'melody') {
+      state.planner.mode = state.planner.mode || 'express';
+      state.planner.step = 2;
+      showView('planner');
+      loadSampleAudio('samples/demo-monophonic-melody.wav');
     }
     if (demo === 'form') {
       state.planner.mode = 'express';

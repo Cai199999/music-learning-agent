@@ -263,20 +263,17 @@
     return best;
   }
 
-  // 分析主入口
-  function analyzePcm(samples, sampleRate, options) {
-    const opts = options || {};
-    const inputSr = sampleRate || 44100;
+  // 统一预处理：截取前 maxSec 秒；高采样率（浏览器常见 44.1/48kHz）重采样到 22050Hz，
+  // 保证 FFT 频率分辨率足够区分低频音高，并让不同浏览器/Node 结果一致。
+  function preparePcm(samples, sampleRate, maxSec) {
     if (!samples || !samples.length) throw new Error('没有可分析的音频数据');
-    const maxSec = opts.maxDurationSec || 60;
+    const inputSr = sampleRate || 44100;
     const originalLength = samples.length;
     const usableLength = Math.min(originalLength, Math.floor(inputSr * maxSec));
     const truncated = originalLength > usableLength;
     let sr = inputSr;
     let pcm;
     if (inputSr > 24000) {
-      // 浏览器 AudioContext 常见 44.1/48kHz；统一重采样到 22050Hz，
-      // 保证 FFT 频率分辨率足够区分低频音高，并让不同浏览器/Node 结果一致。
       sr = 22050;
       const outLength = Math.max(1, Math.floor((usableLength * sr) / inputSr));
       const resampled = new Float32Array(outLength);
@@ -293,7 +290,23 @@
     } else {
       pcm = usableLength < originalLength ? samples.subarray(0, usableLength) : samples;
     }
-    const duration = pcm.length / sr;
+    return {
+      pcm: pcm,
+      sr: sr,
+      truncated: truncated,
+      duration: pcm.length / sr
+    };
+  }
+
+  // 分析主入口
+  function analyzePcm(samples, sampleRate, options) {
+    const opts = options || {};
+    const maxSec = opts.maxDurationSec || 60;
+    const prepared = preparePcm(samples, sampleRate, maxSec);
+    const pcm = prepared.pcm;
+    const sr = prepared.sr;
+    const duration = prepared.duration;
+    const truncated = prepared.truncated;
 
     const frameSize = 2048;
     const hop = 512;
@@ -970,15 +983,322 @@
       limitations: [
         '规则式 DSP 启发式分析，不是训练过的音频大模型；结论是可调整的候选，不是鉴定。',
         '单声道混合分析，无法分离人声/乐器、不识别歌词；技法判断来自频谱、能量、起音、和声与音区变化。',
-        '扒谱能力有限：只输出调性与和弦估计，不输出逐音 MIDI。',
+        '扒谱能力有限：只提供调性/和弦估计和实验性单音旋律提取（见 melody），不做多声部扒谱；复音混音、密集鼓点会明显降低旋律提取准确率。',
         '短片段（约 8–60 秒）效果最好；只分析前 ' + maxSec + ' 秒。',
         '“远近 / 空间感”只能从安静比例与频谱粗略估计，混响和声像无法可靠测量。'
       ]
     };
   }
 
+  function midiToNoteName(midi) {
+    const m = Math.round(midi);
+    return NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  }
+
+  // ============================================================
+  // 实验性单音扒谱：YIN 音高跟踪 → 音符序列（适合清唱 / 哼唱 / 单音乐器）
+  // ============================================================
+  function extractMelody(samples, sampleRate, options) {
+    const opts = options || {};
+    const maxSec = opts.maxDurationSec || 60;
+    const prepared = preparePcm(samples, sampleRate, maxSec);
+    const pcm = prepared.pcm;
+    const sr = prepared.sr;
+    const duration = prepared.duration;
+
+    const frameSize = 2048;
+    const windowSize = 1024;
+    const hop = 512;
+    const frameStep = hop / sr;
+    const minFreq = opts.minFreq || 65;
+    const maxFreq = opts.maxFreq || 1000;
+    const minTau = Math.max(2, Math.floor(sr / maxFreq));
+    const maxTau = Math.min(windowSize - 2, Math.ceil(sr / minFreq));
+    const frameCount = Math.max(1, Math.floor((pcm.length - windowSize) / hop) + 1);
+
+    // 第一遍：帧能量，用于静音门限与自适应阈值
+    const rmsList = new Float64Array(frameCount);
+    let peakRms = 0;
+    for (let f = 0; f < frameCount; f += 1) {
+      const offset = f * hop;
+      let sum = 0;
+      for (let i = 0; i < windowSize; i += 1) {
+        const v = pcm[offset + i] || 0;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / windowSize);
+      rmsList[f] = rms;
+      if (rms > peakRms) peakRms = rms;
+    }
+    const rmsThreshold = Math.max(0.0025, peakRms * 0.07);
+
+    const diff = new Float64Array(maxTau + 1);
+    const cmnd = new Float64Array(maxTau + 1);
+    const frames = new Array(frameCount);
+
+    for (let f = 0; f < frameCount; f += 1) {
+      const time = f * frameStep + (windowSize / 2) / sr;
+      if (rmsList[f] < rmsThreshold) {
+        frames[f] = { time: time, voiced: false, midi: null };
+        continue;
+      }
+      const offset = f * hop;
+      // YIN 差值函数
+      for (let tau = 1; tau <= maxTau; tau += 1) {
+        let sum = 0;
+        const limit = windowSize - tau;
+        for (let i = 0; i < limit; i += 1) {
+          const a = pcm[offset + i] || 0;
+          const b = pcm[offset + i + tau] || 0;
+          const d = a - b;
+          sum += d * d;
+        }
+        diff[tau] = sum;
+      }
+      // 累积均值归一化（CMND）
+      let running = 0;
+      for (let tau = 1; tau <= maxTau; tau += 1) {
+        running += diff[tau];
+        cmnd[tau] = running > 1e-12 ? (diff[tau] * tau) / running : 1;
+      }
+      // 取第一个低于阈值的局部极小，避免倍频错误
+      let bestTau = -1;
+      let bestVal = 1;
+      for (let tau = minTau; tau <= maxTau; tau += 1) {
+        if (cmnd[tau] < 0.16) {
+          while (tau + 1 <= maxTau && cmnd[tau + 1] < cmnd[tau]) tau += 1;
+          bestTau = tau;
+          bestVal = cmnd[tau];
+          break;
+        }
+      }
+      if (bestTau < 0) {
+        for (let tau = minTau; tau <= maxTau; tau += 1) {
+          if (cmnd[tau] < bestVal) {
+            bestVal = cmnd[tau];
+            bestTau = tau;
+          }
+        }
+        if (bestVal > 0.35) bestTau = -1;
+      }
+      if (bestTau < 0) {
+        frames[f] = { time: time, voiced: false, midi: null };
+        continue;
+      }
+      // 抛物线插值细化周期
+      let refined = bestTau;
+      if (bestTau > minTau && bestTau < maxTau) {
+        const left = cmnd[bestTau - 1];
+        const center = cmnd[bestTau];
+        const right = cmnd[bestTau + 1];
+        const denom = left - 2 * center + right;
+        if (Math.abs(denom) > 1e-9) refined = bestTau + (0.5 * (left - right)) / denom;
+      }
+      const f0 = sr / refined;
+      const midiFloat = 69 + 12 * Math.log2(f0 / 440);
+      const midi = Math.round(midiFloat);
+      const cents = (midiFloat - midi) * 100;
+      const confidence = 1 - clamp01(bestVal);
+      if (midi < 24 || midi > 108 || Math.abs(cents) > 55 || confidence < 0.55) {
+        frames[f] = { time: time, voiced: false, midi: null };
+        continue;
+      }
+      frames[f] = {
+        time: time,
+        voiced: true,
+        midi: midi,
+        freq: f0,
+        cents: cents,
+        confidence: confidence
+      };
+    }
+
+    // 3 帧中值平滑，去掉孤立跳变
+    const smoothed = frames.map(function (frame) { return frame.voiced ? frame.midi : null; });
+    for (let i = 1; i < frames.length - 1; i += 1) {
+      const left = frames[i - 1].voiced ? frames[i - 1].midi : null;
+      const cur = frames[i].voiced ? frames[i].midi : null;
+      const right = frames[i + 1].voiced ? frames[i + 1].midi : null;
+      if (cur !== null && left === null && right === null) {
+        smoothed[i] = null;
+      } else if (cur !== null && left !== null && right !== null) {
+        const sorted = [left, cur, right].sort(function (a, b) { return a - b; });
+        smoothed[i] = sorted[1];
+      }
+    }
+
+    // 连续同音高帧合并为音符
+    const rawNotes = [];
+    let current = null;
+    for (let i = 0; i < frames.length; i += 1) {
+      const midi = smoothed[i];
+      const frame = frames[i];
+      if (midi === null) {
+        if (current) {
+          rawNotes.push(current);
+          current = null;
+        }
+        continue;
+      }
+      if (current && current.midi === midi) {
+        current.end = frame.time + frameStep / 2;
+        current.frameCount += 1;
+        current.confSum += frame.confidence;
+        current.centsSum += frame.cents;
+      } else {
+        if (current) rawNotes.push(current);
+        current = {
+          midi: midi,
+          start: frame.time - frameStep / 2,
+          end: frame.time + frameStep / 2,
+          frameCount: 1,
+          confSum: frame.confidence,
+          centsSum: frame.cents
+        };
+      }
+    }
+    if (current) rawNotes.push(current);
+
+    // 合并同音高且间隔很短的碎片
+    const merged = [];
+    rawNotes.forEach(function (note) {
+      const last = merged[merged.length - 1];
+      if (last && last.midi === note.midi && note.start - last.end <= 0.09) {
+        last.end = Math.max(last.end, note.end);
+        last.frameCount += note.frameCount;
+        last.confSum += note.confSum;
+        last.centsSum += note.centsSum;
+      } else {
+        merged.push(note);
+      }
+    });
+
+    const minNoteSeconds = opts.minNoteSeconds || 0.09;
+    const notes = [];
+    merged.forEach(function (note) {
+      const start = Math.max(0, note.start);
+      const end = Math.min(duration, note.end);
+      const dur = end - start;
+      if (dur < minNoteSeconds) return;
+      const midi = note.midi;
+      notes.push({
+        index: notes.length + 1,
+        start: round(start, 3),
+        dur: round(dur, 3),
+        midi: midi,
+        note: midiToNoteName(midi),
+        freq: round(440 * Math.pow(2, (midi - 69) / 12), 1),
+        cents: round(note.frameCount ? note.centsSum / note.frameCount : 0, 1),
+        confidence: round(clamp01(note.frameCount ? note.confSum / note.frameCount : 0), 2)
+      });
+    });
+
+    let range = null;
+    if (notes.length) {
+      const midis = notes.map(function (note) { return note.midi; });
+      const minMid = Math.min.apply(null, midis);
+      const maxMid = Math.max.apply(null, midis);
+      range = {
+        minMidi: minMid,
+        maxMidi: maxMid,
+        minNote: midiToNoteName(minMid),
+        maxNote: midiToNoteName(maxMid)
+      };
+    }
+
+    return {
+      method: 'yin-monophonic-v1',
+      durationSec: round(duration, 2),
+      noteCount: notes.length,
+      notes: notes,
+      range: range,
+      limitations: [
+        '实验性单音扒谱：只跟踪一条主旋律线，适合清唱、哼唱、单音乐器旋律。',
+        '复音编曲（伴奏/鼓/多乐器）无法分离声部，可能跟错声部或漏音；不做和弦音逐音扒谱。',
+        '输出为近似音高与时值（未按拍量化），仅供练习/导入参考，不是精确识谱。'
+      ]
+    };
+  }
+
+  // 旋律音符 → format 0 MIDI（PPQ 480，附带速度/拍号/钢琴音色）
+  function encodeVlq(value) {
+    let v = Math.max(0, Math.round(value));
+    const bytes = [v & 0x7F];
+    v >>>= 7;
+    while (v > 0) {
+      bytes.unshift((v & 0x7F) | 0x80);
+      v >>>= 7;
+    }
+    return bytes;
+  }
+
+  function buildMelodyMidi(notes, bpm) {
+    const tempoBpm = bpm && bpm > 20 && bpm < 300 ? bpm : 100;
+    const ppq = 480;
+    const microsPerQuarter = Math.round(60000000 / tempoBpm);
+    const sorted = (notes || []).filter(function (n) {
+      return n && typeof n.midi === 'number' && typeof n.start === 'number' && n.dur > 0;
+    }).slice().sort(function (a, b) { return a.start - b.start; });
+
+    const events = [];
+    sorted.forEach(function (note) {
+      const midi = Math.max(0, Math.min(127, Math.round(note.midi)));
+      const startTick = Math.max(0, Math.round((note.start / 60) * tempoBpm * ppq));
+      const durTick = Math.max(Math.round(ppq / 16), Math.round((note.dur / 60) * tempoBpm * ppq));
+      events.push({ tick: startTick, order: 1, on: true, midi: midi });
+      events.push({ tick: startTick + durTick, order: 0, on: false, midi: midi });
+    });
+    events.sort(function (a, b) {
+      return a.tick - b.tick || a.order - b.order;
+    });
+
+    const track = [];
+    // 速度
+    track.push(0x00, 0xFF, 0x51, 0x03,
+      (microsPerQuarter >> 16) & 0xFF,
+      (microsPerQuarter >> 8) & 0xFF,
+      microsPerQuarter & 0xFF);
+    // 4/4 拍号
+    track.push(0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08);
+    // 音色：0 号 Acoustic Grand Piano
+    track.push(0x00, 0xC0, 0x00);
+
+    let lastTick = 0;
+    events.forEach(function (ev) {
+      const delta = Math.max(0, ev.tick - lastTick);
+      lastTick = ev.tick;
+      const encoded = encodeVlq(delta);
+      for (let i = 0; i < encoded.length; i += 1) track.push(encoded[i]);
+      if (ev.on) track.push(0x90, ev.midi, 0x60);
+      else track.push(0x80, ev.midi, 0x00);
+    });
+    track.push(0x00, 0xFF, 0x2F, 0x00);
+
+    const trackLen = track.length;
+    const out = new Uint8Array(22 + trackLen);
+    out.set([
+      0x4D, 0x54, 0x68, 0x64, // MThd
+      0x00, 0x00, 0x00, 0x06,
+      0x00, 0x00, // format 0
+      0x00, 0x01, // 1 track
+      (ppq >> 8) & 0xFF, ppq & 0xFF
+    ], 0);
+    out.set([
+      0x4D, 0x54, 0x72, 0x6B, // MTrk
+      (trackLen >> 24) & 0xFF,
+      (trackLen >> 16) & 0xFF,
+      (trackLen >> 8) & 0xFF,
+      trackLen & 0xFF
+    ], 14);
+    out.set(track, 22);
+    return out;
+  }
+
   const api = {
     analyzePcm: analyzePcm,
+    extractMelody: extractMelody,
+    buildMelodyMidi: buildMelodyMidi,
+    midiToNoteName: midiToNoteName,
     TECHNIQUE_NAMES: TECHNIQUE_NAMES,
     TECHNIQUE_SIMILAR: TECHNIQUE_SIMILAR,
     INTENT_LABELS: INTENT_LABELS

@@ -202,8 +202,156 @@ check('高采样率（48kHz）重采样后和弦与调性结论一致', function
   });
 });
 
+// ---------------- 测试 4：实验性单音扒谱（YIN 音高跟踪） ----------------
+const melodyBuf = makeBuffer(6.6);
+[
+  [0.1, 261.63], // C4
+  [1.1, 293.66], // D4
+  [2.1, 329.63], // E4
+  [3.1, 392.0],  // G4
+  [4.1, 329.63], // E4
+  [5.1, 261.63]  // C4
+].forEach(function (pair) {
+  addTone(melodyBuf, pair[0], 0.85, pair[1], 0.4, { attack: 0.03, release: 0.08, harmonics: 2 });
+});
+const melodyResult = AA.extractMelody(melodyBuf, SR);
+
+function readU16BE(bytes, offset) {
+  return (bytes[offset] << 8) | bytes[offset + 1];
+}
+function readU32BE(bytes, offset) {
+  return ((bytes[offset] << 24) >>> 0) + (bytes[offset + 1] << 16) + (bytes[offset + 2] << 8) + bytes[offset + 3];
+}
+function readVlq(bytes, pos) {
+  let value = 0;
+  let byte;
+  do {
+    byte = bytes[pos];
+    pos += 1;
+    value = (value << 7) | (byte & 0x7F);
+  } while (byte & 0x80);
+  return { value: value, pos: pos };
+}
+function parseMidi(bytes) {
+  assert.strictEqual(String.fromCharCode.apply(null, Array.from(bytes.slice(0, 4))), 'MThd');
+  assert.strictEqual(readU32BE(bytes, 4), 6);
+  const format = readU16BE(bytes, 8);
+  const tracks = readU16BE(bytes, 10);
+  const division = readU16BE(bytes, 12);
+  assert.strictEqual(String.fromCharCode.apply(null, Array.from(bytes.slice(14, 18))), 'MTrk');
+  const trackLen = readU32BE(bytes, 18);
+  const start = 22;
+  const end = start + trackLen;
+  assert.strictEqual(end, bytes.length);
+  let pos = start;
+  let noteOn = 0;
+  let noteOff = 0;
+  let tempoMicros = null;
+  let endOfTrack = false;
+  let totalTicks = 0;
+  while (pos < end) {
+    const delta = readVlq(bytes, pos);
+    pos = delta.pos;
+    totalTicks += delta.value;
+    const status = bytes[pos];
+    pos += 1;
+    if (status === 0xFF) {
+      const type = bytes[pos];
+      pos += 1;
+      const len = readVlq(bytes, pos);
+      pos = len.pos;
+      if (type === 0x51) {
+        tempoMicros = ((bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2]);
+      }
+      if (type === 0x2F) endOfTrack = true;
+      pos += len.value;
+    } else if (status === 0x90) {
+      const velocity = bytes[pos + 1];
+      pos += 2;
+      if (velocity > 0) noteOn += 1;
+    } else if (status === 0x80) {
+      pos += 2;
+      noteOff += 1;
+    } else if (status === 0xC0) {
+      pos += 1;
+    } else {
+      throw new Error('未预期 MIDI 状态字节: 0x' + status.toString(16));
+    }
+  }
+  return {
+    format: format,
+    tracks: tracks,
+    division: division,
+    noteOn: noteOn,
+    noteOff: noteOff,
+    tempoMicros: tempoMicros,
+    endOfTrack: endOfTrack,
+    totalTicks: totalTicks
+  };
+}
+
+check('单音旋律提取：6 个音高、时值、音域正确', function () {
+  assert.strictEqual(melodyResult.method, 'yin-monophonic-v1');
+  assert.strictEqual(melodyResult.noteCount, 6, '实际: ' + JSON.stringify(melodyResult.notes));
+  const midis = melodyResult.notes.map(function (n) { return n.midi; });
+  assert.deepStrictEqual(midis, [60, 62, 64, 67, 64, 60]);
+  assert.deepStrictEqual(melodyResult.notes.map(function (n) { return n.note; }), ['C4', 'D4', 'E4', 'G4', 'E4', 'C4']);
+  melodyResult.notes.forEach(function (note) {
+    assert.ok(note.start >= 0 && note.start < 6.6);
+    assert.ok(note.dur > 0.5 && note.dur < 1.2, '时值异常: ' + note.dur);
+    assert.ok(note.confidence >= 0.8);
+    assert.ok(Math.abs(note.cents) <= 50);
+  });
+  for (let i = 1; i < melodyResult.notes.length; i += 1) {
+    assert.ok(melodyResult.notes[i].start > melodyResult.notes[i - 1].start);
+  }
+  assert.strictEqual(melodyResult.range.minNote, 'C4');
+  assert.strictEqual(melodyResult.range.maxNote, 'G4');
+  assert.ok(melodyResult.limitations.length >= 3);
+});
+
+check('单音旋律提取：白噪声不误报音符', function () {
+  const noise = makeBuffer(3);
+  let state = 1;
+  for (let i = 0; i < noise.length; i += 1) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    noise[i] = ((state / 4294967296) * 2 - 1) * 0.5;
+  }
+  const result = AA.extractMelody(noise, SR);
+  assert.strictEqual(result.noteCount, 0, '噪声不应解析出旋律: ' + JSON.stringify(result.notes));
+  assert.strictEqual(result.range, null);
+});
+
+check('单音旋律提取：48kHz 重采样后仍识别相同旋律', function () {
+  const ratio = 48000 / SR;
+  const up = new Float32Array(Math.floor(melodyBuf.length * ratio));
+  for (let i = 0; i < up.length; i += 1) {
+    const pos = i / ratio;
+    const i0 = Math.floor(pos);
+    const frac = pos - i0;
+    up[i] = melodyBuf[i0] * (1 - frac) + (melodyBuf[i0 + 1] || 0) * frac;
+  }
+  const result = AA.extractMelody(up, 48000);
+  assert.strictEqual(result.noteCount, 6);
+  assert.deepStrictEqual(result.notes.map(function (n) { return n.midi; }), [60, 62, 64, 67, 64, 60]);
+});
+
+check('旋律 MIDI 导出：format 0、速度、音符数、结束标记正确', function () {
+  const midi = AA.buildMelodyMidi(melodyResult.notes, 100);
+  const parsed = parseMidi(midi);
+  assert.strictEqual(parsed.format, 0);
+  assert.strictEqual(parsed.tracks, 1);
+  assert.strictEqual(parsed.division, 480);
+  assert.strictEqual(parsed.noteOn, 6);
+  assert.strictEqual(parsed.noteOff, 6);
+  assert.strictEqual(parsed.tempoMicros, 600000); // 100 BPM
+  assert.strictEqual(parsed.endOfTrack, true);
+  assert.ok(parsed.totalTicks > 0);
+});
+
 check('空音频抛出明确错误', function () {
   assert.throws(function () { AA.analyzePcm(new Float32Array(0), SR); }, /没有可分析的音频数据/);
+  assert.throws(function () { AA.extractMelody(new Float32Array(0), SR); }, /没有可分析的音频数据/);
 });
 
 console.log('\n共 ' + passed + ' 项通过');

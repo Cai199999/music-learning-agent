@@ -1494,3 +1494,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.audio-notes {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.7;
+  word-break: break-word;
+}

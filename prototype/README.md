@@ -55,20 +55,21 @@
   3. **相似技法**：按平台技法库的亲缘关系给出“本段也检测到 / 同族可替换练习”；
   4. **创作方法**：从和声骨架、能量结构、旋律节奏、音色织体、结尾过渡五步反推；
   5. **表达了什么片段**：多候选百分比 + 表达轴 + 片段结构，不给确定感受；候选可多选。
+  6. **单音旋律提取（实验性扒谱）**：YIN 音高跟踪输出音符名/起始/时值/音域，可点击“导出旋律 MIDI”；适合清唱、哼唱、单音乐器旋律。
 - **音频 → 路线闭环**：点击“用音频分析生成路线”会用选中的音频候选感受 + 实测技法（优先映射到 `TECHNIQUE_LESSONS`）生成学习路线；分析页显示“音频实测技法 → 路线课程”，路线页记录来源文件、调性、BPM 与和弦走向；学习面板中途调整感受时保留音频摘要与实测证据。
-- **示例**：https://… 本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）。也可用 `?demo=audio` 自动载入示例。
-- **示例实测结果**：C 大调、约 99 BPM、和弦 `F → G → Em → Am → Dm → G → C`、后半能量 +13 dB、频谱重心下降约 61%；检出暖音色 / 柔和音色 / 逐层加入 / 下行旋律 / 主歌克制 / 低频脉冲。
-- **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；只输出调性与和弦估计，**不输出逐音 MIDI（不扒谱）**；远近/空间感只能粗略估计。
-- **重新生成示例**：`node prototype/samples/make-demo-4536251.js`
+- **示例**：本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）；点“载入单音旋律试扒谱”或上传 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）可看实验性扒谱与 MIDI 导出。也可用 `?demo=audio` / `?demo=melody`。
+- **示例实测结果**：C 大调、约 99 BPM、和弦 `F → G → Em → Am → Dm → G → C`、后半能量 +13 dB、频谱重心下降约 61%；检出暖音色 / 柔和音色 / 逐层加入 / 下行旋律 / 主歌克制 / 低频脉冲。单音示例提取出 6 个音符 `C4 D4 E4 G4 E4 C4`，可导出 format 0 MIDI（PPQ 480）。
+- **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；调性/和弦为估计值；**扒谱仅限实验性单音旋律提取**，复音编曲会跟错声部，不做多声部逐音扒谱；远近/空间感只能粗略估计。旋律音符时值未按拍量化。
+- **重新生成示例**：`node prototype/samples/make-demo-4536251.js`、`node prototype/samples/make-demo-melody.js`
 
 Demo 里明确不做的事：
 
 - 不按固定风格选课；路线由“想表达的东西”反推技法。
 - 不生成音频；片段是预置示例。
-- 音频分析是本地启发式特征分析，不接音频大模型，不提供逐音扒谱/音频转 MIDI。
+- 音频分析是本地启发式特征分析，不接音频大模型；只做实验性单音旋律提取，不做多声部扒谱。
 - 不接登录/后端；所有数据存 `localStorage`。
 
-Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`learn`、`motif`、`route-learn`、`complete`、`personal`、`audio`。
+Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`learn`、`motif`、`route-learn`、`complete`、`personal`、`audio`、`melody`。
 
 ### 界面
 
@@ -85,6 +86,7 @@ Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`lear
 - [轻量工程条：8 小节 / 3 轨](screenshots/50-demo-project.png)
 - [真实音频分析：本地 DSP → 技法/创作方法/表达候选](screenshots/55-demo-audio-analysis.png)
 - [音频实测生成的路线](screenshots/56-demo-audio-route.png)
+- [单音旋律实验性扒谱与 MIDI 导出](screenshots/57-demo-melody-transcription.png)
 - [个人中心：工程版本](screenshots/51-demo-personal-versions.png)
 - [对不起：路线](screenshots/52-demo-apology-route.png)
 - [受够了：学习面板](screenshots/53-demo-fedup-learn.png)
@@ -354,7 +356,7 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 ```
 
-当前结果：工作室 17 项、课程播放器 19 项、需求 Demo 37 项、真实音频分析 10 项通过。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：工作室 17 项、课程播放器 19 项、需求 Demo 37 项、真实音频分析 14 项通过。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -362,7 +364,7 @@ node prototype/audio-analysis-test.js
 node prototype/audio-analysis-test.js
 ```
 
-10 项通过：安静小调片段（小调/逐层/下行/柔和）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、空音频报错。
+14 项通过：安静小调片段（小调/逐层/下行/柔和）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、单音旋律 6 音提取、噪声不误报、48kHz 旋律一致性、MIDI 导出（format 0 / 速度 / 音符数 / 结束标记）、空音频报错。
 
 ## 文件
 
@@ -371,10 +373,12 @@ node prototype/audio-analysis-test.js
 | `demo.html` / `demo.css` / `demo.js` | 需求 Demo：学习中心 + AI 路线规划 + 学习面板 + 个人中心 |
 | `demo-data.js` | 意图分类、技法库、预置片段、路线分级 |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
-| `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选 |
-| `audio-analysis-test.js` | 音频分析逻辑测试（10 项） |
+| `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选；实验性单音扒谱（YIN）与 MIDI 导出 |
+| `audio-analysis-test.js` | 音频分析逻辑测试（14 项） |
 | `samples/demo-4536251.wav` | 4536251 二段式前奏示例音频（合成，17 秒） |
 | `samples/make-demo-4536251.js` | 重新生成示例 WAV |
+| `samples/demo-monophonic-melody.wav` | 单音旋律示例（C4 D4 E4 G4 E4 C4，6.6 秒） |
+| `samples/make-demo-melody.js` | 重新生成单音旋律示例 WAV |
 | `center.html` / `center.css` / `center.js` | 上一版学习中心：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
 | `center-data.js` | 7 个阶段、46 节课的完整课程地图 |
 | `journey.html` / `journey.css` / `journey.js` | 课程播放器：捕获、分析、规划、上课 |
