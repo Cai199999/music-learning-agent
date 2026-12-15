@@ -8,7 +8,7 @@
 
 ## 现在有什么
 
-- [需求 Demo（推荐先看）](prototype/demo.html) — 学习中心 + AI 路线规划 + 学习面板 + 个人中心
+- [需求 Demo（推荐先看）](prototype/demo.html) — 学习中心 + AI 路线规划 + 学习面板 + 个人中心 + 本地真实音频分析
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
 - [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
@@ -21,6 +21,8 @@
 ```bash
 node prototype/test-logic.js
 node prototype/journey-test.js
+node prototype/demo-test.js
+node prototype/audio-analysis-test.js
 ```
 
 ## 边界
@@ -28,3 +30,4 @@ node prototype/journey-test.js
 - 所有音乐决定由用户做；AI 只给只读建议。
 - 不接生成式音频模型。
 - 课程示例用 Web Audio 合成器 / 预置素材播放。
+- 上传/录音可做**浏览器本地 DSP 启发式分析**（调性、和弦、速度、起音、频谱、能量对比 → 技法/相似技法/创作方法/表达候选），不是音频大模型，也不提供逐音扒谱 MIDI。

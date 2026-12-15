@@ -8,3 +8,6 @@ node_modules/
 .DS_Store
 .firefox-profile/
 .ff-tmp/
+
+.server.pid
+.server.log

@@ -55,6 +55,8 @@
 
   let state = load() || defaultState();
   let recorder = null;
+  // 音频分析任务序号：新上传/移除/重置时递增，避免旧任务结果覆盖新状态
+  let audioJobId = 0;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -102,6 +104,9 @@
         fileName: '',
         audioUrl: '',
         recordingName: '',
+        audioAnalysis: null,
+        audioAnalyzing: false,
+        audioError: '',
         route: null,
         selectedIntents: []
       },
@@ -117,7 +122,11 @@
       const base = defaultState();
       const merged = Object.assign(base, saved);
       merged.planner = Object.assign(base.planner, saved.planner || {});
+      // blob URL 与音频文件本身不能跨刷新恢复，所以一起清掉分析结果
       merged.planner.audioUrl = '';
+      merged.planner.audioAnalysis = null;
+      merged.planner.audioAnalyzing = false;
+      merged.planner.audioError = '';
       merged.practice = Object.assign(base.practice, saved.practice || {});
       merged.projects = saved.projects || {};
       return merged;
@@ -394,6 +403,215 @@
     shell.appendChild(card);
   }
 
+  // ============================================================
+  // 真实音频分析（浏览器本地解码 + DSP 启发式，不上传服务器）
+  // ============================================================
+
+  function decodeAudioBlob(blob) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return Promise.reject(new Error('当前浏览器不支持 Web Audio 解码'));
+    if (!window.AudioAnalysis) return Promise.reject(new Error('音频分析模块未加载'));
+    return blob.arrayBuffer().then(function (arrayBuffer) {
+      const ctx = new AudioCtx();
+      const closeCtx = function () { try { ctx.close(); } catch (e) {} };
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const ok = function (buffer) { if (settled) return; settled = true; closeCtx(); resolve(buffer); };
+        const fail = function (err) { if (settled) return; settled = true; closeCtx(); reject(err || new Error('音频解码失败')); };
+        try {
+          const maybe = ctx.decodeAudioData(arrayBuffer, ok, fail);
+          if (maybe && typeof maybe.then === 'function') maybe.then(ok, fail);
+        } catch (err) { fail(err); }
+      });
+    }).then(function (buffer) {
+      // 多声道混合成单声道，做只读特征提取
+      const channels = buffer.numberOfChannels;
+      const length = buffer.length;
+      const mono = new Float32Array(length);
+      for (let ch = 0; ch < channels; ch += 1) {
+        const data = buffer.getChannelData(ch);
+        for (let i = 0; i < length; i += 1) mono[i] += data[i] / channels;
+      }
+      return window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
+    });
+  }
+
+  function startAudioAnalysis(blob) {
+    const p = state.planner;
+    const jobId = ++audioJobId;
+    p.audioAnalyzing = true;
+    p.audioError = '';
+    p.audioAnalysis = null;
+    renderActive();
+    save();
+    decodeAudioBlob(blob).then(function (result) {
+      if (jobId !== audioJobId) return;
+      p.audioAnalyzing = false;
+      p.audioError = '';
+      p.audioAnalysis = result;
+      renderActive();
+      save();
+      toast('音频分析完成：' + result.techniques.slice(0, 3).map(function (t) { return t.name; }).join(' / '));
+    }).catch(function (err) {
+      if (jobId !== audioJobId) return;
+      p.audioAnalyzing = false;
+      p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A）';
+      renderActive();
+      save();
+    });
+  }
+
+  function loadSampleAudio() {
+    const p = state.planner;
+    toast('正在载入示例片段…');
+    fetch('samples/demo-4536251.wav').then(function (res) {
+      if (!res.ok) throw new Error('示例文件加载失败（' + res.status + '）');
+      return res.blob();
+    }).then(function (blob) {
+      p.fileName = 'demo-4536251.wav';
+      p.audioUrl = URL.createObjectURL(blob);
+      p.recordingName = '';
+      startAudioAnalysis(blob);
+    }).catch(function (err) {
+      toast(err && err.message ? err.message : '示例文件加载失败');
+    });
+  }
+
+  function renderAudioAnalysisBlock(result, onUseCandidate) {
+    const block = el('div', 'audio-report');
+    const head = el('div', 'demo-section-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', '真实音频分析（实验）'));
+    title.appendChild(el('h4', '', '本地 DSP 特征 → 平台技法库（只读候选）'));
+    head.appendChild(title);
+    head.appendChild(el('span', 'demo-muted', '不上传服务器'));
+    block.appendChild(head);
+
+    const f = result.features;
+    const metrics = el('div', 'audio-metrics');
+    [
+      ['时长', f.durationSec + ' 秒' + (f.truncated ? '（只分析前 60 秒）' : '')],
+      ['估算速度', f.bpm ? f.bpm + ' BPM（置信 ' + Math.round(f.tempoConfidence * 100) + '%）' : '节奏不明显'],
+      ['调性', f.key.label + (f.key.confidence >= 0.2 ? '（' + Math.round(f.key.confidence * 100) + '%）' : '（低置信）')],
+      ['频谱重心', f.spectralCentroidHz + ' Hz'],
+      ['起音密度', f.onsetDensity + ' 次/秒'],
+      ['安静比例', Math.round(f.quietRatio * 100) + '%'],
+      ['前后半能量差', (f.energyDeltaDb >= 0 ? '+' : '') + f.energyDeltaDb + ' dB'],
+      ['和弦估计', f.chordProgression.length ? f.chordProgression.slice(0, 10).join(' → ') + (f.chordProgression.length > 10 ? ' …' : '') : '未识别']
+    ].forEach(function (pair) {
+      const item = el('div', 'audio-metric');
+      item.appendChild(el('span', '', pair[0]));
+      item.appendChild(el('b', '', pair[1]));
+      metrics.appendChild(item);
+    });
+    block.appendChild(metrics);
+
+    const techSection = el('div', 'audio-section');
+    techSection.appendChild(el('h4', '', '检测到的技法'));
+    const techList = el('div', 'tech-list');
+    result.techniques.forEach(function (tech) {
+      const row = el('div', 'audio-tech-row');
+      const headRow = el('div', 'audio-tech-head');
+      headRow.appendChild(el('b', '', tech.name));
+      headRow.appendChild(el('span', 'audio-conf', Math.round(tech.confidence * 100) + '%'));
+      row.appendChild(headRow);
+      row.appendChild(el('p', 'demo-fine', tech.evidence));
+      techList.appendChild(row);
+    });
+    techSection.appendChild(techList);
+    block.appendChild(techSection);
+
+    const simSection = el('div', 'audio-section');
+    simSection.appendChild(el('h4', '', '相似使用了何种技法（平台技法库对照）'));
+    const simRow = el('div', 'keyword-row');
+    result.similarTechniques.forEach(function (item) {
+      const tag = el('span', 'keyword', item.name + ' · ' + item.relation + '（来自「' + item.from + '」）');
+      tag.title = item.use || '';
+      simRow.appendChild(tag);
+    });
+    if (!result.similarTechniques.length) simRow.appendChild(el('span', 'demo-fine', '暂无可对照的相似技法'));
+    simSection.appendChild(simRow);
+    block.appendChild(simSection);
+
+    const methodSection = el('div', 'audio-section');
+    methodSection.appendChild(el('h4', '', '创作方法（从特征反推的步骤）'));
+    const steps = el('ol', 'audio-steps');
+    result.creationMethod.forEach(function (step) {
+      const li = document.createElement('li');
+      const strong = document.createElement('b');
+      strong.textContent = step.title + '：';
+      li.appendChild(strong);
+      li.appendChild(document.createTextNode(step.detail));
+      steps.appendChild(li);
+    });
+    methodSection.appendChild(steps);
+    block.appendChild(methodSection);
+
+    const exprSection = el('div', 'audio-section');
+    exprSection.appendChild(el('h4', '', '表达了什么片段（多候选，不是定论）'));
+    const candRow = el('div', 'candidate-row');
+    result.expression.candidates.forEach(function (cand) {
+      if (onUseCandidate) {
+        const btn = el('button', 'candidate-chip');
+        btn.type = 'button';
+        btn.appendChild(el('span', '', cand.label));
+        btn.appendChild(el('b', '', cand.score + '%'));
+        btn.addEventListener('click', function () { onUseCandidate(cand); });
+        candRow.appendChild(btn);
+      } else {
+        const tag = el('span', 'candidate-chip');
+        tag.appendChild(el('span', '', cand.label));
+        tag.appendChild(el('b', '', cand.score + '%'));
+        candRow.appendChild(tag);
+      }
+    });
+    exprSection.appendChild(candRow);
+    exprSection.appendChild(el('p', 'demo-fine', result.expression.summary));
+
+    const axisDefs = [
+      ['brightness', '暗', '明'],
+      ['warmth', '冷', '暖'],
+      ['density', '疏', '密'],
+      ['tension', '松', '紧'],
+      ['distance', '近', '远'],
+      ['roughness', '细', '粗']
+    ];
+    const axisGrid = el('div', 'axis-grid');
+    axisDefs.forEach(function (def) {
+      const value = typeof result.expression.axes[def[0]] === 'number' ? result.expression.axes[def[0]] : 0;
+      const row = el('div', 'axis-row');
+      row.appendChild(el('span', 'axis-label', def[1]));
+      const bar = el('div', 'axis-bar');
+      const dot = el('i', 'axis-dot');
+      dot.style.left = Math.round(((value + 1) / 2) * 100) + '%';
+      bar.appendChild(dot);
+      row.appendChild(bar);
+      row.appendChild(el('span', 'axis-label', def[2]));
+      axisGrid.appendChild(row);
+    });
+    exprSection.appendChild(axisGrid);
+    block.appendChild(exprSection);
+
+    const segSection = el('div', 'audio-section');
+    segSection.appendChild(el('h4', '', '片段结构'));
+    segSection.appendChild(el('p', 'demo-fine', result.segments.map(function (seg) {
+      return seg.start + '–' + seg.end + ' 秒 ' + seg.label + '（' + seg.energyDb + ' dB，' + seg.onsetDensity + ' 次/秒）';
+    }).join(' · ')));
+    block.appendChild(segSection);
+
+    const limitList = el('ul', 'audio-limits');
+    result.limitations.forEach(function (line) {
+      limitList.appendChild(el('li', '', line));
+    });
+    block.appendChild(limitList);
+
+    const hint = onUseCandidate
+      ? '以上结果只读，不会自动改路线。点击上面某个候选感受，可以填进上方文本框再点“分析我的意图”。'
+      : '以上结果只读，不会自动改路线；它是对这段音频特征的可解释说明，不是确定感受。';
+    block.appendChild(el('p', 'demo-fine', hint));
+    return block;
+  }
+
   function renderPlannerForm(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card planner-form');
@@ -426,7 +644,7 @@
     card.appendChild(row);
 
     const upload = el('div', 'upload-box');
-    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。Demo 只验证输入通路，不做真实音频分析；正式版接音频分析。'));
+    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后会在浏览器本地解码，做真实音频特征分析（启发式，不是大模型）；音频不会上传服务器。'));
     const uploadActions = el('div', 'upload-actions');
 
     const fileLabel = el('label', 'ghost small', '上传参考曲/音频');
@@ -438,14 +656,23 @@
     fileInput.addEventListener('change', function () {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
+      if (file.size > 40 * 1024 * 1024) {
+        toast('文件太大（上限 40MB），剪一个 60 秒以内的片段');
+        return;
+      }
       p.fileName = file.name;
       p.audioUrl = URL.createObjectURL(file);
       p.recordingName = '';
-      renderActive();
-      save();
+      p.audioError = '';
+      startAudioAnalysis(file);
     });
     fileLabel.appendChild(fileInput);
     uploadActions.appendChild(fileLabel);
+
+    const sampleBtn = el('button', 'ghost small', '载入示例片段并分析');
+    sampleBtn.type = 'button';
+    sampleBtn.addEventListener('click', loadSampleAudio);
+    uploadActions.appendChild(sampleBtn);
 
     const recordBtn = el('button', 'ghost small', recorder && recorder.mediaRecorder && recorder.mediaRecorder.state === 'recording' ? '停止录音' : '开始录音');
     recordBtn.type = 'button';
@@ -457,14 +684,19 @@
       const clearBtn = el('button', 'ghost small', '移除');
       clearBtn.type = 'button';
       clearBtn.addEventListener('click', function () {
+        audioJobId += 1;
         p.fileName = '';
         p.recordingName = '';
         p.audioUrl = '';
+        p.audioAnalysis = null;
+        p.audioAnalyzing = false;
+        p.audioError = '';
         renderActive();
         save();
       });
       uploadActions.appendChild(clearBtn);
-      upload.appendChild(el('div', 'upload-status', '已接收：' + name + '（演示版只接收，不做真实分析）'));
+      upload.appendChild(el('div', 'upload-status', '已接收：' + name + (p.audioAnalyzing ? '（正在本地分析…）' : '（已在本地解码分析）')));
+      if (p.audioError) upload.appendChild(el('div', 'upload-status audio-error', '分析失败：' + p.audioError));
       if (p.audioUrl) {
         const player = document.createElement('audio');
         player.controls = true;
@@ -476,6 +708,16 @@
     }
     upload.appendChild(uploadActions);
     card.appendChild(upload);
+
+    if (p.audioAnalysis) {
+      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, function (cand) {
+        textarea.value = cand.label;
+        p.text = cand.label;
+        save();
+        textarea.focus();
+        toast('已把候选“' + cand.label + '”填入文本框，可再修改后点“分析我的意图”');
+      }));
+    }
 
     const footer = el('div', 'planner-footer');
     const back = el('button', 'ghost small', '上一步');
@@ -582,7 +824,7 @@
     axesBlock.appendChild(el('h4', '', '表达轴（不是标签）'));
     const axes = route.axes || {};
     const axisDefs = [
-      ['brightness', '明', '暗'],
+      ['brightness', '暗', '明'],
       ['warmth', '冷', '暖'],
       ['density', '疏', '密'],
       ['tension', '松', '紧'],
@@ -623,6 +865,10 @@
     });
     techBlock.appendChild(techList);
     card.appendChild(techBlock);
+
+    if (p.audioAnalysis) {
+      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, null));
+    }
 
     const footer = el('div', 'planner-footer');
     const back = el('button', 'ghost small', '改一改');
@@ -1754,8 +2000,7 @@
         p.fileName = '';
         stream.getTracks().forEach(function (track) { track.stop(); });
         recorder = null;
-        renderActive();
-        save();
+        startAudioAnalysis(blob);
       };
       mediaRecorder.start();
       toast('开始录音。再点一次停止。');
@@ -1776,6 +2021,7 @@
     els.reset.addEventListener('click', function () {
       if (!window.confirm('重置 Demo？所有路线、作品、反馈都会清空。')) return;
       localStorage.removeItem(STORAGE_KEY);
+      audioJobId += 1;
       state = defaultState();
       showView('center');
       toast('Demo 已重置');
@@ -1883,6 +2129,12 @@
       showView('center');
     }
     if (demo === 'planner') showView('planner');
+    if (demo === 'audio') {
+      state.planner.mode = state.planner.mode || 'express';
+      state.planner.step = 2;
+      showView('planner');
+      loadSampleAudio();
+    }
     if (demo === 'form') {
       state.planner.mode = 'express';
       state.planner.step = 2;
