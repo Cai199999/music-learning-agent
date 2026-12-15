@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:27:43.307Z",
+  "generatedAt": "2026-12-15T07:31:54.722Z",
   "title": "自建教学音频片段库（路线 1：MIDI + 程序合成）",
   "licenseNote": "所有音频与 MIDI 均由本脚本程序合成，不含第三方录音/采样；标记 original-synthetic-cc0。",
   "sampleRate": 16000,
@@ -12,7 +12,7 @@
     },
     "B": {
       "description": "旋律动机/乐句：4–8 小节可循环，5–20 秒",
-      "count": 5
+      "count": 10
     },
     "C": {
       "description": "风格示范短曲：20–60 秒，后续手工/授权制作，未包含在本批次",
@@ -1794,6 +1794,962 @@
         "loop",
         "c-major",
         "borrowed-chord"
+      ]
+    },
+    {
+      "id": "motif-c-major-70bpm-4bars",
+      "layer": "B",
+      "title": "C 大调 4 小节动机（70 BPM 慢速版）",
+      "category": "motif",
+      "description": "4 小节可循环乐句：主旋律 + 柔和和弦 + 低音根音；适合练习动机重复与和弦感知。（70 BPM 变速版）",
+      "durationSec": 13.714,
+      "bpm": 70,
+      "meter": "4/4",
+      "bars": 4,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.857,
+          "midi": 64,
+          "name": "E4",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.857,
+          "durSec": 0.857,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.714,
+          "durSec": 0.857,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 2.571,
+          "durSec": 0.857,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 3.429,
+          "durSec": 1.714,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 5.143,
+          "durSec": 0.857,
+          "midi": 67,
+          "name": "G4",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.857,
+          "midi": 64,
+          "name": "E4",
+          "bar": 1,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 6.857,
+          "durSec": 0.857,
+          "midi": 65,
+          "name": "F4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 7.714,
+          "durSec": 0.857,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 8.571,
+          "durSec": 0.857,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 9.429,
+          "durSec": 0.857,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 10.286,
+          "durSec": 0.857,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 11.143,
+          "durSec": 0.857,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 12,
+          "durSec": 1.714,
+          "midi": 74,
+          "name": "D5",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 13.714,
+        "startSample": 0,
+        "endSample": 219429,
+        "loopable": true
+      },
+      "audio": "audio/motif-c-major-70bpm-4bars.wav",
+      "midi": "midi/motif-c-major-70bpm-4bars.mid",
+      "audioBytes": 438902,
+      "midiBytes": 287,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "c-major",
+        "1645",
+        "tempo-variant"
+      ]
+    },
+    {
+      "id": "motif-c-major-120bpm-4bars",
+      "layer": "B",
+      "title": "C 大调 4 小节动机（120 BPM 快速版）",
+      "category": "motif",
+      "description": "4 小节可循环乐句：主旋律 + 柔和和弦 + 低音根音；适合练习动机重复与和弦感知。（120 BPM 变速版）",
+      "durationSec": 8,
+      "bpm": 120,
+      "meter": "4/4",
+      "bars": 4,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.5,
+          "midi": 64,
+          "name": "E4",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.5,
+          "durSec": 0.5,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1,
+          "durSec": 0.5,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 1.5,
+          "durSec": 0.5,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 2,
+          "durSec": 1,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 3,
+          "durSec": 0.5,
+          "midi": 67,
+          "name": "G4",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 3.5,
+          "durSec": 0.5,
+          "midi": 64,
+          "name": "E4",
+          "bar": 1,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 4,
+          "durSec": 0.5,
+          "midi": 65,
+          "name": "F4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 4.5,
+          "durSec": 0.5,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 5,
+          "durSec": 0.5,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 5.5,
+          "durSec": 0.5,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.5,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6.5,
+          "durSec": 0.5,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 7,
+          "durSec": 1,
+          "midi": 74,
+          "name": "D5",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 8,
+        "startSample": 0,
+        "endSample": 128000,
+        "loopable": true
+      },
+      "audio": "audio/motif-c-major-120bpm-4bars.wav",
+      "midi": "midi/motif-c-major-120bpm-4bars.mid",
+      "audioBytes": 256044,
+      "midiBytes": 287,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "c-major",
+        "1645",
+        "tempo-variant"
+      ]
+    },
+    {
+      "id": "motif-a-minor-70bpm-4bars",
+      "layer": "B",
+      "title": "A 小调 4 小节动机（70 BPM 慢速版）",
+      "category": "motif",
+      "description": "较慢的 A 小调 4 小节循环乐句，适合练习留白、下行与情绪收束。（70 BPM 变速版）",
+      "durationSec": 13.714,
+      "bpm": 70,
+      "meter": "4/4",
+      "bars": 4,
+      "key": "A 小调",
+      "scale": "A minor",
+      "chords": [
+        "Am",
+        "F",
+        "C",
+        "G"
+      ],
+      "bass": [
+        "A2",
+        "F2",
+        "C3",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 1.714,
+          "midi": 69,
+          "name": "A4",
+          "bar": 0,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 1.714,
+          "durSec": 0.857,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 2.571,
+          "durSec": 0.857,
+          "midi": 64,
+          "name": "E4",
+          "bar": 0,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 3.429,
+          "durSec": 1.714,
+          "midi": 65,
+          "name": "F4",
+          "bar": 1,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 5.143,
+          "durSec": 0.857,
+          "midi": 64,
+          "name": "E4",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.857,
+          "midi": 62,
+          "name": "D4",
+          "bar": 1,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 6.857,
+          "durSec": 0.857,
+          "midi": 64,
+          "name": "E4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 7.714,
+          "durSec": 0.857,
+          "midi": 67,
+          "name": "G4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 8.571,
+          "durSec": 1.714,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 10.286,
+          "durSec": 0.857,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 11.143,
+          "durSec": 0.857,
+          "midi": 69,
+          "name": "A4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 12,
+          "durSec": 1.714,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 13.714,
+        "startSample": 0,
+        "endSample": 219429,
+        "loopable": true
+      },
+      "audio": "audio/motif-a-minor-70bpm-4bars.wav",
+      "midi": "midi/motif-a-minor-70bpm-4bars.mid",
+      "audioBytes": 438902,
+      "midiBytes": 269,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "a-minor",
+        "slow",
+        "tempo-variant"
+      ]
+    },
+    {
+      "id": "motif-g-major-90bpm-4bars",
+      "layer": "B",
+      "title": "G 大调 6-4-1-5 动机（90 BPM 中速版）",
+      "category": "motif",
+      "description": "G 大调 4 小节循环：Em–C–G–D 进行，对应《晴天》类 6-4-1-5 循环的练习模板。（90 BPM 变速版）",
+      "durationSec": 10.667,
+      "bpm": 90,
+      "meter": "4/4",
+      "bars": 4,
+      "key": "G 大调",
+      "scale": "G major",
+      "chords": [
+        "Em",
+        "C",
+        "G",
+        "D"
+      ],
+      "bass": [
+        "E3",
+        "C3",
+        "G2",
+        "D3"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.667,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.333,
+          "durSec": 1.333,
+          "midi": 76,
+          "name": "E5",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.667,
+          "durSec": 0.667,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 3.333,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 4,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 4.667,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 1,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 5.333,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.667,
+          "durSec": 1.333,
+          "midi": 79,
+          "name": "G5",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 8,
+          "durSec": 0.667,
+          "midi": 78,
+          "name": "F#5",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 8.667,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 9.333,
+          "durSec": 1.333,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 10.667,
+        "startSample": 0,
+        "endSample": 170667,
+        "loopable": true
+      },
+      "audio": "audio/motif-g-major-90bpm-4bars.wav",
+      "midi": "midi/motif-g-major-90bpm-4bars.mid",
+      "audioBytes": 341378,
+      "midiBytes": 278,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "g-major",
+        "6415",
+        "tempo-variant"
+      ]
+    },
+    {
+      "id": "phrase-c-major-1645-110bpm-8bars",
+      "layer": "B",
+      "title": "C 大调 8 小节乐句（1645，110 BPM）",
+      "category": "motif",
+      "description": "8 小节可循环乐句，C–Am–F–G 进行重复两次，适合练习 8 小节结构与段落。（110 BPM 变速版）",
+      "durationSec": 17.455,
+      "bpm": 110,
+      "meter": "4/4",
+      "bars": 8,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G",
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2",
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.545,
+          "durSec": 0.545,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.091,
+          "durSec": 1.091,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.182,
+          "durSec": 0.545,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 2.727,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 3.273,
+          "durSec": 1.091,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 4.364,
+          "durSec": 0.545,
+          "midi": 74,
+          "name": "D5",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 4.909,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 5.455,
+          "durSec": 1.091,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 6.545,
+          "durSec": 0.545,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 7.091,
+          "durSec": 0.545,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 7.636,
+          "durSec": 1.091,
+          "midi": 64,
+          "name": "E4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 8.727,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 4,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 9.273,
+          "durSec": 0.545,
+          "midi": 76,
+          "name": "E5",
+          "bar": 4,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 9.818,
+          "durSec": 1.091,
+          "midi": 79,
+          "name": "G5",
+          "bar": 4,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 10.909,
+          "durSec": 0.545,
+          "midi": 76,
+          "name": "E5",
+          "bar": 5,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 11.455,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 5,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 12,
+          "durSec": 1.091,
+          "midi": 69,
+          "name": "A4",
+          "bar": 5,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 13.091,
+          "durSec": 0.545,
+          "midi": 69,
+          "name": "A4",
+          "bar": 6,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 13.636,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 6,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 14.182,
+          "durSec": 0.545,
+          "midi": 74,
+          "name": "D5",
+          "bar": 6,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 14.727,
+          "durSec": 0.545,
+          "midi": 72,
+          "name": "C5",
+          "bar": 6,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 15.273,
+          "durSec": 0.545,
+          "midi": 71,
+          "name": "B4",
+          "bar": 7,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 15.818,
+          "durSec": 0.545,
+          "midi": 74,
+          "name": "D5",
+          "bar": 7,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 16.364,
+          "durSec": 1.091,
+          "midi": 72,
+          "name": "C5",
+          "bar": 7,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 17.455,
+        "startSample": 0,
+        "endSample": 279273,
+        "loopable": true
+      },
+      "audio": "audio/phrase-c-major-1645-110bpm-8bars.wav",
+      "midi": "midi/phrase-c-major-1645-110bpm-8bars.mid",
+      "audioBytes": 558590,
+      "midiBytes": 514,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "phrase",
+        "loop",
+        "c-major",
+        "8-bars",
+        "1645",
+        "tempo-variant"
       ]
     }
   ]

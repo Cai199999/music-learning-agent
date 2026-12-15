@@ -441,6 +441,31 @@ function buildAssets() {
     tags: ['motif', 'loop', 'c-major', 'borrowed-chord']
   }));
 
+  // 多速度变体（同旋律，不同 BPM，便于速度/节拍比较与听辨）
+  function tempoVariant(sourceId, id, bpm, title) {
+    const base = assets.filter(function (a) { return a.id === sourceId; })[0];
+    if (!base) throw new Error('变体源资产不存在: ' + sourceId);
+    return layeredAsset(id, {
+      title: title,
+      description: base.description + '（' + bpm + ' BPM 变速版）',
+      bpm: bpm,
+      bars: base.bars,
+      key: base.key,
+      scale: base.scale,
+      chords: base.chords.slice(),
+      bass: base.bass.slice(),
+      melody: base.notes.map(function (n) {
+        return { bar: n.bar, step: n.step, pitch: n.midi, len: n.len };
+      }),
+      tags: (base.tags || []).concat(['tempo-variant'])
+    });
+  }
+  assets.push(tempoVariant('motif-c-major-100bpm-4bars', 'motif-c-major-70bpm-4bars', 70, 'C 大调 4 小节动机（70 BPM 慢速版）'));
+  assets.push(tempoVariant('motif-c-major-100bpm-4bars', 'motif-c-major-120bpm-4bars', 120, 'C 大调 4 小节动机（120 BPM 快速版）'));
+  assets.push(tempoVariant('motif-a-minor-90bpm-4bars', 'motif-a-minor-70bpm-4bars', 70, 'A 小调 4 小节动机（70 BPM 慢速版）'));
+  assets.push(tempoVariant('motif-g-major-120bpm-4bars', 'motif-g-major-90bpm-4bars', 90, 'G 大调 6-4-1-5 动机（90 BPM 中速版）'));
+  assets.push(tempoVariant('phrase-c-major-1645-120bpm-8bars', 'phrase-c-major-1645-110bpm-8bars', 110, 'C 大调 8 小节乐句（1645，110 BPM）'));
+
   return assets;
 }
 

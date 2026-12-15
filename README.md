@@ -14,7 +14,7 @@
 - [平台理论基础与差距分析](docs/theory/01_platform_theory_and_gaps.md) — 理论如何约束平台设计、当前缺什么、P0/P1 路线
 - [平台演进计划](docs/theory/02_evolution_plan.md) — 整合理论、真实歌曲案例与差距的分阶段路线图与评估设计
 - [用户测试 v0 执行包](docs/research/user-test-v0.md) — 知情同意、前测/后测、任务脚本、访谈提纲、成功标准与记录模板
-- [教学音频资产库与素材路线评估](docs/assets/README.md) — 自建 Layer A/B 片段（16 个：WAV + MIDI + 元数据，已接入学习中心与课程聆听任务）与 CC0/CC-BY 使用规则
+- [教学音频资产库与素材路线评估](docs/assets/README.md) — 自建 Layer A/B 片段（21 个：WAV + MIDI + 元数据，已接入学习中心与课程聆听任务）与 CC0/CC-BY 使用规则
 - **LLM Key 配置**：复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（或 `LLM_API_KEY`），再运行 `npm run eval:intent:llm -- --limit 10`
 - [评估基线（Phase 2 起步）](docs/eval/README.md) — 音频合成样本基线 + 46 条文本意图规则分类基线
 - [最小后端契约与数据模型草案](docs/theory/03_backend_contract_draft.md) — Phase 3 预热：实体/API/事件映射/只读 AI 契约/隐私草案

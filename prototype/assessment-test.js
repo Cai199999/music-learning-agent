@@ -166,5 +166,31 @@ check('听辨小测：随机抽题避免连续同题，判分与汇总正确', f
   assert.strictEqual(A.summarizeEarTest(null).accuracy, 0);
 });
 
+check('形成性雷达融合听辨小测：音程→音高、和弦/音阶→和声', function () {
+  const radar = A.buildRadarScores({
+    selfReport: { dims: { pitch: 2, rhythm: 3, harmony: 2, structure: 3, expression: 3 } },
+    earTest: {
+      attempts: 6,
+      correct: 5,
+      byCategory: {
+        interval: { attempts: 2, correct: 2 }, // accuracy 1 → 5 分，pitch=(2+5)/2=3.5
+        triad: { attempts: 2, correct: 1 },    // accuracy .5 → 2.5
+        scale: { attempts: 2, correct: 2 }     // accuracy 1 → 5 → harmony=(2+3.75)/2=2.875
+      }
+    }
+  });
+  assert.strictEqual(radar.dims.pitch, 3.5);
+  assert.strictEqual(radar.dims.rhythm, 3);
+  assert.strictEqual(radar.dims.harmony, 2.88);
+  assert.strictEqual(radar.sources.earTest, true);
+  // 样本少于 2 题时不融合
+  const insufficient = A.buildRadarScores({
+    selfReport: { dims: { pitch: 2, rhythm: 3, harmony: 2, structure: 3, expression: 3 } },
+    earTest: { attempts: 1, correct: 1, byCategory: { interval: { attempts: 1, correct: 1 } } }
+  });
+  assert.strictEqual(insufficient.dims.pitch, 2);
+  assert.ok(!insufficient.sources.earTest);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

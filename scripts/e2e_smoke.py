@@ -279,7 +279,7 @@ return {
   hasLayerA: !!document.querySelector('.asset-details')
 };
 """)
-        if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"] and asset_lib["assetCards"] >= 16):
+        if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"] and asset_lib["assetCards"] >= 21):
             raise AssertionError("教学片段库卡片缺失: %r" % (asset_lib,))
         results["asset_library"] = asset_lib
         return results

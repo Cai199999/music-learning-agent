@@ -260,6 +260,25 @@
       dims.expression = round((dims.expression + rubricScore) / 2, 2);
       sources.rubric = true;
     }
+    if (safe.earTest) {
+      const ear = summarizeEarTest(safe.earTest);
+      const interval = ear.byCategory.interval;
+      if (interval && interval.attempts >= 2) {
+        const earPitch = Math.max(1, Math.min(5, interval.accuracy * 5));
+        dims.pitch = round((dims.pitch + earPitch) / 2, 2);
+        sources.earTest = true;
+      }
+      const harmonyParts = [];
+      ['triad', 'scale'].forEach(function (cat) {
+        const entry = ear.byCategory[cat];
+        if (entry && entry.attempts >= 2) harmonyParts.push(Math.max(1, Math.min(5, entry.accuracy * 5)));
+      });
+      if (harmonyParts.length) {
+        const earHarmony = harmonyParts.reduce(function (s, v) { return s + v; }, 0) / harmonyParts.length;
+        dims.harmony = round((dims.harmony + earHarmony) / 2, 2);
+        sources.earTest = true;
+      }
+    }
     let lowestDim = DIM_ORDER[0];
     DIM_ORDER.forEach(function (dim) {
       if (dims[dim] < dims[lowestDim]) lowestDim = dim;

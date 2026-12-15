@@ -809,3 +809,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `assessment.js` 新增 `EAR_TRAIN_BANK`（7 题：3 音程 + 2 分解和弦性质 + 2 音阶调性）、`pickEarQuestion`（避免连续同题）、`getEarQuestion`、`scoreEarAnswer`、`summarizeEarTest`；新增测试 2 项（评估测试 7→9）。
 - 个人中心评估卡新增“5. 听辨小测（基于教学资产库 Layer A）”：播放资产片段→选择答案→反馈与累计正确率/分类正确率；状态存于 `assessment.earTest`，事件 `ear_test_answered`（归入 assessment 类）。
 - E2E 冒烟检查评估卡含听辨小测区域；手动 E2E 验证抽题/作答/累计/错误反馈正常。总测试 166 项 + 资产 4 项 + 完整性检查。
+
+### 2026-12-15 教学资产多速度变体与听辨雷达融合
+
+- 教学资产库扩充到 21 个（Layer A 11 + Layer B 10）：B 层新增 5 个同旋律多速度变体——`motif-c-major-70bpm-4bars`、`motif-c-major-120bpm-4bars`、`motif-a-minor-70bpm-4bars`、`motif-g-major-90bpm-4bars`、`phrase-c-major-1645-110bpm-8bars`；每项仍输出 16kHz 16-bit WAV、format 0 MIDI 并写入 manifest。
+- `assessment.js` 的 `buildRadarScores` 融合听辨小测：音程类样本 ≥2 题时按 `accuracy × 5` 与自评“音高”取均值；三和弦/音阶类样本各 ≥2 题时取均值融入“和声”，并设置 `sources.earTest = true`；样本不足不融合，保持雷达可解释性。
+- 新增评估测试 1 项（总评估 10 项、全套 167 项）；E2E smoke 资产卡片断言更新为 ≥21。
+- 说明：3/4 拍与 6/8 拍资产需先扩展工程节拍网格与 MIDI 导出逻辑，留作后续。
