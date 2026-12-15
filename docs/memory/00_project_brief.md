@@ -771,3 +771,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 `prototype/llm-client.js`：`normalizeConfig` / `callChat` / `analyzeIntent`；构造只读 prompt、调用 OpenAI 兼容 Chat Completions（默认 DeepSeek endpoint，可配 endpoint/model/apiKey/timeout）、强制走 `LLMContract.validateIntentResponse` 校验；任何失败自动 fallback 到规则分类；不内置 Key。
 - 新增 `prototype/llm-client-test.js`（7 项，全部 mock fetch，无真实网络）：合法响应归一化+只读 routeInput、越权字段 fallback、HTTP 500 fallback/error、网络异常/缺 content、code fence、未知 intent invalid。
 - `eval-intent.js` 支持 `--llm [--limit N]`：无 Key 时安全跳过；有 Key 输出 `docs/eval/intent-llm.json`（llm/fallback/error 计数、Top1/Top3、失败样本）；`package.json` 增加 `eval:intent:llm` 并更新 `test`。
+
+
+### 2026-12-15 Phase 2 进展：系统路线扩到 8 节 + 项目完整性检查
+
+- `SYSTEM_IDS` 扩为 8 节：emotion-map → space → low-pulse → motif → structure → arrangement → feedback → finish（每节继承 3 步/聆听任务/完成标准）。
+- 新增 `scripts/check_project.js`（无需依赖）：检查 prototype/scripts 全部 JS 语法（node --check）、demo.html 静态资源引用与关键脚本顺序、package.json script 引用的本地文件存在；`package.json` 增加 `check` 并置于 `test` 之前。
+- 测试：新增检查脚本后 `npm test` 仍全套通过（159 项 + 完整性检查）；E2E smoke 通过。

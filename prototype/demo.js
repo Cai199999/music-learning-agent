@@ -19,7 +19,7 @@
   }
 
   const $ = function (id) { return document.getElementById(id); };
-  const SYSTEM_IDS = ['emotion-map', 'space', 'low-pulse', 'motif', 'structure', 'finish'];
+  const SYSTEM_IDS = ['emotion-map', 'space', 'low-pulse', 'motif', 'structure', 'arrangement', 'feedback', 'finish'];
   const TEMPLATE_MAP = { 'emotion-map': 'intent-map', 'space': 'space-descending' };
   const SYSTEM_MINUTES = SYSTEM_IDS.reduce(function (sum, id) {
     const template = DEMO.LESSONS[TEMPLATE_MAP[id] || id];
