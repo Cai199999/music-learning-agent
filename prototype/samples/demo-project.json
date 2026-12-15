@@ -1,0 +1,21 @@
+{
+  "title": "导入示例：D 大调 8 小节",
+  "bars": 8,
+  "tempo": 88,
+  "key": "D major",
+  "tracks": {
+    "melody": [
+      { "bar": 0, "step": 0, "pitch": 62, "len": 2 },
+      { "bar": 0, "step": 2, "pitch": 66 },
+      { "bar": 0, "step": 4, "pitch": 69, "len": 2 },
+      { "bar": 1, "step": 0, "pitch": 74, "len": 4 },
+      { "bar": 2, "step": 0, "pitch": 69 },
+      { "bar": 2, "step": 2, "pitch": 66 },
+      { "bar": 4, "step": 0, "pitch": 62, "len": 4 }
+    ],
+    "chords": ["D", "G", "A", "D", "D", "G", "A", "D"],
+    "bass": ["D3", "G2", "A2", "D3", "D3", "G2", "A2", "D3"]
+  },
+  "effects": { "space": 0.4, "density": 2, "bassLevel": 0.55, "pulse": 1 },
+  "source": "json"
+}

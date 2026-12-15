@@ -975,4 +975,72 @@ test('projectBarConfig 越界小节夹取到首尾小节', function () {
   assert.deepStrictEqual(last.melody, [{ bar: 0, step: 4, pitch: 72 }]);
 });
 
+console.log('\n[16] 工程 JSON 导入');
+
+test('工程 JSON 导出再导入可还原标题/轨道/速度/调性/效果/来源', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.title = '我的转写草稿';
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 1, step: 3, pitch: 64 }
+  ];
+  project.effects.space = 0.42;
+  project.effects.density = 3;
+  project.effects.bassLevel = 0.6;
+  project.effects.pulse = 2;
+  const imported = DEMO.importProjectJson(JSON.stringify(project));
+  assert.strictEqual(imported.title, '我的转写草稿');
+  assert.strictEqual(imported.bars, 8);
+  assert.strictEqual(imported.tempo, project.tempo);
+  assert.strictEqual(imported.key, project.key);
+  assert.deepStrictEqual(imported.tracks, project.tracks);
+  assert.deepStrictEqual(imported.effects, project.effects);
+  assert.strictEqual(imported.source, 'audio');
+});
+
+test('工程 JSON 导入会校验并规范化脏数据与缺省字段', function () {
+  const dirty = {
+    title: '   ',
+    tempo: 999,
+    key: 'Eb major',
+    tracks: {
+      melody: [
+        { bar: -2, step: 99, pitch: 200, len: 99 },
+        { bar: 7, step: 7, pitch: 84, len: 0 },
+        { bar: 7, step: 7, pitch: 84 }, // 与上一条重复
+        { bar: 'oops', step: 0, pitch: 60 },
+        null
+      ],
+      chords: ['C', '', null],
+      bass: 'oops'
+    },
+    effects: { space: 5, density: -3, bassLevel: 9, pulse: 99 }
+  };
+  const project = DEMO.importProjectJson(JSON.stringify(dirty));
+  assert.strictEqual(project.title, '导入的工程');
+  assert.strictEqual(project.key, 'D# major');
+  assert.strictEqual(project.tempo, 240);
+  assert.strictEqual(project.source, 'json');
+  assert.deepStrictEqual(project.tracks.melody, [
+    { bar: 0, step: 7, pitch: 84, len: 8 },
+    { bar: 7, step: 7, pitch: 84 }
+  ]);
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.strictEqual(project.tracks.chords[0], 'C');
+  assert.strictEqual(project.tracks.chords[1], 'F'); // 缺失/空槽用默认和弦补齐
+  assert.strictEqual(project.tracks.bass.length, 8);
+  assert.strictEqual(project.tracks.bass[0], 'A2'); // 非数组用默认贝斯
+  assert.deepStrictEqual(project.effects, { space: 0.75, density: 1, bassLevel: 1, pulse: 4 });
+  // 调性别名与多利亚
+  assert.strictEqual(DEMO.importProjectJson(JSON.stringify({ tracks: {}, key: 'D dorian' })).key, 'D dorian');
+  assert.strictEqual(DEMO.importProjectJson(JSON.stringify({ tracks: {}, key: 'bogus' })).key, 'A minor');
+});
+
+test('工程 JSON 导入对非法输入抛出明确错误', function () {
+  assert.throws(function () { DEMO.importProjectJson('{oops'); }, /工程 JSON 解析失败/);
+  assert.throws(function () { DEMO.importProjectJson('[]'); }, /顶层应为对象/);
+  assert.throws(function () { DEMO.importProjectJson('{"title":"x"}'); }, /缺少 tracks/);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

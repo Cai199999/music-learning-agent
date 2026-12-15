@@ -1925,10 +1925,45 @@
       midiInput.click();
     });
 
+    // 工程 JSON 导入：替换当前工程的旋律/和弦/贝斯/速度/调性/效果（保留版本历史）
+    const jsonInput = document.createElement('input');
+    jsonInput.type = 'file';
+    jsonInput.accept = '.json,application/json';
+    jsonInput.style.display = 'none';
+    jsonInput.addEventListener('change', function () {
+      const file = jsonInput.files && jsonInput.files[0];
+      if (!file) return;
+      file.text().then(function (text) {
+        const imported = DEMO.importProjectJson(text);
+        project.title = imported.title;
+        project.bars = 8;
+        project.tracks = imported.tracks;
+        project.effects = imported.effects;
+        project.tempo = imported.tempo;
+        project.key = imported.key;
+        project.source = imported.source;
+        project.updatedAt = new Date().toISOString();
+        audio.stop();
+        save();
+        renderActive();
+        toast('已从 ' + file.name + ' 导入工程：' + imported.tracks.melody.length + ' 个旋律音 · ' +
+          imported.tempo + ' BPM · ' + DEMO.scaleDisplayLabel(imported.key));
+      }).catch(function (err) {
+        toast(err && err.message ? err.message : '工程 JSON 导入失败');
+      });
+    });
+    const importJson = el('button', 'ghost small', '导入 JSON');
+    importJson.type = 'button';
+    importJson.title = '导入工程 JSON（与“导出 JSON”对称，导入时校验并规范化）';
+    importJson.addEventListener('click', function () {
+      jsonInput.value = '';
+      jsonInput.click();
+    });
+
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, loopPlay, stop, check, edit, saveVer, versionBtn, importMidi, midi, json);
+    actions.append(play, loopPlay, stop, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -1943,6 +1978,7 @@
     actions.appendChild(reset);
     strip.appendChild(actions);
     strip.appendChild(midiInput);
+    strip.appendChild(jsonInput);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
       : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));

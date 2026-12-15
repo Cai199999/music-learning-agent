@@ -64,6 +64,7 @@
 - **音符时值（连音/延长）**：编辑器可选“新音符时值”1 / 2 / 4 / 8 格（1 格 = 八分音符），写入音符保存 `len`；工程点按长度变宽并在悬停提示中显示时值；播放、MIDI 导出/导入、音频转写（按音符时长换算）与版本对比均保留时值。
 - **MIDI 导入**：工程条点“导入 MIDI”选择 `.mid` / `.midi` 文件（format 0/1，支持 running status），解析速度与音符事件，默认取通道 0（没有时取平均音高最高通道）量化到 8 小节八分音符网格，替换当前旋律轨（最多 32 音，超界/重复音丢弃并提示）。**多轨识别**：自动识别每小节 3 音三和弦轨（≥4 小节）与每小节单根音贝斯轨（≥4 小节），导入到工程和弦/贝斯；识别不到的和弦/贝斯保留当前值（仅检测到和弦轨时贝斯跟随根音）。**自动识别调性**：用 Krumhansl 音级轮廓 + 结尾和弦关系大小调偏向估计调性并更新工程 key（平台内部统一升号规范，如 Eb→D#）。示例：`samples/demo-melody.mid`（仅旋律）、`samples/demo-project.mid`（旋律 + 和弦 + 贝斯完整回环）。
 - **版本对比与恢复**：工程条“保存版本”记录快照；点“版本对比”直接在学习面板列出各版本（时间、BPM、调性、旋律音数）及与当前工程的差异摘要（速度、调性、旋律新增/删除、变化的和弦/贝斯小节）；点“恢复此版本”完整恢复轨道、效果、速度、调性与来源（个人中心仍保留版本列表）。
+- **工程 JSON 导入**：工程条“导入 JSON”与“导出 JSON”对称，解析 `.json` 并校验/规范化：旋律小节/格/音高/时值夹取、去重并排序，和弦/贝斯补齐到 8 小节，调性统一为平台内部升号规范（Eb→D#），速度 30–240、效果参数夹取；替换当前工程内容并保留版本历史；示例文件 `samples/demo-project.json`。
 - **示例**：本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）；点“载入单音旋律试扒谱”或上传 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）可看实验性扒谱与 MIDI 导出。也可用 `?demo=audio` / `?demo=melody`。工程条“导入 MIDI”可用 `samples/demo-melody.mid` 验证。
 - **示例实测结果**：C 大调、约 99 BPM、和弦 `F → G → Em → Am → Dm → G → C`、后半能量 +13 dB、频谱重心下降约 61%；检出暖音色 / 柔和音色 / 逐层加入 / 下行旋律 / 主歌克制 / 低频脉冲。单音示例提取出 6 个音符 `C4 D4 E4 G4 E4 C4`，可导出 format 0 MIDI（PPQ 480）。
 - **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；调性/和弦为估计值；**扒谱仅限实验性单音旋律提取**，复音编曲会跟错声部，不做多声部逐音扒谱；远近/空间感只能粗略估计。旋律音符时值未按拍量化。
@@ -106,6 +107,7 @@ Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`lear
 - [编曲检查反馈：音域跨度过大 / 贝斯与和弦根音不一致](screenshots/67-demo-arrangement-check.png)
 - [编辑器单小节试听](screenshots/68-demo-bar-audition.png)
 - [工程 / 单小节循环播放](screenshots/69-demo-loop-playback.png)
+- [工程 JSON 导入（D 大调示例）](screenshots/70-demo-json-import.png)
 - [个人中心：工程版本](screenshots/51-demo-personal-versions.png)
 - [对不起：路线](screenshots/52-demo-apology-route.png)
 - [受够了：学习面板](screenshots/53-demo-fedup-learn.png)
@@ -117,7 +119,7 @@ Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`lear
 node prototype/demo-test.js
 ```
 
-当前结果：**62 项通过**。覆盖意图分类、路线分级（6/8/9 节）、表达导向（无固定风格）、技法与预置片段、三种输入模式、轻量工程层与 MIDI 导出、新感受案例、不确定/多选/表达轴、中途调整感受、音频实测 → 路线闭环、音频实测 → 8 小节工程、工程调性检查与调外音修正、轻量钢琴卷帘编辑、和弦/贝斯编辑、版本对比与恢复、音符时值、编曲检查反馈、单小节试听。
+当前结果：**65 项通过**。覆盖意图分类、路线分级（6/8/9 节）、表达导向（无固定风格）、技法与预置片段、三种输入模式、轻量工程层与 MIDI 导出、新感受案例、不确定/多选/表达轴、中途调整感受、音频实测 → 路线闭环、音频实测 → 8 小节工程、工程调性检查与调外音修正、轻量钢琴卷帘编辑、和弦/贝斯编辑、版本对比与恢复、音符时值、编曲检查反馈、单小节试听、工程 JSON 导入。
 
 ## 主入口：学习中心（`center.html`）
 
@@ -375,7 +377,7 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 ```
 
-当前结果：工作室 30 项、课程播放器 19 项、需求 Demo 62 项、真实音频分析 14 项通过。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：工作室 30 项、课程播放器 19 项、需求 Demo 65 项、真实音频分析 14 项通过。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -401,6 +403,7 @@ node prototype/audio-analysis-test.js
 | `samples/demo-melody.mid` | 仅旋律的示例 MIDI（C4 D4 E4 G4 E4 C4，90 BPM） |
 | `samples/demo-project.mid` | 多轨示例 MIDI（旋律 + 和弦 + 贝斯，96 BPM） |
 | `samples/make-demo-midi.js` | 重新生成两个示例 MIDI |
+| `samples/demo-project.json` | 可导入工程的示例 JSON（D 大调 8 小节，88 BPM） |
 | `center.html` / `center.css` / `center.js` | 上一版学习中心：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
 | `center-data.js` | 7 个阶段、46 节课的完整课程地图 |
 | `journey.html` / `journey.css` / `journey.js` | 课程播放器：捕获、分析、规划、上课 |

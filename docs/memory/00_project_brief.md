@@ -625,3 +625,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `JourneyAudio` 拆分出 `scheduleLoop(config, start)`；新增 `playLooping(config)` / `isLooping()`：每轮提前排好下一轮并设置定时器，`stop()` 会清理定时器、重置状态并停止全部音源；`scheduleVoice` 的 `osc.onended` 自动清理 sources，避免循环时累积。
 - 工程条新增“循环播放”开关按钮；编辑器操作栏新增“循环本小节”；切换小节或修改工程时会停止当前播放，避免听到旧版本。
 - 无头 Firefox 验证：工程循环开始/停止按钮文案与 toast 正常；单小节循环跨越一轮（2.8s > 1 小节时长）无 JS 报错，停止后恢复按钮文案。
+
+### 2026-12-15 追加：工程 JSON 导入（与导出对称）
+
+- `demo-data.js` 新增 `importProjectJson(text)`：解析并校验顶层对象与 `tracks`；旋律音符夹取到 8 小节 / 8 格 / 36–84 / len 1–8、去重排序、最多 64 音；和弦/贝斯按 8 小节补齐（缺失槽/非数组用默认进行）；调性用 `normalizeProjectKey` 统一为内部升号规范（Eb→D#，支持 major/minor/dorian，非法回退 A minor）；速度夹取 30–240；效果参数夹取；标题兜底“导入的工程”；保留 source（audio 或 json）。
+- 工程条新增“导入 JSON”按钮与隐藏 file input，导入后替换当前工程内容并保留版本历史，停止当前播放并刷新工程条；非法 JSON/缺 tracks 给出明确错误提示。
+- 新增示例 `samples/demo-project.json`（D 大调 8 小节，88 BPM，含时值）。
+- 测试：需求 Demo 65 项通过（新增导出→导入回环、脏数据规范化、非法输入报错）；无头 Firefox 验证导入后 7 旋律音、88 BPM、D 大调、0 调外音、时值提示正确。

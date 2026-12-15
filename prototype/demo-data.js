@@ -1286,6 +1286,99 @@
     return KEY_ROOTS[match[1]] !== undefined ? KEY_ROOTS[match[1]] : null;
   }
 
+  // ============================================================
+  // 工程 JSON 导入：解析、校验与规范化（与“导出 JSON”对称）
+  // ============================================================
+
+  const DEFAULT_PROJECT_CHORDS = ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
+  const DEFAULT_PROJECT_BASS = ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3'];
+
+  function normalizeProjectKey(raw) {
+    const parts = String(raw || '').trim().split(/\s+/);
+    const root = KEY_ROOTS[parts[0]];
+    const mode = (parts[1] || 'minor').toLowerCase();
+    if (root === undefined || (mode !== 'major' && mode !== 'minor' && mode !== 'dorian')) return 'A minor';
+    return PROJECT_NOTE_NAMES[root] + ' ' + mode;
+  }
+
+  function normalizeChordBassList(value, fallback) {
+    if (!Array.isArray(value)) return fallback.slice();
+    const out = [];
+    for (let i = 0; i < 8; i += 1) {
+      const item = value[i];
+      out.push(typeof item === 'string' && item.trim() ? item.trim().slice(0, 16) : fallback[i]);
+    }
+    return out;
+  }
+
+  function importProjectJson(text) {
+    let raw;
+    try {
+      raw = JSON.parse(String(text || ''));
+    } catch (err) {
+      throw new Error('工程 JSON 解析失败：' + err.message);
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('不是有效的工程 JSON：顶层应为对象');
+    }
+    if (!raw.tracks || typeof raw.tracks !== 'object') {
+      throw new Error('不是有效的工程 JSON：缺少 tracks');
+    }
+    const melody = [];
+    const seen = {};
+    (Array.isArray(raw.tracks.melody) ? raw.tracks.melody : []).forEach(function (note) {
+      if (!note || typeof note !== 'object') return;
+      const bar = Number(note.bar);
+      const step = Number(note.step);
+      const pitch = Number(note.pitch);
+      if (!isFinite(bar) || !isFinite(step) || !isFinite(pitch)) return;
+      if (melody.length >= 64) return;
+      const b = Math.max(0, Math.min(7, Math.round(bar)));
+      const s = Math.max(0, Math.min(7, Math.round(step)));
+      const p = Math.max(36, Math.min(84, Math.round(pitch)));
+      const len = Math.max(1, Math.min(8, Math.round(Number(note.len) || 1)));
+      const key = b + ':' + s + ':' + p;
+      if (seen[key]) return;
+      seen[key] = true;
+      const item = { bar: b, step: s, pitch: p };
+      if (len > 1) item.len = len;
+      melody.push(item);
+    });
+    melody.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+
+    const rawEffects = (raw.effects && typeof raw.effects === 'object') ? raw.effects : {};
+    const rawTempo = Number(raw.tempo);
+    const tempo = isFinite(rawTempo) && rawTempo > 0 ? Math.max(30, Math.min(240, Math.round(rawTempo))) : 72;
+    const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 60) : '导入的工程';
+    return {
+      title: title,
+      bars: 8,
+      tempo: tempo,
+      key: normalizeProjectKey(raw.key),
+      tracks: {
+        melody: melody,
+        chords: normalizeChordBassList(raw.tracks.chords, DEFAULT_PROJECT_CHORDS),
+        bass: normalizeChordBassList(raw.tracks.bass, DEFAULT_PROJECT_BASS)
+      },
+      effects: {
+        space: clampNumber(rawEffects.space, 0.1, 0.75, 0.34),
+        density: Math.round(clampNumber(rawEffects.density, 1, 6, 2)),
+        bassLevel: clampNumber(rawEffects.bassLevel, 0, 1, 0.5),
+        pulse: Math.max(1, Math.min(4, Math.round(clampNumber(rawEffects.pulse, 1, 4, 1))))
+      },
+      source: raw.source === 'audio' ? 'audio' : 'json',
+      versions: []
+    };
+  }
+
+  function clampNumber(value, min, max, fallback) {
+    const n = Number(value);
+    if (!isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1460,6 +1553,7 @@
     setProjectChord: setProjectChord,
     setProjectBass: setProjectBass,
     compareProjects: compareProjects,
-    applyProjectSnapshot: applyProjectSnapshot
+    applyProjectSnapshot: applyProjectSnapshot,
+    importProjectJson: importProjectJson
   };
 })(window);
