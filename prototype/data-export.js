@@ -33,6 +33,8 @@
         source: project.source || null,
         tracks: project.tracks,
         effects: project.effects,
+        sections: Array.isArray(project.sections) ? project.sections : [],
+        instruments: project.instruments || null,
         versions: project.versions || [],
         updatedAt: project.updatedAt || null
       };

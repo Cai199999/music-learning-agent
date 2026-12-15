@@ -201,6 +201,7 @@
         output: { projectId: state.projects[key].id, title: state.projects[key].title, chords: state.projects[key].tracks.chords.slice() }
       });
     }
+    DEMO.ensureProjectDesign(state.projects[key]);
     return state.projects[key];
   }
 
@@ -2214,6 +2215,7 @@
 
   function renderProjectStrip(lesson, context) {
     const project = getProject();
+    DEMO.ensureProjectDesign(project);
     const strip = el('div', 'project-strip');
     const editing = projectEditor && projectEditor.projectId === project.id ? projectEditor : null;
 
@@ -2238,6 +2240,10 @@
     const bars = el('div', 'project-bars');
     for (let bar = 0; bar < project.bars; bar += 1) {
       const cell = el('div', 'project-bar');
+      const barSection = DEMO.sectionAtBar(project, bar);
+      if (barSection && barSection.startBar === bar && project.sections.length > 1) {
+        cell.appendChild(el('span', 'project-section-tag', barSection.name));
+      }
       cell.appendChild(el('span', 'project-bar-num', '第 ' + (bar + 1) + ' 小节'));
       const melody = el('div', 'project-melody');
       const notes = project.tracks.melody.filter(function (n) { return n.bar === bar; }).slice().sort(function (a, b) {
@@ -2276,6 +2282,157 @@
       bars.appendChild(cell);
     }
     strip.appendChild(bars);
+
+    // 自定义乐段 + 乐器音色 + 鼓组节奏
+    const arrange = el('div', 'project-arrange');
+    arrange.appendChild(el('h4', '', '乐段与配器'));
+    function sectionSnapshot() {
+      return project.sections.map(function (sec) {
+        return { id: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars };
+      });
+    }
+    const sectionsRow = el('div', 'project-sections');
+    project.sections.forEach(function (sec, index) {
+      const row = el('div', 'project-section-row');
+      row.appendChild(el('span', 'project-section-range', '第 ' + (sec.startBar + 1) +
+        (sec.bars > 1 ? '–' + (sec.startBar + sec.bars) : '') + ' 小节'));
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'project-section-name';
+      nameInput.value = sec.name;
+      nameInput.maxLength = 16;
+      nameInput.title = '乐段名称（最多 16 字）';
+      nameInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 个乐段名称');
+      nameInput.addEventListener('change', function () {
+        const res = DEMO.setProjectSectionName(project, index, nameInput.value);
+        logEvent('project_section_changed', {
+          input: { action: 'rename', index: index, name: nameInput.value },
+          output: { changed: res.changed, sections: sectionSnapshot() }
+        });
+        save();
+        renderActive();
+      });
+      row.appendChild(nameInput);
+      const barsInput = document.createElement('input');
+      barsInput.type = 'number';
+      barsInput.className = 'project-section-bars';
+      barsInput.min = '1';
+      barsInput.max = String(project.bars - (project.sections.length - 1));
+      barsInput.value = String(sec.bars);
+      barsInput.title = '该乐段小节数（总小节数不变，自动从其他乐段挪入/挪出）';
+      barsInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 个乐段小节数');
+      barsInput.addEventListener('change', function () {
+        const res = DEMO.setProjectSectionBars(project, index, barsInput.value);
+        logEvent('project_section_changed', {
+          input: { action: 'resize', index: index, bars: Number(barsInput.value) },
+          output: { changed: res.changed, sections: sectionSnapshot() }
+        });
+        save();
+        renderActive();
+      });
+      row.appendChild(barsInput);
+      row.appendChild(el('span', 'project-section-unit', '小节'));
+      if (project.sections.length > 1) {
+        const removeSec = el('button', 'ghost small', '删除');
+        removeSec.type = 'button';
+        removeSec.title = '删除该乐段并把小节并入相邻乐段';
+        removeSec.addEventListener('click', function () {
+          const res = DEMO.removeProjectSection(project, index);
+          if (!res.changed) return;
+          logEvent('project_section_changed', {
+            input: { action: 'remove', index: index },
+            output: { changed: true, sections: sectionSnapshot() }
+          });
+          save();
+          renderActive();
+          toast('已删除乐段，小节已并入相邻乐段');
+        });
+        row.appendChild(removeSec);
+      }
+      sectionsRow.appendChild(row);
+    });
+    const addSec = el('button', 'ghost small', '添加乐段');
+    addSec.type = 'button';
+    addSec.disabled = project.sections.length >= project.bars;
+    addSec.addEventListener('click', function () {
+      const res = DEMO.addProjectSection(project);
+      if (!res.changed) {
+        toast('无法再添加乐段（至少每段 1 小节）');
+        return;
+      }
+      logEvent('project_section_changed', {
+        input: { action: 'add' },
+        output: { changed: true, sections: sectionSnapshot() }
+      });
+      save();
+      renderActive();
+      toast('已添加乐段（自动从其他乐段挪 1 小节）');
+    });
+    sectionsRow.appendChild(addSec);
+    arrange.appendChild(sectionsRow);
+
+    const instRow = el('div', 'project-instruments');
+    [['melody', '主旋律'], ['chords', '和弦'], ['bass', '贝斯']].forEach(function (pair) {
+      const track = pair[0];
+      const field = el('label', 'field');
+      field.appendChild(el('span', '', pair[1] + '音色'));
+      const select = document.createElement('select');
+      (DEMO.INSTRUMENT_OPTIONS[track] || []).forEach(function (opt) {
+        const option = document.createElement('option');
+        option.value = opt.id;
+        option.textContent = opt.label;
+        select.appendChild(option);
+      });
+      select.value = project.instruments[track];
+      select.setAttribute('aria-label', pair[1] + '音色');
+      select.addEventListener('change', function () {
+        const res = DEMO.setProjectInstrument(project, track, select.value);
+        logEvent('project_instrument_changed', {
+          input: { track: track, instrument: select.value },
+          output: { changed: res.changed, instruments: res.instruments }
+        });
+        save();
+        renderActive();
+        toast('已切换' + pair[1] + '音色：' + DEMO.instrumentLabel(track, select.value));
+      });
+      field.appendChild(select);
+      instRow.appendChild(field);
+    });
+    const drumField = el('label', 'field');
+    drumField.appendChild(el('span', '', '鼓组节奏'));
+    const drumSelect = document.createElement('select');
+    const firstDrum = project.tracks.drums[0] || 'none';
+    const allSameDrum = project.tracks.drums.every(function (p) { return p === firstDrum; });
+    if (!allSameDrum) {
+      const mixed = document.createElement('option');
+      mixed.value = '';
+      mixed.textContent = '（各小节不同）';
+      drumSelect.appendChild(mixed);
+    }
+    DEMO.DRUM_PATTERNS.forEach(function (opt) {
+      const option = document.createElement('option');
+      option.value = opt.id;
+      option.textContent = opt.label;
+      drumSelect.appendChild(option);
+    });
+    drumSelect.value = allSameDrum ? firstDrum : '';
+    drumSelect.setAttribute('aria-label', '鼓组节奏');
+    drumSelect.addEventListener('change', function () {
+      if (!drumSelect.value) return;
+      const res = DEMO.setProjectDrumsAll(project, drumSelect.value);
+      logEvent('project_drums_changed', {
+        input: { pattern: drumSelect.value },
+        output: { changed: res.changed, drums: res.drums }
+      });
+      save();
+      renderActive();
+      toast('鼓组节奏：' + DEMO.drumPatternLabel(drumSelect.value));
+    });
+    drumField.appendChild(drumSelect);
+    instRow.appendChild(drumField);
+    arrange.appendChild(instRow);
+    strip.appendChild(arrange);
+
     if (offKeyCount > 0) {
       strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
     }

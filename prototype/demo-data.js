@@ -1058,6 +1058,271 @@
     return out;
   }
 
+  // ============================================================
+  // 乐段编排 / 乐器音色 / 鼓组（工程自定义配置）
+  // ============================================================
+
+  const INSTRUMENT_OPTIONS = {
+    melody: [
+      { id: 'piano', label: '钢琴' },
+      { id: 'guitar', label: '吉他' },
+      { id: 'synth', label: '合成主音' }
+    ],
+    chords: [
+      { id: 'piano', label: '钢琴' },
+      { id: 'guitar', label: '吉他' },
+      { id: 'pad', label: '铺底' }
+    ],
+    bass: [
+      { id: 'bass', label: '贝斯' },
+      { id: 'synthBass', label: '合成低音' }
+    ]
+  };
+
+  const DRUM_PATTERNS = [
+    { id: 'none', label: '无鼓' },
+    { id: 'basic', label: '基础 4/4（底鼓 1/3 · 军鼓 2/4 · 踩镲八分）' },
+    { id: 'halfTime', label: '半速律动（底鼓 1 · 军鼓 3 · 踩镲四分）' },
+    { id: 'fourOnFloor', label: '四拍底鼓（底鼓每拍 · 军鼓 2/4 · 踩镲八分）' }
+  ];
+  const DRUM_PATTERN_IDS = DRUM_PATTERNS.map(function (item) { return item.id; });
+  const DEFAULT_INSTRUMENTS = { melody: 'piano', chords: 'guitar', bass: 'bass' };
+
+  function instrumentLabel(track, id) {
+    const list = INSTRUMENT_OPTIONS[track] || [];
+    const found = list.filter(function (item) { return item.id === id; })[0];
+    return found ? found.label : id;
+  }
+
+  function drumPatternLabel(id) {
+    const found = DRUM_PATTERNS.filter(function (item) { return item.id === id; })[0];
+    return found ? found.label : id;
+  }
+
+  function normalizeInstruments(instruments) {
+    const source = (instruments && typeof instruments === 'object') ? instruments : {};
+    const out = {};
+    Object.keys(INSTRUMENT_OPTIONS).forEach(function (track) {
+      const allowed = INSTRUMENT_OPTIONS[track].map(function (item) { return item.id; });
+      out[track] = allowed.indexOf(source[track]) !== -1 ? source[track] : DEFAULT_INSTRUMENTS[track];
+    });
+    return out;
+  }
+
+  function defaultSections(bars) {
+    const total = Math.max(1, Math.round(Number(bars) || 8));
+    if (total >= 4) {
+      const half = Math.floor(total / 2);
+      return [
+        { id: 'sec-a', name: 'A 段', startBar: 0, bars: half },
+        { id: 'sec-b', name: 'B 段', startBar: half, bars: total - half }
+      ];
+    }
+    return [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: total }];
+  }
+
+  function reflowSections(sections) {
+    let cursor = 0;
+    sections.forEach(function (section) {
+      section.startBar = cursor;
+      cursor += section.bars;
+    });
+    return sections;
+  }
+
+  function normalizeSections(sections, bars) {
+    const total = Math.max(1, Math.round(Number(bars) || 8));
+    if (!Array.isArray(sections) || !sections.length) return defaultSections(total);
+    const out = [];
+    let cursor = 0;
+    sections.forEach(function (raw, index) {
+      if (cursor >= total) return;
+      const item = raw && typeof raw === 'object' ? raw : {};
+      const wanted = Math.max(1, Math.round(Number(item.bars) || 1));
+      const len = Math.min(wanted, total - cursor);
+      const id = item.id ? String(item.id) : ('sec-' + (out.length + 1));
+      const name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim().slice(0, 16) : ('乐段 ' + (out.length + 1));
+      out.push({ id: id, name: name, startBar: cursor, bars: len });
+      cursor += len;
+    });
+    if (!out.length) return defaultSections(total);
+    if (cursor < total) {
+      out.push({
+        id: 'sec-' + (out.length + 1),
+        name: '尾段',
+        startBar: cursor,
+        bars: total - cursor
+      });
+    }
+    return out;
+  }
+
+  function normalizeDrumsList(drums, bars) {
+    const total = Math.max(1, Math.round(Number(bars) || 8));
+    const source = Array.isArray(drums) ? drums : [];
+    const out = [];
+    for (let i = 0; i < total; i += 1) {
+      out.push(DRUM_PATTERN_IDS.indexOf(source[i]) !== -1 ? source[i] : 'none');
+    }
+    return out;
+  }
+
+  // 兼容旧版/残缺工程：补齐乐段、乐器音色与鼓组轨
+  function ensureProjectDesign(project) {
+    if (!project || typeof project !== 'object') return project;
+    const bars = Math.max(1, Math.round(Number(project.bars) || 8));
+    project.bars = bars;
+    if (!project.tracks || typeof project.tracks !== 'object') project.tracks = {};
+    if (!Array.isArray(project.tracks.melody)) project.tracks.melody = [];
+    if (!Array.isArray(project.tracks.chords)) project.tracks.chords = [];
+    if (!Array.isArray(project.tracks.bass)) project.tracks.bass = [];
+    project.sections = normalizeSections(project.sections, bars);
+    project.instruments = normalizeInstruments(project.instruments);
+    project.tracks.drums = normalizeDrumsList(project.tracks.drums, bars);
+    return project;
+  }
+
+  function sectionAtBar(project, barIndex) {
+    if (!project) return null;
+    const bars = Math.max(1, Math.round(Number(project.bars) || 8));
+    const sections = normalizeSections(project.sections, bars);
+    const bar = Math.max(0, Math.min(bars - 1, Math.round(Number(barIndex) || 0)));
+    return sections.filter(function (sec) {
+      return bar >= sec.startBar && bar < sec.startBar + sec.bars;
+    })[0] || null;
+  }
+
+  function setProjectSectionName(project, index, name) {
+    ensureProjectDesign(project);
+    const idx = Math.round(Number(index));
+    if (!isFinite(idx) || idx < 0 || idx >= project.sections.length) {
+      return { changed: false, sections: project.sections };
+    }
+    const nextName = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 16) : ('乐段 ' + (idx + 1));
+    const changed = project.sections[idx].name !== nextName;
+    project.sections[idx].name = nextName;
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, sections: project.sections };
+  }
+
+  // 修改某个乐段的小节数：保持总小节数不变，从其他乐段挪入/挪出
+  function setProjectSectionBars(project, index, barsValue) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    const idx = Math.round(Number(index));
+    if (!isFinite(idx) || idx < 0 || idx >= sections.length) {
+      return { changed: false, sections: sections };
+    }
+    const total = project.bars;
+    const count = sections.length;
+    if (count === 1) {
+      const changed = sections[0].bars !== total;
+      sections[0].bars = total;
+      reflowSections(sections);
+      if (changed) project.updatedAt = new Date().toISOString();
+      return { changed: changed, sections: sections };
+    }
+    const maxBars = total - (count - 1);
+    const desired = Math.max(1, Math.min(maxBars, Math.round(Number(barsValue) || 1)));
+    const current = sections[idx].bars;
+    if (desired === current) return { changed: false, sections: sections };
+    let diff = desired - current;
+    if (diff > 0) {
+      for (let j = count - 1; j >= 0 && diff > 0; j -= 1) {
+        if (j === idx) continue;
+        const take = Math.min(diff, sections[j].bars - 1);
+        if (take > 0) {
+          sections[j].bars -= take;
+          diff -= take;
+        }
+      }
+      sections[idx].bars = desired;
+    } else {
+      const give = -diff;
+      const target = idx < count - 1 ? idx + 1 : idx - 1;
+      sections[target].bars += give;
+      sections[idx].bars = desired;
+    }
+    reflowSections(sections);
+    project.updatedAt = new Date().toISOString();
+    return { changed: true, sections: sections };
+  }
+
+  function nextSectionId(sections) {
+    let n = sections.length + 1;
+    let id = 'sec-' + n;
+    const used = {};
+    sections.forEach(function (sec) { used[sec.id] = true; });
+    while (used[id]) {
+      n += 1;
+      id = 'sec-' + n;
+    }
+    return id;
+  }
+
+  function addProjectSection(project) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    if (sections.length >= project.bars) return { changed: false, sections: sections };
+    let donor = -1;
+    for (let i = sections.length - 1; i >= 0; i -= 1) {
+      if (sections[i].bars >= 2) { donor = i; break; }
+    }
+    if (donor === -1) return { changed: false, sections: sections };
+    sections[donor].bars -= 1;
+    const added = { id: nextSectionId(sections), name: '新乐段', startBar: 0, bars: 1 };
+    sections.push(added);
+    reflowSections(sections);
+    project.updatedAt = new Date().toISOString();
+    return { changed: true, sections: sections, added: added };
+  }
+
+  function removeProjectSection(project, index) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    const idx = Math.round(Number(index));
+    if (sections.length <= 1 || !isFinite(idx) || idx < 0 || idx >= sections.length) {
+      return { changed: false, sections: sections };
+    }
+    const removed = sections.splice(idx, 1)[0];
+    const target = idx > 0 ? idx - 1 : 0;
+    sections[target].bars += removed.bars;
+    reflowSections(sections);
+    project.updatedAt = new Date().toISOString();
+    return { changed: true, sections: sections, removed: removed };
+  }
+
+  function setProjectInstrument(project, track, instrumentId) {
+    ensureProjectDesign(project);
+    const options = INSTRUMENT_OPTIONS[track];
+    if (!options) return { changed: false };
+    const allowed = options.map(function (item) { return item.id; });
+    if (allowed.indexOf(instrumentId) === -1) return { changed: false };
+    const changed = project.instruments[track] !== instrumentId;
+    project.instruments[track] = instrumentId;
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, track: track, instrument: instrumentId, instruments: Object.assign({}, project.instruments) };
+  }
+
+  function setProjectDrumsAll(project, patternId) {
+    ensureProjectDesign(project);
+    if (DRUM_PATTERN_IDS.indexOf(patternId) === -1) return { changed: false };
+    const changed = project.tracks.drums.some(function (p) { return p !== patternId; });
+    project.tracks.drums = project.tracks.drums.map(function () { return patternId; });
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, pattern: patternId, drums: project.tracks.drums.slice() };
+  }
+
+  function setProjectDrumBar(project, barIndex, patternId) {
+    ensureProjectDesign(project);
+    if (DRUM_PATTERN_IDS.indexOf(patternId) === -1) return { changed: false };
+    const bar = Math.max(0, Math.min(project.bars - 1, Math.round(Number(barIndex) || 0)));
+    const changed = project.tracks.drums[bar] !== patternId;
+    project.tracks.drums[bar] = patternId;
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, bar: bar, pattern: patternId, drums: project.tracks.drums.slice() };
+  }
+
   function createProject(route) {
     // 音频实测路线：用实测和弦/速度/调性 + 单音扒谱旋律预填 8 小节工程（用户可继续编辑或清空）
     if (route && route.audio) {
@@ -1071,7 +1336,7 @@
         ? Math.max(50, Math.min(160, Math.round(audio.bpm)))
         : 72;
       const axes = audio.axes || {};
-      return {
+      return ensureProjectDesign({
         id: 'project-' + Date.now(),
         title: route.title,
         bars: 8,
@@ -1091,7 +1356,7 @@
         source: 'audio',
         versions: [],
         updatedAt: new Date().toISOString()
-      };
+      });
     }
     let reference = null;
     if (route && route.lessons && route.lessons.length) {
@@ -1107,7 +1372,7 @@
     }
     const chords = reference && reference.chords ? repeatTo8(reference.chords) : ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
     const bass = reference && reference.bass ? repeatTo8(reference.bass) : ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3'];
-    return {
+    return ensureProjectDesign({
       id: 'project-' + Date.now(),
       title: route ? route.title : '系统学习工程',
       bars: 8,
@@ -1126,7 +1391,7 @@
       },
       versions: [],
       updatedAt: new Date().toISOString()
-    };
+    });
   }
 
   // 调整感受后同步工程：标题总是跟着路线走；如果用户还没写旋律，和声/速度/音色跟着新感受更新，
@@ -1167,15 +1432,18 @@
   }
 
   function projectToLoopConfig(project) {
+    ensureProjectDesign(project);
     return {
-      bars: 8,
+      bars: project.bars || 8,
       tempo: project.tempo,
       space: project.effects.space,
       bassLevel: project.effects.bassLevel,
       pulse: project.effects.pulse || 1,
       melody: project.tracks.melody.slice(),
       chords: project.tracks.chords.slice(),
-      bass: project.tracks.bass.slice()
+      bass: project.tracks.bass.slice(),
+      drums: project.tracks.drums.slice(),
+      instruments: Object.assign({}, project.instruments)
     };
   }
 
@@ -1197,17 +1465,20 @@
       bars: 1,
       melody: melody,
       chords: [((project.tracks.chords || [])[bar]) || null],
-      bass: [((project.tracks.bass || [])[bar]) || null]
+      bass: [((project.tracks.bass || [])[bar]) || null],
+      drums: [((project.tracks.drums || [])[bar]) || 'none']
     });
   }
 
   function projectToMidiProject(project) {
+    ensureProjectDesign(project);
     return {
       tempo: project.tempo,
       scale: project.key,
       melody: project.tracks.melody.slice(),
       chords: project.tracks.chords.slice(),
-      bass: project.tracks.bass.slice()
+      bass: project.tracks.bass.slice(),
+      drums: project.tracks.drums.slice()
     };
   }
 
@@ -1428,6 +1699,25 @@
       }).join('、');
       parts.push('贝斯变了 ' + bassChanges.length + ' 小节（' + examples + (bassChanges.length > 3 ? '…' : '') + '）');
     }
+    const curSections = normalizeSections(cur.sections, cur.bars || 8);
+    const oldSections = normalizeSections(old.sections, old.bars || 8);
+    const sectionsChanged = JSON.stringify(curSections) !== JSON.stringify(oldSections);
+    const curInstruments = normalizeInstruments(cur.instruments);
+    const oldInstruments = normalizeInstruments(old.instruments);
+    const instrumentChanges = [];
+    ['melody', 'chords', 'bass'].forEach(function (track) {
+      if (curInstruments[track] !== oldInstruments[track]) {
+        instrumentChanges.push({ track: track, from: oldInstruments[track], to: curInstruments[track] });
+      }
+    });
+    if (sectionsChanged) {
+      parts.push('乐段变了：' + curSections.map(function (sec) { return sec.name + ' ' + sec.bars + ' 小节'; }).join(' / '));
+    }
+    if (instrumentChanges.length) {
+      parts.push('音色变了：' + instrumentChanges.map(function (c) {
+        return c.track + ' ' + instrumentLabel(c.track, c.from) + ' → ' + instrumentLabel(c.track, c.to);
+      }).join('、'));
+    }
     const same = !parts.length;
     return {
       same: same,
@@ -1436,7 +1726,9 @@
       key: { changed: keyChanged, from: old.key, to: cur.key },
       melody: { changed: added > 0 || removed > 0, from: oldMelody.length, to: curMelody.length, added: added, removed: removed },
       chords: chordChanges,
-      bass: bassChanges
+      bass: bassChanges,
+      sections: { changed: sectionsChanged, from: oldSections, to: curSections },
+      instruments: { changed: instrumentChanges.length > 0, changes: instrumentChanges }
     };
   }
 
@@ -1444,9 +1736,12 @@
     if (!project || !snapshot) return project;
     if (snapshot.tracks) project.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
     if (snapshot.effects) project.effects = JSON.parse(JSON.stringify(snapshot.effects));
+    if (Array.isArray(snapshot.sections)) project.sections = JSON.parse(JSON.stringify(snapshot.sections));
+    if (snapshot.instruments) project.instruments = JSON.parse(JSON.stringify(snapshot.instruments));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
     if (snapshot.source) project.source = snapshot.source;
+    ensureProjectDesign(project);
     project.updatedAt = new Date().toISOString();
     return project;
   }
@@ -1530,7 +1825,7 @@
     const rawTempo = Number(raw.tempo);
     const tempo = isFinite(rawTempo) && rawTempo > 0 ? Math.max(30, Math.min(240, Math.round(rawTempo))) : 72;
     const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 60) : '导入的工程';
-    return {
+    return ensureProjectDesign({
       title: title,
       bars: 8,
       tempo: tempo,
@@ -1538,7 +1833,8 @@
       tracks: {
         melody: melody,
         chords: normalizeChordBassList(raw.tracks.chords, DEFAULT_PROJECT_CHORDS),
-        bass: normalizeChordBassList(raw.tracks.bass, DEFAULT_PROJECT_BASS)
+        bass: normalizeChordBassList(raw.tracks.bass, DEFAULT_PROJECT_BASS),
+        drums: normalizeDrumsList(raw.tracks.drums, 8)
       },
       effects: {
         space: clampNumber(rawEffects.space, 0.1, 0.75, 0.34),
@@ -1546,9 +1842,11 @@
         bassLevel: clampNumber(rawEffects.bassLevel, 0, 1, 0.5),
         pulse: Math.max(1, Math.min(4, Math.round(clampNumber(rawEffects.pulse, 1, 4, 1))))
       },
+      sections: normalizeSections(raw.sections, 8),
+      instruments: normalizeInstruments(raw.instruments),
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
-    };
+    });
   }
 
   function clampNumber(value, min, max, fallback) {
@@ -1840,6 +2138,22 @@
     projectToLoopConfig: projectToLoopConfig,
     projectBarConfig: projectBarConfig,
     projectToMidiProject: projectToMidiProject,
+    INSTRUMENT_OPTIONS: INSTRUMENT_OPTIONS,
+    DRUM_PATTERNS: DRUM_PATTERNS,
+    DRUM_PATTERN_IDS: DRUM_PATTERN_IDS,
+    instrumentLabel: instrumentLabel,
+    drumPatternLabel: drumPatternLabel,
+    normalizeInstruments: normalizeInstruments,
+    normalizeSections: normalizeSections,
+    ensureProjectDesign: ensureProjectDesign,
+    sectionAtBar: sectionAtBar,
+    setProjectSectionName: setProjectSectionName,
+    setProjectSectionBars: setProjectSectionBars,
+    addProjectSection: addProjectSection,
+    removeProjectSection: removeProjectSection,
+    setProjectInstrument: setProjectInstrument,
+    setProjectDrumsAll: setProjectDrumsAll,
+    setProjectDrumBar: setProjectDrumBar,
     analyzeProject: analyzeProject,
     scalePitchClasses: scalePitchClasses,
     isPitchInScale: isPitchInScale,

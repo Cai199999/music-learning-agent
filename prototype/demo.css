@@ -2347,3 +2347,64 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* 工程：自定义乐段与配器 */
+.project-arrange {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(140, 160, 200, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.project-arrange h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #93a4c3);
+}
+.project-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.project-section-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+}
+.project-section-range {
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+}
+.project-section-name,
+.project-section-bars {
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.project-section-name { width: 88px; }
+.project-section-bars { width: 52px; }
+.project-section-unit { font-size: 12px; color: var(--muted, #93a4c3); }
+.project-instruments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.project-section-tag {
+  display: inline-block;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(120, 169, 255, 0.16);
+  color: #9ec1ff;
+  margin-bottom: 3px;
+}

@@ -902,3 +902,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 结论：纯前端原型与可替换存储/状态/纯逻辑模块已收口，可做 Phase 3 技术准备；正式启动后端前仍建议完成 5 人用户测试、资源登记与真实评估数据补齐（LLM 对比、真实授权音频标注集）。
 - `README.md` 与 `02_evolution_plan.md` 已加入链接；`npm run eval:intent` 复跑输出写入 `docs/eval/intent-baseline.json`（46 条 Top-1 100%）。
 - 至此 Phase 2 可落地前端/评估项已全部推进到工程化前；剩余事项均需要真人、API Key、授权音频或后端资源决策。
+
+### 2026-12-15 自定义乐段与基础配器（钢琴/吉他/贝斯/鼓组）
+
+- `demo-data.js` 新增工程配器模型：`sections`（默认 A 段 4 + B 段 4，`normalizeSections`/`sectionAtBar`/`setProjectSectionName`/`setProjectSectionBars`/`addProjectSection`/`removeProjectSection`，总 8 小节不变）、`instruments`（主旋律 piano/guitar/synth；和弦 piano/guitar/pad；贝斯 bass/synthBass）、`tracks.drums`（每小节 pattern：none/basic/halfTime/fourOnFloor；`setProjectInstrument`/`setProjectDrumsAll`/`setProjectDrumBar`）；`ensureProjectDesign` 兼容旧工程与 JSON 导入；`projectToLoopConfig/projectBarConfig/projectToMidiProject` 输出配器与鼓组；`compareProjects/applyProjectSnapshot` 纳入乐段/音色/鼓组。
+- `journey-audio.js`：`scheduleVoice` 增加乐器预设（钢琴/吉他/铺底/贝斯/合成低音/合成主音）与 `scheduleDrum`（kick/snare/hat 噪声与振荡器合成），`scheduleLoop` 按 `instruments`/`drums` 排程。
+- `logic.js`：`buildMidi` 支持 `drums` 写入 channel 9（底鼓 36 / 军鼓 38 / 踩镲 42，8 分网格），`extractProjectFromMidi` 跳过 channel 9 避免误判和弦/贝斯；新增 MIDI 鼓组导出测试（logic 33 项）。
+- `demo.js` 工程条新增“乐段与配器”UI：乐段改名/调小节数/添加/删除，主旋律/和弦/贝斯音色下拉，全曲鼓组下拉；小节显示乐段标签；事件 `project_section_changed` / `project_instrument_changed` / `project_drums_changed` 加入 `event-model.js` 与分类；`data-export.js` 导出补充 sections/instruments。
+- E2E 新增：乐段改名、乐器切吉他、鼓组切 basic、添加乐段（3 段合计 8 小节）与事件/状态校验；`scripts/e2e_smoke.py` 通过（19 条事件）。
+- 测试：项目完整性 51 个 JS 文件；资产 5 项；音频基线 8 例；单测 211 项（33+19+80+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。

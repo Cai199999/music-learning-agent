@@ -577,6 +577,32 @@ test('MIDI 拍号支持：3/4 与 6/8 导出/导入保留拍号、网格与时�
   assert.strictEqual(L.parseMeter('3/4').stepsPerBar, 6);
 });
 
+test('MIDI 鼓组导出：channel 9 按 pattern 写入底鼓/军鼓/踩镲，none 小节无鼓', function () {
+  const bytes = L.buildMidi({
+    tempo: 100,
+    melody: [{ bar: 0, step: 0, pitch: 60 }],
+    chords: [],
+    bass: [],
+    drums: ['basic', 'none', 'halfTime']
+  });
+  const parsed = L.parseMidi(bytes);
+  const drumNotes = parsed.notes.filter(function (n) { return n.channel === 9; });
+  // basic: kick 2 + snare 2 + hat 8 = 12；none: 0；halfTime: kick 1 + snare 1 + hat 4 = 6
+  assert.strictEqual(drumNotes.length, 18);
+  const basicNotes = drumNotes.filter(function (n) { return n.startTick < 1920; });
+  assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 36; }).length, 2);
+  assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 38; }).length, 2);
+  assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 42; }).length, 8);
+  const kickStarts = basicNotes.filter(function (n) { return n.midi === 36; }).map(function (n) { return n.startTick; }).sort(function (a, b) { return a - b; });
+  assert.deepStrictEqual(kickStarts, [0, 960]); // 第 1、3 拍（每拍 480 ticks）
+  const half = drumNotes.filter(function (n) { return n.startTick >= 3840; });
+  assert.strictEqual(half.length, 6);
+  assert.strictEqual(half.filter(function (n) { return n.midi === 36; })[0].startTick, 3840);
+  // 无鼓时导出音符数保持原样
+  const plain = L.parseMidi(L.buildMidi({ tempo: 100, melody: [{ bar: 0, step: 0, pitch: 60 }], chords: [], bass: [] }));
+  assert.strictEqual(plain.notes.filter(function (n) { return n.channel === 9; }).length, 0);
+});
+
 test('MIDI 解析健壮性：随机/截断字节不会崩溃或泄露非预期错误', function () {
   let state = 12345;
   function nextByte() {

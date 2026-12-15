@@ -25,6 +25,9 @@
     bass_changed: '修改贝斯',
     bar_cleared: '清空小节',
     progression_applied: '套用常见进行',
+    project_section_changed: '调整乐段',
+    project_instrument_changed: '切换乐器音色',
+    project_drums_changed: '切换鼓组节奏',
     scale_snapped: '调外音移到调内',
     bar_auditioned: '试听小节',
     bar_loop_toggled: '单小节循环',
@@ -94,7 +97,8 @@ const EVENT_CATEGORIES = [
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
       'draft_saved', 'teaching_asset_played'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
-      'bar_cleared', 'progression_applied', 'scale_snapped', 'project_played',
+      'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
+      'project_drums_changed', 'scale_snapped', 'project_played',
       'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
       'project_reset'].indexOf(name) !== -1) return 'project';
     if (['project_checked', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';

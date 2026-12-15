@@ -30,6 +30,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     source: 'audio',
     tracks: { melody: [] },
     effects: { reverb: 0.2 },
+    sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
+    instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z',
     runtimeTemp: 'should-not-export'
@@ -61,6 +63,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     source: 'audio',
     tracks: { melody: [] },
     effects: { reverb: 0.2 },
+    sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
+    instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z'
   });

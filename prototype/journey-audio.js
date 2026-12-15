@@ -60,29 +60,106 @@
     return buffer;
   };
 
-  JourneyAudio.prototype.scheduleVoice = function (pitch, start, duration, type, peak, filterFreq, pan) {
+  // 基础乐器音色预设：钢琴 / 吉他 / 铺底 / 贝斯 / 合成低音 / 合成主音
+  const INSTRUMENT_PRESETS = {
+    piano: { type: 'triangle', attack: 0.008, release: 0.42, filter: 2400, sustain: 0.55 },
+    guitar: { type: 'sawtooth', attack: 0.006, release: 0.14, filter: 1500, sustain: 0.3 },
+    synth: { type: 'triangle', attack: 0.02, release: 0.4, filter: 2200, sustain: 0.65 },
+    pad: { type: 'sawtooth', attack: 0.35, release: 0.9, filter: 1000, sustain: 0.8 },
+    bass: { type: 'sine', attack: 0.01, release: 0.22, filter: 380, sustain: 0.7 },
+    synthBass: { type: 'square', attack: 0.01, release: 0.18, filter: 520, sustain: 0.6 }
+  };
+
+  JourneyAudio.prototype.ensureNoiseBuffer = function () {
+    if (!this.noiseBuffer) {
+      const rate = this.ctx.sampleRate;
+      const length = Math.floor(rate * 0.25);
+      const buffer = this.ctx.createBuffer(1, length, rate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = buffer;
+    }
+    return this.noiseBuffer;
+  };
+
+  JourneyAudio.prototype.scheduleDrum = function (kind, start, level) {
+    const ctx = this.ctx;
+    const gainValue = (typeof level === 'number' ? level : 1);
+    if (kind === 'kick') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, start);
+      osc.frequency.exponentialRampToValueAtTime(45, start + 0.12);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.5 * gainValue, start + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(start);
+      osc.stop(start + 0.25);
+      this.sources.push(osc);
+      osc.onended = () => {
+        const index = this.sources.indexOf(osc);
+        if (index !== -1) this.sources.splice(index, 1);
+      };
+      return;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = this.ensureNoiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    if (kind === 'snare') {
+      filter.type = 'highpass';
+      filter.frequency.value = 1100;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.32 * gainValue, start + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+    } else {
+      filter.type = 'highpass';
+      filter.frequency.value = 6000;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.16 * gainValue, start + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.045);
+    }
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start(start);
+    source.stop(start + 0.2);
+    this.sources.push(source);
+    source.onended = () => {
+      const index = this.sources.indexOf(source);
+      if (index !== -1) this.sources.splice(index, 1);
+    };
+  };
+
+  JourneyAudio.prototype.scheduleVoice = function (pitch, start, duration, type, peak, filterFreq, pan, instrument) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    const preset = instrument && INSTRUMENT_PRESETS[instrument] ? INSTRUMENT_PRESETS[instrument] : null;
 
     const dur = Math.max(duration, 0.24);
-    const attack = type === 'sawtooth' ? 0.42 : type === 'sine' ? 0.04 : 0.03;
-    const release = type === 'sawtooth' ? 1.15 : type === 'sine' ? 0.45 : 0.5;
+    const baseAttack = type === 'sawtooth' ? 0.42 : type === 'sine' ? 0.04 : 0.03;
+    const baseRelease = type === 'sawtooth' ? 1.15 : type === 'sine' ? 0.45 : 0.5;
+    const attack = preset ? preset.attack : baseAttack;
+    const release = preset ? preset.release : baseRelease;
     const att = Math.min(attack, dur * 0.3);
     const relStart = Math.min(dur - 0.02, Math.max(att + 0.02, dur - Math.min(release, dur * 0.45)));
 
-    osc.type = type;
+    osc.type = preset ? preset.type : type;
     osc.frequency.value = 440 * Math.pow(2, (pitch - 69) / 12);
 
     filter.type = 'lowpass';
-    filter.frequency.value = filterFreq;
+    filter.frequency.value = preset ? preset.filter : filterFreq;
     filter.Q.value = 0.7;
 
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(peak, start + att);
-    gain.gain.setValueAtTime(Math.max(0.0002, peak * 0.7), start + relStart);
+    gain.gain.setValueAtTime(Math.max(0.0002, peak * (preset ? preset.sustain : 0.7)), start + relStart);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
 
     osc.connect(filter);
@@ -121,6 +198,7 @@
       this.wet.gain.setValueAtTime(0.06 + space * 0.55, start);
     }
 
+    const instruments = config.instruments || {};
     const melodyType = config.melodyType || 'triangle';
     const melodyFilter = config.melodyFilter || 1800;
     const melodyDuration = config.melodyDuration || 1.8;
@@ -130,7 +208,7 @@
       // len = 时值格数（1 格 = 八分音符）；未设置 len 时保持原来的默认音长
       const len = Math.max(1, Math.min(8, Math.round(note.len || 1)));
       const duration = note.len ? stepSec * len * 0.92 : stepSec * melodyDuration;
-      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12);
+      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12, instruments.melody || null);
     });
 
     (config.chords || []).forEach((name, bar) => {
@@ -139,7 +217,7 @@
       if (!chord) return;
       const when = start + bar * 4 * beat;
       chord.intervals.forEach((interval) => {
-        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12);
+        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12, instruments.chords || null);
       });
     });
 
@@ -153,8 +231,27 @@
       const noteDur = (4 / pulse) * beat;
       for (let i = 0; i < pulse; i += 1) {
         const when = start + bar * 4 * beat + i * noteDur;
-        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0);
+        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0, instruments.bass || null);
       }
+    });
+
+    // 鼓组：每小节一个 pattern id（与 demo-data/logic 中的 8 分网格一致）
+    const drumPatterns = {
+      basic: { kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
+      halfTime: { kick: [0], snare: [4], hat: [0, 2, 4, 6] },
+      fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
+    };
+    (config.drums || []).forEach((patternId, bar) => {
+      if (bar >= bars) return;
+      const pattern = drumPatterns[patternId];
+      if (!pattern) return;
+      ['kick', 'snare', 'hat'].forEach((kind) => {
+        (pattern[kind] || []).forEach((step) => {
+          if (step >= 8) return;
+          const when = start + bar * 4 * beat + step * stepSec;
+          this.scheduleDrum(kind, when, 1);
+        });
+      });
     });
 
     return { start: start, total: total };
@@ -279,7 +376,7 @@
     this.ensure();
     const opts = options || {};
     const when = this.ctx.currentTime + 0.01;
-    this.scheduleVoice(pitch, when, opts.duration || 0.45, opts.type || 'triangle', opts.peak || 0.12, opts.filter || 2200, 0);
+    this.scheduleVoice(pitch, when, opts.duration || 0.45, opts.type || 'triangle', opts.peak || 0.12, opts.filter || 2200, 0, opts.instrument || null);
   };
 
   // 8 拍节奏拍击小测：4 拍预备 + 8 拍点击，按 AudioContext 时间记录偏移

@@ -129,6 +129,15 @@
     '6/8': { label: '6/8', beats: 6, beatUnit: 8, stepsPerBar: 6 }
   };
 
+  // MIDI 鼓组：channel 9（GM 打击乐），step 为八分网格（每小节最多 8 步）
+  const DRUM_MIDI_PATTERNS = {
+    basic: { kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
+    halfTime: { kick: [0], snare: [4], hat: [0, 2, 4, 6] },
+    fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
+  };
+  const DRUM_MIDI_NOTES = { kick: 36, snare: 38, hat: 42 };
+  const DRUM_MIDI_VELOCITY = { kick: 100, snare: 92, hat: 56 };
+
   function parseMeter(input) {
     if (input && typeof input === 'object' && input.beats && input.beatUnit) {
       const label = input.label || (input.beats + '/' + input.beatUnit);
@@ -891,6 +900,22 @@
       addEvent(tick + ticksPerBar - 10, 0, [0x82, pitch, 0]);
     });
 
+    // 鼓组（每小节一个 pattern id，channel 9；只处理当前小节的 8 分网格内）
+    (safe.drums || []).forEach(function (patternId, bar) {
+      const pattern = DRUM_MIDI_PATTERNS[patternId];
+      if (!pattern) return;
+      const hitTicks = Math.max(20, Math.round(ticksPerStep * 0.5));
+      ['kick', 'snare', 'hat'].forEach(function (kind) {
+        const pitch = DRUM_MIDI_NOTES[kind];
+        (pattern[kind] || []).forEach(function (step) {
+          if (step >= stepsPerBar) return;
+          const tick = (bar * stepsPerBar + step) * ticksPerStep;
+          addEvent(tick, 1, [0x99, pitch, DRUM_MIDI_VELOCITY[kind]]);
+          addEvent(tick + hitTicks, 0, [0x89, pitch, 0]);
+        });
+      });
+    });
+
     events.sort(function (a, b) {
       if (a.tick !== b.tick) return a.tick - b.tick;
       return a.order - b.order;
@@ -1309,7 +1334,8 @@
 
     Object.keys(byChannel).forEach(function (channelKey) {
       const channel = Number(channelKey);
-      // 旋律通道不作为和弦/贝斯轨重复识别
+      // 鼓组通道（channel 9）与旋律通道不作为和弦/贝斯轨重复识别
+      if (channel === 9) return;
       if (melodyChannel !== null && channel === melodyChannel) return;
       const grouped = barStartNotes(byChannel[channelKey]);
       const bars = Object.keys(grouped);
@@ -1401,6 +1427,7 @@
     STEPS_PER_BAR: STEPS_PER_BAR,
     METERS: METERS,
     parseMeter: parseMeter,
+    DRUM_MIDI_PATTERNS: DRUM_MIDI_PATTERNS,
     COURSE_EXAMPLE: COURSE_EXAMPLE,
     createDefaultProject: createDefaultProject,
     normalizeIntent: normalizeIntent,

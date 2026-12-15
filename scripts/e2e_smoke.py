@@ -183,6 +183,70 @@ return {
             raise AssertionError("常见进行模板未生效: %r" % (editor,))
         results["progression_template"] = editor
 
+        # 2.5 自定义乐段 / 乐器音色 / 鼓组
+        arrangement_setup = sync("""
+if (!document.querySelector('.project-arrange')) throw new Error('缺少乐段与配器区域');
+const nameInput = document.querySelector('.project-sections .project-section-name');
+if (!nameInput) throw new Error('缺少乐段名称输入');
+nameInput.value = '主歌';
+nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+const selects = document.querySelectorAll('.project-instruments select');
+if (selects.length < 4) throw new Error('配器下拉项不足: ' + selects.length);
+return {
+  sectionNameInputs: document.querySelectorAll('.project-sections .project-section-name').length,
+  instrumentSelects: selects.length
+};
+""")
+        if arrangement_setup["sectionNameInputs"] != 2 or arrangement_setup["instrumentSelects"] < 4:
+            raise AssertionError("乐段/配器区域不完整: %r" % (arrangement_setup,))
+
+        sync("""
+const selects = document.querySelectorAll('.project-instruments select');
+selects[0].value = 'guitar';
+selects[0].dispatchEvent(new Event('change', { bubbles: true }));
+""")
+        sync("""
+const selects = document.querySelectorAll('.project-instruments select');
+const drum = selects[selects.length - 1];
+drum.value = 'basic';
+drum.dispatchEvent(new Event('change', { bubbles: true }));
+""")
+        sync("""
+const addBtn = Array.from(document.querySelectorAll('.project-sections button'))
+  .find(b => b.textContent.trim() === '添加乐段');
+if (!addBtn) throw new Error('找不到“添加乐段”');
+addBtn.click();
+""")
+        arrangement = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const allSections = Array.from(document.querySelectorAll('.project-sections .project-section-name'))
+  .map(i => i.value);
+const events = st.events || [];
+const names = {};
+events.forEach(e => { names[e.name] = true; });
+return {
+  sections: project ? project.sections : null,
+  sectionNamesUI: allSections,
+  totalBars: project ? project.sections.reduce((s, x) => s + x.bars, 0) : 0,
+  instruments: project ? project.instruments : null,
+  drums: project ? project.tracks.drums : null,
+  sectionEvent: !!names.project_section_changed,
+  instrumentEvent: !!names.project_instrument_changed,
+  drumEvent: !!names.project_drums_changed
+};
+""")
+        if not (arrangement["sections"] and len(arrangement["sections"]) == 3
+                and arrangement["totalBars"] == 8
+                and arrangement["sections"][0]["name"] == "主歌"
+                and arrangement["instruments"]["melody"] == "guitar"
+                and all(d == "basic" for d in arrangement["drums"])
+                and arrangement["sectionEvent"] and arrangement["instrumentEvent"] and arrangement["drumEvent"]):
+            raise AssertionError("乐段/配器交互异常: %r" % (arrangement,))
+        results["arrangement"] = arrangement
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
@@ -388,6 +452,7 @@ def main():
             "project": results["project_prefill"]["title"],
             "meta": results["project_prefill"]["meta"],
             "chords_after_1645": results["progression_template"]["chords"],
+            "arrangement": results["arrangement"],
             "micro_theories": results["project_check"]["microTitles"],
             "personal": results["personal_cards"],
             "ear_test": results["ear_test"],
