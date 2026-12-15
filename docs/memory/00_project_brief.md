@@ -786,3 +786,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 修复 `formatDateTime` 对空/null 输入返回空字符串；恢复并保留个人中心隐私/导出函数（E2E smoke 重新通过）。
 - 新增健壮性测试：`test-logic.js` 随机/截断 MIDI 字节 60 组不崩溃且只抛明确错误；`demo-test.js` JSON 导入异常字段类型回退默认值、200 音旋律截断到 64。
 - 测试总计 164 项（31+19+75+15+7+3+7+7）+ 项目完整性检查；E2E smoke 通过。
+
+
+### 2026-12-15 教学音频资产库（路线 1）与素材路线评估
+
+- 新增 `scripts/build-teaching-assets.js` 生成 16 个原创合成教学资产到 `prototype/assets/`（A 层 11 个：单音/音程/音阶/分解/节奏，0.5–3s；B 层 5 个：4–8 小节可循环动机/乐句，5–20s，含 C 大调 1645 8 小节与借用和弦 Ab/Eb 示例），每个资产含 16kHz 16-bit WAV、format 0 MIDI、完整 manifest 元数据（bpm/调性/音阶/拍数/音符网格/循环点/难度/乐器/license=original-synthetic-cc0）。
+- 新增 `scripts/test-teaching-assets.js`（4 项）校验分层/文件/WAV 头/时长/循环点/MIDI/A 层音程/ B 层网格，并纳入 `npm test`。
+- 新增 `docs/assets/README.md`：三条素材路线评估（1 自建推荐/2 CC0-CC-BY 补充规则/3 委托与付费 Layer C）、元数据 schema、授权登记字段与风控规则；当前不引入第三方音频。
+- LLM Key 配置：新增 `.env.example` / `.env`（gitignored）与 `eval-intent.js` .env 读取；复制 `.env.example` 为 `.env` 填 `DEEPSEEK_API_KEY` 后运行 `npm run eval:intent:llm -- --limit 10`。

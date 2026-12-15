@@ -4,13 +4,14 @@
   "private": true,
   "description": "音乐表达教学平台原型（纯静态 + 浏览器本地音频分析/评估）",
   "scripts": {
-    "test": "node scripts/check_project.js && node prototype/test-logic.js && node prototype/journey-test.js && node prototype/demo-test.js && node prototype/audio-analysis-test.js && node prototype/assessment-test.js && node prototype/event-model-test.js && node prototype/llm-contract-test.js && node prototype/llm-client-test.js",
+    "test": "node scripts/check_project.js && node scripts/test-teaching-assets.js && node prototype/test-logic.js && node prototype/journey-test.js && node prototype/demo-test.js && node prototype/audio-analysis-test.js && node prototype/assessment-test.js && node prototype/event-model-test.js && node prototype/llm-contract-test.js && node prototype/llm-client-test.js",
     "eval:audio": "node prototype/eval-audio.js",
     "eval:intent": "node prototype/eval-intent.js",
     "sample:audio": "node prototype/samples/make-demo-4536251.js && node prototype/samples/make-demo-melody.js",
     "sample:midi": "node prototype/samples/make-demo-midi.js",
     "e2e": "python3 scripts/e2e_smoke.py",
     "eval:intent:llm": "node prototype/eval-intent.js --llm",
-    "check": "node scripts/check_project.js"
+    "check": "node scripts/check_project.js",
+    "sample:assets": "node scripts/build-teaching-assets.js"
   }
 }

@@ -406,6 +406,16 @@ node prototype/audio-analysis-test.js
 
 15 项通过：安静小调片段（小调/逐层/下行/柔和/二段式反差）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、单音旋律 6 音提取、噪声不误报、48kHz 旋律一致性、MIDI 导出（format 0 / 速度 / 音符数 / 结束标记）、借用和弦检测（C 大调中加入 Ab）、空音频报错。
 
+## 自建教学音频资产库（路线 1）
+
+`prototype/assets/` 下已生成首批 16 个原创合成教学片段（`license: original-synthetic-cc0`，无第三方录音）：
+
+- **Layer A（11 个，0.5–3 秒）**：单音 C4/A4、大三度/小三度/纯五度音程、C 大调/A 自然小调音阶、C 大三/A 小三分解和弦、八分/四分节奏型
+- **Layer B（5 个，5–20 秒，4–8 小节可循环）**：C 大调 100 BPM、A 小调 90 BPM、G 大调 6-4-1-5 120 BPM、C 大调 8 小节 1645 120 BPM、C 大调借用和弦 Ab/Eb 100 BPM
+- 每个资产含：`audio/<id>.wav`（16-bit mono 16kHz，按采样点对齐小节与循环点）、`midi/<id>.mid`（format 0）、manifest 元数据（bpm/调性/音阶/拍号/小节/音级序列/难度/乐器/循环点/license）
+- 生成与测试：`node scripts/build-teaching-assets.js`（`npm run sample:assets`）、`node scripts/test-teaching-assets.js`（4 项一致性测试）
+- 素材路线评估与 CC0/CC-BY 使用规则见 `docs/assets/README.md`
+
 ## LLM 只读契约（Phase 2 准备）
 
 `llm-contract.js` 定义未来接 LLM 时的结构化只读契约：
@@ -457,6 +467,8 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `samples/eval-cases.example.json` | 外部/真实授权音频评估标注模板 |
 | `../scripts/e2e_smoke.py` | 无头 Firefox E2E 冒烟脚本（标准库 + geckodriver；需本地服务或 `--server-cmd`） |
 | `../scripts/check_project.js` | 无依赖完整性检查（JS 语法 / demo.html 资源与脚本顺序 / package scripts 引用） |
+| `../scripts/build-teaching-assets.js` / `test-teaching-assets.js` | 自建教学音频资产生成与一致性测试（Layer A/B） |
+| `assets/` | 自建教学音频资产库（manifest.json / audio/*.wav / midi/*.mid） |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
 | `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选；实验性单音扒谱（YIN）与 MIDI 导出 |
 | `audio-analysis-test.js` | 音频分析逻辑测试（15 项） |

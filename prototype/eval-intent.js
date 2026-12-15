@@ -144,7 +144,27 @@ async function evaluateLLM(options) {
   };
 }
 
+function loadDotEnv() {
+  const envPath = path.join(__dirname, '..', '.env');
+  if (!fs.existsSync(envPath)) return;
+  try {
+    fs.readFileSync(envPath, 'utf8').split(/\r?\n/).forEach(function (line) {
+      const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (!match) return;
+      if (process.env[match[1]] !== undefined) return;
+      let value = match[2];
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      process.env[match[1]] = value;
+    });
+  } catch (err) {
+    // 读取 .env 失败不阻断规则基线
+  }
+}
+
 async function main() {
+  loadDotEnv();
   const args = process.argv.slice(2);
   const useLLM = args.indexOf('--llm') !== -1;
   const outDir = path.join(__dirname, '..', 'docs', 'eval');
