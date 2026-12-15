@@ -2180,3 +2180,51 @@
   font-size: 11px;
   resize: vertical;
 }
+
+/* ============================================================
+   过程事件明细 / 筛选
+   ============================================================ */
+.event-filter-row {
+  max-width: 260px;
+  margin: 8px 0;
+}
+
+.event-filter-row .field {
+  margin-bottom: 0;
+  font-size: 10px;
+}
+
+.event-filter-row select {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+
+.event-list {
+  max-height: 380px;
+  overflow: auto;
+}
+
+.event-detail {
+  margin-top: 4px;
+}
+
+.event-detail summary {
+  color: var(--dim);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.event-detail pre {
+  margin: 5px 0 0;
+  padding: 7px 8px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0b1222;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

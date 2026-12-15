@@ -705,3 +705,17 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习中心新增“探索与即兴（4EX）”卡片：8 个音块（C4–E5）点击播放单音（`JourneyAudio.playNote`），记录本地 `state.exploration.notes`（最多 24 条，事件 `exploration_note`）；可清空；可把最近 ≤8 个音写入当前工程第 1 小节（替换旋律并跳转系统第一课，事件 `exploration_imported`）；“开始即兴：做 3 个变体”给出变体提示并进入工程（事件 `improv_started`）。
 - 个人中心新增“展示作品（Exhibition）”卡：选择当前工程版本（或当前状态）+ 一句创作说明 → 冻结快照保存到 `state.showcase`（事件 `showcase_saved`）；可播放/停止/导出展示 MIDI，展示 CAT 平均分与 BPM/调性/旋律音数；4EX 阶段推断将 showcase 视为“展示”。
 - 测试：原有 144 项全部通过；无头 Firefox 验证探索 3 音写入工程第 1 小节（C4/E4/G4）、展示作品冻结与播放无报错。Phase 1 工程侧全部完成，剩余为按 `docs/research/user-test-v0.md` 执行 5 人真实用户测试。
+
+
+### 2026-12-15 完整输入/输出过程追踪（事件日志 v2）
+
+- `logEvent` 统一事件结构：`id/seq/sessionId/ts/view/routeId/lessonId/projectId/input/output`（兼容旧扁平 `payload`）；`state.sessionId` 持久化；`showView` 记录 `view_changed`；`init` 记录 `session_started`。
+- 补齐此前缺失的步骤级记录：
+  - 规划文本提交（change 事件）、路线生成/确认/候选切换/调整面板多选/重新识别/更新路线
+  - 完整分析输出（features/key/chords/techniques/similarTechniques/creationMethod/expression/melody/limitations）与输入文件元数据（名称/大小/MIME，不存音频内容）
+  - 课程：打开/完成/完成前检查确认（含用户确认结果）/草稿保存
+  - 练习：参数改动（change 提交）、播放/检查、动机点音/播放/检查、选择选项、练习文本提交/检查、清单勾选
+  - 工程：创建、音符增删、和弦/贝斯修改、清空小节、常见进行、调外音吸附、试听/循环/节拍器、播放、检查（输入工程摘要 + 输出 level/message/issues）、版本保存/恢复（含工程摘要）、MIDI/JSON 导入导出（文件元数据 + 结果摘要）、清空
+  - 微理论展开、探索音/写入工程/即兴、自评/CAT/哼唱/节拍拍击、展示作品保存（输入说明/版本 + 输出快照摘要）
+- 个人中心过程记录 UI：8 类筛选（分析路线/课程练习/工程编辑/检查版本/导入导出/评估展示/会话视图）、最近 30 条、每条可展开查看 input/output JSON 明细（展开动作也记录 `event_detail_opened`）、导出 schemaVersion 2 完整 JSON（记录 `events_exported`）。
+- 验证：原有 144 项测试全部通过；无头 Firefox E2E 验证事件字段齐全（seq/sessionId/input/output）、分析完整输出 7 个顶层字段、检查事件输入/输出齐全、筛选与明细展开正常。

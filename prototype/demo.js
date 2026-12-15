@@ -66,6 +66,7 @@
   let selfReportFormOpen = false;
   let assessRecorder = null;
   let assessHumTimer = null;
+  let eventFilter = 'all';
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -103,6 +104,7 @@
       projects: {},
       events: [],
       eventSeq: 0,
+      sessionId: 'sess-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
       assessment: {
         selfReport: null,
         rubrics: [],
@@ -159,6 +161,7 @@
       merged.projects = saved.projects || {};
       merged.events = Array.isArray(saved.events) ? saved.events.slice(-1000) : [];
       merged.eventSeq = saved.eventSeq || merged.events.length;
+      merged.sessionId = saved.sessionId || base.sessionId;
       merged.assessment = Object.assign({
         selfReport: null,
         rubrics: [],
@@ -226,26 +229,61 @@
     exploration_note: '探索：点击音块',
     exploration_imported: '探索音写入工程',
     improv_started: '开始即兴变体',
-    showcase_saved: '保存展示作品'
+    showcase_saved: '保存展示作品',
+    session_started: '会话开始',
+    view_changed: '切换视图',
+    planner_text_committed: '填写规划文本',
+    route_adjusted: '调整路线感受',
+    adjust_text_reclassified: '重新识别调整文本',
+    practice_params_changed: '调整练习参数',
+    practice_params_played: '播放练习参数',
+    practice_params_checked: '检查练习参数',
+    practice_motif_toggled: '动机练习点音',
+    practice_motif_played: '播放动机练习',
+    practice_motif_checked: '检查动机练习',
+    practice_choice_selected: '选择练习选项',
+    practice_text_committed: '填写练习文本',
+    practice_text_checked: '检查练习文本',
+    practice_checklist_toggled: '勾选收尾清单',
+    draft_saved: '保存草稿',
+    completion_warning_prompted: '完成前检查确认',
+    micro_theory_opened: '展开点式微理论',
+    adjust_intent_toggled: '调整感受候选',
+    event_detail_opened: '查看事件明细',
+    events_exported: '导出过程日志'
   };
 
-  // 本地过程日志：只记录行为参数摘要，不存音频原文；最多保留 1000 条
-  function logEvent(name, payload) {
+  // 本地过程日志：记录行为的输入/输出摘要，不存音频原文；最多保留 1000 条
+  // payload 约定：{ input: ..., output: ... }；旧调用可继续传扁平 payload
+  function logEvent(name, payload, extra) {
     if (!name) return;
     if (!Array.isArray(state.events)) state.events = [];
     state.eventSeq = (state.eventSeq || 0) + 1;
     const p = state.planner || {};
     const projectKey = state.activeRouteId || 'system';
     const activeProject = state.projects && state.projects[projectKey];
-    state.events.push({
-      id: 'evt-' + Date.now() + '-' + state.eventSeq,
+    const ctx = extra || {};
+    const now = new Date();
+    const hasIO = payload && typeof payload === 'object' &&
+      (Object.prototype.hasOwnProperty.call(payload, 'input') || Object.prototype.hasOwnProperty.call(payload, 'output'));
+    const event = {
+      id: 'evt-' + now.getTime() + '-' + state.eventSeq,
+      seq: state.eventSeq,
+      sessionId: state.sessionId || null,
       name: name,
-      ts: new Date().toISOString(),
-      routeId: state.activeRouteId || (p.route && p.route.id) || null,
-      lessonId: state.activeLessonId || null,
-      projectId: activeProject ? activeProject.id : null,
-      payload: payload || undefined
-    });
+      ts: now.toISOString(),
+      view: state.view || null,
+      routeId: ctx.routeId !== undefined ? ctx.routeId : (state.activeRouteId || (p.route && p.route.id) || null),
+      lessonId: ctx.lessonId !== undefined ? ctx.lessonId : (state.activeLessonId || null),
+      projectId: ctx.projectId !== undefined ? ctx.projectId : (activeProject ? activeProject.id : null)
+    };
+    if (hasIO) {
+      event.input = payload.input !== undefined ? payload.input : undefined;
+      event.output = payload.output !== undefined ? payload.output : undefined;
+    } else if (payload !== undefined) {
+      event.payload = payload;
+    }
+    state.events.push(event);
     if (state.events.length > 1000) state.events = state.events.slice(-1000);
     save();
   }
@@ -268,7 +306,10 @@
       const context = activeContext();
       const route = context.type === 'route' ? context.route : null;
       state.projects[key] = DEMO.createProject(route);
-      logEvent('project_created', { source: route && route.audio ? 'audio' : route && route.case ? 'case' : 'default' });
+      logEvent('project_created', {
+        input: { source: route && route.audio ? 'audio' : route && route.case ? 'case' : 'default', routeId: route ? route.id : null },
+        output: { projectId: state.projects[key].id, title: state.projects[key].title, chords: state.projects[key].tracks.chords.slice() }
+      });
     }
     return state.projects[key];
   }
@@ -289,6 +330,7 @@
   // ============================================================
 
   function showView(view) {
+    const previousView = state.view;
     if (view === 'learn' && !state.activeLessonId) {
       state.activeLessonId = SYSTEM_IDS[0];
       state.system.active = SYSTEM_IDS[0];
@@ -308,6 +350,12 @@
     audio.stopTapTask();
     renderActive();
     save();
+    if (previousView !== view) {
+      logEvent('view_changed', {
+        input: { from: previousView, to: view },
+        output: { routeId: state.activeRouteId || null, lessonId: state.activeLessonId || null }
+      });
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -424,7 +472,10 @@
         if (!state.exploration || !Array.isArray(state.exploration.notes)) state.exploration = { notes: [] };
         state.exploration.notes.push({ name: note.name, midi: note.midi, ts: new Date().toISOString() });
         if (state.exploration.notes.length > 24) state.exploration.notes = state.exploration.notes.slice(-24);
-        logEvent('exploration_note', { midi: note.midi, name: note.name, total: state.exploration.notes.length });
+        logEvent('exploration_note', {
+          input: { midi: note.midi, name: note.name },
+          output: { total: state.exploration.notes.length, sequence: state.exploration.notes.map(function (n) { return n.name; }) }
+        });
         updateExploreStatus();
       });
       pad.appendChild(btn);
@@ -455,7 +506,10 @@
         return { bar: 0, step: index, pitch: note.midi };
       });
       project.updatedAt = new Date().toISOString();
-      logEvent('exploration_imported', { count: taken.length, pitches: taken.map(function (n) { return n.midi; }) });
+      logEvent('exploration_imported', {
+        input: { notes: taken.map(function (n) { return { name: n.name, midi: n.midi }; }) },
+        output: { projectId: project.id, melody: project.tracks.melody.slice() }
+      });
       save();
       openSystemLesson(SYSTEM_IDS[0]);
       toast('已把 ' + taken.length + ' 个探索音放进工程第 1 小节');
@@ -463,7 +517,10 @@
     const improv = el('button', 'ghost small', '开始即兴：做 3 个变体');
     improv.type = 'button';
     improv.addEventListener('click', function () {
-      logEvent('improv_started', {});
+      logEvent('improv_started', {
+        input: { source: 'center_improv_prompt' },
+        output: { openedLessonId: SYSTEM_IDS[0], hint: '同一动机连续改 3 个变体' }
+      });
       openSystemLesson(SYSTEM_IDS[0]);
       toast('提示：在工程里把当前动机连续改 3 个版本（原样 / 换一个音 / 改节奏），每次保存版本');
     });
@@ -668,7 +725,10 @@
     p.step = 3;
     audio.stop();
     audio.stopMetronome();
-    logEvent('case_opened', { caseId: caseData.id, title: caseData.title });
+    logEvent('case_opened', {
+      input: { caseId: caseData.id, title: caseData.title, source: caseData.source, inputText: caseData.inputText },
+      output: { routeId: p.route.id, modeLabel: p.route.modeLabel, lessons: p.route.lessons.map(function (l) { return l.id; }) }
+    });
     renderActive();
     save();
     toast('已载入真实歌曲案例：' + caseData.title);
@@ -722,7 +782,14 @@
     p.audioAnalysis = null;
     p.audioSelectedIntents = [];
     p.routeSource = 'text';
-    logEvent('analysis_started', { fileName: p.fileName || p.recordingName || '' });
+    logEvent('analysis_started', {
+      input: {
+        fileName: p.fileName || p.recordingName || '',
+        sizeBytes: blob && blob.size ? blob.size : null,
+        mimeType: blob && blob.type ? blob.type : null
+      },
+      output: {}
+    });
     renderActive();
     save();
     decodeAudioBlob(blob).then(function (result) {
@@ -732,11 +799,43 @@
       p.audioAnalysis = result;
       p.audioSelectedIntents = result.expression.candidates.length ? [result.expression.candidates[0].key] : [];
       logEvent('analysis_finished', {
-        durationSec: result.features.durationSec,
-        bpm: result.features.bpm,
-        key: result.features.key.label,
-        techniques: result.techniques.slice(0, 5).map(function (t) { return t.id; }),
-        candidates: result.expression.candidates.map(function (c) { return c.key; })
+        input: {
+          fileName: p.fileName || p.recordingName || '',
+          sizeBytes: blob && blob.size ? blob.size : null,
+          mimeType: blob && blob.type ? blob.type : null
+        },
+        output: {
+          features: {
+            durationSec: result.features.durationSec,
+            truncated: result.features.truncated,
+            bpm: result.features.bpm,
+            tempoConfidence: result.features.tempoConfidence,
+            key: result.features.key,
+            chords: result.features.chords,
+            chordProgression: result.features.chordProgression,
+            onsetDensity: result.features.onsetDensity,
+            rmsDb: result.features.rmsDb,
+            dynamicRangeDb: result.features.dynamicRangeDb,
+            spectralCentroidHz: result.features.spectralCentroidHz,
+            spectralFlatness: result.features.spectralFlatness,
+            lowEnergyRatio: result.features.lowEnergyRatio,
+            highEnergyRatio: result.features.highEnergyRatio,
+            energyDeltaDb: result.features.energyDeltaDb,
+            brightnessChangePct: result.features.brightnessChangePct,
+            segments: result.features.segments
+          },
+          techniques: result.techniques,
+          similarTechniques: result.similarTechniques,
+          creationMethod: result.creationMethod,
+          expression: result.expression,
+          melody: result.melody ? {
+            method: result.melody.method,
+            noteCount: result.melody.noteCount,
+            range: result.melody.range,
+            notes: (result.melody.notes || []).slice(0, 32)
+          } : null,
+          limitations: result.limitations
+        }
       });
       renderActive();
       save();
@@ -745,7 +844,10 @@
       if (jobId !== audioJobId) return;
       p.audioAnalyzing = false;
       p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A）';
-      logEvent('analysis_failed', { error: p.audioError });
+      logEvent('analysis_failed', {
+        input: { fileName: p.fileName || p.recordingName || '', sizeBytes: blob && blob.size ? blob.size : null },
+        output: { error: p.audioError }
+      });
       renderActive();
       save();
     });
@@ -1039,6 +1141,12 @@
       p.text = textarea.value;
       save();
     });
+    textarea.addEventListener('change', function () {
+      logEvent('planner_text_committed', {
+        input: { text: textarea.value, mode: p.mode, level: p.level, target: p.target },
+        output: {}
+      });
+    });
     textField.appendChild(textarea);
     card.appendChild(textField);
 
@@ -1167,9 +1275,17 @@
       p.route.progress = { completed: [], active: null };
       p.step = 3;
       logEvent('route_generated', {
-        source: 'text',
-        intents: p.selectedIntents,
-        lessons: p.route.lessons.map(function (l) { return l.id; })
+        input: { source: 'text', text: p.text, mode: p.mode, level: p.level, target: p.target },
+        output: {
+          routeId: p.route.id,
+          intentLabel: p.route.intentLabel,
+          selectedIntents: p.selectedIntents.slice(),
+          candidates: p.route.candidates,
+          lessons: p.route.lessons.map(function (l) { return l.id; }),
+          techniques: p.route.lessons.reduce(function (list, l) {
+            return list.concat(l.techniques.map(function (t) { return t.id; }));
+          }, []).filter(function (id, i, arr) { return arr.indexOf(id) === i; })
+        }
       });
       renderActive();
       save();
@@ -1190,9 +1306,25 @@
         p.route.progress = { completed: [], active: null };
         p.step = 3;
         logEvent('route_generated', {
-          source: 'audio',
-          intents: p.selectedIntents,
-          lessons: p.route.lessons.map(function (l) { return l.id; })
+          input: {
+            source: 'audio',
+            fileName: p.fileName || p.recordingName || '',
+            analysis: p.audioAnalysis ? {
+              bpm: p.audioAnalysis.features.bpm,
+              key: p.audioAnalysis.features.key.label,
+              chordProgression: p.audioAnalysis.features.chordProgression,
+              topTechniques: p.audioAnalysis.techniques.slice(0, 5).map(function (t) { return t.id; }),
+              candidates: p.audioAnalysis.expression.candidates
+            } : null,
+            selectedIntents: p.selectedIntents.slice(),
+            level: p.level,
+            target: p.target
+          },
+          output: {
+            routeId: p.route.id,
+            intentLabel: p.route.intentLabel,
+            lessons: p.route.lessons.map(function (l) { return l.id; })
+          }
         });
         renderActive();
         save();
@@ -1278,7 +1410,10 @@
         }
         p.route = buildPlannerRoute(p.selectedIntents);
         p.route.progress = { completed: [], active: null };
-        logEvent('intent_toggled', { intent: cand.key, selected: p.selectedIntents.slice() });
+        logEvent('intent_toggled', {
+          input: { intent: cand.key, previousSelected: p.selectedIntents.filter(function (k) { return k !== cand.key; }) },
+          output: { selectedIntents: p.selectedIntents.slice(), routeId: p.route.id, lessons: p.route.lessons.map(function (l) { return l.id; }) }
+        });
         renderActive();
         save();
       });
@@ -1381,9 +1516,12 @@
       p.route.progress = { completed: [], active: null };
       p.step = 4;
       logEvent('route_confirmed', {
-        source: p.route.mode,
-        intents: p.selectedIntents.slice(),
-        lessons: p.route.lessons.map(function (l) { return l.id; })
+        input: { source: p.route.mode, selectedIntents: p.selectedIntents.slice(), text: p.text, level: p.level, target: p.target },
+        output: {
+          routeId: p.route.id,
+          intentLabel: p.route.intentLabel,
+          lessons: p.route.lessons.map(function (l) { return l.id; })
+        }
       });
       renderActive();
       save();
@@ -1640,11 +1778,21 @@
     complete.addEventListener('click', function () {
       const project = getProject();
       const warning = DEMO.projectCompletionWarning(project);
-      if (warning && !window.confirm('工程检查还有提示：\n' + warning.message + '\n\n可以点“取消”先在工程里修改；点“确定”仍然完成本课。')) {
-        logEvent('completion_blocked', { lessonId: lesson.id, issues: warning.issues || [] });
-        addFeedback(lesson, 'warn', '完成前检查：' + warning.message);
-        renderActive();
-        return;
+      if (warning) {
+        const confirmed = window.confirm('工程检查还有提示：\n' + warning.message + '\n\n可以点“取消”先在工程里修改；点“确定”仍然完成本课。');
+        logEvent('completion_warning_prompted', {
+          input: { lessonId: lesson.id, title: lesson.title, projectId: project.id, issues: warning.issues || [], message: warning.message },
+          output: { confirmed: confirmed }
+        });
+        if (!confirmed) {
+          logEvent('completion_blocked', {
+            input: { lessonId: lesson.id, issues: warning.issues || [] },
+            output: { action: 'stay_on_lesson', feedback: '完成前检查：' + warning.message }
+          });
+          addFeedback(lesson, 'warn', '完成前检查：' + warning.message);
+          renderActive();
+          return;
+        }
       }
       completeLesson(context, lesson);
     });
@@ -1697,6 +1845,7 @@
 
     const toggleIntent = function (key) {
       syncDraftText();
+      const previous = adjustState.selected.slice();
       const index = adjustState.selected.indexOf(key);
       if (index !== -1) {
         if (adjustState.selected.length === 1) {
@@ -1707,6 +1856,10 @@
       } else {
         adjustState.selected.push(key);
       }
+      logEvent('adjust_intent_toggled', {
+        input: { intent: key, previousSelected: previous },
+        output: { selectedIntents: adjustState.selected.slice(), routeId: route.id }
+      });
       renderActive();
     };
 
@@ -1769,6 +1922,10 @@
       adjustState.text = value;
       adjustState.candidates = result.candidates.slice();
       adjustState.selected = result.candidates.length ? [result.candidates[0].key] : ['uncertain'];
+      logEvent('adjust_text_reclassified', {
+        input: { routeId: route.id, text: value },
+        output: { candidates: result.candidates, selectedIntents: adjustState.selected.slice() }
+      });
       renderActive();
       toast('已重新识别；可以继续多选或修改');
     });
@@ -1802,6 +1959,15 @@
         state.activeLessonId = adjusted.lessons[0].id;
         state.practice = freshPractice(adjusted.lessons[0]);
       }
+      logEvent('route_adjusted', {
+        input: { routeId: route.id, text: newText, selectedIntents: adjustState.selected.slice() },
+        output: {
+          intentLabel: adjusted.intentLabel,
+          lessons: adjusted.lessons.map(function (l) { return l.id; }),
+          keptCurrentLesson: stillExists,
+          projectSynced: !!state.projects[route.id]
+        }
+      });
       adjustState = null;
       save();
       renderActive();
@@ -1821,7 +1987,10 @@
     state.practice = freshPractice(lesson);
     if (context.type === 'system') state.system.active = lesson.id;
     else if (context.route) context.route.progress.active = lesson.id;
-    logEvent('lesson_opened', { lessonId: lesson.id, title: lesson.title });
+    logEvent('lesson_opened', {
+      input: { lessonId: lesson.id, title: lesson.title, contextType: context.type },
+      output: { order: lesson.order, type: lesson.type, techniques: lesson.techniques.map(function (t) { return t.id; }) }
+    });
     renderActive();
     save();
   }
@@ -1903,7 +2072,10 @@
           });
           audio.stop();
           const len = result.note.len || 1;
-          logEvent(result.added ? 'note_added' : 'note_removed', { bar: bar, step: step, pitch: pitch, len: len });
+          logEvent(result.added ? 'note_added' : 'note_removed', {
+            input: { bar: bar, step: step, pitch: pitch, len: len },
+            output: { melodyCount: project.tracks.melody.length, note: result.note }
+          });
           save();
           renderActive();
           toast(result.added
@@ -1941,7 +2113,10 @@
     chordSelect.addEventListener('change', function () {
       const result = DEMO.setProjectChord(project, bar, chordSelect.value);
       audio.stop();
-      logEvent('chord_changed', { bar: bar, chord: result.chord, bass: result.bass });
+      logEvent('chord_changed', {
+        input: { bar: bar, chord: result.chord },
+        output: { chords: project.tracks.chords.slice(), bass: project.tracks.bass.slice() }
+      });
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节和弦改为 ' + result.chord + '，贝斯跟随 ' + result.bass);
@@ -1973,7 +2148,10 @@
     bassSelect.addEventListener('change', function () {
       const result = DEMO.setProjectBass(project, bar, bassSelect.value);
       audio.stop();
-      logEvent('bass_changed', { bar: bar, bass: result.bass });
+      logEvent('bass_changed', {
+        input: { bar: bar, bass: result.bass },
+        output: { chords: project.tracks.chords.slice(), bass: project.tracks.bass.slice() }
+      });
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节贝斯改为 ' + result.bass);
@@ -2024,7 +2202,10 @@
       const result = DEMO.applyProgressionTemplate(project, templateId);
       if (!result.changed) return;
       audio.stop();
-      logEvent('progression_applied', { templateId: templateId, chords: result.chords.slice() });
+      logEvent('progression_applied', {
+        input: { templateId: templateId },
+        output: { chords: result.chords.slice(), bass: result.bass.slice(), melodyPreserved: project.tracks.melody.length }
+      });
       save();
       renderActive();
       toast('已套用 ' + result.template.label + '，旋律保持不变');
@@ -2037,7 +2218,7 @@
     audition.type = 'button';
     audition.addEventListener('click', function () {
       audio.playLoop(DEMO.projectBarConfig(project, bar));
-      logEvent('bar_auditioned', { bar: bar });
+      logEvent('bar_auditioned', { input: { bar: bar }, output: { config: DEMO.projectBarConfig(project, bar) } });
       loopBar.textContent = '循环本小节';
       toast('试听第 ' + (bar + 1) + ' 小节（只播放本小节）');
     });
@@ -2046,13 +2227,13 @@
     loopBar.addEventListener('click', function () {
       if (audio.isLooping()) {
         audio.stop();
-        logEvent('bar_loop_toggled', { bar: bar, on: false });
+        logEvent('bar_loop_toggled', { input: { bar: bar, on: false }, output: {} });
         loopBar.textContent = '循环本小节';
         toast('已停止循环');
         return;
       }
       audio.playLooping(DEMO.projectBarConfig(project, bar));
-      logEvent('bar_loop_toggled', { bar: bar, on: true });
+      logEvent('bar_loop_toggled', { input: { bar: bar, on: true }, output: {} });
       loopBar.textContent = '停止循环';
       toast('循环播放第 ' + (bar + 1) + ' 小节（再点停止）');
     });
@@ -2071,7 +2252,10 @@
         return;
       }
       audio.stop();
-      logEvent('bar_cleared', { bar: bar, removed: result.removed });
+      logEvent('bar_cleared', {
+        input: { bar: bar },
+        output: { removed: result.removed, melodyCount: result.count, melody: project.tracks.melody.slice() }
+      });
       save();
       renderActive();
       toast('已清空第 ' + (bar + 1) + ' 小节（' + result.removed + ' 个音）');
@@ -2163,7 +2347,10 @@
       DEMO.applyParams(project, state.practice.settings || {});
       save();
       audio.playLoop(DEMO.projectToLoopConfig(project));
-      logEvent('project_played', { tempo: project.tempo });
+      logEvent('project_played', {
+        input: { tempo: project.tempo, key: project.key, bars: project.bars },
+        output: { config: DEMO.projectToLoopConfig(project) }
+      });
       loopPlay.textContent = '循环播放';
       toast('播放你的 8 小节工程');
     });
@@ -2172,7 +2359,7 @@
     loopPlay.addEventListener('click', function () {
       if (audio.isLooping()) {
         audio.stop();
-        logEvent('loop_toggled', { on: false });
+        logEvent('loop_toggled', { input: { on: false }, output: {} });
         loopPlay.textContent = '循环播放';
         toast('已停止循环播放');
         return;
@@ -2180,7 +2367,7 @@
       DEMO.applyParams(project, state.practice.settings || {});
       save();
       audio.playLooping(DEMO.projectToLoopConfig(project));
-      logEvent('loop_toggled', { on: true });
+      logEvent('loop_toggled', { input: { on: true }, output: { tempo: project.tempo, bars: project.bars } });
       loopPlay.textContent = '停止循环';
       toast('循环播放 8 小节工程（再点停止）');
     });
@@ -2198,13 +2385,13 @@
     metro.addEventListener('click', function () {
       if (audio.isMetronomeOn()) {
         audio.stopMetronome();
-        logEvent('metronome_toggled', { on: false });
+        logEvent('metronome_toggled', { input: { on: false }, output: {} });
         metro.textContent = '节拍器';
         toast('节拍器已关闭');
         return;
       }
       audio.startMetronome(project.tempo);
-      logEvent('metronome_toggled', { on: true, bpm: project.tempo });
+      logEvent('metronome_toggled', { input: { on: true, bpm: project.tempo }, output: {} });
       metro.textContent = '停止节拍器';
       toast('节拍器开：' + project.tempo + ' BPM');
     });
@@ -2213,7 +2400,17 @@
     check.addEventListener('click', function () {
       DEMO.applyParams(project, state.practice.settings || {});
       const feedback = DEMO.analyzeProject(project);
-      logEvent('project_checked', { level: feedback.level, issues: feedback.issues || [] });
+      logEvent('project_checked', {
+        input: {
+          projectId: project.id,
+          tempo: project.tempo,
+          key: project.key,
+          melodyCount: project.tracks.melody.length,
+          chords: project.tracks.chords.slice(),
+          bass: project.tracks.bass.slice()
+        },
+        output: { level: feedback.level, message: feedback.message, issues: feedback.issues || [] }
+      });
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
     });
@@ -2304,12 +2501,19 @@
         }
         project.updatedAt = new Date().toISOString();
         logEvent('midi_imported', {
-          fileName: file.name,
-          melodyNotes: hasMelody ? result.melody.length : 0,
-          chords: hasChords ? result.chordBars : 0,
-          bass: hasBass ? result.bassBars : 0,
-          tempo: project.tempo,
-          key: result.key || project.key
+          input: { fileName: file.name, sizeBytes: file.size },
+          output: {
+            melodyNotes: hasMelody ? result.melody.length : 0,
+            chordBars: hasChords ? result.chordBars : 0,
+            bassBars: hasBass ? result.bassBars : 0,
+            usedMelodyChannel: result.usedMelodyChannel,
+            usedChordChannel: result.usedChordChannel,
+            usedBassChannel: result.usedBassChannel,
+            tempo: project.tempo,
+            key: result.key || project.key,
+            detectedKey: result.key || null,
+            droppedMelodyNotes: result.droppedMelodyNotes || 0
+          }
         });
         save();
         renderActive();
@@ -2348,10 +2552,16 @@
         project.updatedAt = new Date().toISOString();
         audio.stop();
         logEvent('json_imported', {
-          fileName: file.name,
-          melodyNotes: imported.tracks.melody.length,
-          tempo: imported.tempo,
-          key: imported.key
+          input: { fileName: file.name, sizeBytes: file.size },
+          output: {
+            title: imported.title,
+            melodyNotes: imported.tracks.melody.length,
+            chords: imported.tracks.chords.slice(),
+            bass: imported.tracks.bass.slice(),
+            tempo: imported.tempo,
+            key: imported.key,
+            effects: imported.effects
+          }
         });
         save();
         renderActive();
@@ -2378,7 +2588,10 @@
       snap.type = 'button';
       snap.addEventListener('click', function () {
         const result = DEMO.snapProjectToScale(project);
-        logEvent('scale_snapped', { changed: result.changed });
+        logEvent('scale_snapped', {
+          input: { changed: result.changed, key: project.key },
+          output: { moved: result.moved, melody: project.tracks.melody.slice() }
+        });
         save();
         renderActive();
         toast('已移动 ' + result.changed + ' 个调外音到最近的调内音');
@@ -2403,6 +2616,13 @@
       const summary = document.createElement('summary');
       summary.textContent = '点式微理论（' + theories.length + ' 条 · 每条 1 分钟）';
       details.appendChild(summary);
+      details.addEventListener('toggle', function () {
+        if (!details.open) return;
+        logEvent('micro_theory_opened', {
+          input: { projectId: project.id, issues: (DEMO.analyzeProject(project).issues || []) },
+          output: { theories: theories.map(function (t) { return t.id; }) }
+        });
+      });
       theories.forEach(function (theory) {
         const card = el('div', 'micro-card');
         card.appendChild(el('h5', '', theory.title));
@@ -2470,7 +2690,20 @@
       snapshot: JSON.parse(JSON.stringify(project)),
       createdAt: new Date().toISOString()
     });
-    logEvent('version_saved', { versionId: versionId, note: note || '草稿' });
+    logEvent('version_saved', {
+      input: { note: note || '草稿', projectId: project.id },
+      output: {
+        versionId: versionId,
+        versionCount: project.versions.length,
+        summary: {
+          tempo: project.tempo,
+          key: project.key,
+          melodyCount: project.tracks.melody.length,
+          chords: project.tracks.chords.slice(),
+          bass: project.tracks.bass.slice()
+        }
+      }
+    });
     save();
     renderActive();
     toast('版本已保存');
@@ -2483,7 +2716,10 @@
     }
     const bytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(project));
     downloadBlob('expression-project.mid', new Blob([bytes], { type: 'audio/midi' }));
-    logEvent('midi_exported', { melodyNotes: project.tracks.melody.length });
+    logEvent('midi_exported', {
+      input: { projectId: project.id, melodyNotes: project.tracks.melody.length, tempo: project.tempo, key: project.key },
+      output: { bytes: bytes.length }
+    });
     toast('MIDI 已导出：这是你自己的音符');
   }
 
@@ -2492,7 +2728,10 @@
       'expression-project.json',
       new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
     );
-    logEvent('json_exported', { melodyNotes: project.tracks.melody.length, tempo: project.tempo, key: project.key });
+    logEvent('json_exported', {
+      input: { projectId: project.id, melodyNotes: project.tracks.melody.length, tempo: project.tempo, key: project.key },
+      output: { versionCount: (project.versions || []).length }
+    });
     toast('工程 JSON 已导出');
   }
 
@@ -2503,7 +2742,7 @@
     projectEditor = null;
     projectVersionsOpen = null;
     state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
-    logEvent('project_reset', { key: key });
+    logEvent('project_reset', { input: { key: key }, output: {} });
     save();
     renderActive();
     toast('工程已清空');
@@ -2539,34 +2778,42 @@
     const wrap = el('div');
     const settings = state.practice.settings;
     lesson.controls.forEach(function (key) {
+      function commitParam(control, value) {
+        save();
+        logEvent('practice_params_changed', {
+          input: { lessonId: lesson.id, control: control, value: value },
+          output: { settings: JSON.parse(JSON.stringify(settings)) }
+        });
+      }
       if (key === 'tempo') {
         wrap.appendChild(makeRange('速度', settings.tempo, 60, 110, 1, ' BPM', function (value) {
           settings.tempo = value;
           save();
-        }));
+        }, function (value) { commitParam('tempo', value); }));
       }
       if (key === 'density') {
         wrap.appendChild(makeRange('密度', settings.density, 1, 6, 1, ' 个音/小节', function (value) {
           settings.density = value;
           save();
-        }));
+        }, function (value) { commitParam('density', value); }));
       }
       if (key === 'space') {
         wrap.appendChild(makeRange('空间', Math.round(settings.space * 100), 0, 100, 1, '%', function (value) {
           settings.space = value / 100;
           save();
-        }));
+        }, function (value) { commitParam('space', value / 100); }));
       }
       if (key === 'bassLevel') {
         wrap.appendChild(makeRange('低频', Math.round(settings.bassLevel * 100), 0, 100, 1, '%', function (value) {
           settings.bassLevel = value / 100;
           save();
-        }));
+        }, function (value) { commitParam('bassLevel', value / 100); }));
       }
       if (key === 'pulse') {
         wrap.appendChild(makeSelect('低频脉冲', String(settings.pulse), ['1', '2', '4'], function (value) {
           settings.pulse = Number(value);
           save();
+          commitParam('pulse', Number(value));
         }));
       }
     });
@@ -2577,7 +2824,12 @@
     play.addEventListener('click', function () {
       DEMO.applyParams(getProject(), settings);
       save();
-      audio.playLoop(buildPracticeConfig(lesson, settings));
+      const cfg = buildPracticeConfig(lesson, settings);
+      logEvent('practice_params_played', {
+        input: { lessonId: lesson.id, settings: JSON.parse(JSON.stringify(settings)) },
+        output: { tempo: cfg.tempo, melodyNotes: (cfg.melody || []).length, chords: (cfg.chords || []).length }
+      });
+      audio.playLoop(cfg);
       toast('播放你的设置');
     });
     const stop = el('button', 'ghost small', '停止');
@@ -2588,6 +2840,10 @@
     check.addEventListener('click', function () {
       DEMO.applyParams(getProject(), settings);
       const feedback = evaluateParams(lesson, settings);
+      logEvent('practice_params_checked', {
+        input: { lessonId: lesson.id, settings: JSON.parse(JSON.stringify(settings)) },
+        output: { level: feedback.level, message: feedback.message }
+      });
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
     });
@@ -2596,7 +2852,7 @@
     return wrap;
   }
 
-  function makeRange(label, value, min, max, step, unit, onChange) {
+  function makeRange(label, value, min, max, step, unit, onChange, onCommit) {
     const row = el('div', 'param-row');
     const labelNode = el('label');
     labelNode.appendChild(el('span', '', label));
@@ -2612,6 +2868,9 @@
       const next = Number(input.value);
       valueNode.textContent = next + unit;
       onChange(next);
+    });
+    input.addEventListener('change', function () {
+      if (onCommit) onCommit(Number(input.value));
     });
     row.append(labelNode, input);
     return row;
@@ -2695,9 +2954,19 @@
           const index = state.practice.notes.findIndex(function (n) {
             return n.bar === bar && n.step === step && n.pitch === pitch;
           });
-          if (index !== -1) state.practice.notes.splice(index, 1);
-          else state.practice.notes.push({ bar: bar, step: step, pitch: pitch });
+          let added;
+          if (index !== -1) {
+            state.practice.notes.splice(index, 1);
+            added = false;
+          } else {
+            state.practice.notes.push({ bar: bar, step: step, pitch: pitch });
+            added = true;
+          }
           DEMO.applyMotif(getProject(), state.practice.notes);
+          logEvent('practice_motif_toggled', {
+            input: { lessonId: lesson.id, bar: bar, step: step, pitch: pitch, added: added },
+            output: { practiceNoteCount: state.practice.notes.length, projectMelodyCount: getProject().tracks.melody.length }
+          });
           save();
           renderActive();
         });
@@ -2718,7 +2987,12 @@
       }
       DEMO.applyMotif(getProject(), state.practice.notes);
       save();
-      audio.playLoop(buildMotifConfig(lesson));
+      const cfg = buildMotifConfig(lesson);
+      logEvent('practice_motif_played', {
+        input: { lessonId: lesson.id, notes: JSON.parse(JSON.stringify(state.practice.notes)) },
+        output: { melodyNotes: (cfg.melody || []).length }
+      });
+      audio.playLoop(cfg);
       toast('播放你的动机');
     });
     const stop = el('button', 'ghost small', '停止');
@@ -2729,6 +3003,10 @@
     check.addEventListener('click', function () {
       DEMO.applyMotif(getProject(), state.practice.notes);
       const feedback = evaluateMotif();
+      logEvent('practice_motif_checked', {
+        input: { lessonId: lesson.id, notes: JSON.parse(JSON.stringify(state.practice.notes)) },
+        output: { level: feedback.level, message: feedback.message }
+      });
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
     });
@@ -2767,6 +3045,10 @@
       card.appendChild(el('p', '', option.desc));
       card.addEventListener('click', function () {
         state.practice.choice = option.id;
+        logEvent('practice_choice_selected', {
+          input: { lessonId: lesson.id, choice: option.id, label: option.label },
+          output: { feedback: option.feedback }
+        });
         addFeedback(lesson, 'good', option.feedback);
         save();
         renderActive();
@@ -2823,19 +3105,34 @@
       state.practice.text = area.value;
       save();
     });
+    area.addEventListener('change', function () {
+      logEvent('practice_text_committed', {
+        input: { lessonId: lesson.id, text: area.value },
+        output: {}
+      });
+    });
     wrap.appendChild(area);
     const actions = el('div', 'practice-actions');
     const check = el('button', 'primary small', '检查这句话');
     check.type = 'button';
     check.addEventListener('click', function () {
       const text = state.practice.text.trim();
+      let level = 'good';
+      let message = '';
       if (text.length < 6) {
-        addFeedback(lesson, 'warn', '太短了；再具体一点，让听众看见一个画面。');
+        level = 'warn';
+        message = '太短了；再具体一点，让听众看见一个画面。';
       } else if (text.length < 12) {
-        addFeedback(lesson, 'warn', '有方向了；试试加一个具体的名词或动作。');
+        level = 'warn';
+        message = '有方向了；试试加一个具体的名词或动作。';
       } else {
-        addFeedback(lesson, 'good', '这句话有画面。下一步把它放到副歌第一句，唱一遍听听顺不顺。');
+        message = '这句话有画面。下一步把它放到副歌第一句，唱一遍听听顺不顺。';
       }
+      logEvent('practice_text_checked', {
+        input: { lessonId: lesson.id, text: text, length: text.length },
+        output: { level: level, message: message }
+      });
+      addFeedback(lesson, level, message);
       renderActive();
     });
     actions.appendChild(check);
@@ -2858,6 +3155,10 @@
       input.checked = !!state.practice.checks[item[0]];
       input.addEventListener('change', function () {
         state.practice.checks[item[0]] = input.checked;
+        logEvent('practice_checklist_toggled', {
+          input: { lessonId: lesson.id, item: item[0], label: item[1], checked: input.checked },
+          output: { checks: JSON.parse(JSON.stringify(state.practice.checks)) }
+        });
         save();
       });
       label.append(input, el('span', '', item[1]));
@@ -2895,15 +3196,36 @@
       createdAt: new Date().toISOString()
     };
     state.works.unshift(work);
+    logEvent('draft_saved', {
+      input: {
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        practice: {
+          notes: work.practice.notes.length,
+          choice: work.practice.choice,
+          textLength: (work.practice.text || '').length,
+          checks: work.practice.checks
+        }
+      },
+      output: { workId: work.id, worksCount: state.works.length }
+    });
     save();
   }
 
   function completeLesson(context, lesson) {
     const list = context.type === 'route' ? context.route.progress.completed : state.system.completed;
     if (list.indexOf(lesson.id) === -1) list.push(lesson.id);
-    logEvent('lesson_completed', { lessonId: lesson.id, title: lesson.title, totalCompleted: list.length });
     const index = context.lessons.findIndex(function (l) { return l.id === lesson.id; });
     const next = context.lessons[index + 1];
+    logEvent('lesson_completed', {
+      input: { lessonId: lesson.id, title: lesson.title, type: lesson.type, contextType: context.type },
+      output: {
+        nextLessonId: next ? next.id : null,
+        totalCompleted: list.length,
+        totalLessons: context.lessons.length,
+        routeCompleted: !next
+      }
+    });
     if (next) {
       state.activeLessonId = next.id;
       state.practice = freshPractice(next);
@@ -3055,11 +3377,41 @@
     root.appendChild(card);
   }
 
+  const EVENT_CATEGORIES = [
+    ['all', '全部'],
+    ['analysis', '分析与路线'],
+    ['lesson', '课程与练习'],
+    ['project', '工程编辑与播放'],
+    ['check', '检查/版本/微理论'],
+    ['io', '导入导出'],
+    ['assessment', '评估与展示'],
+    ['system', '会话与视图']
+  ];
+
+  function eventCategory(name) {
+    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'case_opened',
+      'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted',
+      'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
+    if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
+      'draft_saved'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
+    if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
+      'bar_cleared', 'progression_applied', 'scale_snapped', 'project_played',
+      'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
+      'project_reset'].indexOf(name) !== -1) return 'project';
+    if (['project_checked', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
+    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported'].indexOf(name) !== -1) return 'io';
+    if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
+      'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started'].indexOf(name) !== -1) return 'assessment';
+    if (['session_started', 'view_changed'].indexOf(name) !== -1) return 'system';
+    return 'system';
+  }
+
   function renderEventsCard(root) {
-    const summary = DEMO.summarizeEvents(state.events || []);
+    const events = Array.isArray(state.events) ? state.events : [];
+    const summary = DEMO.summarizeEvents(events);
     const card = el('section', 'demo-card personal-card event-log-card');
     card.appendChild(el('h2', '', '过程记录（本地）'));
-    card.appendChild(el('p', 'demo-fine', '只保存在本机浏览器，用于自测与用户测试过程指标；不存音频原文、不上传。'));
+    card.appendChild(el('p', 'demo-fine', '记录主要操作行为的输入/输出摘要（seq + sessionId + 时间 + 路由/课程/工程上下文），只保存在本机浏览器，不存音频原文、不上传。'));
     const stats = el('div', 'event-stats');
     stats.appendChild(el('span', 'event-stat-total', '共 ' + summary.total + ' 条事件'));
     Object.keys(summary.counts).sort(function (a, b) {
@@ -3068,28 +3420,90 @@
       stats.appendChild(el('span', 'event-stat', (EVENT_LABELS[name] || name) + ' ' + summary.counts[name]));
     });
     card.appendChild(stats);
+
+    const filterRow = el('div', 'event-filter-row');
+    const filterLabel = el('label', 'field');
+    filterLabel.appendChild(el('span', '', '筛选事件类型'));
+    const filterSelect = document.createElement('select');
+    EVENT_CATEGORIES.forEach(function (pair) {
+      const option = document.createElement('option');
+      option.value = pair[0];
+      option.textContent = pair[1] + (pair[0] === 'all' ? '（' + events.length + '）' : '');
+      filterSelect.appendChild(option);
+    });
+    filterSelect.value = eventFilter;
+    filterSelect.addEventListener('change', function () {
+      eventFilter = filterSelect.value;
+      renderActive();
+    });
+    filterLabel.appendChild(filterSelect);
+    filterRow.appendChild(filterLabel);
+    card.appendChild(filterRow);
+
+    const filtered = events.filter(function (event) {
+      return eventFilter === 'all' || eventCategory(event.name) === eventFilter;
+    }).slice(-30).reverse();
     const list = el('div', 'personal-list event-list');
-    if (!summary.recent.length) {
-      list.appendChild(el('div', 'empty', '还没有过程事件。完成一次分析、路线、编辑或检查后会出现。'));
+    if (!filtered.length) {
+      list.appendChild(el('div', 'empty', '当前筛选下还没有过程事件。'));
     } else {
-      summary.recent.forEach(function (event) {
+      filtered.forEach(function (event) {
         const row = el('div', 'personal-item event-item');
-        row.appendChild(el('h4', '', EVENT_LABELS[event.name] || event.name));
-        const payload = event.payload ? JSON.stringify(event.payload) : '';
-        row.appendChild(el('p', '', formatDateTime(event.ts) + (payload ? ' · ' + payload.slice(0, 110) : '')));
+        const title = el('h4', '', '#' + (event.seq || '—') + ' ' + (EVENT_LABELS[event.name] || event.name));
+        row.appendChild(title);
+        const contextParts = [];
+        if (event.view) contextParts.push('view=' + event.view);
+        if (event.routeId) contextParts.push('route=' + event.routeId);
+        if (event.lessonId) contextParts.push('lesson=' + event.lessonId);
+        if (event.projectId) contextParts.push('project=' + event.projectId);
+        if (event.sessionId) contextParts.push('session=' + event.sessionId);
+        row.appendChild(el('p', '', formatDateTime(event.ts) + (contextParts.length ? ' · ' + contextParts.join(' · ') : '')));
+        const hasDetail = event.input !== undefined || event.output !== undefined || event.payload !== undefined;
+        if (hasDetail) {
+          const detail = document.createElement('details');
+          detail.className = 'event-detail';
+          const summaryNode = document.createElement('summary');
+          summaryNode.textContent = '查看输入 / 输出';
+          detail.appendChild(summaryNode);
+          const pre = document.createElement('pre');
+          pre.textContent = JSON.stringify({
+            input: event.input,
+            output: event.output,
+            payload: event.payload
+          }, null, 2);
+          detail.appendChild(pre);
+          detail.addEventListener('toggle', function () {
+            if (!detail.open) return;
+            logEvent('event_detail_opened', {
+              input: { eventId: event.id, eventName: event.name },
+              output: {}
+            });
+          });
+          row.appendChild(detail);
+        }
         list.appendChild(row);
       });
     }
     card.appendChild(list);
     const actions = el('div', 'practice-actions');
-    const exportBtn = el('button', 'ghost small', '导出过程 JSON');
+    const exportBtn = el('button', 'ghost small', '导出完整过程 JSON');
     exportBtn.type = 'button';
     exportBtn.addEventListener('click', function () {
       downloadBlob(
         'process-events.json',
-        new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), events: state.events || [] }, null, 2)], { type: 'application/json' })
+        new Blob([JSON.stringify({
+          schemaVersion: 2,
+          exportedAt: new Date().toISOString(),
+          sessionId: state.sessionId || null,
+          summary: DEMO.summarizeEvents(events),
+          events: events
+        }, null, 2)], { type: 'application/json' })
       );
-      toast('过程记录已导出');
+      logEvent('events_exported', {
+        input: { count: events.length, filter: eventFilter },
+        output: { fileName: 'process-events.json' }
+      });
+      toast('完整过程记录已导出');
     });
     const clearBtn = el('button', 'ghost small', '清空过程日志');
     clearBtn.type = 'button';
@@ -3223,10 +3637,12 @@
       state.assessment.humTest = record;
       state.assessment.history.push({ type: 'humTest', ts: record.createdAt, data: score });
       logEvent('hum_test_submitted', {
-        matched: score.matched,
-        expected: score.expectedCount,
-        noteMatchRate: score.noteMatchRate,
-        meanAbsCents: score.meanAbsCents
+        input: {
+          source: sourceLabel,
+          extractedNotes: analysis.melody ? analysis.melody.noteCount : 0,
+          expectedMidi: ASSESS.HUM_EXPECTED_MIDI
+        },
+        output: score
       });
       save();
       renderActive();
@@ -3371,10 +3787,13 @@
         createdAt: new Date().toISOString()
       };
       logEvent('showcase_saved', {
-        projectId: project.id,
-        versionId: chosen ? chosen.id : null,
-        versionNote: chosen ? chosen.note : '当前工程',
-        melodyNotes: snapshot.tracks.melody.length
+        input: {
+          projectId: project.id,
+          versionId: chosen ? chosen.id : null,
+          versionNote: chosen ? chosen.note : '当前工程',
+          creationNote: creationNote
+        },
+        output: { snapshotMelodyNotes: snapshot.tracks.melody.length, snapshotTempo: snapshot.tempo, snapshotKey: snapshot.key }
       });
       save();
       renderActive();
@@ -3393,7 +3812,10 @@
       ts: result.createdAt,
       data: { score: result.score, meanAbsOffsetMs: result.meanAbsOffsetMs, cv: result.cv }
     });
-    logEvent('tap_test_submitted', { meanAbsOffsetMs: result.meanAbsOffsetMs, cv: result.cv, score: result.score });
+    logEvent('tap_test_submitted', {
+      input: { bpm: result.bpm, beats: result.beats, taps: result.taps },
+      output: result
+    });
     renderActive();
     toast(result.message);
   }
@@ -3474,7 +3896,10 @@
           data: { overall: result.overall, dims: result.dims, lowestDim: result.lowestDim }
         });
         selfReportFormOpen = false;
-        logEvent('self_report_submitted', { overall: result.overall, dims: result.dims, lowestDim: result.lowestDim });
+        logEvent('self_report_submitted', {
+          input: { responses: responses, scale: result.scale },
+          output: { dims: result.dims, overall: result.overall, lowestDim: result.lowestDim, suggestion: result.suggestion }
+        });
         renderActive();
         toast('起点自评已保存：最低维度 ' + ASSESS.DIM_LABELS[result.lowestDim]);
       });
@@ -3547,7 +3972,10 @@
           ts: entry.createdAt,
           data: { average: entry.average, scores: entry.scores }
         });
-        logEvent('rubric_submitted', { average: entry.average, scores: entry.scores, projectId: project.id });
+        logEvent('rubric_submitted', {
+          input: { projectId: project.id, versionId: entry.versionId, scores: entry.scores, note: entry.note },
+          output: { average: entry.average, rubricCount: state.assessment.rubrics.length }
+        });
         renderActive();
         toast('作品自评已保存：平均 ' + entry.average + ' / 7');
       });
@@ -3685,7 +4113,16 @@
     const project = state.projects[key];
     if (!project) return;
     DEMO.applyProjectSnapshot(project, version.snapshot);
-    logEvent('version_restored', { versionId: version.id, note: version.note });
+    logEvent('version_restored', {
+      input: { versionId: version.id, note: version.note },
+      output: {
+        tempo: project.tempo,
+        key: project.key,
+        melodyCount: project.tracks.melody.length,
+        chords: project.tracks.chords.slice(),
+        bass: project.tracks.bass.slice()
+      }
+    });
     save();
     toast('已恢复：' + version.note);
     renderActive();
@@ -3804,6 +4241,15 @@
 
   function init() {
     bind();
+    logEvent('session_started', {
+      input: {
+        view: state.view,
+        routeCount: state.routes.length,
+        projectCount: Object.keys(state.projects).length,
+        hasShowcase: !!state.showcase
+      },
+      output: { sessionId: state.sessionId }
+    });
     const demo = new URLSearchParams(window.location.search).get('demo');
     if (demo) {
       document.body.classList.add('no-transition');
