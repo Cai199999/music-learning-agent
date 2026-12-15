@@ -350,7 +350,18 @@ const audioSummaryFixture = {
   ],
   axes: { brightness: -0.18, warmth: 1, density: -0.3, tension: 0.06, distance: 0.15, roughness: -0.23 },
   creationMethod: [],
-  segments: []
+  segments: [],
+  melody: {
+    noteCount: 5,
+    range: { minMidi: 60, maxMidi: 67, minNote: 'C4', maxNote: 'G4' },
+    notes: [
+      { start: 0.08, dur: 0.4, midi: 60, note: 'C4' },
+      { start: 0.61, dur: 0.4, midi: 62, note: 'D4' },
+      { start: 1.2, dur: 0.4, midi: 64, note: 'E4' },
+      { start: 3.1, dur: 0.4, midi: 67, note: 'G4' },
+      { start: 25.0, dur: 0.4, midi: 72, note: 'C5' } // 超出 8 小节，应被丢弃
+    ]
+  }
 };
 
 function buildAudioRoute(overrides) {
@@ -415,6 +426,78 @@ test('音频路线在学习中途调整感受时保留音频摘要与实测证�
   assert.ok(adjusted.intentLabel.indexOf('抱歉') !== -1);
   assert.ok(adjusted.intentLabel.indexOf('温柔') !== -1);
   assert.ok(adjusted.lessons.some(function (l) { return l.id === 'apology'; }));
+});
+
+console.log('\n[8] 音频实测 → 8 小节工程');
+
+test('音频路线创建的 8 小节工程预填实测和弦/贝斯/速度/调性/旋律', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  assert.strictEqual(project.source, 'audio');
+  assert.strictEqual(project.tempo, 99);
+  assert.strictEqual(project.key, 'C major');
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.deepStrictEqual(project.tracks.chords, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'F']);
+  assert.deepStrictEqual(project.tracks.bass, ['F2', 'G2', 'E3', 'A2', 'D3', 'G2', 'C3', 'F2']);
+  assert.strictEqual(project.effects.space, 0.38);
+  assert.strictEqual(project.effects.density, 2);
+  // 旋律按 99 BPM 八分音符网格落位，并丢弃超出 8 小节的音
+  assert.deepStrictEqual(project.tracks.melody, [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 2, pitch: 62 },
+    { bar: 0, step: 4, pitch: 64 },
+    { bar: 1, step: 2, pitch: 67 }
+  ]);
+});
+
+test('音频转写旋律最多 32 个音，且都落在 8 小节网格内', function () {
+  const manyNotes = [];
+  for (let i = 0; i < 50; i += 1) {
+    manyNotes.push({ start: i * 0.2, dur: 0.15, midi: 60 + (i % 12) });
+  }
+  const route = buildAudioRoute({
+    audioSummary: Object.assign({}, audioSummaryFixture, {
+      melody: { noteCount: 50, range: null, notes: manyNotes }
+    })
+  });
+  const project = DEMO.createProject(route);
+  assert.strictEqual(project.tracks.melody.length, 32);
+  project.tracks.melody.forEach(function (note) {
+    assert.ok(note.bar >= 0 && note.bar < 8);
+    assert.ok(note.step >= 0 && note.step < 8);
+    assert.ok(note.pitch >= 36 && note.pitch <= 84);
+  });
+  const keys = project.tracks.melody.map(function (n) { return n.bar + ':' + n.step + ':' + n.pitch; });
+  assert.strictEqual(new Set(keys).size, keys.length);
+});
+
+test('降号调性与和弦可映射到扩展后的音阶/和弦/贝斯表', function () {
+  const flatSummary = Object.assign({}, audioSummaryFixture, {
+    keyLabel: 'Eb 小调',
+    chordProgression: ['Bbm', 'Eb', 'Abm'],
+    melody: null
+  });
+  const route = buildAudioRoute({ audioSummary: flatSummary });
+  const project = DEMO.createProject(route);
+  assert.strictEqual(project.key, 'D# minor');
+  assert.deepStrictEqual(project.tracks.chords.slice(0, 3), ['Bbm', 'Eb', 'Abm']);
+  assert.deepStrictEqual(project.tracks.bass.slice(0, 3), ['Bb2', 'Eb3', 'Ab2']);
+  assert.strictEqual(project.tracks.melody.length, 0);
+  assert.ok(L.CHORDS['Bbm'] && L.CHORDS['Eb'] && L.CHORDS['Abm']);
+  assert.ok(L.BASS_NOTES['Bb2'] && L.BASS_NOTES['Eb3'] && L.BASS_NOTES['Ab2']);
+  assert.ok(L.SCALES['D# minor']);
+  const midi = L.buildMidi(DEMO.projectToMidiProject(project));
+  assert.ok(midi.length > 0);
+});
+
+test('音频摘要缺字段时工程安全回退，不报错', function () {
+  const route = buildAudioRoute({ audioSummary: {} });
+  const project = DEMO.createProject(route);
+  assert.strictEqual(project.key, 'A minor');
+  assert.strictEqual(project.tempo, 72);
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.strictEqual(project.tracks.bass.length, 8);
+  assert.deepStrictEqual(project.tracks.melody, []);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

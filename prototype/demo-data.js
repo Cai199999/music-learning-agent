@@ -830,7 +830,88 @@
     return out;
   }
 
+  // 音频调性中文标签（如 "Eb 小调"）→ MusicLogic.SCALES 的 key（升号规范）
+  function audioScaleKey(keyLabel) {
+    const text = String(keyLabel || '').trim();
+    if (!text) return 'A minor';
+    const flatMap = { Eb: 'D#', Ab: 'G#', Bb: 'A#' };
+    const tonic = (text.split(/\s+/)[0] || 'A');
+    const canonical = flatMap[tonic] || tonic;
+    const mode = text.indexOf('小调') !== -1 ? 'minor' : 'major';
+    return canonical + ' ' + mode;
+  }
+
+  // 和弦根音 → 平台贝斯音符名（与 logic.js 的 BASS_NOTES 对齐）
+  const AUDIO_BASS_BY_ROOT = {
+    C: 'C3', 'C#': 'C#3', D: 'D3', Eb: 'Eb3', E: 'E3', F: 'F2',
+    'F#': 'F#2', G: 'G2', Ab: 'Ab2', A: 'A2', Bb: 'Bb2', B: 'B2'
+  };
+
+  function bassForChord(label) {
+    const text = String(label || '');
+    const root = text.length > 1 && text.slice(-1) === 'm' ? text.slice(0, -1) : text;
+    return AUDIO_BASS_BY_ROOT[root] || 'A2';
+  }
+
+  // 实验性单音扒谱结果 → 8 小节工作室的八分音符网格（最多 32 音，超出 8 小节丢弃）
+  function audioMelodyToProjectNotes(melodyInfo, tempo) {
+    const notes = melodyInfo && Array.isArray(melodyInfo.notes) ? melodyInfo.notes : [];
+    if (!notes.length) return [];
+    const bpm = tempo || 100;
+    const stepSec = 30 / bpm; // 4/4 下一小节 = 8 个八分音符 = 4 拍
+    const maxNotes = 32;
+    const out = [];
+    const seen = {};
+    notes.slice().sort(function (a, b) {
+      return (a && a.start ? a.start : 0) - (b && b.start ? b.start : 0);
+    }).forEach(function (note) {
+      if (out.length >= maxNotes || !note || typeof note.midi !== 'number' || typeof note.start !== 'number') return;
+      const stepIndex = Math.round(note.start / stepSec);
+      if (stepIndex < 0 || stepIndex >= 64) return;
+      const pitch = Math.max(36, Math.min(84, Math.round(note.midi)));
+      const key = stepIndex + ':' + pitch;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch });
+    });
+    return out;
+  }
+
   function createProject(route) {
+    // 音频实测路线：用实测和弦/速度/调性 + 单音扒谱旋律预填 8 小节工程（用户可继续编辑或清空）
+    if (route && route.audio) {
+      const audio = route.audio;
+      const detected = (audio.chordProgression || []).filter(function (name) {
+        return typeof name === 'string' && name.trim().length > 0;
+      });
+      const chords = detected.length ? repeatTo8(detected) : ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
+      const bass = chords.map(bassForChord);
+      const tempo = audio.bpm && audio.bpm > 0
+        ? Math.max(50, Math.min(160, Math.round(audio.bpm)))
+        : 72;
+      const axes = audio.axes || {};
+      return {
+        id: 'project-' + Date.now(),
+        title: route.title,
+        bars: 8,
+        tempo: tempo,
+        key: audioScaleKey(audio.keyLabel),
+        tracks: {
+          melody: audioMelodyToProjectNotes(audio.melody, tempo),
+          chords: chords,
+          bass: bass
+        },
+        effects: {
+          space: Math.round(Math.max(0.1, Math.min(0.75, 0.34 + (axes.distance || 0) * 0.25)) * 100) / 100,
+          density: Math.max(1, Math.min(5, Math.round(2 + (axes.density || 0) * 1.5))),
+          bassLevel: 0.5,
+          pulse: 1
+        },
+        source: 'audio',
+        versions: [],
+        updatedAt: new Date().toISOString()
+      };
+    }
     let reference = null;
     if (route && route.lessons && route.lessons.length) {
       const caseLessonId = route.intentKey === 'apology' ? 'apology'

@@ -46,6 +46,28 @@
     }
   };
 
+  // 补齐 12 个音的大调 / 小调音阶，供真实音频分析识别任意调性时使用
+  const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
+  const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10];
+  NOTE_NAMES.forEach(function (name, root) {
+    const majorKey = name + ' major';
+    if (!SCALES[majorKey]) {
+      SCALES[majorKey] = {
+        label: name + ' 大调',
+        notes: MAJOR_STEPS.map(function (step) { return (root + step) % 12; }),
+        color: '明亮 / 开放'
+      };
+    }
+    const minorKey = name + ' minor';
+    if (!SCALES[minorKey]) {
+      SCALES[minorKey] = {
+        label: name + ' 小调',
+        notes: MINOR_STEPS.map(function (step) { return (root + step) % 12; }),
+        color: '暗色 / 内收'
+      };
+    }
+  });
+
   // 和弦：root 是 MIDI 音高，intervals 是半音结构
   const CHORDS = {
     Am: { label: 'Am', root: 57, intervals: [0, 3, 7], quality: 'minor' },
@@ -58,6 +80,22 @@
     A: { label: 'A', root: 57, intervals: [0, 4, 7], quality: 'major' }
   };
 
+  // 补齐 12 个根音的大三和弦 / 小三和弦（命名与音频分析输出一致，含 Eb/Ab/Bb 等降号）
+  [
+    ['C', 0], ['C#', 1], ['D', 2], ['Eb', 3], ['E', 4], ['F', 5],
+    ['F#', 6], ['G', 7], ['Ab', 8], ['A', 9], ['Bb', 10], ['B', 11]
+  ].forEach(function (pair) {
+    const rootName = pair[0];
+    const pc = pair[1];
+    if (!CHORDS[rootName]) {
+      CHORDS[rootName] = { label: rootName, root: 48 + pc, intervals: [0, 4, 7], quality: 'major' };
+    }
+    const minorLabel = rootName + 'm';
+    if (!CHORDS[minorLabel]) {
+      CHORDS[minorLabel] = { label: minorLabel, root: 48 + pc, intervals: [0, 3, 7], quality: 'minor' };
+    }
+  });
+
   // 贝斯音高（用八度写清楚，避免“根音”含糊）
   const BASS_NOTES = {
     A2: 45,
@@ -67,7 +105,16 @@
     E3: 52,
     F2: 41,
     G2: 43,
-    A3: 57
+    A3: 57,
+    'C#3': 49,
+    'Eb3': 51,
+    'F#2': 42,
+    'Ab2': 44,
+    'Bb2': 46,
+    // 升号别名，方便其他模块传入
+    'D#3': 51,
+    'G#2': 44,
+    'A#2': 46
   };
 
   const TOTAL_BARS = 8;

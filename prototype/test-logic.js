@@ -271,4 +271,18 @@ test('MIDI 头部、速度与音符数量正确', function () {
   assert.strictEqual(parsed.tempoFound, true);
 });
 
+test('扩展音阶/和弦/贝斯表覆盖 12 调（含降号与升号）', function () {
+  assert.ok(L.SCALES['C major']);
+  assert.ok(L.SCALES['D# minor']);
+  assert.ok(L.SCALES['F# major']);
+  assert.ok(L.CHORDS['Bbm']);
+  assert.ok(L.CHORDS['F#']);
+  assert.ok(L.CHORDS['Ab']);
+  assert.ok(L.BASS_NOTES['Bb2']);
+  assert.ok(L.BASS_NOTES['Eb3']);
+  assert.strictEqual(L.isInScale(60, 'C major'), true);
+  assert.strictEqual(L.isInScale(61, 'C major'), false);
+  assert.strictEqual(L.isInScale(63, 'D# minor'), true);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

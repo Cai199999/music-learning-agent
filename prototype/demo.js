@@ -517,7 +517,12 @@
       candidates: (analysis.expression && analysis.expression.candidates || []).slice(),
       axes: Object.assign({}, analysis.expression && analysis.expression.axes || {}),
       creationMethod: analysis.creationMethod || [],
-      segments: analysis.segments || []
+      segments: analysis.segments || [],
+      melody: analysis.melody ? {
+        noteCount: analysis.melody.noteCount,
+        range: analysis.melody.range,
+        notes: (analysis.melody.notes || []).slice(0, 120)
+      } : null
     };
   }
 
@@ -1105,6 +1110,10 @@
         audioParts.push('和弦 ' + route.audio.chordProgression.join(' → '));
       }
       card.appendChild(el('p', 'demo-fine', '音频实测：' + audioParts.join(' · ')));
+      if (route.audio.melody && route.audio.melody.noteCount) {
+        card.appendChild(el('p', 'demo-fine', '开始课程后，8 小节工程会预填实测和弦、速度与提取到的 ' +
+          route.audio.melody.noteCount + ' 个旋律音（可自由修改或清空）。'));
+      }
     }
 
     const list = el('div', 'route-lessons');
@@ -1505,6 +1514,7 @@
     meta.appendChild(el('span', '', project.bars + ' 小节'));
     meta.appendChild(el('span', '', project.tempo + ' BPM'));
     meta.appendChild(el('span', '', project.tracks.melody.length + ' 个旋律音'));
+    if (project.source === 'audio') meta.appendChild(el('span', '', '音频转写'));
     head.appendChild(meta);
     strip.appendChild(head);
 
@@ -1560,7 +1570,9 @@
     reset.addEventListener('click', function () { resetProject(project); });
     actions.append(play, stop, check, saveVer, midi, json, reset);
     strip.appendChild(actions);
-    strip.appendChild(el('p', 'demo-fine', '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
+    strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
+      ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
+      : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
     return strip;
   }
 
