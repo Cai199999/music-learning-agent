@@ -285,4 +285,100 @@ test('扩展音阶/和弦/贝斯表覆盖 12 调（含降号与升号）', funct
   assert.strictEqual(L.isInScale(63, 'D# minor'), true);
 });
 
+test('MIDI 导入：导出再解析可还原速度、通道与旋律', function () {
+  const project = {
+    tempo: 88,
+    scale: 'C major',
+    melody: [
+      { bar: 0, step: 0, pitch: 60 },
+      { bar: 1, step: 3, pitch: 64 },
+      { bar: 2, step: 7, pitch: 67 }
+    ],
+    chords: ['C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F'],
+    bass: ['C3', 'G2', 'A2', 'F2', 'C3', 'G2', 'A2', 'F2']
+  };
+  const parsed = L.parseMidi(L.buildMidi(project));
+  assert.strictEqual(parsed.format, 0);
+  assert.strictEqual(parsed.division, 480);
+  assert.strictEqual(parsed.tempo, 88);
+  assert.strictEqual(parsed.noteCount, 3 + 8 * 3 + 8);
+  const channels = {};
+  parsed.notes.forEach(function (n) { channels[n.channel] = (channels[n.channel] || 0) + 1; });
+  assert.strictEqual(channels[0], 3);
+  assert.strictEqual(channels[1], 24);
+  assert.strictEqual(channels[2], 8);
+  const result = L.midiToProjectNotes(parsed);
+  assert.strictEqual(result.usedChannel, 0);
+  assert.strictEqual(result.tempo, 88);
+  assert.deepStrictEqual(result.notes, project.melody);
+});
+
+test('MIDI 导入：解析带 running status 的 format 0 文件', function () {
+  const bytes = [
+    0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+    0x00, 0x00, 0x00, 0x01, 0x01, 0xe0, // division 480
+    0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, 0x15,
+    0x00, 0x90, 0x3c, 0x60,             // delta 0: C4 on
+    0x83, 0x60, 0x40, 0x60,             // delta 480 (running status): E4 on
+    0x81, 0x70, 0x80, 0x3c, 0x00,       // delta 240: C4 off
+    0x00, 0x80, 0x40, 0x00,             // delta 0: E4 off
+    0x00, 0xff, 0x2f, 0x00              // end of track
+  ];
+  const parsed = L.parseMidi(new Uint8Array(bytes));
+  assert.strictEqual(parsed.noteCount, 2);
+  assert.deepStrictEqual(parsed.notes.map(function (n) { return n.midi; }), [60, 64]);
+  const result = L.midiToProjectNotes(parsed);
+  assert.deepStrictEqual(result.notes, [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 2, pitch: 64 }
+  ]);
+});
+
+test('MIDI 导入：超过 8 小节 / 重复音丢弃，最多 32 音', function () {
+  const notes = [];
+  for (let i = 0; i < 40; i += 1) {
+    notes.push({ midi: 60 + (i % 12), channel: 0, startTick: i * 240 });
+  }
+  notes.push({ midi: 60, channel: 0, startTick: 0 }); // 与 i=0 重复
+  notes.push({ midi: 72, channel: 0, startTick: 64 * 240 }); // 超出 8 小节
+  const result = L.midiToProjectNotes({ division: 480, tempo: 100, notes: notes });
+  assert.strictEqual(result.sourceNotes, 42);
+  assert.strictEqual(result.notes.length, 32);
+  assert.ok(result.dropped >= 10);
+  result.notes.forEach(function (n) {
+    assert.ok(n.bar >= 0 && n.bar < 8);
+    assert.ok(n.step >= 0 && n.step < 8);
+    assert.ok(n.pitch >= 60 && n.pitch <= 71);
+  });
+});
+
+test('MIDI 导入：没有通道 0 时取平均音高最高的通道', function () {
+  const parsed = {
+    division: 480,
+    tempo: 120,
+    notes: [
+      { midi: 45, channel: 1, startTick: 0 },
+      { midi: 48, channel: 1, startTick: 240 },
+      { midi: 67, channel: 2, startTick: 0 },
+      { midi: 72, channel: 2, startTick: 480 }
+    ]
+  };
+  const result = L.midiToProjectNotes(parsed);
+  assert.strictEqual(result.usedChannel, 2);
+  assert.strictEqual(result.channelCount, 2);
+  assert.deepStrictEqual(result.notes, [
+    { bar: 0, step: 0, pitch: 67 },
+    { bar: 0, step: 2, pitch: 72 }
+  ]);
+});
+
+test('MIDI 导入：非法数据抛出明确错误，空 MIDI 返回空结果', function () {
+  assert.throws(function () { L.parseMidi(new Uint8Array([1, 2, 3])); }, /不是有效的 MIDI 文件/);
+  assert.throws(function () { L.parseMidi(new Uint8Array(14)); }, /不是有效的 MIDI 文件/);
+  const empty = L.midiToProjectNotes({ division: 480, tempo: 100, notes: [] });
+  assert.deepStrictEqual(empty.notes, []);
+  assert.strictEqual(empty.usedChannel, null);
+  assert.strictEqual(empty.dropped, 0);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

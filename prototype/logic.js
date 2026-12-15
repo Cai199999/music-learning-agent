@@ -888,6 +888,237 @@
   }
 
   // ============================================================
+  // 8.5 MIDI 导入（format 0/1；解析速度与音符事件，取主旋律到 8 小节网格）
+  // ============================================================
+
+  function parseMidi(input) {
+    let bytes;
+    if (input instanceof Uint8Array) bytes = input;
+    else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+    else if (Array.isArray(input)) bytes = new Uint8Array(input);
+    else if (input && input.buffer instanceof ArrayBuffer) {
+      bytes = new Uint8Array(input.buffer, input.byteOffset || 0, input.byteLength || input.length);
+    } else {
+      throw new Error('不是有效的 MIDI 文件：数据格式不支持');
+    }
+
+    function fail(message) {
+      throw new Error('不是有效的 MIDI 文件：' + message);
+    }
+    function u16(b, o) {
+      return (b[o] << 8) | b[o + 1];
+    }
+    function u32(b, o) {
+      return ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
+    }
+    function vlq(b, start) {
+      let value = 0;
+      let pos = start;
+      let guard = 0;
+      let byte;
+      do {
+        if (pos >= b.length) fail('变长数值被截断');
+        byte = b[pos];
+        pos += 1;
+        value = (value << 7) | (byte & 0x7f);
+        guard += 1;
+        if (guard > 4) fail('变长数值过长');
+      } while (byte & 0x80);
+      return { value: value, pos: pos };
+    }
+
+    if (bytes.length < 14) fail('长度不足');
+    if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MThd') fail('缺少 MThd 头');
+    const headerLen = u32(bytes, 4);
+    if (headerLen < 6) fail('头部长度异常');
+    const format = u16(bytes, 8);
+    const trackCount = u16(bytes, 10);
+    const division = u16(bytes, 12);
+    if (division & 0x8000) fail('暂不支持 SMPTE 时间基准');
+    if (!division) fail('时间基准为 0');
+
+    const notes = [];
+    const active = {};
+    let tempoMicros = null;
+    let pos = 8 + headerLen;
+    let trackIndex = 0;
+    const totalTracks = Math.max(trackCount, 1);
+
+    while (pos + 8 <= bytes.length && trackIndex < totalTracks) {
+      // 跳过非 MTrk 块
+      while (pos + 8 <= bytes.length &&
+        !(bytes[pos] === 0x4d && bytes[pos + 1] === 0x54 && bytes[pos + 2] === 0x72 && bytes[pos + 3] === 0x6b)) {
+        const skipLen = u32(bytes, pos + 4);
+        pos += 8 + skipLen;
+      }
+      if (pos + 8 > bytes.length) break;
+      const trackLen = u32(bytes, pos + 4);
+      let p = pos + 8;
+      const end = Math.min(bytes.length, p + trackLen);
+      pos = end;
+      let tick = 0;
+      let runningStatus = null;
+
+      while (p < end) {
+        const delta = vlq(bytes, p);
+        p = delta.pos;
+        tick += delta.value;
+        if (p >= end) break;
+        let status = bytes[p];
+        if (status & 0x80) {
+          p += 1;
+        } else {
+          if (runningStatus === null) fail('缺少状态字节');
+          status = runningStatus;
+        }
+
+        if (status === 0xff) {
+          if (p >= end) break;
+          const metaType = bytes[p];
+          p += 1;
+          const metaLen = vlq(bytes, p);
+          p = metaLen.pos;
+          if (metaType === 0x51 && metaLen.value === 3 && p + 2 < end) {
+            const us = (bytes[p] << 16) | (bytes[p + 1] << 8) | bytes[p + 2];
+            if (us > 0) tempoMicros = us;
+          }
+          p += metaLen.value;
+          if (metaType === 0x2f) break;
+        } else if (status === 0xf0 || status === 0xf7) {
+          const len = vlq(bytes, p);
+          p = len.pos + len.value;
+          runningStatus = null;
+        } else if (status >= 0xf0) {
+          if (status === 0xf1 || status === 0xf3) p += 1;
+          else if (status === 0xf2) p += 2;
+        } else {
+          runningStatus = status;
+          const type = status & 0xf0;
+          const channel = status & 0x0f;
+          if (type === 0xc0 || type === 0xd0) {
+            p += 1;
+          } else if (type === 0x80 || type === 0x90 || type === 0xa0 || type === 0xb0 || type === 0xe0) {
+            if (p + 1 >= end) break;
+            const d1 = bytes[p];
+            const d2 = bytes[p + 1];
+            p += 2;
+            if (type === 0x90 && d2 > 0) {
+              const key = channel + ':' + d1;
+              if (!active[key]) active[key] = [];
+              active[key].push({ tick: tick, velocity: d2, track: trackIndex });
+            } else if (type === 0x80 || (type === 0x90 && d2 === 0)) {
+              const key = channel + ':' + d1;
+              const stack = active[key];
+              if (stack && stack.length) {
+                const start = stack.shift();
+                notes.push({
+                  midi: d1,
+                  channel: channel,
+                  track: start.track,
+                  startTick: start.tick,
+                  endTick: tick,
+                  durTicks: Math.max(0, tick - start.tick),
+                  velocity: start.velocity
+                });
+              }
+            }
+          } else {
+            p += 2;
+          }
+        }
+      }
+      trackIndex += 1;
+    }
+
+    notes.sort(function (a, b) {
+      return a.startTick - b.startTick || a.midi - b.midi;
+    });
+    const tempo = tempoMicros ? Math.round(60000000 / tempoMicros) : 100;
+    return {
+      format: format,
+      trackCount: trackCount,
+      division: division,
+      tempo: tempo,
+      tempoMicros: tempoMicros,
+      notes: notes,
+      noteCount: notes.length,
+      durationTicks: notes.reduce(function (max, n) { return Math.max(max, n.endTick); }, 0)
+    };
+  }
+
+  // 从解析后的 MIDI 里选一条主旋律，量化到 8 小节 × 8 格网格（最多 32 音）
+  function midiToProjectNotes(parsed, options) {
+    const safe = parsed || {};
+    const opts = options || {};
+    const division = safe.division || 480;
+    const notes = Array.isArray(safe.notes) ? safe.notes : [];
+    const byChannel = {};
+    notes.forEach(function (note) {
+      const key = String(note.channel === undefined ? 0 : note.channel);
+      if (!byChannel[key]) byChannel[key] = [];
+      byChannel[key].push(note);
+    });
+    const channels = Object.keys(byChannel).filter(function (c) { return byChannel[c].length > 0; });
+    let chosen = null;
+    if (channels.indexOf('0') !== -1) {
+      chosen = '0';
+    } else if (channels.length) {
+      // 没有 0 通道时，取平均音高最高的一条，通常是旋律
+      chosen = channels.slice().sort(function (a, b) {
+        const avg = function (list) {
+          return list.reduce(function (sum, n) { return sum + n.midi; }, 0) / list.length;
+        };
+        return avg(byChannel[b]) - avg(byChannel[a]);
+      })[0];
+    }
+    if (!chosen) {
+      return {
+        notes: [],
+        sourceNotes: 0,
+        usedChannel: null,
+        channelCount: 0,
+        dropped: 0,
+        tempo: safe.tempo || null
+      };
+    }
+    const ticksPerStep = opts.ticksPerStep || (division / 2); // 八分音符网格
+    const maxNotes = opts.maxNotes || 32;
+    const source = byChannel[chosen].slice().sort(function (a, b) {
+      return a.startTick - b.startTick || a.midi - b.midi;
+    });
+    const out = [];
+    const seen = {};
+    let dropped = 0;
+    source.forEach(function (note) {
+      if (out.length >= maxNotes) {
+        dropped += 1;
+        return;
+      }
+      const stepIndex = Math.round((note.startTick || 0) / ticksPerStep);
+      if (stepIndex < 0 || stepIndex >= 64) {
+        dropped += 1;
+        return;
+      }
+      const pitch = Math.max(36, Math.min(84, Math.round(note.midi)));
+      const key = stepIndex + ':' + pitch;
+      if (seen[key]) {
+        dropped += 1;
+        return;
+      }
+      seen[key] = true;
+      out.push({ bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch });
+    });
+    return {
+      notes: out,
+      sourceNotes: source.length,
+      usedChannel: Number(chosen),
+      channelCount: channels.length,
+      dropped: dropped,
+      tempo: safe.tempo || null
+    };
+  }
+
+  // ============================================================
   // 9. 导出
   // ============================================================
 
@@ -896,6 +1127,8 @@
     SCALES: SCALES,
     CHORDS: CHORDS,
     BASS_NOTES: BASS_NOTES,
+    parseMidi: parseMidi,
+    midiToProjectNotes: midiToProjectNotes,
     TOTAL_BARS: TOTAL_BARS,
     STEPS_PER_BAR: STEPS_PER_BAR,
     COURSE_EXAMPLE: COURSE_EXAMPLE,

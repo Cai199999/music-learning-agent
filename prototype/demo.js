@@ -1692,10 +1692,52 @@
       }
       renderActive();
     });
+
+    // MIDI 导入：读取 .mid 文件 → 选主旋律通道 → 量化到 8 小节网格（替换旋律轨，和弦/贝斯保留）
+    const midiInput = document.createElement('input');
+    midiInput.type = 'file';
+    midiInput.accept = '.mid,.midi,audio/midi';
+    midiInput.style.display = 'none';
+    midiInput.addEventListener('change', function () {
+      const file = midiInput.files && midiInput.files[0];
+      if (!file) return;
+      if (!window.MusicLogic || !window.MusicLogic.parseMidi) {
+        toast('MIDI 模块未加载');
+        return;
+      }
+      file.arrayBuffer().then(function (buffer) {
+        const parsed = window.MusicLogic.parseMidi(new Uint8Array(buffer));
+        const result = window.MusicLogic.midiToProjectNotes(parsed);
+        if (!result.notes.length) {
+          toast('MIDI 里没有可导入的旋律音符');
+          return;
+        }
+        project.tracks.melody = result.notes;
+        if (result.tempo && result.tempo >= 30 && result.tempo <= 240) {
+          project.tempo = Math.round(result.tempo);
+        }
+        project.updatedAt = new Date().toISOString();
+        save();
+        renderActive();
+        let message = '已从 ' + file.name + ' 导入 ' + result.notes.length + ' 个旋律音（通道 ' + result.usedChannel + '）';
+        if (result.dropped) message += '，丢弃 ' + result.dropped + ' 个网格外/重复音';
+        toast(message);
+      }).catch(function (err) {
+        toast(err && err.message ? err.message : 'MIDI 解析失败');
+      });
+    });
+    const importMidi = el('button', 'ghost small', '导入 MIDI');
+    importMidi.type = 'button';
+    importMidi.title = '导入 .mid 替换当前旋律轨（和弦 / 贝斯保留）';
+    importMidi.addEventListener('click', function () {
+      midiInput.value = '';
+      midiInput.click();
+    });
+
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, stop, check, edit, saveVer, midi, json);
+    actions.append(play, stop, check, edit, saveVer, importMidi, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -1709,6 +1751,7 @@
     }
     actions.appendChild(reset);
     strip.appendChild(actions);
+    strip.appendChild(midiInput);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
       : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));

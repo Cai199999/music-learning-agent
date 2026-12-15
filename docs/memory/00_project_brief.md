@@ -569,3 +569,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `toggleProjectNote(project, {bar, step, pitch})`（加入/删除、数值夹取到 8 小节 / 8 格 / 36–84、排序、返回结果）与 `clearProjectBar(project, bar)`。
 - 学习面板工程条新增“编辑旋律”开关：展开单小节 8 格步进 × 音高网格（音域自动覆盖现有旋律与 C4–C5，最多 8 小节可切换），点格子写入/删除，支持清空本小节；调外音格子与行标签标红，改动自动保存并同步红点/检查/AI 教练反馈；播放工程、导出 MIDI、保存版本保持可用。
 - 测试：需求 Demo 48 项通过（新增 3 项音符切换、越界夹取、清空小节与调外音联动）；无头 Firefox 验证写入/删除 E4、写入 C#4 标红并出现“移到调内”、清空第 2 小节（4 个音）。
+
+### 2026-12-15 追加：MIDI 导入（8 小节工程）
+
+- `logic.js` 新增 `parseMidi`（format 0/1，支持 running status、tempo/metas、多轨多通道，按通道收集 note on/off）与 `midiToProjectNotes`（默认通道 0，缺失时取平均音高最高通道；按 division/2 八分网格量化到 8 小节，最多 32 音，超界/重复丢弃并计数）。
+- 学习面板工程条新增“导入 MIDI”：选择 `.mid` 替换旋律轨，保留和弦/贝斯；若 MIDI 带速度则同步工程 BPM；自动保存并刷新红点/检查/编辑器；解析失败给出明确 toast。
+- 新增示例 `samples/demo-melody.mid`（C4 D4 E4 G4 E4 C4，90 BPM）与生成脚本 `make-demo-midi.js`。
+- 测试：工作室逻辑 23 项通过（新增导出→解析回环、running status、截断去重、通道选择、非法数据）；无头 Firefox 验证导入后 6 音、90 BPM、和弦保留、编辑器同步显示。

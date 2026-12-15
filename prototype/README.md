@@ -60,10 +60,11 @@
 - **音频 → 8 小节工程**：音频路线进入课程后，8 小节工程会自动预填实测速度、调性、和弦/贝斯进行与单音扒谱得到的旋律（八分音符网格、最多 32 音，超出 8 小节丢弃）；可播放、检查、保存版本、导出 MIDI/JSON 或清空重来。`logic.js` 的和弦/贝斯/音阶表已扩展到 12 个大/小调（含 Eb/Ab/Bb 等降号）。
 - **工程调性检查与编辑联动**：工程条显示调性；旋律点可点击删除（悬停显示音名与格位）；相对当前调性的调外音标红。点“检查工程”会指出音频转写旋律里的调外音数量、音名和小节位置；点“把调外音移到调内”会按“优先向下收”就近吸附并去重（用户点击才执行），也可先保存版本再改。
 - **轻量钢琴卷帘编辑**：工程条点“编辑旋律”展开单小节 8 格步进 × 音高网格，可点格子写入/删除音符、切换 1–8 小节、清空当前小节；调外音格与行标红，改动自动保存并与检查/红点联动。
-- **示例**：本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）；点“载入单音旋律试扒谱”或上传 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）可看实验性扒谱与 MIDI 导出。也可用 `?demo=audio` / `?demo=melody`。
+- **MIDI 导入**：工程条点“导入 MIDI”选择 `.mid` / `.midi` 文件（format 0/1，支持 running status），解析速度与音符事件，默认取通道 0（没有时取平均音高最高通道）量化到 8 小节八分音符网格，替换当前旋律轨（和弦/贝斯保留，最多 32 音，超界/重复音丢弃并提示）；示例文件 `samples/demo-melody.mid`。
+- **示例**：本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）；点“载入单音旋律试扒谱”或上传 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）可看实验性扒谱与 MIDI 导出。也可用 `?demo=audio` / `?demo=melody`。工程条“导入 MIDI”可用 `samples/demo-melody.mid` 验证。
 - **示例实测结果**：C 大调、约 99 BPM、和弦 `F → G → Em → Am → Dm → G → C`、后半能量 +13 dB、频谱重心下降约 61%；检出暖音色 / 柔和音色 / 逐层加入 / 下行旋律 / 主歌克制 / 低频脉冲。单音示例提取出 6 个音符 `C4 D4 E4 G4 E4 C4`，可导出 format 0 MIDI（PPQ 480）。
 - **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；调性/和弦为估计值；**扒谱仅限实验性单音旋律提取**，复音编曲会跟错声部，不做多声部逐音扒谱；远近/空间感只能粗略估计。旋律音符时值未按拍量化。
-- **重新生成示例**：`node prototype/samples/make-demo-4536251.js`、`node prototype/samples/make-demo-melody.js`
+- **重新生成示例**：`node prototype/samples/make-demo-4536251.js`、`node prototype/samples/make-demo-melody.js`、`node prototype/samples/make-demo-midi.js`
 
 Demo 里明确不做的事：
 
@@ -93,6 +94,7 @@ Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`lear
 - [音频实测预填的 8 小节工程](screenshots/58-demo-audio-project.png)
 - [工程调性检查：调外音红点与一键移到调内](screenshots/59-demo-project-scale-check.png)
 - [工程旋律编辑器：单小节轻量钢琴卷帘](screenshots/60-demo-project-editor.png)
+- [工程导入 MIDI：替换旋律轨并保留和弦/贝斯](screenshots/61-demo-midi-import.png)
 - [个人中心：工程版本](screenshots/51-demo-personal-versions.png)
 - [对不起：路线](screenshots/52-demo-apology-route.png)
 - [受够了：学习面板](screenshots/53-demo-fedup-learn.png)
@@ -351,7 +353,7 @@ node prototype/test-logic.js
 - 把规则课程生成换成 LLM + 课程知识库，保留只读契约。
 - 继续增加更多感受案例，例如“第一次离家 / 好久不见 / 雨停之后”。
 - 学习面板已支持“学习中途调整感受”（多选 / 说不清 / 换一句话重新识别，进度与已写旋律保留）。
-- 加 MIDI 导入、更细的钢琴卷帘、鼓组、录音。
+- 更细的钢琴卷帘（时值/拖拽）、和弦/贝斯编辑、版本对比、鼓组、录音。
 
 ## 运行全部测试
 
@@ -362,7 +364,7 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 ```
 
-当前结果：工作室 18 项、课程播放器 19 项、需求 Demo 48 项、真实音频分析 14 项通过。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：工作室 23 项、课程播放器 19 项、需求 Demo 48 项、真实音频分析 14 项通过。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -385,6 +387,8 @@ node prototype/audio-analysis-test.js
 | `samples/make-demo-4536251.js` | 重新生成示例 WAV |
 | `samples/demo-monophonic-melody.wav` | 单音旋律示例（C4 D4 E4 G4 E4 C4，6.6 秒） |
 | `samples/make-demo-melody.js` | 重新生成单音旋律示例 WAV |
+| `samples/demo-melody.mid` | 可导入工程的示例 MIDI（C4 D4 E4 G4 E4 C4，90 BPM） |
+| `samples/make-demo-midi.js` | 重新生成示例 MIDI |
 | `center.html` / `center.css` / `center.js` | 上一版学习中心：完整课程地图、灵感捕获弹窗、路线规划、自动跳转 |
 | `center-data.js` | 7 个阶段、46 节课的完整课程地图 |
 | `journey.html` / `journey.css` / `journey.js` | 课程播放器：捕获、分析、规划、上课 |
