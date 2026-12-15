@@ -101,19 +101,20 @@
     osc.start(start);
     osc.stop(start + dur + 0.1);
     this.sources.push(osc);
+    osc.onended = () => {
+      const index = this.sources.indexOf(osc);
+      if (index !== -1) this.sources.splice(index, 1);
+    };
   };
 
-  JourneyAudio.prototype.playLoop = function (config) {
-    this.stop();
-    this.ensure();
-
+  // 在指定的 AudioContext 时间点开始排程一次循环内容，返回 { start, total }
+  JourneyAudio.prototype.scheduleLoop = function (config, start) {
     const ctx = this.ctx;
     const bars = config.bars || 4;
     const tempo = Math.max(30, Math.min(240, config.tempo || 72));
     const beat = 60 / tempo;
     const stepSec = beat / 2;
     const total = bars * 4 * beat;
-    const start = ctx.currentTime + 0.08;
 
     if (this.wet) {
       const space = typeof config.space === 'number' ? config.space : 0.3;
@@ -159,7 +160,40 @@
     return { start: start, total: total };
   };
 
+  JourneyAudio.prototype.playLoop = function (config) {
+    this.stop();
+    this.ensure();
+    const start = this.ctx.currentTime + 0.08;
+    return this.scheduleLoop(config, start);
+  };
+
+  // 循环播放：每次提前排好下一轮，直到 stop() 被调用
+  JourneyAudio.prototype.playLooping = function (config) {
+    this.stop();
+    this.ensure();
+    this.looping = true;
+    this.loopConfig = config;
+    const tick = () => {
+      if (!this.looping) return;
+      const start = this.ctx.currentTime + 0.06;
+      const info = this.scheduleLoop(this.loopConfig, start);
+      const waitMs = Math.max(120, (info.total - 0.06) * 1000);
+      this.loopTimer = setTimeout(tick, waitMs);
+    };
+    tick();
+  };
+
+  JourneyAudio.prototype.isLooping = function () {
+    return !!this.looping;
+  };
+
   JourneyAudio.prototype.stop = function () {
+    this.looping = false;
+    if (this.loopTimer) {
+      clearTimeout(this.loopTimer);
+      this.loopTimer = null;
+    }
+    this.loopConfig = null;
     (this.sources || []).forEach((source) => {
       try { source.stop(); } catch (err) { /* 已结束 */ }
     });

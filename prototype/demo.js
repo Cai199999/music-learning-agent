@@ -1516,6 +1516,7 @@
       tab.type = 'button';
       tab.title = '编辑第 ' + (b + 1) + ' 小节';
       tab.addEventListener('click', function () {
+        audio.stop();
         editorState.bar = b;
         renderActive();
       });
@@ -1563,6 +1564,7 @@
             pitch: pitch,
             len: editorState.noteLen || 1
           });
+          audio.stop();
           save();
           renderActive();
           const len = result.note.len || 1;
@@ -1600,6 +1602,7 @@
     chordSelect.value = currentChord;
     chordSelect.addEventListener('change', function () {
       const result = DEMO.setProjectChord(project, bar, chordSelect.value);
+      audio.stop();
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节和弦改为 ' + result.chord + '，贝斯跟随 ' + result.bass);
@@ -1630,6 +1633,7 @@
     bassSelect.value = currentBass;
     bassSelect.addEventListener('change', function () {
       const result = DEMO.setProjectBass(project, bar, bassSelect.value);
+      audio.stop();
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节贝斯改为 ' + result.bass);
@@ -1664,11 +1668,28 @@
     audition.type = 'button';
     audition.addEventListener('click', function () {
       audio.playLoop(DEMO.projectBarConfig(project, bar));
+      loopBar.textContent = '循环本小节';
       toast('试听第 ' + (bar + 1) + ' 小节（只播放本小节）');
+    });
+    const loopBar = el('button', 'ghost small', '循环本小节');
+    loopBar.type = 'button';
+    loopBar.addEventListener('click', function () {
+      if (audio.isLooping()) {
+        audio.stop();
+        loopBar.textContent = '循环本小节';
+        toast('已停止循环');
+        return;
+      }
+      audio.playLooping(DEMO.projectBarConfig(project, bar));
+      loopBar.textContent = '停止循环';
+      toast('循环播放第 ' + (bar + 1) + ' 小节（再点停止）');
     });
     const stopBar = el('button', 'ghost small', '停止');
     stopBar.type = 'button';
-    stopBar.addEventListener('click', function () { audio.stop(); });
+    stopBar.addEventListener('click', function () {
+      audio.stop();
+      loopBar.textContent = '循环本小节';
+    });
     const clearBar = el('button', 'ghost small', '清空本小节');
     clearBar.type = 'button';
     clearBar.addEventListener('click', function () {
@@ -1677,6 +1698,7 @@
         toast('本小节本来就没有旋律音');
         return;
       }
+      audio.stop();
       save();
       renderActive();
       toast('已清空第 ' + (bar + 1) + ' 小节（' + result.removed + ' 个音）');
@@ -1687,7 +1709,7 @@
       projectEditor = null;
       renderActive();
     });
-    actions.append(audition, stopBar, clearBar, close);
+    actions.append(audition, loopBar, stopBar, clearBar, close);
     wrap.appendChild(actions);
     wrap.appendChild(el('p', 'demo-fine', '点空格按“新音符时值”写入，点已有音符删除（想改时值：先选时值，删掉再写一次）；红格是相对当前调性的调外音；下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
     return wrap;
@@ -1768,11 +1790,30 @@
       DEMO.applyParams(project, state.practice.settings || {});
       save();
       audio.playLoop(DEMO.projectToLoopConfig(project));
+      loopPlay.textContent = '循环播放';
       toast('播放你的 8 小节工程');
+    });
+    const loopPlay = el('button', 'ghost small', '循环播放');
+    loopPlay.type = 'button';
+    loopPlay.addEventListener('click', function () {
+      if (audio.isLooping()) {
+        audio.stop();
+        loopPlay.textContent = '循环播放';
+        toast('已停止循环播放');
+        return;
+      }
+      DEMO.applyParams(project, state.practice.settings || {});
+      save();
+      audio.playLooping(DEMO.projectToLoopConfig(project));
+      loopPlay.textContent = '停止循环';
+      toast('循环播放 8 小节工程（再点停止）');
     });
     const stop = el('button', 'ghost small', '停止');
     stop.type = 'button';
-    stop.addEventListener('click', function () { audio.stop(); });
+    stop.addEventListener('click', function () {
+      audio.stop();
+      loopPlay.textContent = '循环播放';
+    });
     const check = el('button', 'ghost small', '检查工程');
     check.type = 'button';
     check.addEventListener('click', function () {
@@ -1887,7 +1928,7 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, stop, check, edit, saveVer, versionBtn, importMidi, midi, json);
+    actions.append(play, loopPlay, stop, check, edit, saveVer, versionBtn, importMidi, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
