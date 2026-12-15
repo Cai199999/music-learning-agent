@@ -1,0 +1,15 @@
+[
+  {
+    "id": "real-example-01",
+    "file": "real-example-01.wav",
+    "note": "替换为你的授权/公共领域音频（16-bit PCM WAV），填写来源与许可",
+    "expected": {
+      "keyOptions": ["C 大调"],
+      "bpm": 100,
+      "bpmTolerance": 4,
+      "chords": ["C", "Am", "F", "G"],
+      "techniques": ["motif", "space"],
+      "techniquesIncomplete": true
+    }
+  }
+]

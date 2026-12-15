@@ -738,3 +738,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   3. 调性检测改为 Pearson 相关 + 结尾和弦/和弦拟合校正，修复 C 大调 4536251 被判成 G 大调。
 - 新增 `scripts/e2e_smoke.py`（标准库 + geckodriver，无 selenium）：自动/复用本地服务，跑通音频分析→路线→第一课→工程预填→编辑器套用 1645→检查/微理论→个人中心评估/展示/事件日志校验；`npm run e2e` 通过。
 - `package.json` 增加 `e2e` 脚本；文档 `docs/eval/README.md`、`prototype/README.md`、`README.md`、演进计划同步。
+
+
+### 2026-12-15 Phase 2 进展：课程内容 v1 起步 & 外部音频评估标注接入
+
+- `demo-data.js` 新增 `LESSON_CONTENT`：为 15 节核心课程补充 `steps`（3 步动作）、`listeningPrompt`（聆听任务）、`successCriteria`（完成标准）；`buildRoute` 生成的课程继承这些字段；`SYSTEM_LESSONS` 同步。
+- 学习面板新增“本课 N 步”卡片、完成标准高亮、示例片段下方“聆听任务”提示；新增相应 CSS。
+- `eval-audio.js` 支持加载外部标注：默认读取 `prototype/samples/eval-cases.json`（或 `--cases <file>`），与 6 个内置合成案例合并评估；新增模板 `prototype/samples/eval-cases.example.json` 与 `docs/eval/README.md` 使用说明（授权/公共领域 16-bit PCM WAV）。
+- 测试：Demo 74 项通过（新增课程内容字段与路线继承测试）；全部 145 项通过；E2E smoke 继续通过。

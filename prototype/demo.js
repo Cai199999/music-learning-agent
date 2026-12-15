@@ -38,6 +38,9 @@
       techniques: template.techniques.map(function (tid) { return DEMO.TECHNIQUES[tid]; }),
       reference: DEMO.FRAGMENTS[template.ref],
       why: template.why,
+      steps: template.steps || [],
+      listeningPrompt: template.listeningPrompt || '',
+      successCriteria: template.successCriteria || '',
       order: index + 1
     };
   });
@@ -1746,10 +1749,27 @@
     });
     stage.appendChild(techs);
 
+    if (lesson.steps && lesson.steps.length) {
+      const stepsBox = el('div', 'lesson-steps');
+      stepsBox.appendChild(el('h4', '', '本课 ' + lesson.steps.length + ' 步'));
+      const ol = document.createElement('ol');
+      lesson.steps.forEach(function (stepText) {
+        ol.appendChild(el('li', '', stepText));
+      });
+      stepsBox.appendChild(ol);
+      if (lesson.successCriteria) {
+        stepsBox.appendChild(el('p', 'lesson-criteria', '完成标准：' + lesson.successCriteria));
+      }
+      stage.appendChild(stepsBox);
+    }
+
     const fragment = el('div', 'fragment');
     const fragmentBody = el('div');
     fragmentBody.appendChild(el('h4', '', lesson.reference.title));
     fragmentBody.appendChild(el('p', '', lesson.reference.annotation + '（免费示例片段，Demo 占位）'));
+    if (lesson.listeningPrompt) {
+      fragmentBody.appendChild(el('p', 'lesson-listening', '聆听任务：' + lesson.listeningPrompt));
+    }
     fragment.appendChild(fragmentBody);
     const playFrag = el('button', 'primary small', '播放片段');
     playFrag.type = 'button';

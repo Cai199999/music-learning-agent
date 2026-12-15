@@ -405,6 +405,15 @@ node prototype/audio-analysis-test.js
 
 15 项通过：安静小调片段（小调/逐层/下行/柔和/二段式反差）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、单音旋律 6 音提取、噪声不误报、48kHz 旋律一致性、MIDI 导出（format 0 / 速度 / 音符数 / 结束标记）、借用和弦检测（C 大调中加入 Ab）、空音频报错。
 
+## 课程内容 v1
+
+核心课程（系统 6 节 + 技法/案例课）补充了结构化学习内容：
+
+- **本课 3 步**：每节课给出 3 个可直接执行的动作（看/听/做）
+- **聆听任务**：附在示例片段下方，引导用户带着目的听（如标出停顿、听层次进入）
+- **完成标准**：明确本课做成什么样算完成
+- 系统路线、AI 路线生成的课程都会继承 `steps / listeningPrompt / successCriteria`，学习面板直接展示。
+
 ## 评估基线（Phase 2 起步）
 
 ```bash
@@ -415,6 +424,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 - `eval-audio.js`：读取 16-bit WAV，对比调性/BPM/和弦序列/技法/单音旋律标注，输出 `docs/eval/audio-baseline.json`；当前 6 个合成样本全部命中（4536251、单音旋律、G 大调 6415、D 小调慢歌、C 大调借用 Ab、噪声短促动机），并驱动了 chroma 谱峰插值、小数 lag 速度估计 + 倍速纠偏、Pearson 调性 + 和弦拟合校正等分析器改进。仅作回归基线，不代表商业原曲准确率。
 - `eval-intent.js`：46 条中文表达 → 期望意图，输出 `docs/eval/intent-baseline.json`；补充同义词后当前 Top-1 100%。数据集为自建，后续需用真实用户语料扩充并与 LLM 对比。
 - `eval-sample` 生成器：`node prototype/samples/make-eval-samples.js`（生成 eval-g-major-6415 / eval-dminor-slow / eval-borrowed-cmajor / eval-fedup-noise 四个合成 WAV）。
+- 外部标注案例：复制 `samples/eval-cases.example.json` 为 `samples/eval-cases.json` 填写授权/公共领域音频标注，或运行 `node prototype/eval-audio.js --cases <file>`。
 
 ## 文件
 
@@ -429,6 +439,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |
 | `samples/make-eval-samples.js` | 生成 4 个评估用合成 WAV |
+| `samples/eval-cases.example.json` | 外部/真实授权音频评估标注模板 |
 | `../scripts/e2e_smoke.py` | 无头 Firefox E2E 冒烟脚本（标准库 + geckodriver；需本地服务或 `--server-cmd`） |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
 | `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选；实验性单音扒谱（YIN）与 MIDI 导出 |

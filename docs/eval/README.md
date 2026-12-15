@@ -38,6 +38,13 @@ node prototype/eval-intent.js   # 或 npm run eval:intent
 - 补充常见同义词后：Top-1 100%、Top-3 100%（该数据集由项目自建，用于回归；真实分布需后续用用户语料扩充）。
 - 后续接 LLM 时可在同一数据集上对比命中率、JSON 合法率、时延与成本。
 
+## 添加外部/真实音频评估案例
+
+1. 准备**已获授权或公共领域**的 8–60 秒音频，转为 16-bit PCM WAV（可先用 ffmpeg：`ffmpeg -i clip.mp3 -ac 1 -ar 16000 -sample_fmt s16 clip.wav`），放入 `prototype/samples/`。
+2. 复制 `prototype/samples/eval-cases.example.json` 为 `prototype/samples/eval-cases.json`，按格式填写标注（`keyOptions` / `bpm` / `chords` / `techniques` / `melody`，不完整的技法标注可加 `techniquesIncomplete: true`）。
+3. 运行 `node prototype/eval-audio.js`（或 `--cases 自定义路径`），报告会合并内置 6 个合成案例与外部案例，写入 `docs/eval/audio-baseline.json`。
+4. 记录来源、许可与标注人；不要放入未授权商业歌曲完整音频。
+
 ## 已知缺口
 
 - 音频评估集缺少真实乐器/人声/混音样本与技法标注。

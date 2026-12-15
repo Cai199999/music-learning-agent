@@ -231,12 +231,42 @@ function evaluateCase(testCase) {
   return report;
 }
 
+function loadCustomCases() {
+  const argIndex = process.argv.indexOf('--cases');
+  const candidate = argIndex !== -1 && process.argv[argIndex + 1]
+    ? path.resolve(process.argv[argIndex + 1])
+    : path.join(SAMPLES_DIR, 'eval-cases.json');
+  if (!fs.existsSync(candidate)) return { file: null, cases: [] };
+  const raw = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+  const list = Array.isArray(raw) ? raw : (Array.isArray(raw.cases) ? raw.cases : []);
+  const valid = list.filter(function (c) {
+    return c && c.id && c.file && c.expected && typeof c.expected === 'object';
+  });
+  return { file: candidate, cases: valid };
+}
+
 function main() {
-  const reports = CASES.map(evaluateCase);
+  const custom = loadCustomCases();
+  const allCases = CASES.concat(custom.cases);
+  const reports = allCases.map(function (testCase) {
+    try {
+      return evaluateCase(testCase);
+    } catch (err) {
+      return {
+        id: testCase.id,
+        file: testCase.file,
+        note: testCase.note || '',
+        error: String(err && err.message ? err.message : err),
+        metrics: {}
+      };
+    }
+  });
   const summary = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
-    caveat: '当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。',
+    caveat: custom.cases.length
+      ? '包含平台合成示例与外部标注案例（' + (custom.file ? path.relative(process.cwd(), custom.file) : 'eval-cases.json') + '）；外部案例准确率取决于标注与音频质量，需人工复核。'
+      : '当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。',
     caseCount: reports.length,
     cases: reports.map(function (r) {
       return {

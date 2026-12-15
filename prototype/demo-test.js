@@ -1206,4 +1206,26 @@ test('summarizeEvents 统计事件次数与最近 10 条', function () {
   assert.deepStrictEqual(empty.recent, []);
 });
 
+console.log('\n[20] 课程内容 v1（步骤 / 聆听任务 / 完成标准）');
+
+test('核心课程包含 3 步动作、聆听任务与完成标准，路线课程继承这些字段', function () {
+  const coreIds = [
+    'intent-map', 'space-descending', 'low-pulse', 'motif', 'structure', 'finish',
+    'apology', 'fedup', 'summer', 'borrowed', 'lyrics-hook', 'vocal-melody',
+    'arrangement', 'mix', 'feedback'
+  ];
+  coreIds.forEach(function (id) {
+    const lesson = DEMO.LESSONS[id];
+    assert.ok(lesson, '缺少课程: ' + id);
+    assert.ok(Array.isArray(lesson.steps) && lesson.steps.length >= 3, id + ' 缺少 3 步');
+    assert.ok(lesson.listeningPrompt && lesson.listeningPrompt.length > 5, id + ' 缺少聆听任务');
+    assert.ok(lesson.successCriteria && lesson.successCriteria.length > 5, id + ' 缺少完成标准');
+  });
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const first = route.lessons[0];
+  assert.ok(Array.isArray(first.steps) && first.steps.length >= 3);
+  assert.ok(first.listeningPrompt.length > 5);
+  assert.ok(first.successCriteria.length > 5);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

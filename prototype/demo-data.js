@@ -610,6 +610,89 @@
     };
   }
 
+  // 课程内容 v1：每节课的 3 步动作、聆听任务与完成标准（短、可执行、以创作为中心）
+  const LESSON_CONTENT = {
+    'intent-map': {
+      steps: ['用一句话写下你想表达的东西', '听一遍示例片段，注意速度、密度、空间', '拖动三个参数，找到最接近你感受的一组'],
+      listeningPrompt: '听示例片段时，只注意三件事：它快还是慢、满还是空、听起来离你近还是远。',
+      successCriteria: '你能用一句话说明“为什么选这组参数”，而不是只选“好听”。'
+    },
+    'space-descending': {
+      steps: ['听片段，数一数每小节大概有几个音', '在钢琴卷帘写 3 个下行音', '删到每小节 1–2 个音，留出呼吸'],
+      listeningPrompt: '听片段时，标出声音停下来的地方：停顿和音符一样重要。',
+      successCriteria: '工程里有一段明显留白，且句尾最高音往下收。'
+    },
+    'low-pulse': {
+      steps: ['听片段里的低频，它是不是一直在？', '调“低频”和“脉冲”，让低频站稳', '把高频音符减少一点，避免和低频抢位置'],
+      listeningPrompt: '先只听最低的那一层：它是稳定的重量，还是抢戏的噪音？',
+      successCriteria: '低频有存在感但不盖过旋律，静音低音后背离感明显。'
+    },
+    motif: {
+      steps: ['在 3 音网格里随便写 3 个音', '把同样的 3 个音搬到第 3 小节', '播放对比：像动机，还是一句没说完的话？'],
+      listeningPrompt: '听片段的第一句，然后试着用 3 个音把它“复述”出来。',
+      successCriteria: '有一个 3 音动机，并在后面至少重复一次。'
+    },
+    structure: {
+      steps: ['听片段，分一分它在哪几小节变化', '把 8 小节分成“进入—重复—对比—回来”', '在工程里检查每一部分是否有区别'],
+      listeningPrompt: '注意片段里“换了一个地方”的瞬间：是音区变了、和弦变了，还是层次变了？',
+      successCriteria: '8 小节能听出进入、停留、离开，而不是从头到尾一模一样。'
+    },
+    finish: {
+      steps: ['听一遍完整工程，只记下最想改的 1 件事', '导出 MIDI 或 JSON，并保存版本', '写一句创作说明发给一个朋友听'],
+      listeningPrompt: '把自己当第一次听的听众：你会记住哪一句？',
+      successCriteria: '有一个保存/导出的版本和一句能说清意图的创作说明。'
+    },
+    apology: {
+      steps: ['听片段，注意句尾是怎么停住的', '写 3 个下行音', '最后一句留半拍，不要填满'],
+      listeningPrompt: '听片段时，留意“话没说满”的地方：它是停住，还是解释完了？',
+      successCriteria: '旋律有下行收束，句尾有明显留白，音色偏柔。'
+    },
+    fedup: {
+      steps: ['写 2–3 个短促音，不要连成句', '重复同一句，让它在 8 小节里累积', '在最满的地方突然停一下'],
+      listeningPrompt: '听片段里的重复：它是稳定，还是越来越压？',
+      successCriteria: '有短促动机重复，并在中后段出现一次突然停顿。'
+    },
+    summer: {
+      steps: ['前 4 小节少放东西，留住空间', '第 5 小节开始抬高音区或加一层', '最后 2 小节收空，只留一个音或空白'],
+      listeningPrompt: '听片段的前后变化：是哪一层先出现，哪一层最后离开？',
+      successCriteria: '能听出“克制—抬升—留白”三段变化。'
+    },
+    borrowed: {
+      steps: ['先听一段 C 大调常规进行', '把副歌前和弦换成 Ab → Eb（♭VI→♭III）', '再听回常规进行，比较“转弯”的感觉'],
+      listeningPrompt: '听片段里突然“换了颜色”的那个和弦：它从哪来，解决到哪里？',
+      successCriteria: '工程里在合适位置用了 1 次借用和弦，并保留后续解决。'
+    },
+    'lyrics-hook': {
+      steps: ['写一句能被记住的话，不要写一段', '删掉形容词，留下名词和动作', '把这句话放到副歌第一句读一遍'],
+      listeningPrompt: '听片段里的旋律起伏，想象哪一句歌词会被放在最高处。',
+      successCriteria: '有一句 12 字以内、能说清画面或动作的 hook。'
+    },
+    'vocal-melody': {
+      steps: ['先用低音区说一遍这句话', '再换高音区说一遍', '选一个适合人声的音区写 8 小节'],
+      listeningPrompt: '听片段，判断它更像“说给自己听”还是“对别人喊”。',
+      successCriteria: '旋律音域适合人声，且与表达意图一致。'
+    },
+    arrangement: {
+      steps: ['决定哪一层先出现（旋律/和弦/低频）', '后半逐层加入，而不是一开始全放', '听一遍：哪里可以减掉一层？'],
+      listeningPrompt: '听片段，数一数有几种声音层次，它们分别在什么时候进入。',
+      successCriteria: '有明确的进入顺序和层次对比，而不是三层一直同时响。'
+    },
+    mix: {
+      steps: ['先降低打架的低频，把主旋律让出来', '调整空间，让主旋律有位置', '对比修改前后：每个声音是否各就各位？'],
+      listeningPrompt: '听片段，注意哪个声音最靠前、哪个最靠后。',
+      successCriteria: '旋律清晰，低频不浑浊，空间不过度。'
+    },
+    feedback: {
+      steps: ['把 v1 保存成版本', '找人听，收集具体的“哪里像什么”', '只改 1–2 个点，保存 v2 并对比'],
+      listeningPrompt: '听自己的 v1，尽量用具体描述而不是“好听/不好听”。',
+      successCriteria: '有 v1 与 v2 两个版本，并能说出改了什么、为什么。'
+    }
+  };
+  Object.keys(LESSON_CONTENT).forEach(function (id) {
+    if (!LESSONS[id]) return;
+    Object.assign(LESSONS[id], LESSON_CONTENT[id]);
+  });
+
   // 技法 → 对应课程。新增技法时在这里登记，路线会自动选课。
   const TECHNIQUE_LESSONS = {
     space: 'space-descending',
@@ -807,6 +890,9 @@
         techniques: template.techniques.map(function (tid) { return TECHNIQUES[tid]; }),
         reference: FRAGMENTS[template.ref],
         why: template.why,
+        steps: template.steps || [],
+        listeningPrompt: template.listeningPrompt || '',
+        successCriteria: template.successCriteria || '',
         order: index + 1
       };
     });
