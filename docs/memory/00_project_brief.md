@@ -682,3 +682,19 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习面板工程条下方按当前 issue 展示折叠“点式微理论”卡；个人中心新增“过程记录（本地）”卡片（事件统计、最近 10 条、导出 `process-events.json`、清空）。
 - `state.events[]` + `logEvent` 记录 30 类事件（分析开始/完成/失败、案例、路线生成/确认、候选切换、开课/完成课、完成前检查拦截、工程创建/编辑/和弦/贝斯/常见进行/调外音吸附/试听/循环/节拍器/检查/版本/导入导出/清空），最多 1000 条，只存行为摘要。
 - 测试：Demo 73 项通过（新增 issue→微理论映射与事件汇总测试）；无头 Firefox 验证检查工程产生 2 条微理论卡，事件写入 localStorage，个人中心显示 6 条事件及最近记录。
+
+
+### 2026-12-15 Phase 1 进展：形成性评估模块 / 4EX 阶段 / 用户测试 v0 执行包
+
+- 新增 `prototype/assessment.js`（UMD 纯逻辑）与 `assessment-test.js`（7 项）：
+  - 起点自评 10 题（pitch/rhythm/harmony/structure/expression 各 2 题，1–5 分）
+  - CAT 式作品自评（原创性/技术完成度/审美吸引力 1–7 分）
+  - 哼唱小测：参考 C4 D4 E4 G4 E4 C4，YIN 提取后序列匹配（允许八度差、±1 半音），输出匹配率、平均 |cents|、1–5 分
+  - 8 拍节奏拍击：平均偏移 ms、标准差、CoV、1–5 分
+  - 形成性雷达分（自评融合哼唱/拍击/CAT）与最低维度下一步建议
+  - 4EX 阶段推断（explore/practice/experiment/exhibition）
+- `JourneyAudio` 新增 `startTapTask/recordTap/getTapTaskState/stopTapTask`（4 拍预备 + 8 拍点击，AudioContext 时间记录偏移，可取消/结束并评分）；`showView` 清理重复任务。
+- 个人中心新增“学习评估（形成性 · 原型指标）”卡片：雷达 SVG、起点自评表单/重填、CAT 自评、哼唱参考播放 + 上传/5 秒录音、8 拍拍击按钮与结果；状态持久化 `state.assessment`（selfReport/rubrics/humTest/tapTest/history），并写入事件日志。
+- 学习面板与个人中心显示 4EX 阶段条（探索→练习→实验→展示），按当前路线/课程/工程/版本导出推断当前阶段。
+- 新增 `docs/research/user-test-v0.md`：知情同意要点、参与者标准、前测/后测、20–30 分钟任务脚本、成功标准、访谈提纲、观察记录模板、数据分析与伦理提醒。
+- 测试：评估逻辑 7 项；Demo 73 项、音频分析 15 项、工作室 30 项、课程播放器 19 项全部通过（总计 144 项）。无头 Firefox E2E 验证自评、CAT（5/7）、哼唱上传（6/6，0.6 cents，5/5）、节奏拍击（7 拍，结果持久化）、雷达图与 4EX 阶段条。

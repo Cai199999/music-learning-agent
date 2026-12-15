@@ -9,6 +9,7 @@
 
   const DEMO = window.DEMO;
   const CURRICULUM = window.CENTER_CURRICULUM;
+  const ASSESS = window.Assessment;
   const audio = new window.JourneyAudio();
   const STORAGE_KEY = 'music-expression-demo-v1';
 
@@ -61,6 +62,10 @@
   let projectEditor = null;
   // 工程版本对比面板开关（只存在内存）
   let projectVersionsOpen = null;
+  // 评估 UI 临时状态（只存在内存）
+  let selfReportFormOpen = false;
+  let assessRecorder = null;
+  let assessHumTimer = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -98,6 +103,13 @@
       projects: {},
       events: [],
       eventSeq: 0,
+      assessment: {
+        selfReport: null,
+        rubrics: [],
+        humTest: null,
+        tapTest: null,
+        history: []
+      },
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -145,6 +157,15 @@
       merged.projects = saved.projects || {};
       merged.events = Array.isArray(saved.events) ? saved.events.slice(-1000) : [];
       merged.eventSeq = saved.eventSeq || merged.events.length;
+      merged.assessment = Object.assign({
+        selfReport: null,
+        rubrics: [],
+        humTest: null,
+        tapTest: null,
+        history: []
+      }, saved.assessment || {});
+      if (!Array.isArray(merged.assessment.rubrics)) merged.assessment.rubrics = [];
+      if (!Array.isArray(merged.assessment.history)) merged.assessment.history = [];
       return merged;
     } catch (err) {
       console.warn('load demo failed', err);
@@ -191,7 +212,11 @@
     json_imported: '导入 JSON',
     midi_exported: '导出 MIDI',
     json_exported: '导出 JSON',
-    project_reset: '清空工程'
+    project_reset: '清空工程',
+    self_report_submitted: '提交起点自评',
+    rubric_submitted: '提交作品自评',
+    hum_test_submitted: '完成哼唱小测',
+    tap_test_submitted: '完成节奏拍击'
   };
 
   // 本地过程日志：只记录行为参数摘要，不存音频原文；最多保留 1000 条
@@ -270,6 +295,7 @@
     if (view !== 'learn') adjustState = null;
     audio.stop();
     audio.stopMetronome();
+    audio.stopTapTask();
     renderActive();
     save();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1456,6 +1482,7 @@
 
     const stage = el('section', 'demo-card learn-stage');
     stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? 'AI 路线' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
+    if (ASSESS) stage.appendChild(renderFourExBar());
     stage.appendChild(el('h2', '', lesson.title));
     stage.appendChild(el('p', 'demo-muted', lesson.why));
     if (context.type === 'route') {
@@ -2819,6 +2846,7 @@
     back.addEventListener('click', function () { showView('center'); });
     head.appendChild(back);
     root.appendChild(head);
+    if (ASSESS) root.appendChild(renderFourExBar());
 
     const grid = el('div', 'personal-grid');
 
@@ -2894,6 +2922,7 @@
 
     root.appendChild(grid);
     renderVersionsCard(root);
+    renderAssessmentCard(root);
     renderEventsCard(root);
   }
 
@@ -2984,6 +3013,470 @@
     });
     actions.append(exportBtn, clearBtn);
     card.appendChild(actions);
+    root.appendChild(card);
+  }
+
+  function getActiveOrLatestProject() {
+    const activeKey = state.activeRouteId || 'system';
+    if (state.projects && state.projects[activeKey]) {
+      return { key: activeKey, project: state.projects[activeKey] };
+    }
+    const keys = Object.keys(state.projects || {});
+    if (!keys.length) return null;
+    keys.sort(function (a, b) {
+      return new Date(state.projects[b].updatedAt || 0) - new Date(state.projects[a].updatedAt || 0);
+    });
+    return { key: keys[0], project: state.projects[keys[0]] };
+  }
+
+  function currentFourExInfo() {
+    const hasProjectWork = Object.keys(state.projects || {}).some(function (key) {
+      const project = state.projects[key];
+      return !!(project && project.tracks && project.tracks.melody && project.tracks.melody.length >= 3);
+    });
+    const hasRoute = !!(state.activeRouteId || state.routes.length || state.planner.route || state.planner.step > 1);
+    const hasLessons = state.system.completed.length > 0 ||
+      state.routes.some(function (r) { return r.progress && r.progress.completed && r.progress.completed.length > 0; }) ||
+      !!state.activeLessonId;
+    const hasExhibition = (state.events || []).some(function (e) {
+      return ['version_saved', 'midi_exported', 'json_exported'].indexOf(e.name) !== -1;
+    }) || Object.keys(state.projects || {}).some(function (key) {
+      return state.projects[key] && state.projects[key].versions && state.projects[key].versions.length > 0;
+    });
+    return { hasRoute: hasRoute, hasLessons: hasLessons, hasProjectWork: hasProjectWork, hasExhibition: hasExhibition };
+  }
+
+  function renderFourExBar() {
+    const current = ASSESS.deriveFourExStage(currentFourExInfo());
+    const bar = el('div', 'four-ex-bar');
+    ASSESS.STAGE_DEFS.forEach(function (def, index) {
+      const active = def.id === current.stage;
+      const done = index + 1 < current.order;
+      const item = el('div', 'four-ex-step' + (active ? ' active' : '') + (done ? ' done' : ''));
+      item.appendChild(el('span', 'four-ex-num', done ? '✓' : String(index + 1)));
+      item.appendChild(el('b', '', def.label));
+      item.appendChild(el('span', 'four-ex-desc', def.desc));
+      bar.appendChild(item);
+    });
+    return bar;
+  }
+
+  function renderRadarSvg(dims) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '-28 -12 296 270');
+    svg.setAttribute('class', 'radar-svg');
+    const cx = 120;
+    const cy = 118;
+    const radius = 74;
+    const order = ASSESS.DIM_ORDER;
+    const shortLabels = { pitch: '音高', rhythm: '节奏', harmony: '和声', structure: '结构', expression: '表达' };
+    function point(index, value) {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / 5;
+      const r = radius * (Math.max(0, Math.min(5, value)) / 5);
+      return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
+    }
+    [1, 2, 3, 4, 5].forEach(function (level) {
+      const poly = document.createElementNS(ns, 'polygon');
+      poly.setAttribute('points', order.map(function (_, i) {
+        const p = point(i, level);
+        return p.x.toFixed(1) + ',' + p.y.toFixed(1);
+      }).join(' '));
+      poly.setAttribute('class', level === 5 ? 'radar-ring outer' : 'radar-ring');
+      svg.appendChild(poly);
+    });
+    order.forEach(function (dim, index) {
+      const outer = point(index, 5);
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', cx);
+      line.setAttribute('y1', cy);
+      line.setAttribute('x2', outer.x.toFixed(1));
+      line.setAttribute('y2', outer.y.toFixed(1));
+      line.setAttribute('class', 'radar-axis');
+      svg.appendChild(line);
+      const labelPoint = point(index, 6.3);
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', labelPoint.x.toFixed(1));
+      label.setAttribute('y', labelPoint.y.toFixed(1));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('class', 'radar-label');
+      label.textContent = shortLabels[dim] + ' ' + dims[dim];
+      svg.appendChild(label);
+    });
+    const valuePoly = document.createElementNS(ns, 'polygon');
+    valuePoly.setAttribute('points', order.map(function (dim, i) {
+      const p = point(i, dims[dim] || 0);
+      return p.x.toFixed(1) + ',' + p.y.toFixed(1);
+    }).join(' '));
+    valuePoly.setAttribute('class', 'radar-value');
+    svg.appendChild(valuePoly);
+    order.forEach(function (dim, index) {
+      const p = point(index, dims[dim] || 0);
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', p.x.toFixed(1));
+      dot.setAttribute('cy', p.y.toFixed(1));
+      dot.setAttribute('r', '3.2');
+      dot.setAttribute('class', 'radar-dot');
+      svg.appendChild(dot);
+    });
+    return svg;
+  }
+
+  function processHumBlob(blob, sourceLabel) {
+    if (!ASSESS) return;
+    decodeAudioBlob(blob).then(function (analysis) {
+      const score = ASSESS.scoreHumTest(analysis.melody);
+      const record = Object.assign({
+        createdAt: new Date().toISOString(),
+        source: sourceLabel,
+        extracted: analysis.melody ? analysis.melody.noteCount : 0
+      }, score);
+      state.assessment.humTest = record;
+      state.assessment.history.push({ type: 'humTest', ts: record.createdAt, data: score });
+      logEvent('hum_test_submitted', {
+        matched: score.matched,
+        expected: score.expectedCount,
+        noteMatchRate: score.noteMatchRate,
+        meanAbsCents: score.meanAbsCents
+      });
+      save();
+      renderActive();
+      toast('哼唱小测完成：匹配 ' + score.matched + '/' + score.expectedCount + ' 个音');
+    }).catch(function (err) {
+      toast('哼唱分析失败：' + (err && err.message ? err.message : '无法解码音频'));
+    });
+  }
+
+  function toggleAssessRecording() {
+    if (assessRecorder && assessRecorder.state === 'recording') {
+      assessRecorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      toast('当前浏览器不支持录音');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      const chunks = [];
+      const mr = new MediaRecorder(stream);
+      assessRecorder = mr;
+      mr.ondataavailable = function (event) {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      mr.onstop = function () {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        if (assessHumTimer) {
+          clearTimeout(assessHumTimer);
+          assessHumTimer = null;
+        }
+        assessRecorder = null;
+        const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : 'audio/webm' });
+        processHumBlob(blob, '录音');
+      };
+      mr.start();
+      assessHumTimer = setTimeout(function () {
+        if (assessRecorder && assessRecorder.state === 'recording') assessRecorder.stop();
+      }, 5000);
+      renderActive();
+      toast('开始录音：哼唱 C4 D4 E4 G4 E4 C4，5 秒自动停止');
+    }).catch(function () {
+      toast('没有拿到麦克风权限');
+    });
+  }
+
+  function saveTapResult(result) {
+    result.createdAt = new Date().toISOString();
+    state.assessment.tapTest = result;
+    state.assessment.history.push({
+      type: 'tapTest',
+      ts: result.createdAt,
+      data: { score: result.score, meanAbsOffsetMs: result.meanAbsOffsetMs, cv: result.cv }
+    });
+    logEvent('tap_test_submitted', { meanAbsOffsetMs: result.meanAbsOffsetMs, cv: result.cv, score: result.score });
+    renderActive();
+    toast(result.message);
+  }
+
+  function renderAssessmentCard(root) {
+    if (!ASSESS) return;
+    const assessment = state.assessment;
+    const card = el('section', 'demo-card personal-card assessment-card');
+    card.appendChild(el('h2', '', '学习评估（形成性 · 原型指标）'));
+    card.appendChild(el('p', 'demo-fine', '参考 Gold-MSI / PROMS / CAT 的维度自建，用于形成性反馈与用户测试；不是临床/标准化测验，也不作为准入门槛。'));
+
+    const radarData = ASSESS.buildRadarScores(assessment);
+    const radarWrap = el('div', 'assessment-radar');
+    radarWrap.appendChild(renderRadarSvg(radarData.dims));
+    const radarInfo = el('div', 'radar-info');
+    radarInfo.appendChild(el('h4', '', '形成性雷达（1–5）'));
+    ASSESS.DIM_ORDER.forEach(function (dim) {
+      radarInfo.appendChild(el('p', 'demo-fine', ASSESS.DIM_LABELS[dim] + '：' + radarData.dims[dim]));
+    });
+    radarInfo.appendChild(el('p', 'radar-next', '下一步建议（最低：' + ASSESS.DIM_LABELS[radarData.lowestDim] + '）'));
+    radarInfo.appendChild(el('p', 'demo-fine', radarData.suggestion));
+    radarWrap.appendChild(radarInfo);
+    card.appendChild(radarWrap);
+
+    // 1) 起点自评
+    const srSection = el('div', 'assessment-section');
+    srSection.appendChild(el('h4', '', '1. 起点自评（10 题 · 1–5 分）'));
+    if (assessment.selfReport && !selfReportFormOpen) {
+      srSection.appendChild(el('p', '', '最近一次自评：总分 ' + assessment.selfReport.overall + ' / 5 · ' +
+        formatDateTime(assessment.selfReport.createdAt) + ' · 最低维度 ' +
+        ASSESS.DIM_LABELS[assessment.selfReport.lowestDim]));
+      ASSESS.DIM_ORDER.forEach(function (dim) {
+        srSection.appendChild(el('p', 'demo-fine', ASSESS.DIM_LABELS[dim] + '：' + assessment.selfReport.dims[dim] + ' / 5'));
+      });
+      srSection.appendChild(el('p', 'demo-fine', '建议：' + assessment.selfReport.suggestion));
+      const reopen = el('button', 'ghost small', '重新填写自评');
+      reopen.type = 'button';
+      reopen.addEventListener('click', function () {
+        selfReportFormOpen = true;
+        renderActive();
+      });
+      srSection.appendChild(reopen);
+    } else {
+      const form = el('div', 'self-report-form');
+      ASSESS.SELF_REPORT_ITEMS.forEach(function (item) {
+        const row = el('label', 'self-item');
+        row.appendChild(el('span', '', item.text));
+        const select = document.createElement('select');
+        select.dataset.itemId = item.id;
+        [
+          ['1', '1 完全不符合'], ['2', '2 不太符合'], ['3', '3 一般'], ['4', '4 比较符合'], ['5', '5 非常符合']
+        ].forEach(function (pair) {
+          const option = document.createElement('option');
+          option.value = pair[0];
+          option.textContent = pair[1];
+          select.appendChild(option);
+        });
+        select.value = assessment.selfReport && assessment.selfReport.responses && assessment.selfReport.responses[item.id]
+          ? String(assessment.selfReport.responses[item.id])
+          : '3';
+        row.appendChild(select);
+        form.appendChild(row);
+      });
+      const submit = el('button', 'primary small', '提交起点自评');
+      submit.type = 'button';
+      submit.addEventListener('click', function () {
+        const responses = {};
+        Array.from(form.querySelectorAll('select')).forEach(function (sel) {
+          responses[sel.dataset.itemId] = parseInt(sel.value, 10) || 3;
+        });
+        const result = ASSESS.scoreSelfReport(responses);
+        result.createdAt = new Date().toISOString();
+        result.responses = responses;
+        state.assessment.selfReport = result;
+        state.assessment.history.push({
+          type: 'selfReport',
+          ts: result.createdAt,
+          data: { overall: result.overall, dims: result.dims, lowestDim: result.lowestDim }
+        });
+        selfReportFormOpen = false;
+        logEvent('self_report_submitted', { overall: result.overall, dims: result.dims, lowestDim: result.lowestDim });
+        renderActive();
+        toast('起点自评已保存：最低维度 ' + ASSESS.DIM_LABELS[result.lowestDim]);
+      });
+      form.appendChild(submit);
+      srSection.appendChild(form);
+    }
+    card.appendChild(srSection);
+
+    // 2) CAT 式作品自评
+    const rubricSection = el('div', 'assessment-section');
+    rubricSection.appendChild(el('h4', '', '2. 作品自评（CAT 式 · 1–7 分）'));
+    const projectEntry = getActiveOrLatestProject();
+    if (!projectEntry) {
+      rubricSection.appendChild(el('p', 'demo-fine', '先在路线里进入课程创建 8 小节工程，再做作品自评。'));
+    } else {
+      const project = projectEntry.project;
+      rubricSection.appendChild(el('p', 'repeat-context', '当前项目：' + project.title +
+        (project.versions && project.versions.length ? ' · 最新版本「' + project.versions[0].note + '」' : ' · 尚无保存版本')));
+      if (assessment.rubrics.length) {
+        const latest = assessment.rubrics[0];
+        rubricSection.appendChild(el('p', 'demo-fine', '最近一次：平均 ' + latest.average + ' / 7（原创性 ' +
+          latest.scores.originality + ' · 完成度 ' + latest.scores.craft + ' · 审美 ' + latest.scores.aesthetic + '）' +
+          (latest.note ? ' · ' + latest.note : '')));
+      }
+      const catRow = el('div', 'cat-row');
+      const catSelects = {};
+      ASSESS.CAT_ITEMS.forEach(function (item) {
+        const field = el('label', 'field');
+        field.appendChild(el('span', '', item.label + '（1–7）'));
+        const select = document.createElement('select');
+        for (let v = 1; v <= 7; v += 1) {
+          const option = document.createElement('option');
+          option.value = String(v);
+          option.textContent = String(v);
+          select.appendChild(option);
+        }
+        select.value = '4';
+        field.title = item.desc;
+        field.appendChild(select);
+        catSelects[item.id] = select;
+        catRow.appendChild(field);
+      });
+      rubricSection.appendChild(catRow);
+      const noteInput = document.createElement('input');
+      noteInput.type = 'text';
+      noteInput.placeholder = '一句作品说明（可选）：这一版你想表达什么？';
+      noteInput.className = 'rubric-note';
+      rubricSection.appendChild(noteInput);
+      const submitRubric = el('button', 'primary small', '保存作品自评');
+      submitRubric.type = 'button';
+      submitRubric.addEventListener('click', function () {
+        const scores = {};
+        ASSESS.CAT_ITEMS.forEach(function (item) {
+          scores[item.id] = parseInt(catSelects[item.id].value, 10) || 4;
+        });
+        const scored = ASSESS.scoreCatRubric(scores);
+        const entry = {
+          projectId: project.id,
+          projectTitle: project.title,
+          versionId: project.versions && project.versions[0] ? project.versions[0].id : null,
+          scores: scored.scores,
+          average: scored.average,
+          note: noteInput.value.trim().slice(0, 120),
+          createdAt: new Date().toISOString()
+        };
+        state.assessment.rubrics.unshift(entry);
+        state.assessment.rubrics = state.assessment.rubrics.slice(0, 20);
+        state.assessment.history.push({
+          type: 'rubric',
+          ts: entry.createdAt,
+          data: { average: entry.average, scores: entry.scores }
+        });
+        logEvent('rubric_submitted', { average: entry.average, scores: entry.scores, projectId: project.id });
+        renderActive();
+        toast('作品自评已保存：平均 ' + entry.average + ' / 7');
+      });
+      rubricSection.appendChild(submitRubric);
+    }
+    card.appendChild(rubricSection);
+
+    // 3) 哼唱小测
+    const humSection = el('div', 'assessment-section');
+    humSection.appendChild(el('h4', '', '3. 哼唱音准小测（原型）'));
+    humSection.appendChild(el('p', 'demo-fine', '参考旋律：C4 D4 E4 G4 E4 C4（do re mi sol mi do，90 BPM）。可上传/录一段哼唱或单音旋律，系统用 YIN 提取音高并比较。'));
+    const humActions = el('div', 'practice-actions');
+    const playRef = el('button', 'ghost small', '播放参考旋律');
+    playRef.type = 'button';
+    playRef.addEventListener('click', function () {
+      audio.playLoop({
+        bars: 2,
+        tempo: 90,
+        space: 0.1,
+        melody: [
+          { bar: 0, step: 0, pitch: 60 },
+          { bar: 0, step: 2, pitch: 62 },
+          { bar: 0, step: 4, pitch: 64 },
+          { bar: 0, step: 6, pitch: 67 },
+          { bar: 1, step: 0, pitch: 64 },
+          { bar: 1, step: 2, pitch: 60 }
+        ],
+        chords: [],
+        bass: []
+      });
+      toast('播放参考旋律，跟着哼一遍');
+    });
+    const humFileInput = document.createElement('input');
+    humFileInput.type = 'file';
+    humFileInput.accept = 'audio/*';
+    humFileInput.style.display = 'none';
+    humFileInput.addEventListener('change', function () {
+      const file = humFileInput.files && humFileInput.files[0];
+      if (file) processHumBlob(file, '上传 ' + file.name);
+    });
+    const humUpload = el('label', 'ghost small', '上传哼唱/旋律音频');
+    humUpload.style.cursor = 'pointer';
+    humUpload.appendChild(humFileInput);
+    const humRecord = el('button', 'ghost small',
+      assessRecorder && assessRecorder.state === 'recording' ? '停止录音' : '录 5 秒哼唱');
+    humRecord.type = 'button';
+    humRecord.addEventListener('click', toggleAssessRecording);
+    humActions.append(playRef, humUpload, humRecord);
+    humSection.appendChild(humActions);
+    if (assessment.humTest) {
+      const hum = assessment.humTest;
+      humSection.appendChild(el('p', 'repeat-context', '最近结果：匹配 ' + hum.matched + '/' + hum.expectedCount +
+        ' 个音（' + Math.round((hum.noteMatchRate || 0) * 100) + '%）· 平均音分偏差 ' +
+        (hum.meanAbsCents === null ? '—' : hum.meanAbsCents + ' cents') +
+        ' · 得分 ' + hum.score + '/5'));
+      humSection.appendChild(el('p', 'demo-fine', hum.message));
+    }
+    card.appendChild(humSection);
+
+    // 4) 节奏拍击
+    const tapSection = el('div', 'assessment-section');
+    tapSection.appendChild(el('h4', '', '4. 8 拍节奏拍击（原型）'));
+    tapSection.appendChild(el('p', 'demo-fine', '先听 4 拍准备，再跟着 8 拍点击按钮（90 BPM）；记录每拍相对偏差与波动。'));
+    const tapState = audio.getTapTaskState ? audio.getTapTaskState() : null;
+    if (tapState && tapState.active) {
+      tapSection.appendChild(el('p', 'tap-status', tapState.inCountIn
+        ? '准备拍中…等节拍开始后再点击'
+        : '进行中：已记录 ' + tapState.taps.length + ' / ' + tapState.beats + ' 拍'));
+      const tapBtn = el('button', 'primary small', '跟着节拍点击（第 ' + (tapState.taps.length + 1) + ' 拍）');
+      tapBtn.type = 'button';
+      tapBtn.addEventListener('click', function () {
+        const info = audio.recordTap();
+        if (!info) {
+          toast('还没到拍点：先听 4 拍准备，再跟着节拍点击');
+          return;
+        }
+        const current = audio.getTapTaskState();
+        if (!current) return;
+        if (info.count >= current.beats) {
+          const offsets = current.taps.map(function (tap) { return tap.offsetMs; });
+          audio.stopTapTask();
+          saveTapResult(ASSESS.scoreTapTest(offsets, current.bpm, current.beats));
+        } else {
+          renderActive();
+        }
+      });
+      const finishTap = el('button', 'ghost small', '结束并评分（已有 ' + tapState.taps.length + ' 拍）');
+      finishTap.type = 'button';
+      finishTap.addEventListener('click', function () {
+        const current = audio.getTapTaskState();
+        if (!current || !current.taps.length) {
+          toast('还没有记录到拍点：先听 4 拍准备，再跟着节拍点击');
+          return;
+        }
+        const offsets = current.taps.map(function (tap) { return tap.offsetMs; });
+        audio.stopTapTask();
+        saveTapResult(ASSESS.scoreTapTest(offsets, current.bpm, current.beats));
+      });
+      const cancelTap = el('button', 'ghost small', '取消');
+      cancelTap.type = 'button';
+      cancelTap.addEventListener('click', function () {
+        audio.stopTapTask();
+        renderActive();
+      });
+      const tapActions = el('div', 'practice-actions');
+      tapActions.append(tapBtn, finishTap, cancelTap);
+      tapSection.appendChild(tapActions);
+    } else {
+      const startTap = el('button', 'primary small', '开始 8 拍节奏小测');
+      startTap.type = 'button';
+      startTap.addEventListener('click', function () {
+        if (!audio.startTapTask) {
+          toast('当前音频引擎不支持拍击测试');
+          return;
+        }
+        audio.startTapTask(90, 8);
+        renderActive();
+        toast('先听 4 拍准备，再跟着 8 拍点击');
+      });
+      tapSection.appendChild(startTap);
+    }
+    if (assessment.tapTest) {
+      const tap = assessment.tapTest;
+      tapSection.appendChild(el('p', 'repeat-context', '最近结果：平均偏差 ' +
+        (tap.meanAbsOffsetMs === null ? '—' : tap.meanAbsOffsetMs + ' ms') +
+        ' · CoV ' + (tap.cv === null ? '—' : tap.cv) + ' · 得分 ' + tap.score + '/5'));
+      tapSection.appendChild(el('p', 'demo-fine', tap.message));
+    }
+    card.appendChild(tapSection);
+
     root.appendChild(card);
   }
 

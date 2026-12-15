@@ -1902,3 +1902,212 @@
   color: var(--muted);
   word-break: break-word;
 }
+
+/* ============================================================
+   4EX 阶段条 & 形成性评估
+   ============================================================ */
+.four-ex-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.four-ex-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  opacity: 0.72;
+}
+
+.four-ex-step.active {
+  border-color: rgba(245, 179, 92, 0.6);
+  background: var(--amber-soft);
+  opacity: 1;
+}
+
+.four-ex-step.done {
+  border-color: rgba(116, 214, 168, 0.35);
+}
+
+.four-ex-num {
+  color: var(--amber);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.four-ex-step b {
+  font-size: 10px;
+}
+
+.four-ex-desc {
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.assessment-card {
+  margin-top: 14px;
+}
+
+.assessment-radar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.radar-svg {
+  width: 230px;
+  max-width: 100%;
+  height: auto;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: rgba(160, 185, 230, 0.18);
+  stroke-width: 1;
+}
+
+.radar-ring.outer {
+  stroke: rgba(160, 185, 230, 0.32);
+}
+
+.radar-axis {
+  stroke: rgba(160, 185, 230, 0.18);
+  stroke-width: 1;
+}
+
+.radar-value {
+  fill: rgba(245, 179, 92, 0.22);
+  stroke: var(--amber);
+  stroke-width: 2;
+}
+
+.radar-dot {
+  fill: var(--amber);
+}
+
+.radar-label {
+  fill: var(--muted);
+  font-size: 9px;
+}
+
+.radar-info {
+  flex: 1;
+  min-width: 200px;
+}
+
+.radar-info h4 {
+  margin: 0 0 4px;
+  font-size: 11px;
+}
+
+.radar-info p {
+  margin: 0 0 2px;
+}
+
+.radar-next {
+  margin-top: 6px !important;
+  color: var(--amber);
+  font-size: 10px;
+}
+
+.assessment-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.assessment-section h4 {
+  margin: 0 0 5px;
+  font-size: 11px;
+}
+
+.self-report-form {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.self-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.self-item select {
+  flex: none;
+  width: 128px;
+  padding: 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--panel);
+  font-size: 9px;
+}
+
+.cat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.cat-row .field {
+  margin-bottom: 0;
+  font-size: 10px;
+}
+
+.cat-row select {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+
+.rubric-note {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--panel-2);
+  font-size: 10px;
+}
+
+.repeat-context {
+  margin: 4px 0 6px;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.tap-status {
+  margin: 4px 0;
+  color: var(--amber);
+  font-size: 10px;
+}
+
+@media (max-width: 640px) {
+  .four-ex-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cat-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -65,6 +65,8 @@
 - **真实歌曲案例库**：规划入口下方内置 4 个案例（周杰伦《晴天》、Beyond《海阔天空》、方大同《Love Song》、4536251 二段式前奏，来源见 `docs/song-cases.md`，只含文字拆解与平台映射，不内置原曲音频）；点击“用这个案例试一下”直接生成案例路线，分析页显示来源/讲解要点/8 小节练习目标，路线与课程包含对应技法（如《Love Song》的借用和弦课）。
 - **点式微理论卡**：`analyzeProject` 返回 `issues` 列表；学习面板工程条下方自动按当前问题折叠展示 1 分钟微理论卡（调外音、贝斯根音、和弦停滞、小节过挤、音域、音区、旋律分布等），每张卡给“是什么 + 现在做”的具体动作。
 - **本地过程日志**：`state.events[]` 记录分析、案例、路线、课程、工程创建、音符/和弦/贝斯编辑、常见进行、试听/循环/节拍器、检查、版本保存/恢复、MIDI/JSON 导入导出等事件（最多 1000 条，不存音频原文）；个人中心“过程记录（本地）”显示统计与最近事件，支持导出 `process-events.json` 与清空。
+- **学习评估（形成性 · 原型指标）**：个人中心新增评估卡：10 题起点自评（5 维度 × 2 题，1–5 分）、CAT 式作品自评（原创性/技术完成度/审美吸引力 1–7 分）、哼唱音准小测（复用 YIN 提取与参考旋律 C4 D4 E4 G4 E4 C4 比对，输出匹配率与平均音分偏差，支持上传/5 秒录音）、8 拍节奏拍击（4 拍准备 + 8 拍点击，均值/标准差/CoV/1–5 分）；输出五维雷达图与最低维度下一步建议。明确非临床、非标准化工具。
+- **4EX 阶段条**：学习面板与个人中心显示 探索 → 练习 → 实验 → 展示 阶段条，按路线/课程/工程创作/版本导出行为推断当前阶段。
 - **借用和弦与常见进行**：新增技法节点 `borrowedChord`（借用和弦 / 调式交替）及课程“借用和弦：给 8 小节加一次转弯”；音频分析在检测到相对当前调性的调外三和弦时输出 `borrowedChord` 及证据；编辑器可套用常见进行模板（4536251、1645、卡农、6415、2-5-1、C 大调 ♭VI→♭III），替换全曲和弦/贝斯并保留旋律。
 - **音符时值（连音/延长）**：编辑器可选“新音符时值”1 / 2 / 4 / 8 格（1 格 = 八分音符），写入音符保存 `len`；工程点按长度变宽并在悬停提示中显示时值；播放、MIDI 导出/导入、音频转写（按音符时长换算）与版本对比均保留时值。
 - **MIDI 导入**：工程条点“导入 MIDI”选择 `.mid` / `.midi` 文件（format 0/1，支持 running status），解析速度与音符事件，默认取通道 0（没有时取平均音高最高通道）量化到 8 小节八分音符网格，替换当前旋律轨（最多 32 音，超界/重复音丢弃并提示）。**多轨识别**：自动识别每小节 3 音三和弦轨（≥4 小节）与每小节单根音贝斯轨（≥4 小节），导入到工程和弦/贝斯；识别不到的和弦/贝斯保留当前值（仅检测到和弦轨时贝斯跟随根音）。**自动识别调性**：用 Krumhansl 音级轮廓 + 结尾和弦关系大小调偏向估计调性并更新工程 key（平台内部统一升号规范，如 Eb→D#）。示例：`samples/demo-melody.mid`（仅旋律）、`samples/demo-project.mid`（旋律 + 和弦 + 贝斯完整回环）。
@@ -72,7 +74,7 @@
 - **工程 JSON 导入**：工程条“导入 JSON”与“导出 JSON”对称，解析 `.json` 并校验/规范化：旋律小节/格/音高/时值夹取、去重并排序，和弦/贝斯补齐到 8 小节，调性统一为平台内部升号规范（Eb→D#），速度 30–240、效果参数夹取；替换当前工程内容并保留版本历史；示例文件 `samples/demo-project.json`。
 - **示例**：本地服务打开 Demo 后，在“AI 路线规划 → 2 说清楚”点“载入示例片段并分析”，或上传 `samples/demo-4536251.wav`（4536251 二段式前奏，17 秒合成示例）；点“载入单音旋律试扒谱”或上传 `samples/demo-monophonic-melody.wav`（C4 D4 E4 G4 E4 C4）可看实验性扒谱与 MIDI 导出。也可用 `?demo=audio` / `?demo=melody`。工程条“导入 MIDI”可用 `samples/demo-melody.mid` 验证。
 - **示例实测结果**：C 大调、约 99 BPM、和弦 `F → G → Em → Am → Dm → G → C`、后半能量 +13 dB、频谱重心下降约 61%；检出暖音色 / 柔和音色 / 逐层加入 / 下行旋律 / 主歌克制 / 低频脉冲。单音示例提取出 6 个音符 `C4 D4 E4 G4 E4 C4`，可导出 format 0 MIDI（PPQ 480）。
-- **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；调性/和弦为估计值；**扒谱仅限实验性单音旋律提取**，复音编曲会跟错声部，不做多声部逐音扒谱；远近/空间感只能粗略估计。旋律音符时值未按拍量化。
+- **边界**：规则式 DSP 启发式，不是训练过的音频大模型；单声道混音、无法分离人声/乐器、不识别歌词；调性/和弦为估计值；**扒谱仅限实验性单音旋律提取**，复音编曲会跟错声部，不做多声部逐音扒谱；远近/空间感只能粗略估计。旋律音符时值未按拍量化。学习评估为原型形成性指标，不等同于 Gold-MSI / PROMS / CA-BAT 等标准化测验，不作为准入门槛。
 - **重新生成示例**：`node prototype/samples/make-demo-4536251.js`、`node prototype/samples/make-demo-melody.js`、`node prototype/samples/make-demo-midi.js`
 
 Demo 里明确不做的事：
@@ -118,6 +120,7 @@ Demo 模式：`?demo=center`、`planner`、`form`、`analysis`、`route`、`lear
 - [真实歌曲案例库（4 个案例）](screenshots/73-demo-case-library.png)
 - [案例路线与常见进行模板套用](screenshots/74-demo-case-progression.png)
 - [点式微理论与个人中心过程记录](screenshots/75-demo-process-events.png)
+- [形成性学习评估（自评/CAT/哼唱/拍击/雷达图）](screenshots/76-demo-assessment.png)
 - [个人中心：工程版本](screenshots/51-demo-personal-versions.png)
 - [对不起：路线](screenshots/52-demo-apology-route.png)
 - [受够了：学习面板](screenshots/53-demo-fedup-learn.png)
@@ -385,9 +388,10 @@ node prototype/test-logic.js
 node prototype/journey-test.js
 node prototype/demo-test.js
 node prototype/audio-analysis-test.js
+node prototype/assessment-test.js
 ```
 
-当前结果：工作室 30 项、课程播放器 19 项、需求 Demo 73 项、真实音频分析 15 项通过。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：工作室 30 项、课程播放器 19 项、需求 Demo 73 项、真实音频分析 15 项、形成性评估 7 项通过。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -404,6 +408,8 @@ node prototype/audio-analysis-test.js
 | `demo.html` / `demo.css` / `demo.js` | 需求 Demo：学习中心 + AI 路线规划 + 学习面板 + 个人中心 |
 | `demo-data.js` | 意图分类、技法库、预置片段、路线分级、常见进行模板与工程逻辑 |
 | `song-cases-data.js` | 4 个真实歌曲 / 编曲案例数据（文字拆解与平台映射，不含原曲音频） |
+| `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
+| `assessment-test.js` | 形成性评估逻辑测试（7 项） |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
 | `audio-analysis.js` | 浏览器本地音频分析：FFT/特征提取 + 规则映射技法、相似技法、创作方法、表达候选；实验性单音扒谱（YIN）与 MIDI 导出 |
 | `audio-analysis-test.js` | 音频分析逻辑测试（15 项） |

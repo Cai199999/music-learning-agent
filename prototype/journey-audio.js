@@ -274,6 +274,97 @@
     return !!(this.metronome && this.metronome.active);
   };
 
+  // 8 拍节奏拍击小测：4 拍预备 + 8 拍点击，按 AudioContext 时间记录偏移
+  JourneyAudio.prototype.startTapTask = function (bpm, beats) {
+    this.stopTapTask();
+    this.ensure();
+    const tempo = Math.max(40, Math.min(180, Math.round(bpm || 90)));
+    const beatSec = 60 / tempo;
+    const beatCount = Math.max(1, Math.min(16, Math.round(beats || 8)));
+    const countIn = 4;
+    const start = this.ctx.currentTime + 0.35;
+    const state = {
+      bpm: tempo,
+      beats: beatCount,
+      countIn: countIn,
+      start: start,
+      tapStart: start + countIn * beatSec,
+      beatSec: beatSec,
+      taps: [],
+      nodes: [],
+      active: true,
+      timer: null
+    };
+    for (let i = 0; i < countIn + beatCount; i += 1) {
+      const time = start + i * beatSec;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      const inCount = i < countIn;
+      osc.frequency.value = inCount ? 620 : (i - countIn) % 4 === 0 ? 1200 : 900;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(inCount ? 0.03 : 0.06, time + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.08);
+      state.nodes.push(osc);
+      osc.onended = () => {
+        const index = state.nodes.indexOf(osc);
+        if (index !== -1) state.nodes.splice(index, 1);
+      };
+    }
+    this.tapTask = state;
+    return {
+      bpm: tempo,
+      beats: beatCount,
+      countIn: countIn,
+      tapStartDelayMs: Math.max(0, (state.tapStart - this.ctx.currentTime) * 1000)
+    };
+  };
+
+  JourneyAudio.prototype.recordTap = function () {
+    const state = this.tapTask;
+    if (!state || !state.active) return null;
+    const now = this.ctx.currentTime;
+    const rel = now - state.tapStart;
+    if (rel < -0.4 || rel > state.beats * state.beatSec + 1.0) return null;
+    const index = Math.max(0, Math.min(state.beats - 1, Math.round(rel / state.beatSec)));
+    const expected = state.tapStart + index * state.beatSec;
+    const offsetMs = (now - expected) * 1000;
+    if (Math.abs(offsetMs) > state.beatSec * 600) return null;
+    state.taps.push({ index: index, offsetMs: offsetMs });
+    return { index: index, offsetMs: offsetMs, count: state.taps.length };
+  };
+
+  JourneyAudio.prototype.getTapTaskState = function () {
+    const state = this.tapTask;
+    if (!state || !state.active) return null;
+    const now = this.ctx.currentTime;
+    return {
+      active: true,
+      bpm: state.bpm,
+      beats: state.beats,
+      countIn: state.countIn,
+      taps: state.taps.slice(),
+      inCountIn: now < state.tapStart,
+      tapStartDelayMs: Math.max(0, (state.tapStart - now) * 1000),
+      remainingMs: Math.max(0, (state.tapStart + state.beats * state.beatSec - now) * 1000)
+    };
+  };
+
+  JourneyAudio.prototype.stopTapTask = function () {
+    const state = this.tapTask;
+    if (!state) return;
+    state.active = false;
+    if (state.timer) clearTimeout(state.timer);
+    (state.nodes || []).forEach((osc) => {
+      try { osc.stop(); } catch (err) { /* 已结束 */ }
+    });
+    this.tapTask = null;
+  };
+
   JourneyAudio.prototype.stop = function () {
     this.looping = false;
     if (this.loopTimer) {
