@@ -1159,6 +1159,80 @@
     return { bar: bar, bass: bass, changed: true };
   }
 
+  // ============================================================
+  // 工程版本：对比与恢复（纯逻辑，供学习面板版本对比使用）
+  // ============================================================
+
+  function compareProjects(current, snapshot) {
+    const cur = current || {};
+    const old = snapshot || {};
+    const curTracks = cur.tracks || {};
+    const oldTracks = old.tracks || {};
+    const curMelody = curTracks.melody || [];
+    const oldMelody = oldTracks.melody || [];
+    const curMap = {};
+    const oldMap = {};
+    curMelody.forEach(function (n) { curMap[n.bar + ':' + n.step + ':' + n.pitch] = true; });
+    oldMelody.forEach(function (n) { oldMap[n.bar + ':' + n.step + ':' + n.pitch] = true; });
+    let added = 0;
+    let removed = 0;
+    Object.keys(curMap).forEach(function (k) { if (!oldMap[k]) added += 1; });
+    Object.keys(oldMap).forEach(function (k) { if (!curMap[k]) removed += 1; });
+
+    const chordChanges = [];
+    const bassChanges = [];
+    for (let bar = 0; bar < 8; bar += 1) {
+      const curChord = (curTracks.chords || [])[bar] || '—';
+      const oldChord = (oldTracks.chords || [])[bar] || '—';
+      if (curChord !== oldChord) chordChanges.push({ bar: bar, from: oldChord, to: curChord });
+      const curBass = (curTracks.bass || [])[bar] || '—';
+      const oldBass = (oldTracks.bass || [])[bar] || '—';
+      if (curBass !== oldBass) bassChanges.push({ bar: bar, from: oldBass, to: curBass });
+    }
+    const tempoChanged = cur.tempo !== old.tempo;
+    const keyChanged = cur.key !== old.key;
+
+    const parts = [];
+    if (tempoChanged) parts.push('速度 ' + old.tempo + ' → ' + cur.tempo + ' BPM');
+    if (keyChanged) parts.push('调性 ' + (old.key || '—') + ' → ' + (cur.key || '—'));
+    if (added || removed) {
+      parts.push('旋律 ' + oldMelody.length + ' → ' + curMelody.length + ' 音（新增 ' + added + '，删除 ' + removed + '）');
+    }
+    if (chordChanges.length) {
+      const examples = chordChanges.slice(0, 3).map(function (c) {
+        return '第 ' + (c.bar + 1) + ' 小节 ' + c.from + ' → ' + c.to;
+      }).join('、');
+      parts.push('和弦变了 ' + chordChanges.length + ' 小节（' + examples + (chordChanges.length > 3 ? '…' : '') + '）');
+    }
+    if (bassChanges.length) {
+      const examples = bassChanges.slice(0, 3).map(function (c) {
+        return '第 ' + (c.bar + 1) + ' 小节 ' + c.from + ' → ' + c.to;
+      }).join('、');
+      parts.push('贝斯变了 ' + bassChanges.length + ' 小节（' + examples + (bassChanges.length > 3 ? '…' : '') + '）');
+    }
+    const same = !parts.length;
+    return {
+      same: same,
+      summary: same ? '与当前工程相同' : parts.join('；'),
+      tempo: { changed: tempoChanged, from: old.tempo, to: cur.tempo },
+      key: { changed: keyChanged, from: old.key, to: cur.key },
+      melody: { changed: added > 0 || removed > 0, from: oldMelody.length, to: curMelody.length, added: added, removed: removed },
+      chords: chordChanges,
+      bass: bassChanges
+    };
+  }
+
+  function applyProjectSnapshot(project, snapshot) {
+    if (!project || !snapshot) return project;
+    if (snapshot.tracks) project.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
+    if (snapshot.effects) project.effects = JSON.parse(JSON.stringify(snapshot.effects));
+    if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
+    if (snapshot.key) project.key = snapshot.key;
+    if (snapshot.source) project.source = snapshot.source;
+    project.updatedAt = new Date().toISOString();
+    return project;
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1240,6 +1314,8 @@
     clearProjectBar: clearProjectBar,
     bassForChord: bassForChord,
     setProjectChord: setProjectChord,
-    setProjectBass: setProjectBass
+    setProjectBass: setProjectBass,
+    compareProjects: compareProjects,
+    applyProjectSnapshot: applyProjectSnapshot
   };
 })(window);

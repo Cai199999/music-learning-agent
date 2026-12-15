@@ -694,4 +694,65 @@ test('单独修改贝斯不影响和弦，空值不改变', function () {
   assert.strictEqual(DEMO.bassForChord('未知和弦'), 'A2');
 });
 
+console.log('\n[12] 工程版本对比与恢复');
+
+test('compareProjects 指出未变化 / 速度 / 旋律 / 和弦 / 贝斯 / 调性差异', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const snapshot = JSON.parse(JSON.stringify(project));
+
+  const same = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(same.same, true);
+  assert.strictEqual(same.summary, '与当前工程相同');
+
+  // 改造当前工程：删一个旧音、加一个新音、改第 1 小节和弦、改速度与调性
+  const oldNote = project.tracks.melody[0];
+  DEMO.toggleProjectNote(project, { bar: oldNote.bar, step: oldNote.step, pitch: oldNote.pitch });
+  DEMO.toggleProjectNote(project, { bar: 2, step: 5, pitch: 64 });
+  DEMO.setProjectChord(project, 0, 'C');
+  project.tempo = 88;
+  project.key = 'D major';
+
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.same, false);
+  assert.strictEqual(diff.tempo.changed, true);
+  assert.strictEqual(diff.tempo.from, 99);
+  assert.strictEqual(diff.tempo.to, 88);
+  assert.strictEqual(diff.key.changed, true);
+  assert.strictEqual(diff.key.from, 'C major');
+  assert.strictEqual(diff.key.to, 'D major');
+  assert.strictEqual(diff.melody.added, 1);
+  assert.strictEqual(diff.melody.removed, 1);
+  assert.strictEqual(diff.melody.to, snapshot.tracks.melody.length);
+  assert.deepStrictEqual(diff.chords, [{ bar: 0, from: 'F', to: 'C' }]);
+  assert.deepStrictEqual(diff.bass, [{ bar: 0, from: 'F2', to: 'C3' }]);
+  assert.ok(diff.summary.indexOf('速度 99 → 88 BPM') !== -1, diff.summary);
+  assert.ok(diff.summary.indexOf('调性 C major → D major') !== -1, diff.summary);
+  assert.ok(diff.summary.indexOf('旋律') !== -1 && diff.summary.indexOf('新增 1，删除 1') !== -1, diff.summary);
+  assert.ok(diff.summary.indexOf('第 1 小节 F → C') !== -1, diff.summary);
+  assert.ok(diff.summary.indexOf('贝斯变了 1 小节') !== -1, diff.summary);
+});
+
+test('applyProjectSnapshot 完整恢复轨道、效果、速度、调性与来源', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const snapshot = JSON.parse(JSON.stringify(project));
+
+  DEMO.toggleProjectNote(project, { bar: 3, step: 1, pitch: 72 });
+  DEMO.setProjectChord(project, 3, 'Bbm');
+  project.tempo = 120;
+  project.key = 'E minor';
+  project.effects.space = 0.65;
+  assert.strictEqual(DEMO.compareProjects(project, snapshot).same, false);
+
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.deepStrictEqual(project.tracks, snapshot.tracks);
+  assert.deepStrictEqual(project.effects, snapshot.effects);
+  assert.strictEqual(project.tempo, snapshot.tempo);
+  assert.strictEqual(project.key, snapshot.key);
+  assert.strictEqual(project.source, snapshot.source);
+  assert.strictEqual(DEMO.compareProjects(project, snapshot).same, true);
+  assert.ok(project.updatedAt);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

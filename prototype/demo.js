@@ -59,6 +59,8 @@
   let audioJobId = 0;
   // 8 小节工程旋律编辑器状态（只存在内存，不持久化）
   let projectEditor = null;
+  // 工程版本对比面板开关（只存在内存）
+  let projectVersionsOpen = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -1737,6 +1739,18 @@
     const saveVer = el('button', 'ghost small', '保存版本');
     saveVer.type = 'button';
     saveVer.addEventListener('click', function () { saveVersion(project); });
+    const versionOpen = projectVersionsOpen && projectVersionsOpen.projectId === project.id ? projectVersionsOpen : null;
+    const versionBtn = el('button', versionOpen ? 'primary small' : 'ghost small',
+      versionOpen ? '收起版本' : (project.versions.length ? '版本对比（' + project.versions.length + '）' : '版本对比'));
+    versionBtn.type = 'button';
+    versionBtn.addEventListener('click', function () {
+      if (versionOpen) {
+        projectVersionsOpen = null;
+      } else {
+        projectVersionsOpen = { projectId: project.id };
+      }
+      renderActive();
+    });
     const midi = el('button', 'ghost small', '导出 MIDI');
     midi.type = 'button';
     midi.addEventListener('click', function () { exportProjectMidi(project); });
@@ -1824,7 +1838,7 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, stop, check, edit, saveVer, importMidi, midi, json);
+    actions.append(play, stop, check, edit, saveVer, versionBtn, importMidi, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -1843,7 +1857,53 @@
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
       : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
     if (editing) strip.appendChild(renderProjectEditor(project, editing));
+    if (versionOpen) strip.appendChild(renderProjectVersions(project));
     return strip;
+  }
+
+  function formatDateTime(iso) {
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return '';
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + hh + ':' + mm;
+  }
+
+  function renderProjectVersions(project) {
+    const panel = el('div', 'version-panel');
+    panel.appendChild(el('h4', '', '版本对比（以保存的版本为基线）'));
+    if (!project.versions.length) {
+      panel.appendChild(el('p', 'demo-fine', '还没有保存版本。先点“保存版本”记录一版，修改后再回来对比差异或恢复。'));
+      return panel;
+    }
+    project.versions.forEach(function (version) {
+      const item = el('div', 'version-item');
+      const info = el('div', 'version-info');
+      const titleRow = el('div', 'version-title');
+      titleRow.appendChild(el('b', '', version.note));
+      titleRow.appendChild(el('span', 'version-time', formatDateTime(version.createdAt)));
+      info.appendChild(titleRow);
+      const snapshot = version.snapshot || {};
+      const diff = DEMO.compareProjects(project, snapshot);
+      info.appendChild(el('p', 'demo-fine' + (diff.same ? '' : ' version-diff'), diff.summary));
+      const stats = el('div', 'version-stats');
+      stats.appendChild(el('span', '', (snapshot.tempo || '—') + ' BPM'));
+      stats.appendChild(el('span', '', DEMO.scaleDisplayLabel(snapshot.key || 'A minor')));
+      stats.appendChild(el('span', '', (((snapshot.tracks && snapshot.tracks.melody) || []).length) + ' 个旋律音'));
+      info.appendChild(stats);
+      item.appendChild(info);
+      const actions = el('div', 'version-actions');
+      const restore = el('button', 'ghost small', '恢复此版本');
+      restore.type = 'button';
+      restore.addEventListener('click', function () {
+        const key = state.activeRouteId || 'system';
+        restoreVersion(key, version);
+      });
+      actions.appendChild(restore);
+      item.appendChild(actions);
+      panel.appendChild(item);
+    });
+    return panel;
   }
 
   function saveVersion(project) {
@@ -1883,6 +1943,7 @@
     const key = state.activeRouteId || 'system';
     const context = activeContext();
     projectEditor = null;
+    projectVersionsOpen = null;
     state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
     save();
     renderActive();
@@ -2426,11 +2487,7 @@
   function restoreVersion(key, version) {
     const project = state.projects[key];
     if (!project) return;
-    const snapshot = version.snapshot;
-    project.tracks = JSON.parse(JSON.stringify(snapshot.tracks));
-    project.effects = JSON.parse(JSON.stringify(snapshot.effects));
-    project.tempo = snapshot.tempo;
-    project.updatedAt = new Date().toISOString();
+    DEMO.applyProjectSnapshot(project, version.snapshot);
     save();
     toast('已恢复：' + version.note);
     renderActive();

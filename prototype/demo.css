@@ -1675,3 +1675,77 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   8 小节工程 · 版本对比与恢复
+   ============================================================ */
+.version-panel {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.version-panel h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+}
+
+.version-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.version-info {
+  flex: 1;
+  min-width: 200px;
+}
+
+.version-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.version-time {
+  color: var(--dim);
+  font-size: 9px;
+}
+
+.version-diff {
+  margin-top: 3px;
+  color: var(--text);
+}
+
+.version-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.version-stats span {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
