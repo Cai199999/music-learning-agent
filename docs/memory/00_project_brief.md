@@ -607,3 +607,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 旋律音符新增可选字段 `len`（1–8 格，1 格 = 八分音符；默认 1 不写入字段以保持兼容）：`toggleProjectNote` 支持输入 len 并夹取；`snapProjectToScale` 保留 len 且同格去重保留更长时值；`compareProjects` 把时值纳入差异签名；`audioMelodyToProjectNotes` 按音符时长换算出 len；`logic.js` 的 `buildMidi` 按 `len * ticksPerStep` 写入音符时长，`midiToProjectNotes` 从 `durTicks` 反推 len；`journey-audio.js` 播放按 len 延长音符。
 - 编辑器新增“新音符时值”下拉框（1/2/4/8 格）；工程点按时值变宽、悬停显示时值、长音符格加内描边。
 - 测试：需求 Demo 55 项（时值夹取、音频转写时值、版本差异与调内吸附保留时值）、工作室逻辑 30 项（MIDI 导出/导入时值回环）。
+
+### 2026-12-15 追加：编曲检查反馈增强
+
+- `DEMO.analyzeProject` 新增检查项：旋律平均音高过低（<55）/过高（>76）、音域跨度 >24 半音、单小节 ≥5 音过挤、旋律集中在少数小节（≥6 音且 ≥4 空小节且前半或后半全空）、整段仅 1 个和弦、连续 ≥5 小节同一和弦、贝斯与和弦根音音级不一致（忽略八度与等音 A#2/Bb2 用 `chordRootPitchClass` / `bassPitchClass` 比较）。
+- 干净工程的通过文案补充观察：和弦变化数量、旋律音域、后半比前半更密/更收/均匀。
+- 测试：需求 Demo 60 项通过（新增 5 项编曲检查测试）；无头 Firefox 验证示例工程提示音域跨度 43 半音与大和弦偏多，改第 1 小节贝斯为 A2 后新增“和弦 F 建议 F2，现在是 A2”提示。

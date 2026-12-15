@@ -1251,6 +1251,19 @@
     return project;
   }
 
+  function chordRootPitchClass(label) {
+    const text = String(label || '');
+    const root = text.length > 1 && text.slice(-1) === 'm' ? text.slice(0, -1) : text;
+    return KEY_ROOTS[root] !== undefined ? KEY_ROOTS[root] : null;
+  }
+
+  function bassPitchClass(name) {
+    const text = String(name || '');
+    const match = text.match(/^([A-G](?:#|b)?)/);
+    if (!match) return null;
+    return KEY_ROOTS[match[1]] !== undefined ? KEY_ROOTS[match[1]] : null;
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1289,16 +1302,106 @@
       }
     }
 
-    const chords = project.tracks.chords.filter(Boolean);
-    const minor = chords.filter(isMinorChordName).length;
-    const major = chords.length - minor;
-    if (major > minor && chords.length) {
+    // 音区与音域检查
+    if (melody.length) {
+      const pitches = melody.map(function (n) { return n.pitch; });
+      const avgPitch = pitches.reduce(function (sum, p) { return sum + p; }, 0) / pitches.length;
+      if (avgPitch < 55) {
+        messages.push('旋律平均音高偏低（' + noteNameFromMidi(Math.round(avgPitch)) + '），容易和和弦/贝斯挤在低音区；可以试试升高一个八度或提高 4–8 个半音。');
+        level = 'warn';
+      } else if (avgPitch > 76) {
+        messages.push('旋律平均音高偏高（' + noteNameFromMidi(Math.round(avgPitch)) + '）；降一点会更松弛、更耐听。');
+        level = 'warn';
+      }
+      const span = Math.max.apply(null, pitches) - Math.min.apply(null, pitches);
+      if (melody.length >= 4 && span > 24) {
+        messages.push('旋律音域跨度 ' + span + ' 个半音，有点大；可以在常用音区里收一收。');
+        level = 'warn';
+      }
+    }
+
+    // 小节分布与拥挤程度
+    const barCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+    melody.forEach(function (n) {
+      if (n.bar >= 0 && n.bar < 8) barCounts[n.bar] += 1;
+    });
+    const crowdedBars = [];
+    barCounts.forEach(function (count, bar) {
+      if (count >= 5) crowdedBars.push({ bar: bar, count: count });
+    });
+    if (crowdedBars.length) {
+      const firstCrowded = crowdedBars[0];
+      messages.push('第 ' + (firstCrowded.bar + 1) + ' 小节旋律太挤（' + firstCrowded.count +
+        ' 个音）；试试删到 3–4 个音，留出呼吸。');
+      level = 'warn';
+    }
+    const emptyBars = barCounts.filter(function (count) { return count === 0; }).length;
+    if (melody.length >= 6 && emptyBars >= 4 && (first.length === 0 || second.length === 0)) {
+      messages.push('旋律集中在少数小节，有 ' + emptyBars + ' 小节没有旋律，听感容易断；可以把动机移到后半或补一两句。');
+      level = 'warn';
+    }
+
+    // 和弦变化与贝斯根音一致性
+    const chordList = (project.tracks.chords || []).filter(Boolean);
+    const uniqueChords = unique(chordList);
+    if (chordList.length && uniqueChords.length <= 1) {
+      messages.push('整段几乎只有 ' + uniqueChords[0] + ' 一个和弦，缺少推进；可以给第 5–8 小节换 1–2 个和弦。');
+      level = 'warn';
+    }
+    let runChord = null;
+    let runLen = 0;
+    let longestRun = { chord: null, len: 0 };
+    chordList.forEach(function (chord) {
+      if (chord === runChord) runLen += 1;
+      else {
+        runChord = chord;
+        runLen = 1;
+      }
+      if (runLen > longestRun.len) longestRun = { chord: chord, len: runLen };
+    });
+    if (chordList.length >= 6 && longestRun.len >= 5) {
+      messages.push('和弦连续 ' + longestRun.len + ' 小节停在 ' + longestRun.chord + '；可以提前换和弦，让进行有推动力。');
+      level = 'warn';
+    }
+    const bassList = project.tracks.bass || [];
+    const bassMismatches = [];
+    for (let bar = 0; bar < 8; bar += 1) {
+      const chord = (project.tracks.chords || [])[bar];
+      const bass = bassList[bar];
+      if (!chord || !bass) continue;
+      const chordPc = chordRootPitchClass(chord);
+      const bassPc = bassPitchClass(bass);
+      if (chordPc !== null && bassPc !== null && chordPc !== bassPc) {
+        bassMismatches.push({ bar: bar, chord: chord, expected: bassForChord(chord), bass: bass });
+      }
+    }
+    if (bassMismatches.length) {
+      const firstMismatch = bassMismatches[0];
+      messages.push('有 ' + bassMismatches.length + ' 小节贝斯与和弦根音不一致（第 ' + (firstMismatch.bar + 1) +
+        ' 小节：和弦 ' + firstMismatch.chord + ' 建议 ' + firstMismatch.expected + '，现在是 ' + firstMismatch.bass +
+        '）；可能听起来打架，除非是故意做转位。');
+      level = 'warn';
+    }
+
+    const minor = chordList.filter(isMinorChordName).length;
+    const major = chordList.length - minor;
+    if (major > minor && chordList.length) {
       messages.push('大和弦偏多；想要更收，可以换 2 个小和弦。');
       level = 'warn';
     }
 
     if (!messages.length) {
-      messages.push('工程有旋律、和声、低频；下一步只改一个参数，听它怎么变。');
+      const observations = [];
+      if (uniqueChords.length >= 2) observations.push('和弦有 ' + uniqueChords.length + ' 种变化');
+      if (melody.length) {
+        const pitches = melody.map(function (n) { return n.pitch; });
+        observations.push('旋律音域 ' + noteNameFromMidi(Math.min.apply(null, pitches)) + '–' + noteNameFromMidi(Math.max.apply(null, pitches)));
+      }
+      if (first.length && second.length) {
+        observations.push(second.length > first.length ? '后半比前半密' : second.length < first.length ? '后半更收' : '前后半密度均匀');
+      }
+      messages.push('工程有旋律、和声、低频；' + (observations.length ? observations.join('，') + '。' : '') +
+        '下一步只改一个参数，听它怎么变。');
     }
     return { level: level, message: messages.join(' ') };
   }

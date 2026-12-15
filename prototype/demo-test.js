@@ -825,4 +825,111 @@ test('版本对比能识别时值变化；移到调内时保留 len', function (
   assert.deepStrictEqual(scaleProject.tracks.melody, [{ bar: 0, step: 0, pitch: 60, len: 4 }]);
 });
 
+console.log('\n[14] 编曲检查反馈（和弦 / 音区 / 小节分布 / 贝斯）');
+
+function makeCleanArrangementProject() {
+  return {
+    source: 'audio',
+    key: 'A minor',
+    tempo: 90,
+    tracks: {
+      chords: ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'],
+      bass: ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3'],
+      melody: [
+        { bar: 0, step: 0, pitch: 69 },
+        { bar: 0, step: 2, pitch: 67 },
+        { bar: 2, step: 0, pitch: 64 },
+        { bar: 2, step: 2, pitch: 69 },
+        { bar: 4, step: 0, pitch: 69 },
+        { bar: 4, step: 2, pitch: 67 },
+        { bar: 6, step: 0, pitch: 64 },
+        { bar: 6, step: 2, pitch: 69 }
+      ]
+    },
+    effects: { space: 0.34, density: 2, bassLevel: 0.5, pulse: 1 }
+  };
+}
+
+test('干净工程通过检查，并给出和弦变化与旋律音域观察', function () {
+  const report = DEMO.analyzeProject(makeCleanArrangementProject());
+  assert.strictEqual(report.level, 'good', report.message);
+  assert.ok(report.message.indexOf('和弦有 4 种变化') !== -1, report.message);
+  assert.ok(report.message.indexOf('旋律音域') !== -1, report.message);
+});
+
+test('和弦停滞：整段单和弦与连续 5 小节同和弦会被指出', function () {
+  const single = makeCleanArrangementProject();
+  single.tracks.chords = ['Am', 'Am', 'Am', 'Am', 'Am', 'Am', 'Am', 'Am'];
+  single.tracks.bass = ['A2', 'A2', 'A2', 'A2', 'A2', 'A2', 'A2', 'A2'];
+  const singleReport = DEMO.analyzeProject(single);
+  assert.strictEqual(singleReport.level, 'warn');
+  assert.ok(singleReport.message.indexOf('整段几乎只有 Am 一个和弦') !== -1, singleReport.message);
+
+  const longRun = makeCleanArrangementProject();
+  longRun.tracks.chords = ['Am', 'F', 'Am', 'Am', 'Am', 'Am', 'Am', 'Em'];
+  longRun.tracks.bass = ['A2', 'F2', 'A2', 'A2', 'A2', 'A2', 'A2', 'E3'];
+  const runReport = DEMO.analyzeProject(longRun);
+  assert.ok(runReport.message.indexOf('和弦连续 5 小节停在 Am') !== -1, runReport.message);
+});
+
+test('贝斯与和弦根音不一致会被指出（忽略八度与等音）', function () {
+  const mismatch = makeCleanArrangementProject();
+  mismatch.tracks.bass[1] = 'A2'; // F 和弦下改成 A 根音 → 不一致
+  const report = DEMO.analyzeProject(mismatch);
+  assert.ok(report.message.indexOf('贝斯与和弦根音不一致') !== -1, report.message);
+  assert.ok(report.message.indexOf('和弦 F 建议 F2') !== -1, report.message);
+  assert.ok(report.message.indexOf('现在是 A2') !== -1, report.message);
+
+  // 同音异名（A#2 与 Bb2）不算不一致
+  const enharmonic = makeCleanArrangementProject();
+  enharmonic.tracks.chords[0] = 'Bbm';
+  enharmonic.tracks.bass[0] = 'A#2';
+  const enharmonicReport = DEMO.analyzeProject(enharmonic);
+  assert.ok(enharmonicReport.message.indexOf('贝斯与和弦根音不一致') === -1, enharmonicReport.message);
+});
+
+test('小节分布：太挤 / 集中在少数小节会被指出', function () {
+  const crowded = makeCleanArrangementProject();
+  crowded.tracks.melody = crowded.tracks.melody.concat([
+    { bar: 0, step: 4, pitch: 64 },
+    { bar: 0, step: 6, pitch: 69 },
+    { bar: 0, step: 1, pitch: 67 }
+  ]); // 第 1 小节共 5 个音
+  const crowdedReport = DEMO.analyzeProject(crowded);
+  assert.ok(crowdedReport.message.indexOf('第 1 小节旋律太挤（5 个音）') !== -1, crowdedReport.message);
+
+  const concentrated = makeCleanArrangementProject();
+  concentrated.tracks.melody = [
+    { bar: 0, step: 0, pitch: 69 },
+    { bar: 0, step: 2, pitch: 67 },
+    { bar: 1, step: 0, pitch: 64 },
+    { bar: 1, step: 2, pitch: 69 },
+    { bar: 2, step: 0, pitch: 67 },
+    { bar: 2, step: 2, pitch: 64 }
+  ];
+  const concentratedReport = DEMO.analyzeProject(concentrated);
+  assert.ok(concentratedReport.message.indexOf('小节没有旋律') !== -1, concentratedReport.message);
+});
+
+test('旋律音区过低或音域跨度过大会被指出', function () {
+  const low = makeCleanArrangementProject();
+  low.tracks.melody = [
+    { bar: 0, step: 0, pitch: 45 },
+    { bar: 0, step: 2, pitch: 52 },
+    { bar: 0, step: 4, pitch: 48 }
+  ];
+  const lowReport = DEMO.analyzeProject(low);
+  assert.ok(lowReport.message.indexOf('旋律平均音高偏低') !== -1, lowReport.message);
+
+  const wide = makeCleanArrangementProject();
+  wide.tracks.melody = [
+    { bar: 0, step: 0, pitch: 48 },
+    { bar: 0, step: 2, pitch: 76 },
+    { bar: 1, step: 0, pitch: 60 },
+    { bar: 1, step: 2, pitch: 64 }
+  ];
+  const wideReport = DEMO.analyzeProject(wide);
+  assert.ok(wideReport.message.indexOf('音域跨度 28 个半音') !== -1, wideReport.message);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');
