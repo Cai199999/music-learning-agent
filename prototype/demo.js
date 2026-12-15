@@ -12,6 +12,7 @@
   const ASSESS = window.Assessment;
   const TEACHING_ASSETS = window.TEACHING_ASSETS || null;
   const EVENT_MODEL = window.EventModel;
+  const STATE_MODEL = window.StateModel;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -29,8 +30,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM) {
-    console.error('DEMO 或 CENTER_CURRICULUM 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL) {
+    console.error('DEMO、CENTER_CURRICULUM 或 StateModel 未加载');
     return;
   }
 
@@ -133,97 +134,14 @@
   }
 
   function defaultState() {
-    return {
-      schemaVersion: (window.StorageAdapter && window.StorageAdapter.CURRENT_SCHEMA_VERSION) || 2,
-      view: 'center',
-      system: { completed: [], active: null },
-      routes: [],
-      works: [],
-      feedback: [],
-      projects: {},
-      events: [],
-      eventSeq: 0,
-      sessionId: 'sess-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
-      assessment: {
-        selfReport: null,
-        rubrics: [],
-        humTest: null,
-        tapTest: null,
-        earTest: { attempts: 0, correct: 0, byCategory: {}, last: null },
-        history: []
-      },
-      exploration: { notes: [] },
-      showcase: null,
-      participantId: '',
-      activeRouteId: null,
-      activeLessonId: null,
-      practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
-      planner: {
-        step: 1,
-        mode: null,
-        text: '',
-        level: '完全零基础',
-        target: '8 小节草稿',
-        fileName: '',
-        audioUrl: '',
-        recordingName: '',
-        audioAnalysis: null,
-        audioAnalyzing: false,
-        audioError: '',
-        audioSelectedIntents: [],
-        routeSource: 'text',
-        caseId: '',
-        route: null,
-        selectedIntents: []
-      },
-      toastTimer: null
-    };
+    return STATE_MODEL.createDefaultState({ schemaVersion: STORAGE.schemaVersion });
   }
 
   function load() {
+    const saved = STORAGE.load();
+    if (!saved) return null;
     try {
-      const saved = STORAGE.load();
-      if (!saved) return null;
-      const base = defaultState();
-      const merged = Object.assign(base, saved);
-      merged.planner = Object.assign(base.planner, saved.planner || {});
-      // blob URL 与音频文件本身不能跨刷新恢复，所以一起清掉分析结果
-      merged.planner.audioUrl = '';
-      merged.planner.audioAnalysis = null;
-      merged.planner.audioAnalyzing = false;
-      merged.planner.audioError = '';
-      merged.planner.audioSelectedIntents = [];
-      if (merged.planner.route && merged.planner.route.mode === 'audio') {
-        // 路线结果本身可以保留，但刷新后音频文件不在内存里
-        merged.planner.routeSource = 'text';
-      }
-      merged.practice = Object.assign(base.practice, saved.practice || {});
-      merged.projects = saved.projects || {};
-      merged.events = Array.isArray(saved.events) ? saved.events.slice(-1000) : [];
-      merged.eventSeq = saved.eventSeq || merged.events.length;
-      merged.sessionId = saved.sessionId || base.sessionId;
-      merged.assessment = Object.assign({
-        selfReport: null,
-        rubrics: [],
-        humTest: null,
-        tapTest: null,
-        earTest: { attempts: 0, correct: 0, byCategory: {}, last: null },
-        history: []
-      }, saved.assessment || {});
-      if (!Array.isArray(merged.assessment.rubrics)) merged.assessment.rubrics = [];
-      if (!Array.isArray(merged.assessment.history)) merged.assessment.history = [];
-      if (!merged.assessment.earTest || typeof merged.assessment.earTest !== 'object') {
-        merged.assessment.earTest = { attempts: 0, correct: 0, byCategory: {}, last: null };
-      }
-      if (!merged.assessment.earTest.byCategory || typeof merged.assessment.earTest.byCategory !== 'object') {
-        merged.assessment.earTest.byCategory = {};
-      }
-      merged.exploration = (saved.exploration && Array.isArray(saved.exploration.notes))
-        ? saved.exploration
-        : { notes: [] };
-      merged.showcase = saved.showcase || null;
-      merged.participantId = typeof saved.participantId === 'string' ? saved.participantId : '';
-      return merged;
+      return STATE_MODEL.normalizeState(saved, { schemaVersion: STORAGE.schemaVersion });
     } catch (err) {
       console.warn('load demo failed', err);
       return null;

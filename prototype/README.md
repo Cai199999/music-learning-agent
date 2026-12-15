@@ -395,12 +395,15 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 node prototype/event-model-test.js
+node prototype/state-model-test.js
 node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 173 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、状态模型 5 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 178 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
+
+状态模型（`state-model.js`）：`createDefaultState()` 生成默认状态；`normalizeState(saved)` 合并旧/残缺数据、清理刷新后不可恢复的音频临时字段、事件裁剪至最近 1000 条、修复 assessment/earTest/exploration 等嵌套结构；`demo.js` 的 `load()` 与 `defaultState()` 已委托给该模块，可脱离 DOM 单测。
 
 ## 真实音频分析测试
 
@@ -465,6 +468,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
+| `state-model.js` / `state-model-test.js` | 演示状态工厂与旧数据迁移纯逻辑（schemaVersion、音频临时字段清理、事件裁剪、嵌套结构修复）与 5 项测试 |
 | `storage-adapter.js` / `storage-adapter-test.js` | 可替换存储适配层（localStorage 信封 + 旧数据兼容 + 内存降级 + 损坏数据兜底）与 5 项测试；后续接后端同步可替换实现 |
 | `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |

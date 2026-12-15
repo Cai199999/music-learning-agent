@@ -1,0 +1,139 @@
+/*
+ * 状态模型测试（无依赖）
+ * 用法：node prototype/state-model-test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const SM = require('./state-model.js');
+
+let passed = 0;
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('✓ ' + name);
+  } catch (err) {
+    console.error('✗ ' + name);
+    console.error(err.stack || err.message);
+    process.exitCode = 1;
+  }
+}
+
+check('默认状态包含完整结构、当前 schemaVersion 与独立引用', function () {
+  const a = SM.createDefaultState();
+  const b = SM.createDefaultState();
+  assert.strictEqual(a.schemaVersion, 2);
+  assert.strictEqual(a.view, 'center');
+  assert.deepStrictEqual(a.system, { completed: [], active: null });
+  assert.deepStrictEqual(a.assessment.earTest, { attempts: 0, correct: 0, byCategory: {}, last: null });
+  assert.strictEqual(a.planner.level, '完全零基础');
+  assert.strictEqual(a.planner.routeSource, 'text');
+  assert.ok(/^sess-/.test(a.sessionId));
+  assert.notStrictEqual(a.sessionId, b.sessionId);
+  a.routes.push('x');
+  assert.deepStrictEqual(b.routes, []);
+  a.assessment.rubrics.push(1);
+  assert.deepStrictEqual(b.assessment.rubrics, []);
+});
+
+check('normalizeState：空值/非法输入返回默认状态', function () {
+  const nullState = SM.normalizeState(null);
+  assert.strictEqual(nullState.view, 'center');
+  assert.strictEqual(nullState.schemaVersion, 2);
+  assert.deepStrictEqual(SM.normalizeState('bad').events, []);
+  assert.deepStrictEqual(SM.normalizeState([]).projects, {});
+});
+
+check('normalizeState：保留路线/工程/展示等数据并恢复 schemaVersion', function () {
+  const saved = {
+    view: 'personal',
+    routes: [{ id: 'r1' }],
+    works: [{ id: 'w1' }],
+    feedback: [{ id: 'f1' }],
+    projects: { p1: { title: '草稿' } },
+    showcase: { versionId: 'v1' },
+    participantId: 'U1',
+    sessionId: 'sess-legacy',
+    activeRouteId: 'r1',
+    activeLessonId: 'motif',
+    system: { completed: ['space'], active: 'motif' },
+    schemaVersion: 1
+  };
+  const state = SM.normalizeState(saved, { schemaVersion: 3 });
+  assert.strictEqual(state.schemaVersion, 3);
+  assert.strictEqual(state.view, 'personal');
+  assert.strictEqual(state.routes[0].id, 'r1');
+  assert.deepStrictEqual(state.projects, { p1: { title: '草稿' } });
+  assert.deepStrictEqual(state.showcase, { versionId: 'v1' });
+  assert.strictEqual(state.participantId, 'U1');
+  assert.strictEqual(state.sessionId, 'sess-legacy');
+  assert.deepStrictEqual(state.system, { completed: ['space'], active: 'motif' });
+});
+
+check('normalizeState：清理刷新后不可恢复的音频临时字段，并转换音频路线来源', function () {
+  const state = SM.normalizeState({
+    planner: {
+      step: 3,
+      fileName: 'demo.wav',
+      audioUrl: 'blob:http://x/1',
+      audioAnalysis: { huge: true },
+      audioAnalyzing: true,
+      audioError: 'old error',
+      audioSelectedIntents: ['warm'],
+      routeSource: 'audio',
+      route: { mode: 'audio', title: '音频路线' }
+    }
+  });
+  assert.strictEqual(state.planner.step, 3);
+  assert.strictEqual(state.planner.fileName, 'demo.wav');
+  assert.strictEqual(state.planner.audioUrl, '');
+  assert.strictEqual(state.planner.audioAnalysis, null);
+  assert.strictEqual(state.planner.audioAnalyzing, false);
+  assert.strictEqual(state.planner.audioError, '');
+  assert.deepStrictEqual(state.planner.audioSelectedIntents, []);
+  assert.strictEqual(state.planner.routeSource, 'text');
+  assert.deepStrictEqual(state.planner.route, { mode: 'audio', title: '音频路线' });
+  // 文本路线不被修改
+  const textRoute = SM.normalizeState({ planner: { routeSource: 'case', route: { mode: 'case' } } });
+  assert.strictEqual(textRoute.planner.routeSource, 'case');
+  // 缺失的 planner 字段回填默认值
+  const partial = SM.normalizeState({ planner: { text: 'hi' } });
+  assert.strictEqual(partial.planner.level, '完全零基础');
+  assert.strictEqual(partial.planner.target, '8 小节草稿');
+});
+
+check('normalizeState：事件裁剪到最近 1000 条，嵌套评估/探索结构自动修复', function () {
+  const events = [];
+  for (let i = 0; i < 1200; i += 1) events.push({ id: 'e' + i, seq: i + 1 });
+  const state = SM.normalizeState({
+    events: events,
+    assessment: {
+      rubrics: 'bad',
+      history: null,
+      earTest: null
+    },
+    exploration: { notes: 'bad' },
+    practice: { text: 'old' },
+    participantId: 123
+  });
+  assert.strictEqual(state.events.length, 1000);
+  assert.strictEqual(state.events[0].seq, 201);
+  assert.strictEqual(state.events[999].seq, 1200);
+  assert.strictEqual(state.eventSeq, 1000); // 无 eventSeq 时按裁剪后事件数兜底
+  assert.deepStrictEqual(state.assessment.rubrics, []);
+  assert.deepStrictEqual(state.assessment.history, []);
+  assert.deepStrictEqual(state.assessment.earTest, { attempts: 0, correct: 0, byCategory: {}, last: null });
+  // 已有 earTest 但缺 byCategory 时补齐
+  const ear = SM.normalizeState({ assessment: { earTest: { attempts: 3, correct: 2 } } });
+  assert.deepStrictEqual(ear.assessment.earTest, { attempts: 3, correct: 2, byCategory: {}, last: null });
+  assert.deepStrictEqual(state.exploration, { notes: [] });
+  assert.strictEqual(state.practice.text, 'old');
+  assert.strictEqual(state.practice.choice, null);
+  assert.strictEqual(state.participantId, '');
+  // eventSeq 缺失时用事件数兜底
+  assert.strictEqual(SM.normalizeState({ events: [{ id: 'a' }, { id: 'b' }] }).eventSeq, 2);
+});
+
+console.log('\n共 ' + passed + ' 项通过');
+if (process.exitCode) process.exit(process.exitCode);

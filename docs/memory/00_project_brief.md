@@ -830,3 +830,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 `prototype/storage-adapter-test.js`（5 项：信封读写、旧数据兼容、损坏数据、清空隔离、写入失败/内存降级），接入 `npm test`；`demo.html` 在 `event-model.js` 后加载适配器；E2E 事件校验兼容存储信封（`raw.state || raw`）。
 - 6/8 资产 `motif-a-minor-6-8-100bpm-4bars` 的旋律改为 3+3 八分音符分组（每小节两个附点四分音符大拍），与 3/4 每小节 3 个四分律动形成可听辨对比；重新生成资产。
 - 测试：项目完整性 36 个 JS 文件通过；资产一致性 5 项；单测 173 项（32+19+75+15+10+3+5+7+7）；E2E smoke 通过（资产卡 23 张、事件 12 条）。
+
+### 2026-12-15 状态模型抽离（Phase 2 模块化第 3 步）
+
+- 新增 `prototype/state-model.js`（UMD）：`createDefaultState()` 与 `normalizeState(saved, { schemaVersion })`；从 `demo.js` 迁出默认状态工厂、旧/残缺数据合并、刷新后音频临时字段清理（audioUrl/audioAnalysis/audioAnalyzing/audioError/audioSelectedIntents）、音频路线 `routeSource` 回退 text、事件裁剪到最近 1000 条、assessment/earTest/exploration/practice/planner 嵌套补齐、sessionId/participantId 兼容。
+- `demo.js`：`defaultState()` 与 `load()` 改为委托 `window.StateModel`；`demo.html` 在 `storage-adapter.js` 后加载 `state-model.js`。
+- 新增 `prototype/state-model-test.js`（5 项：默认状态独立性、空/非法输入、路线/工程保留、音频临时字段清理与部分 planner 回填、事件裁剪与嵌套修复），接入 `npm test`。
+- 测试：项目完整性 38 个 JS 文件通过；资产一致性 5 项；单测 178 项（32+19+75+15+10+3+5+5+7+7）；E2E smoke 通过。
