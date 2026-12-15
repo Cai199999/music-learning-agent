@@ -895,3 +895,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `prototype/eval-audio.js` CASE 增至 8 个；注：末小节主和弦持续两小节会被和弦段合并，期望序列按 7 个和弦段标注；`summary.caveat` 改为动态案例数。重新运行后 8 例全部命中（F 大调：key HIT、BPM 94 vs 96、和弦 exact；C 大调：key HIT、BPM 85 vs 84、和弦 exact）。
 - 新增 `scripts/test-eval-baseline.js`（无依赖）：对内置 8 例断言调性/BPM/和弦精确序列/技法 recall 与 F1/旋律精确序列，纳入 `npm test` 开头；`docs/eval/audio-baseline.json` 重新生成。
 - 验证：项目完整性 51 个 JS 文件；资产一致性 5 项；音频基线回归 8 例；单测 205 项（32+19+75+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 工程化前收口（Phase 2 就绪评估）
+
+- 新增 `docs/theory/04_pre_engineering_readiness.md`：模块化盘点、质量门禁实测（51 个 JS 文件 / 资产 5 项 / 音频基线 8 例 / 单测 205 项 / E2E / eval:audio 8 例 / eval:intent 46 条 100%）、Phase 2 出口条件对照、工程化前必须/建议事项、Phase 3 建议顺序与明确不做项。
+- 结论：纯前端原型与可替换存储/状态/纯逻辑模块已收口，可做 Phase 3 技术准备；正式启动后端前仍建议完成 5 人用户测试、资源登记与真实评估数据补齐（LLM 对比、真实授权音频标注集）。
+- `README.md` 与 `02_evolution_plan.md` 已加入链接；`npm run eval:intent` 复跑输出写入 `docs/eval/intent-baseline.json`（46 条 Top-1 100%）。
+- 至此 Phase 2 可落地前端/评估项已全部推进到工程化前；剩余事项均需要真人、API Key、授权音频或后端资源决策。

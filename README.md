@@ -18,6 +18,7 @@
 - **LLM Key 配置**：复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（或 `LLM_API_KEY`），再运行 `npm run eval:intent:llm -- --limit 10`
 - [评估基线（Phase 2 起步）](docs/eval/README.md) — 音频合成样本基线 + 46 条文本意图规则分类基线
 - [最小后端契约与数据模型草案](docs/theory/03_backend_contract_draft.md) — Phase 3 预热：实体/API/事件映射/只读 AI 契约/隐私草案
+- [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
 - [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
