@@ -1312,7 +1312,16 @@
     });
     const complete = el('button', 'primary', context.completed.indexOf(lesson.id) !== -1 ? '已完成，进入下一课' : '完成本课');
     complete.type = 'button';
-    complete.addEventListener('click', function () { completeLesson(context, lesson); });
+    complete.addEventListener('click', function () {
+      const project = getProject();
+      const warning = DEMO.projectCompletionWarning(project);
+      if (warning && !window.confirm('工程检查还有提示：\n' + warning.message + '\n\n可以点“取消”先在工程里修改；点“确定”仍然完成本课。')) {
+        addFeedback(lesson, 'warn', '完成前检查：' + warning.message);
+        renderActive();
+        return;
+      }
+      completeLesson(context, lesson);
+    });
     actions.append(saveWorkBtn, complete);
     stage.appendChild(actions);
 

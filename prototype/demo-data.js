@@ -59,6 +59,13 @@
       use: '主歌少，副歌逐层加。',
       ref: 'hope-lift'
     },
+    contrast: {
+      id: 'contrast',
+      name: '二段式反差',
+      why: '让前后形成明显对比',
+      use: '前半安静/偏高，后半丰满/偏低（或反过来），用音区与能量拉开反差。',
+      ref: 'summer-end'
+    },
     openEnd: {
       id: 'openEnd',
       name: '开放结尾',
@@ -597,6 +604,7 @@
     fixedPattern: 'motif',
     lift: 'structure',
     layer: 'structure',
+    contrast: 'summer',
     openEnd: 'structure',
     dissonance: 'structure',
     warm: 'mix',
@@ -644,6 +652,7 @@
     motif: { density: 0.3 },
     lift: { brightness: 0.8, energy: 0.7 },
     layer: { density: 0.7, energy: 0.4 },
+    contrast: { density: 0.4, tension: 0.15 },
     openEnd: { tension: 0.4 },
     sync: { tension: 0.8, energy: 0.5 },
     fixedPattern: { tension: 0.7, density: 0.4 },
@@ -1379,6 +1388,14 @@
     return Math.max(min, Math.min(max, n));
   }
 
+  // 完成本课前的工程检查：工程还没开始写（<3 音）时不拦，已写旋律且有提醒时返回报告
+  function projectCompletionWarning(project) {
+    if (!project || !project.tracks || !Array.isArray(project.tracks.melody)) return null;
+    if (project.tracks.melody.length < 3) return null;
+    const report = analyzeProject(project);
+    return report.level === 'warn' ? report : null;
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1554,6 +1571,7 @@
     setProjectBass: setProjectBass,
     compareProjects: compareProjects,
     applyProjectSnapshot: applyProjectSnapshot,
-    importProjectJson: importProjectJson
+    importProjectJson: importProjectJson,
+    projectCompletionWarning: projectCompletionWarning
   };
 })(window);

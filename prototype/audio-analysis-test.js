@@ -110,6 +110,7 @@ check('安静小调片段检测出小调/下落/逐层/柔和技法', function (
   assert.ok(hasTechnique(softResult, 'layer'), '应检测 layer，实际: ' + techniqueIds(softResult));
   assert.ok(hasTechnique(softResult, 'descending'), '应检测 descending，实际: ' + techniqueIds(softResult));
   assert.ok(hasTechnique(softResult, 'softTimbre'), '应检测 softTimbre，实际: ' + techniqueIds(softResult));
+  assert.ok(hasTechnique(softResult, 'contrast'), '应检测 contrast，实际: ' + techniqueIds(softResult));
 });
 
 check('安静小调片段给出相似技法与创作方法证据', function () {

@@ -164,7 +164,10 @@
     this.stop();
     this.ensure();
     const start = this.ctx.currentTime + 0.08;
-    return this.scheduleLoop(config, start);
+    const info = this.scheduleLoop(config, start);
+    // 如果节拍器开着，把第 1 拍对齐到播放起点
+    if (this.metronome && this.metronome.active) this.alignMetronome(start);
+    return info;
   };
 
   // 循环播放：每次提前排好下一轮，直到 stop() 被调用
@@ -177,6 +180,8 @@
       if (!this.looping) return;
       const start = this.ctx.currentTime + 0.06;
       const info = this.scheduleLoop(this.loopConfig, start);
+      // 每一轮开头重新对齐节拍器，保证整段循环与单小节循环都在第 1 拍起拍
+      if (this.metronome && this.metronome.active) this.alignMetronome(start);
       const waitMs = Math.max(120, (info.total - 0.06) * 1000);
       this.loopTimer = setTimeout(tick, waitMs);
     };
@@ -231,8 +236,26 @@
       }
       state.timer = setTimeout(tick, 40);
     };
+    state.tick = tick;
     this.metronome = state;
     tick();
+  };
+
+  // 把节拍器下一拍对齐到指定时间（播放/循环开始时调用）
+  JourneyAudio.prototype.alignMetronome = function (startTime) {
+    const state = this.metronome;
+    if (!state || !state.active) return;
+    if (state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    (state.nodes || []).forEach((osc) => {
+      try { osc.stop(); } catch (err) { /* 已结束 */ }
+    });
+    state.nodes = [];
+    state.nextTime = Math.max(this.ctx.currentTime + 0.005, startTime);
+    state.beatIndex = 0;
+    state.tick();
   };
 
   JourneyAudio.prototype.stopMetronome = function () {

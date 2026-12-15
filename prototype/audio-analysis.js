@@ -34,6 +34,7 @@
     motif: '3 音动机',
     lift: '上行旋律',
     layer: '逐层加入',
+    contrast: '二段式反差',
     openEnd: '开放结尾',
     sync: '切分 / 错位',
     fixedPattern: '固定音型',
@@ -59,6 +60,7 @@
     motif: ['repeat', 'fixedPattern', 'shortMotif'],
     lift: ['layer', 'openEnd', 'stepwise'],
     layer: ['lift', 'verseRestraint', 'openEnd'],
+    contrast: ['layer', 'verseRestraint', 'descending', 'lift'],
     openEnd: ['endingSpace', 'lift', 'outroSpace'],
     sync: ['shortMotif', 'fixedPattern', 'pause'],
     fixedPattern: ['repeat', 'lowPulse', 'sync'],
@@ -83,6 +85,7 @@
     motif: '写 3 个音，在第 2、4 小节重复。',
     lift: '把副歌旋律整体升高 3 度。',
     layer: '主歌少、副歌逐层加。',
+    contrast: '前半安静偏高、后半丰满偏低（或反过来），用音区与能量拉开反差。',
     openEnd: '最后停在 IV 或 V，不解决。',
     sync: '把第 2、4 拍往后挪半拍。',
     fixedPattern: '同一音型重复，不变化。',
@@ -745,6 +748,15 @@
         addTechnique('descending', clamp01((-brightnessChangePct - 0.05) / 0.35) * 0.75 + (key.mode === 'minor' ? 0.1 : 0),
           '后半段频谱重心下降 ' + Math.round(-brightnessChangePct * 100) + '%（' + Math.round(firstCentroid) + ' → ' + Math.round(secondCentroid) + ' Hz），音区/亮度向低处收');
       }
+    }
+
+    // 二段式反差：前后半段能量与音区/亮度同时出现明显变化
+    if (duration >= 4 && Math.abs(energyDeltaDb) >= 2 && Math.abs(brightnessChangePct) >= 0.1) {
+      const energyPart = clamp01((Math.abs(energyDeltaDb) - 2) / 8);
+      const brightnessPart = clamp01((Math.abs(brightnessChangePct) - 0.1) / 0.4);
+      addTechnique('contrast', 0.4 + energyPart * 0.3 + brightnessPart * 0.3,
+        '前后半段能量差 ' + round(energyDeltaDb, 1) + ' dB，频谱重心变化 ' +
+        Math.round(brightnessChangePct * 100) + '%，形成明显的二段式反差');
     }
 
     // 固定音型 / 重复（起音间隔规律；用 CV 与中位间隔接近比例双重判断）

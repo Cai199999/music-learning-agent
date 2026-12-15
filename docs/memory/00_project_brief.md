@@ -638,3 +638,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `JourneyAudio` 新增 `startMetronome(bpm, options)` / `stopMetronome()` / `isMetronomeOn()`：Web Audio 合成 click（强拍 1200Hz / 弱拍 800Hz，方波短包络），40ms 轮询提前 150ms 排程，stop 清理定时器与未结束振荡器；独立于 `playLoop`，切换视图时 `showView` 会调用 `stopMetronome`。
 - 工程条新增“节拍器”开关按钮（按工程 BPM 启动/停止），点“停止”同时关闭节拍器并复位按钮文案。
 - 无头 Firefox 验证：节拍器开 → 按钮“停止节拍器”、toast“节拍器开：99 BPM”；关 → 按钮“节拍器”、toast“节拍器已关闭”；无 JS 报错。
+
+### 2026-12-15 追加：节拍器对齐 / 完成前检查 / 二段式反差技法
+
+- 节拍器对齐：`JourneyAudio` 新增 `alignMetronome(startTime)`，`playLoop` / `playLooping` 开始时（循环每轮开头）重置节拍器下一拍与拍序号，使第 1 拍与播放起点对齐。
+- 完成前检查：`demo-data.js` 新增 `projectCompletionWarning(project)`（旋律 <3 音不拦；否则运行 `analyzeProject`，warn 时返回报告）；点击“完成本课”若报告为 warning 则弹出确认，取消时把提醒写入 AI 教练反馈并留在本课，确定则照常完成。
+- 新技法节点 `contrast`（二段式反差）：`demo-data.js` 添加技法定义/课程映射 `summer`/表达轴；`audio-analysis.js` 在时长 ≥4s、前后半段能量差 ≥2dB 且频谱重心变化 ≥10% 时输出，并加入名称/相似技法/用途；示例音频检出 contrast:1。
+- 测试：需求 Demo 67 项（新增技法映射与完成前检查）、真实音频分析 14 项（softMinor 增加 contrast 断言）；无头 Firefox 验证节拍器+循环播放无报错、完成本课取消/确认两条路径正确。

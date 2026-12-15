@@ -1043,4 +1043,33 @@ test('工程 JSON 导入对非法输入抛出明确错误', function () {
   assert.throws(function () { DEMO.importProjectJson('{"title":"x"}'); }, /缺少 tracks/);
 });
 
+console.log('\n[17] 技法节点扩充与完成前检查');
+
+test('新增“二段式反差”技法并映射到课程', function () {
+  assert.ok(DEMO.TECHNIQUES.contrast);
+  assert.strictEqual(DEMO.TECHNIQUES.contrast.name, '二段式反差');
+  assert.strictEqual(DEMO.TECHNIQUE_LESSONS.contrast, 'summer');
+  assert.ok(typeof DEMO.axesForTechniques(['contrast']).density === 'number');
+  const route = buildAudioRoute({
+    audioTechniques: ['contrast', 'layer', 'descending'],
+    audioKeywords: ['二段式反差', '逐层加入', '下行旋律']
+  });
+  assert.ok(route.lessons.some(function (l) { return l.id === 'summer'; }), route.lessons.map(function (l) { return l.id; }).join(','));
+});
+
+test('完成前检查：未写够 3 个音不拦，干净工程不拦，有提醒时返回报告', function () {
+  const notStarted = makeCleanArrangementProject();
+  notStarted.tracks.melody = [{ bar: 0, step: 0, pitch: 69 }];
+  assert.strictEqual(DEMO.projectCompletionWarning(notStarted), null);
+
+  const clean = makeCleanArrangementProject();
+  assert.strictEqual(DEMO.projectCompletionWarning(clean), null);
+
+  const warned = makeCleanArrangementProject();
+  warned.tracks.bass[1] = 'A2'; // F 和弦下贝斯根音不一致
+  const report = DEMO.projectCompletionWarning(warned);
+  assert.ok(report && report.level === 'warn');
+  assert.ok(report.message.indexOf('贝斯与和弦根音不一致') !== -1, report.message);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');
