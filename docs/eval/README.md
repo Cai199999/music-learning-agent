@@ -38,6 +38,22 @@ node prototype/eval-intent.js   # 或 npm run eval:intent
 - 补充常见同义词后：Top-1 100%、Top-3 100%（该数据集由项目自建，用于回归；真实分布需后续用用户语料扩充）。
 - 后续接 LLM 时可在同一数据集上对比命中率、JSON 合法率、时延与成本。
 
+### 3. LLM 意图分析对比（可选，需自备 API Key）
+
+```bash
+# 未配置 Key 时安全跳过
+node prototype/eval-intent.js --llm
+
+# 配置 DeepSeek 或任意 OpenAI 兼容接口
+LLM_API_KEY=sk-... node prototype/eval-intent.js --llm --limit 10
+# 也可设置 LLM_ENDPOINT / LLM_MODEL / DEEPSEEK_API_KEY
+```
+
+- 客户端适配器：`prototype/llm-client.js`（不发请求除非显式运行；测试使用 mock fetch）
+- 响应必须通过 `prototype/llm-contract.js` 校验（只读、多候选、禁止写字段）；非法/超时/HTTP 错误自动回退规则分类
+- 输出：`docs/eval/intent-llm.json`（llm/fallback/error 计数、Top-1/Top-3、失败样本）
+- 当前环境未配置密钥/网络，尚未运行真实 LLM 对比；契约与回退已用 7 项 mock 测试覆盖
+
 ## 添加外部/真实音频评估案例
 
 1. 准备**已获授权或公共领域**的 8–60 秒音频，转为 16-bit PCM WAV（可先用 ffmpeg：`ffmpeg -i clip.mp3 -ac 1 -ar 16000 -sample_fmt s16 clip.wav`），放入 `prototype/samples/`。

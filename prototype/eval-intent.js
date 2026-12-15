@@ -72,10 +72,103 @@ function evaluate() {
   };
 }
 
-function main() {
-  const report = evaluate();
+async function evaluateLLM(options) {
+  const LLMClient = require('./llm-client.js');
+  const opts = options || {};
+  const contractOptions = { intents: DEMO.INTENTS, techniques: DEMO.TECHNIQUES };
+  const evalItems = opts.limit ? DATASET.slice(0, opts.limit) : DATASET;
+  const rows = [];
+  let llmValid = 0;
+  let fallbackCount = 0;
+  let errorCount = 0;
+  let top1 = 0;
+  let top3 = 0;
+  for (const item of evalItems) {
+    const result = await LLMClient.analyzeIntent(
+      { text: item.text, mode: 'express', level: '完全零基础', target: '8 小节草稿' },
+      Object.assign({}, contractOptions, {
+        fallback: async function (input) {
+          const rule = DEMO.classify(input.text);
+          return {
+            candidates: rule.candidates,
+            intentKey: rule.intent.key,
+            intentLabel: rule.intent.label,
+            keywords: rule.keywords
+          };
+        }
+      }),
+      opts.config
+    );
+    let candidates = [];
+    let predictedTop1 = null;
+    if (result.source === 'llm' && result.value) {
+      llmValid += 1;
+      candidates = result.value.candidates.map(function (c) { return c.key; });
+      predictedTop1 = candidates[0] || null;
+    } else if (result.source === 'fallback' && result.value) {
+      fallbackCount += 1;
+      candidates = (result.value.candidates || []).map(function (c) { return c.key; });
+      predictedTop1 = result.value.intentKey || candidates[0] || null;
+    } else {
+      errorCount += 1;
+    }
+    const hit1 = predictedTop1 === item.expected;
+    const hit3 = candidates.indexOf(item.expected) !== -1 || hit1;
+    if (hit1) top1 += 1;
+    if (hit3) top3 += 1;
+    rows.push({
+      id: item.id,
+      expected: item.expected,
+      text: item.text,
+      source: result.source,
+      errors: result.errors,
+      predictedTop1: predictedTop1,
+      predictedTop3: candidates,
+      hitTop1: hit1,
+      hitTop3: hit3
+    });
+  }
+  return {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    dataset: 'prototype/eval-intent-data.js',
+    mode: 'llm',
+    total: evalItems.length,
+    llmValid: llmValid,
+    fallback: fallbackCount,
+    errors: errorCount,
+    top1Accuracy: round(top1 / Math.max(1, evalItems.length), 2),
+    top3Recall: round(top3 / Math.max(1, evalItems.length), 2),
+    failures: rows.filter(function (r) { return !r.hitTop1; }),
+    rows: rows
+  };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const useLLM = args.indexOf('--llm') !== -1;
   const outDir = path.join(__dirname, '..', 'docs', 'eval');
   fs.mkdirSync(outDir, { recursive: true });
+  if (useLLM) {
+    const LLMClient = require('./llm-client.js');
+    const cfg = LLMClient.normalizeConfig({});
+    if (!cfg.apiKey && !process.env.LLM_ENDPOINT) {
+      console.log('LLM 对比跳过：未配置 LLM_API_KEY / DEEPSEEK_API_KEY（或自建 LLM_ENDPOINT）。');
+      console.log('配置后运行：LLM_API_KEY=... node prototype/eval-intent.js --llm [--limit 10]');
+      return;
+    }
+    const limitIndex = args.indexOf('--limit');
+    const limit = limitIndex !== -1 ? parseInt(args[limitIndex + 1], 10) || 0 : 0;
+    const report = await evaluateLLM({ config: {}, limit: limit || 0 });
+    const outFile = path.join(outDir, 'intent-llm.json');
+    fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
+    console.log('Intent LLM baseline (model=' + cfg.model + ')');
+    console.log('Total: ' + report.total + ' | llm=' + report.llmValid + ' fallback=' + report.fallback + ' errors=' + report.errors);
+    console.log('Top-1 accuracy: ' + Math.round(report.top1Accuracy * 100) + '% | Top-3 recall: ' + Math.round(report.top3Recall * 100) + '%');
+    console.log('Wrote ' + path.relative(process.cwd(), outFile));
+    return;
+  }
+  const report = evaluate();
   const outFile = path.join(outDir, 'intent-baseline.json');
   fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
   console.log('Intent rule-classifier baseline');
@@ -91,5 +184,10 @@ function main() {
   console.log('\nWrote ' + path.relative(process.cwd(), outFile));
 }
 
-if (require.main === module) main();
-module.exports = { evaluate: evaluate };
+if (require.main === module) {
+  main().catch(function (err) {
+    console.error(err);
+    process.exit(1);
+  });
+}
+module.exports = { evaluate: evaluate, evaluateLLM: evaluateLLM };

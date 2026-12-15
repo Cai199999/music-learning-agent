@@ -414,6 +414,7 @@ node prototype/audio-analysis-test.js
 - `validateIntentResponse(raw, options)`：支持 code fence JSON；强制 2–4 候选并归一化 100；校验 intent / 轴夹取 [-1,1] / 技法过滤；发现 `writeMidi / writeNotes / apply / renderAudio / audio / midi / notes / projectPatch` 等写入字段直接拒绝
 - `toRouteInput(value, baseInput)`：生成 `DEMO.buildRoute` 输入，不含工程写入字段
 - 校验失败由调用方回退规则分类；`llm-contract-test.js` 7 项测试通过
+- 客户端适配器 `llm-client.js`：调用 OpenAI 兼容 Chat Completions（默认 DeepSeek endpoint，可配 endpoint/model/key/timeout），响应必须过 `validateIntentResponse`；超时/HTTP/非法 JSON/越权字段/未知 intent 自动 fallback；`llm-client-test.js` 7 项 mock fetch 测试通过；运行 `node prototype/eval-intent.js --llm` 可做真实对比（未配置 Key 时会跳过）
 
 ## 课程内容 v1
 
@@ -446,6 +447,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
 | `assessment-test.js` | 形成性评估逻辑测试（7 项） |
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
+| `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |

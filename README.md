@@ -32,9 +32,10 @@ node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 node prototype/llm-contract-test.js
+node prototype/llm-client-test.js
 ```
 
-也可以使用 `npm test`、`npm run eval:audio`、`npm run eval:intent`、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。
+也可以使用 `npm test`、`npm run eval:audio`、`npm run eval:intent`、`npm run eval:intent:llm`（需自备 API Key）、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。
 
 ## 边界
 

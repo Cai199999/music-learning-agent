@@ -764,3 +764,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 音频分析报告新增“导出分析报告 JSON”按钮（features/techniques/similarTechniques/creationMethod/expression/melody/limitations，记录 `analysis_exported`）。
 - `docs/research/user-test-v0.md` 更新：测试者填写 participantId、导出全部本地数据作为测试复盘包、测试后清空本地数据。
 - E2E smoke 增加分析报告导出按钮与隐私卡检查并保持通过；全部 152 项测试通过。
+
+
+### 2026-12-15 Phase 2 进展：LLM 客户端适配器与自动回退
+
+- 新增 `prototype/llm-client.js`：`normalizeConfig` / `callChat` / `analyzeIntent`；构造只读 prompt、调用 OpenAI 兼容 Chat Completions（默认 DeepSeek endpoint，可配 endpoint/model/apiKey/timeout）、强制走 `LLMContract.validateIntentResponse` 校验；任何失败自动 fallback 到规则分类；不内置 Key。
+- 新增 `prototype/llm-client-test.js`（7 项，全部 mock fetch，无真实网络）：合法响应归一化+只读 routeInput、越权字段 fallback、HTTP 500 fallback/error、网络异常/缺 content、code fence、未知 intent invalid。
+- `eval-intent.js` 支持 `--llm [--limit N]`：无 Key 时安全跳过；有 Key 输出 `docs/eval/intent-llm.json`（llm/fallback/error 计数、Top1/Top3、失败样本）；`package.json` 增加 `eval:intent:llm` 并更新 `test`。
