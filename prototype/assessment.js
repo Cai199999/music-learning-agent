@@ -282,6 +282,134 @@
     return { stage: 'explore', label: '探索', order: 1 };
   }
 
+  // 基于自建教学资产库（Layer A）的听辨小测题池
+  const EAR_TRAIN_BANK = [
+    {
+      id: 'interval-major-third',
+      category: 'interval',
+      prompt: '听两个音，判断它们的音程',
+      assetId: 'interval-major-third',
+      choices: [
+        { id: 'major-third', label: '大三度' },
+        { id: 'minor-third', label: '小三度' },
+        { id: 'perfect-fifth', label: '纯五度' }
+      ],
+      answer: 'major-third'
+    },
+    {
+      id: 'interval-minor-third',
+      category: 'interval',
+      prompt: '听两个音，判断它们的音程',
+      assetId: 'interval-minor-third',
+      choices: [
+        { id: 'major-third', label: '大三度' },
+        { id: 'minor-third', label: '小三度' },
+        { id: 'perfect-fifth', label: '纯五度' }
+      ],
+      answer: 'minor-third'
+    },
+    {
+      id: 'interval-perfect-fifth',
+      category: 'interval',
+      prompt: '听两个音，判断它们的音程',
+      assetId: 'interval-perfect-fifth',
+      choices: [
+        { id: 'major-third', label: '大三度' },
+        { id: 'minor-third', label: '小三度' },
+        { id: 'perfect-fifth', label: '纯五度' }
+      ],
+      answer: 'perfect-fifth'
+    },
+    {
+      id: 'arpeggio-c-major-triad',
+      category: 'triad',
+      prompt: '听分解和弦，判断它的性质',
+      assetId: 'arpeggio-c-major-triad',
+      choices: [
+        { id: 'major', label: '大三和弦' },
+        { id: 'minor', label: '小三和弦' }
+      ],
+      answer: 'major'
+    },
+    {
+      id: 'arpeggio-a-minor-triad',
+      category: 'triad',
+      prompt: '听分解和弦，判断它的性质',
+      assetId: 'arpeggio-a-minor-triad',
+      choices: [
+        { id: 'major', label: '大三和弦' },
+        { id: 'minor', label: '小三和弦' }
+      ],
+      answer: 'minor'
+    },
+    {
+      id: 'scale-c-major-up',
+      category: 'scale',
+      prompt: '听音阶，判断它更像大调还是小调',
+      assetId: 'scale-c-major-up',
+      choices: [
+        { id: 'major', label: '大调' },
+        { id: 'minor', label: '小调' }
+      ],
+      answer: 'major'
+    },
+    {
+      id: 'scale-a-natural-minor-up',
+      category: 'scale',
+      prompt: '听音阶，判断它更像大调还是小调',
+      assetId: 'scale-a-natural-minor-up',
+      choices: [
+        { id: 'major', label: '大调' },
+        { id: 'minor', label: '小调' }
+      ],
+      answer: 'minor'
+    }
+  ];
+
+  function pickEarQuestion(previousId, rng) {
+    const pool = EAR_TRAIN_BANK.filter(function (item) { return item.id !== previousId; });
+    const list = pool.length ? pool : EAR_TRAIN_BANK;
+    const random = typeof rng === 'function' ? rng() : Math.random();
+    const index = Math.max(0, Math.min(list.length - 1, Math.floor(random * list.length)));
+    return list[index];
+  }
+
+  function getEarQuestion(id) {
+    return EAR_TRAIN_BANK.filter(function (item) { return item.id === id; })[0] || null;
+  }
+
+  function scoreEarAnswer(question, choiceId) {
+    const correct = !!(question && choiceId === question.answer);
+    return {
+      correct: correct,
+      expected: question ? question.answer : null,
+      chosen: choiceId || null
+    };
+  }
+
+  function summarizeEarTest(earTest) {
+    const safe = earTest || {};
+    const attempts = Number(safe.attempts) || 0;
+    const correct = Number(safe.correct) || 0;
+    const byCategory = {};
+    Object.keys(safe.byCategory || {}).forEach(function (category) {
+      const entry = safe.byCategory[category] || {};
+      const total = Number(entry.attempts) || 0;
+      const hit = Number(entry.correct) || 0;
+      byCategory[category] = {
+        attempts: total,
+        correct: hit,
+        accuracy: total ? Math.round((hit / total) * 100) / 100 : 0
+      };
+    });
+    return {
+      attempts: attempts,
+      correct: correct,
+      accuracy: attempts ? Math.round((correct / attempts) * 100) / 100 : 0,
+      byCategory: byCategory
+    };
+  }
+
   const STAGE_DEFS = [
     { id: 'explore', label: '探索', desc: '随便听/玩声音，不要求好听' },
     { id: 'practice', label: '练习', desc: '跟着课程与技法做小练习' },
@@ -298,6 +426,11 @@
     HUM_EXPECTED_MIDI: HUM_EXPECTED_MIDI,
     HUM_EXPECTED_NAMES: HUM_EXPECTED_NAMES,
     STAGE_DEFS: STAGE_DEFS,
+    EAR_TRAIN_BANK: EAR_TRAIN_BANK,
+    pickEarQuestion: pickEarQuestion,
+    getEarQuestion: getEarQuestion,
+    scoreEarAnswer: scoreEarAnswer,
+    summarizeEarTest: summarizeEarTest,
     scoreSelfReport: scoreSelfReport,
     scoreCatRubric: scoreCatRubric,
     scoreHumTest: scoreHumTest,

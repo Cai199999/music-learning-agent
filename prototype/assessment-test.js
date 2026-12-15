@@ -120,5 +120,51 @@ check('4EX 阶段推断：探索→练习→实验→展示', function () {
   assert.strictEqual(A.STAGE_DEFS.length, 4);
 });
 
+check('听辨小测题库：覆盖音程/三和弦/音阶，答案在选项中且关联 Layer A 资产', function () {
+  const bank = A.EAR_TRAIN_BANK;
+  assert.ok(bank.length >= 7);
+  const categories = {};
+  bank.forEach(function (q) {
+    categories[q.category] = true;
+    assert.ok(q.id && q.prompt && q.assetId);
+    assert.ok(Array.isArray(q.choices) && q.choices.length >= 2);
+    assert.ok(q.choices.some(function (c) { return c.id === q.answer; }), q.id + ' 答案不在选项中');
+    assert.strictEqual(A.getEarQuestion(q.id).id, q.id);
+  });
+  ['interval', 'triad', 'scale'].forEach(function (c) { assert.ok(categories[c], '缺少类别 ' + c); });
+  // 资产 id 必须在 manifest.js 中存在
+  const manifest = require('../prototype/assets/manifest.js');
+  const assetIds = manifest.assets.map(function (a) { return a.id; });
+  bank.forEach(function (q) { assert.ok(assetIds.indexOf(q.assetId) !== -1, '未知资产 ' + q.assetId); });
+});
+
+check('听辨小测：随机抽题避免连续同题，判分与汇总正确', function () {
+  const q1 = A.pickEarQuestion(null, function () { return 0; });
+  assert.strictEqual(q1.id, A.EAR_TRAIN_BANK[0].id);
+  const q2 = A.pickEarQuestion(q1.id, function () { return 0; });
+  assert.notStrictEqual(q2.id, q1.id);
+  for (let i = 0; i < 20; i += 1) {
+    const q = A.pickEarQuestion('interval-major-third', function () { return (i % 10) / 10; });
+    assert.notStrictEqual(q.id, 'interval-major-third');
+  }
+  const right = A.scoreEarAnswer(q1, q1.answer);
+  assert.strictEqual(right.correct, true);
+  assert.strictEqual(right.expected, q1.answer);
+  const wrong = A.scoreEarAnswer(q1, 'not-the-answer');
+  assert.strictEqual(wrong.correct, false);
+  const summary = A.summarizeEarTest({
+    attempts: 5,
+    correct: 4,
+    byCategory: {
+      interval: { attempts: 3, correct: 3 },
+      triad: { attempts: 2, correct: 1 }
+    }
+  });
+  assert.strictEqual(summary.accuracy, 0.8);
+  assert.strictEqual(summary.byCategory.interval.accuracy, 1);
+  assert.strictEqual(summary.byCategory.triad.accuracy, 0.5);
+  assert.strictEqual(A.summarizeEarTest(null).accuracy, 0);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

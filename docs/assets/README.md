@@ -68,6 +68,7 @@ node scripts/test-teaching-assets.js    # 校验 manifest/文件/WAV 头/MIDI/�
   - Layer A（11 个原子片段）折叠展示；
   - 每个卡片显示时长/BPM/调性/音数，支持播放/停止，播放写入过程事件 `teaching_asset_played`。
 - 学习面板：每节课示例片段下方显示对应资产库聆听片段标题与“播放资产库片段”按钮（课程映射见 `demo.js` 的 `LESSON_ASSET_IDS`）。
+- 个人中心评估卡“听辨小测”：使用 Layer A 的大三度/小三度/纯五度音程、C 大三/A 小三分解和弦、C 大调/A 自然小调音阶资产随机出题，记录累计正确率与分类正确率（事件 `ear_test_answered`）。
 - E2E smoke 已校验：课程页存在资产库聆听按钮；学习中心存在 16 个资产卡片与 Layer A/B 分组。
 
 ### 1.6 后续扩展建议

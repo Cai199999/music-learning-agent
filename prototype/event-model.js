@@ -72,7 +72,8 @@
     user_data_cleared: '清空全部本地数据',
     participant_id_set: '设置测试编号',
     analysis_exported: '导出音频分析报告',
-    teaching_asset_played: '播放教学资产片段'
+    teaching_asset_played: '播放教学资产片段',
+    ear_test_answered: '完成听辨小测题目'
   };
 
 const EVENT_CATEGORIES = [
@@ -99,7 +100,8 @@ const EVENT_CATEGORIES = [
     if (['project_checked', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
     if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported'].indexOf(name) !== -1) return 'io';
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
-      'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started'].indexOf(name) !== -1) return 'assessment';
+      'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
+      'ear_test_answered'].indexOf(name) !== -1) return 'assessment';
     if (['session_started', 'view_changed'].indexOf(name) !== -1) return 'system';
     return 'system';
   }

@@ -802,3 +802,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习中心新增“教学片段库”卡片：Layer B 直接展示、Layer A 折叠，16 个资产可播放/停止，播放记录 `teaching_asset_played`（归入 lesson 类事件）。
 - 学习面板每节课示例片段下方增加资产库聆听片段说明与“播放资产库片段”按钮（LESSON_ASSET_IDS 映射 15 节课程）。
 - E2E smoke 增加课程资产按钮与学习中心 16 张资产卡校验，全部通过；测试仍 164 项 + 完整性/资产检查。
+
+
+### 2026-12-15 Layer A 听辨小测接入
+
+- `assessment.js` 新增 `EAR_TRAIN_BANK`（7 题：3 音程 + 2 分解和弦性质 + 2 音阶调性）、`pickEarQuestion`（避免连续同题）、`getEarQuestion`、`scoreEarAnswer`、`summarizeEarTest`；新增测试 2 项（评估测试 7→9）。
+- 个人中心评估卡新增“5. 听辨小测（基于教学资产库 Layer A）”：播放资产片段→选择答案→反馈与累计正确率/分类正确率；状态存于 `assessment.earTest`，事件 `ear_test_answered`（归入 assessment 类）。
+- E2E 冒烟检查评估卡含听辨小测区域；手动 E2E 验证抽题/作答/累计/错误反馈正常。总测试 166 项 + 资产 4 项 + 完整性检查。

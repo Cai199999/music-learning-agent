@@ -212,11 +212,12 @@ return {
   hasShowcase: !!document.querySelector('.showcase-card'),
   hasEventLog: !!document.querySelector('.event-log-card'),
   hasPrivacy: !!document.querySelector('.privacy-card'),
+  hasEarTrain: !!document.querySelector('.ear-train-section'),
   radar: !!document.querySelector('.radar-svg'),
   fourExSteps: document.querySelectorAll('.four-ex-step').length
 };
 """)
-        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"] and personal["hasPrivacy"]):
+        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"] and personal["hasPrivacy"] and personal["hasEarTrain"]):
             raise AssertionError("个人中心卡片缺失: %r" % (personal,))
         results["personal_cards"] = personal
 

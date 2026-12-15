@@ -77,6 +77,7 @@
   let assessHumTimer = null;
   let eventFilter = 'all';
   let assetAudio = null;
+  let earCurrentQuestion = null;
   const LESSON_ASSET_IDS = {
     'intent-map': 'motif-c-major-100bpm-4bars',
     'space-descending': 'motif-a-minor-90bpm-4bars',
@@ -137,6 +138,7 @@
         rubrics: [],
         humTest: null,
         tapTest: null,
+        earTest: { attempts: 0, correct: 0, byCategory: {}, last: null },
         history: []
       },
       exploration: { notes: [] },
@@ -195,10 +197,17 @@
         rubrics: [],
         humTest: null,
         tapTest: null,
+        earTest: { attempts: 0, correct: 0, byCategory: {}, last: null },
         history: []
       }, saved.assessment || {});
       if (!Array.isArray(merged.assessment.rubrics)) merged.assessment.rubrics = [];
       if (!Array.isArray(merged.assessment.history)) merged.assessment.history = [];
+      if (!merged.assessment.earTest || typeof merged.assessment.earTest !== 'object') {
+        merged.assessment.earTest = { attempts: 0, correct: 0, byCategory: {}, last: null };
+      }
+      if (!merged.assessment.earTest.byCategory || typeof merged.assessment.earTest.byCategory !== 'object') {
+        merged.assessment.earTest.byCategory = {};
+      }
       merged.exploration = (saved.exploration && Array.isArray(saved.exploration.notes))
         ? saved.exploration
         : { notes: [] };
@@ -4302,6 +4311,103 @@
       tapSection.appendChild(el('p', 'demo-fine', tap.message));
     }
     card.appendChild(tapSection);
+
+    // 5) 听辨小测（基于 Layer A 资产）
+    const earSection = el('div', 'assessment-section ear-train-section');
+    earSection.appendChild(el('h4', '', '5. 听辨小测（基于教学资产库 Layer A）'));
+    earSection.appendChild(el('p', 'demo-fine', '听资产库原子片段，判断音程、和弦或调性；只作练习反馈，不计入准入门槛。'));
+    if (!assessment.earTest) assessment.earTest = { attempts: 0, correct: 0, byCategory: {}, last: null };
+    const earTest = assessment.earTest;
+    const earSummary = ASSESS.summarizeEarTest(earTest);
+    if (earSummary.attempts > 0) {
+      const catParts = Object.keys(earSummary.byCategory).map(function (cat) {
+        const label = cat === 'interval' ? '音程' : cat === 'triad' ? '和弦' : cat === 'scale' ? '音阶' : cat;
+        return label + ' ' + Math.round(earSummary.byCategory[cat].accuracy * 100) + '%';
+      });
+      earSection.appendChild(el('p', 'repeat-context', '累计：已答 ' + earSummary.attempts + ' 题 · 正确 ' +
+        earSummary.correct + ' 题 · 正确率 ' + Math.round(earSummary.accuracy * 100) + '%' +
+        (catParts.length ? '（' + catParts.join(' · ') + '）' : '')));
+    }
+    const currentQuestion = earCurrentQuestion ? ASSESS.getEarQuestion(earCurrentQuestion) : null;
+    if (currentQuestion) {
+      const asset = findTeachingAsset(currentQuestion.assetId);
+      earSection.appendChild(el('p', 'repeat-context', currentQuestion.prompt));
+      const earActions = el('div', 'practice-actions');
+      const replay = el('button', 'primary small', '再听一遍');
+      replay.type = 'button';
+      replay.addEventListener('click', function () {
+        if (asset) playAssetClip(asset);
+      });
+      earActions.appendChild(replay);
+      earSection.appendChild(earActions);
+      const choiceRow = el('div', 'candidate-row');
+      currentQuestion.choices.forEach(function (choice) {
+        const btn = el('button', 'candidate-chip');
+        btn.type = 'button';
+        btn.appendChild(el('span', '', choice.label));
+        btn.addEventListener('click', function () {
+          const result = ASSESS.scoreEarAnswer(currentQuestion, choice.id);
+          earTest.attempts = (earTest.attempts || 0) + 1;
+          if (result.correct) earTest.correct = (earTest.correct || 0) + 1;
+          if (!earTest.byCategory[currentQuestion.category]) {
+            earTest.byCategory[currentQuestion.category] = { attempts: 0, correct: 0 };
+          }
+          earTest.byCategory[currentQuestion.category].attempts += 1;
+          if (result.correct) earTest.byCategory[currentQuestion.category].correct += 1;
+          const expectedChoice = currentQuestion.choices.filter(function (c) { return c.id === currentQuestion.answer; })[0];
+          earTest.last = {
+            questionId: currentQuestion.id,
+            category: currentQuestion.category,
+            chosen: choice.id,
+            chosenLabel: choice.label,
+            expected: currentQuestion.answer,
+            expectedLabel: expectedChoice ? expectedChoice.label : currentQuestion.answer,
+            correct: result.correct,
+            ts: new Date().toISOString()
+          };
+          state.assessment.earTest = earTest;
+          state.assessment.history.push({
+            type: 'earTest',
+            ts: earTest.last.ts,
+            data: { questionId: currentQuestion.id, category: currentQuestion.category, chosen: choice.id, expected: currentQuestion.answer, correct: result.correct }
+          });
+          logEvent('ear_test_answered', {
+            input: { questionId: currentQuestion.id, category: currentQuestion.category, chosen: choice.id },
+            output: {
+              correct: result.correct,
+              expected: currentQuestion.answer,
+              attempts: earTest.attempts,
+              correctTotal: earTest.correct,
+              accuracy: Math.round((earTest.correct / earTest.attempts) * 100) / 100
+            }
+          });
+          earCurrentQuestion = null;
+          renderActive();
+          toast(result.correct ? '答对了！' : '不对，正确答案是：' + (expectedChoice ? expectedChoice.label : currentQuestion.answer));
+        });
+        choiceRow.appendChild(btn);
+      });
+      earSection.appendChild(choiceRow);
+    } else {
+      if (earTest.last) {
+        earSection.appendChild(el('p', 'demo-fine', '上一题：你选了「' + (earTest.last.chosenLabel || earTest.last.chosen) +
+          '」，正确答案「' + (earTest.last.expectedLabel || earTest.last.expected) + '」→ ' +
+          (earTest.last.correct ? '正确' : '错误')));
+      }
+      const startEar = el('button', 'primary small', '出一道听辨题');
+      startEar.type = 'button';
+      startEar.addEventListener('click', function () {
+        const previousId = earTest.last ? earTest.last.questionId : null;
+        const question = ASSESS.pickEarQuestion(previousId);
+        earCurrentQuestion = question.id;
+        const asset = findTeachingAsset(question.assetId);
+        if (asset) playAssetClip(asset);
+        renderActive();
+        toast('播放片段，听一听再作答');
+      });
+      earSection.appendChild(startEar);
+    }
+    card.appendChild(earSection);
 
     root.appendChild(card);
   }
