@@ -500,4 +500,103 @@ test('音频摘要缺字段时工程安全回退，不报错', function () {
   assert.deepStrictEqual(project.tracks.melody, []);
 });
 
+console.log('\n[9] 工程调性检查与调外音修正');
+
+test('音阶与音名辅助：覆盖大调/小调/多利亚与降号调性', function () {
+  assert.deepStrictEqual(DEMO.scalePitchClasses('C major'), [0, 2, 4, 5, 7, 9, 11]);
+  const dSharpMinor = DEMO.scalePitchClasses('D# minor');
+  [3, 5, 6, 8, 10, 11, 1].forEach(function (pc) {
+    assert.ok(dSharpMinor.indexOf(pc) !== -1, 'D# 小调应包含 pc ' + pc);
+  });
+  assert.strictEqual(DEMO.isPitchInScale(60, 'C major'), true);
+  assert.strictEqual(DEMO.isPitchInScale(61, 'C major'), false);
+  assert.strictEqual(DEMO.noteNameFromMidi(61), 'C#4');
+  assert.strictEqual(DEMO.noteNameFromMidi(66), 'F#4');
+  assert.strictEqual(DEMO.scaleDisplayLabel('D# minor'), 'D# 小调');
+  assert.strictEqual(DEMO.scaleDisplayLabel('C major'), 'C 大调');
+  // 最近调内音：优先向下收
+  assert.strictEqual(DEMO.nearestScalePitch(61, 'C major'), 60);
+  assert.strictEqual(DEMO.nearestScalePitch(66, 'C major'), 65);
+  assert.strictEqual(DEMO.nearestScalePitch(64, 'C major'), 64);
+  assert.strictEqual(DEMO.nearestScalePitch(70, 'C major'), 69);
+});
+
+test('工程检查指出音频转写旋律里的调外音与位置', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.source = 'audio';
+  project.key = 'C major';
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 61 }, // C#4 调外
+    { bar: 0, step: 2, pitch: 64 },
+    { bar: 1, step: 0, pitch: 66 }, // F#4 调外
+    { bar: 1, step: 2, pitch: 60 }
+  ];
+  const report = DEMO.analyzeProject(project);
+  assert.strictEqual(report.level, 'warn');
+  assert.ok(report.message.indexOf('音频转写旋律里') !== -1, report.message);
+  assert.ok(report.message.indexOf('2 个调外音') !== -1, report.message);
+  assert.ok(report.message.indexOf('C 大调') !== -1, report.message);
+  assert.ok(report.message.indexOf('C#4') !== -1, report.message);
+  assert.ok(report.message.indexOf('F#4') !== -1, report.message);
+  assert.ok(report.message.indexOf('第 1 小节') !== -1, report.message);
+  assert.ok(report.message.indexOf('第 2 小节') !== -1, report.message);
+});
+
+test('把调外音移到调内：向下就近、去重、检查不再报调外音', function () {
+  const project = {
+    source: 'audio',
+    key: 'C major',
+    tempo: 96,
+    tracks: {
+      chords: ['C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F'],
+      bass: ['C3', 'G2', 'A2', 'F2', 'C3', 'G2', 'A2', 'F2'],
+      melody: [
+        { bar: 0, step: 0, pitch: 61 },
+        { bar: 0, step: 0, pitch: 60 }, // 修正后会与上一条重复，应去重
+        { bar: 0, step: 2, pitch: 64 },
+        { bar: 1, step: 0, pitch: 66 },
+        { bar: 1, step: 2, pitch: 70 }
+      ]
+    },
+    effects: { space: 0.34, density: 2, bassLevel: 0.5, pulse: 1 }
+  };
+  const result = DEMO.snapProjectToScale(project);
+  assert.strictEqual(result.changed, 3);
+  assert.deepStrictEqual(result.moved.map(function (m) { return m.from + '>' + m.to; }), ['C#4>C4', 'F#4>F4', 'A#4>A4']);
+  assert.deepStrictEqual(project.tracks.melody, [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 2, pitch: 64 },
+    { bar: 1, step: 0, pitch: 65 },
+    { bar: 1, step: 2, pitch: 69 }
+  ]);
+  const report = DEMO.analyzeProject(project);
+  assert.ok(report.message.indexOf('调外音') === -1, report.message);
+  // 幂等：再跑一次没有变化
+  const again = DEMO.snapProjectToScale(project);
+  assert.strictEqual(again.changed, 0);
+});
+
+test('降号音名的小和弦不会被误判为大和弦', function () {
+  const project = {
+    source: 'audio',
+    key: 'D# minor',
+    tempo: 90,
+    tracks: {
+      chords: ['Bbm', 'Eb', 'Abm', 'Bbm', 'Eb', 'Abm', 'Bbm', 'Eb'],
+      bass: ['Bb2', 'Eb3', 'Ab2', 'Bb2', 'Eb3', 'Ab2', 'Bb2', 'Eb3'],
+      melody: [
+        { bar: 0, step: 0, pitch: 63 }, // D#4
+        { bar: 0, step: 2, pitch: 66 }, // F#4
+        { bar: 1, step: 0, pitch: 70 }  // A#4
+      ]
+    },
+    effects: { space: 0.34, density: 2, bassLevel: 0.5, pulse: 1 }
+  };
+  const report = DEMO.analyzeProject(project);
+  assert.ok(report.message.indexOf('调外音') === -1, report.message);
+  assert.ok(report.message.indexOf('大和弦偏多') === -1, report.message);
+  assert.strictEqual(report.level, 'good');
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

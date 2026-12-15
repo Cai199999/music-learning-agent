@@ -1008,10 +1008,101 @@
     };
   }
 
+  // ============================================================
+  // 工程检查：调性 / 和弦 / 密度反馈（与音频转写工程联动）
+  // ============================================================
+
+  const SCALE_INTERVALS = {
+    major: [0, 2, 4, 5, 7, 9, 11],
+    minor: [0, 2, 3, 5, 7, 8, 10],
+    dorian: [0, 2, 3, 5, 7, 9, 10]
+  };
+  const KEY_ROOTS = {
+    C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5,
+    'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11
+  };
+  const PROJECT_NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+  function scalePitchClasses(keyName) {
+    const parts = String(keyName || 'A minor').trim().split(/\s+/);
+    const root = KEY_ROOTS[parts[0]] !== undefined ? KEY_ROOTS[parts[0]] : 9;
+    const mode = (parts[1] || 'minor').toLowerCase();
+    const steps = SCALE_INTERVALS[mode] || SCALE_INTERVALS.minor;
+    return steps.map(function (step) { return (root + step) % 12; });
+  }
+
+  function isPitchInScale(pitch, keyName) {
+    const pc = ((Math.round(pitch) % 12) + 12) % 12;
+    return scalePitchClasses(keyName).indexOf(pc) !== -1;
+  }
+
+  function nearestScalePitch(pitch, keyName) {
+    const pcs = scalePitchClasses(keyName);
+    const rounded = Math.round(pitch);
+    const pc = ((rounded % 12) + 12) % 12;
+    if (pcs.indexOf(pc) !== -1) return rounded;
+    // 优先向下找（更符合“收住”），再向上找
+    for (let d = 1; d <= 6; d += 1) {
+      const down = rounded - d;
+      if (pcs.indexOf(((down % 12) + 12) % 12) !== -1) return down;
+      const up = rounded + d;
+      if (pcs.indexOf(((up % 12) + 12) % 12) !== -1) return up;
+    }
+    return rounded;
+  }
+
+  function noteNameFromMidi(midi) {
+    const m = Math.round(midi);
+    return PROJECT_NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  }
+
+  function scaleDisplayLabel(keyName) {
+    const parts = String(keyName || 'A minor').trim().split(/\s+/);
+    const root = parts[0] || 'A';
+    const mode = (parts[1] || 'minor').toLowerCase();
+    return root + (mode === 'major' ? ' 大调' : mode === 'dorian' ? ' 多利亚' : ' 小调');
+  }
+
+  function isMinorChordName(name) {
+    const text = String(name || '');
+    return text.length > 1 && text.slice(-1) === 'm';
+  }
+
+  // 把旋律里的调外音移动到最近的调内音（用户点击才执行，可撤销/覆盖前保存版本）
+  function snapProjectToScale(project) {
+    const keyName = project.key || 'A minor';
+    let changed = 0;
+    const moved = [];
+    const seen = {};
+    const melody = [];
+    project.tracks.melody.forEach(function (note) {
+      let pitch = note.pitch;
+      if (!isPitchInScale(pitch, keyName)) {
+        const next = nearestScalePitch(pitch, keyName);
+        changed += 1;
+        moved.push({
+          bar: note.bar,
+          step: note.step,
+          from: noteNameFromMidi(pitch),
+          to: noteNameFromMidi(next)
+        });
+        pitch = next;
+      }
+      const dedupeKey = note.bar + ':' + note.step + ':' + pitch;
+      if (seen[dedupeKey]) return;
+      seen[dedupeKey] = true;
+      melody.push({ bar: note.bar, step: note.step, pitch: pitch });
+    });
+    project.tracks.melody = melody;
+    project.updatedAt = new Date().toISOString();
+    return { project: project, changed: changed, moved: moved };
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
     let level = 'good';
+    const keyName = project.key || 'A minor';
 
     if (melody.length < 3) {
       messages.push('先写 3 个音，让工程有一个可听的动机。');
@@ -1019,6 +1110,17 @@
     }
     if (melody.length > 24) {
       messages.push('音符有点满，试试删掉一半，留出空间。');
+      level = 'warn';
+    }
+
+    // 调性检查：音频转写旋律最容易出现“复音里跟错声部”导致的调外音
+    const outOfScale = melody.filter(function (n) { return !isPitchInScale(n.pitch, keyName); });
+    if (outOfScale.length) {
+      const examples = outOfScale.slice(0, 3).map(function (n) {
+        return noteNameFromMidi(n.pitch) + '（第 ' + (n.bar + 1) + ' 小节）';
+      }).join('、');
+      messages.push((project.source === 'audio' ? '音频转写旋律里' : '旋律里') + '有 ' +
+        outOfScale.length + ' 个调外音（相对 ' + scaleDisplayLabel(keyName) + '）：' + examples + '；可以删掉/改成调内音，或保留作色彩音。');
       level = 'warn';
     }
 
@@ -1035,7 +1137,7 @@
     }
 
     const chords = project.tracks.chords.filter(Boolean);
-    const minor = chords.filter(function (c) { return ['Am', 'Dm', 'Em'].indexOf(c) !== -1; }).length;
+    const minor = chords.filter(isMinorChordName).length;
     const major = chords.length - minor;
     if (major > minor && chords.length) {
       messages.push('大和弦偏多；想要更收，可以换 2 个小和弦。');
@@ -1066,6 +1168,12 @@
     applyParams: applyParams,
     projectToLoopConfig: projectToLoopConfig,
     projectToMidiProject: projectToMidiProject,
-    analyzeProject: analyzeProject
+    analyzeProject: analyzeProject,
+    scalePitchClasses: scalePitchClasses,
+    isPitchInScale: isPitchInScale,
+    nearestScalePitch: nearestScalePitch,
+    noteNameFromMidi: noteNameFromMidi,
+    scaleDisplayLabel: scaleDisplayLabel,
+    snapProjectToScale: snapProjectToScale
   };
 })(window);

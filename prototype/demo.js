@@ -1513,19 +1513,44 @@
     const meta = el('div', 'project-meta');
     meta.appendChild(el('span', '', project.bars + ' 小节'));
     meta.appendChild(el('span', '', project.tempo + ' BPM'));
+    meta.appendChild(el('span', '', DEMO.scaleDisplayLabel(project.key)));
     meta.appendChild(el('span', '', project.tracks.melody.length + ' 个旋律音'));
     if (project.source === 'audio') meta.appendChild(el('span', '', '音频转写'));
     head.appendChild(meta);
     strip.appendChild(head);
+
+    const offKeyCount = project.tracks.melody.filter(function (n) {
+      return !DEMO.isPitchInScale(n.pitch, project.key);
+    }).length;
 
     const bars = el('div', 'project-bars');
     for (let bar = 0; bar < project.bars; bar += 1) {
       const cell = el('div', 'project-bar');
       cell.appendChild(el('span', 'project-bar-num', '第 ' + (bar + 1) + ' 小节'));
       const melody = el('div', 'project-melody');
-      const notes = project.tracks.melody.filter(function (n) { return n.bar === bar; });
+      const notes = project.tracks.melody.filter(function (n) { return n.bar === bar; }).slice().sort(function (a, b) {
+        return a.step - b.step || a.pitch - b.pitch;
+      });
       if (notes.length) {
-        notes.forEach(function () { melody.appendChild(el('i', 'project-dot')); });
+        notes.forEach(function (note) {
+          const inScale = DEMO.isPitchInScale(note.pitch, project.key);
+          const label = DEMO.noteNameFromMidi(note.pitch);
+          const dot = el('button', 'project-dot' + (inScale ? '' : ' off-key'));
+          dot.type = 'button';
+          dot.title = label + ' · 第 ' + (note.step + 1) + ' 格' + (inScale ? '' : '（调外音）') + ' · 点击删除';
+          dot.setAttribute('aria-label', dot.title);
+          dot.addEventListener('click', function (event) {
+            event.stopPropagation();
+            project.tracks.melody = project.tracks.melody.filter(function (n) {
+              return !(n.bar === note.bar && n.step === note.step && n.pitch === note.pitch);
+            });
+            project.updatedAt = new Date().toISOString();
+            save();
+            renderActive();
+            toast('已删除旋律音 ' + label);
+          });
+          melody.appendChild(dot);
+        });
       } else {
         melody.appendChild(el('span', 'project-empty', '—'));
       }
@@ -1535,6 +1560,9 @@
       bars.appendChild(cell);
     }
     strip.appendChild(bars);
+    if (offKeyCount > 0) {
+      strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
+    }
 
     const actions = el('div', 'project-actions');
     const play = el('button', 'primary small', '播放工程');
@@ -1568,7 +1596,19 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, stop, check, saveVer, midi, json, reset);
+    actions.append(play, stop, check, saveVer, midi, json);
+    if (offKeyCount > 0) {
+      const snap = el('button', 'ghost small', '把调外音移到调内');
+      snap.type = 'button';
+      snap.addEventListener('click', function () {
+        const result = DEMO.snapProjectToScale(project);
+        save();
+        renderActive();
+        toast('已移动 ' + result.changed + ' 个调外音到最近的调内音');
+      });
+      actions.appendChild(snap);
+    }
+    actions.appendChild(reset);
     strip.appendChild(actions);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'

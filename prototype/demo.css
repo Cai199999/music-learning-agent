@@ -1214,10 +1214,22 @@
 }
 
 .project-dot {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   background: var(--amber);
+  cursor: pointer;
+}
+
+.project-dot:hover {
+  transform: scale(1.25);
+}
+
+.project-dot.off-key {
+  background: #e06c75;
+  box-shadow: 0 0 0 2px rgba(224, 108, 117, 0.25);
 }
 
 .project-empty {
