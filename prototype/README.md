@@ -399,10 +399,11 @@ node prototype/state-model-test.js
 node prototype/radar-view-test.js
 node prototype/audio-report-test.js
 node prototype/asset-catalog-test.js
+node prototype/data-export-test.js
 node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 190 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 194 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
 
@@ -413,6 +414,8 @@ node prototype/storage-adapter-test.js
 音频报告（`audio-report.js`）：`compactSummary` 生成可存本地/路线的紧凑摘要（和弦截 8 个、旋律音符截 120 个）；`buildAnalysisReport` 生成导出 JSON 结构；`buildMetricRows` 统一分析面板指标文案，`demo.js` 三处已改为委托。
 
 资产目录（`asset-catalog.js`）：`LESSON_ASSET_IDS` 课程→资产映射、`findAsset/assetForLesson` 查询、`groupByLayer/layerCount` 分层、`assetMetaLine/lessonAssetLine` 文案；`demo.js` 的资产库卡片渲染、Layer A 计数与课程聆听资产查找已改为委托。
+
+数据导出（`data-export.js`）：`buildUserDataExport(state)` 生成完整导出 JSON（工程按白名单字段投影、跳过空工程）；`buildExportFileName(participantId)` 清理测试编号并兜底 local；`summarizeExport` / `buildExportResult` 生成事件日志所需数量摘要，`demo.js` 一键导出已委托。
 
 ## 真实音频分析测试
 
@@ -477,6 +480,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
+| `data-export.js` / `data-export-test.js` | 本地数据导出结构、文件名清理与摘要（隐私/用户测试复盘）与 4 项测试 |
 | `asset-catalog.js` / `asset-catalog-test.js` | 教学资产目录纯逻辑（课程映射/查找/分层/卡片与课程文案）与 4 项测试 |
 | `audio-report.js` / `audio-report-test.js` | 音频分析紧凑摘要、导出报告结构与指标文案纯逻辑（Phase 2 分析 UI 抽离）与 4 项测试 |
 | `radar-view.js` / `radar-view-test.js` | 形成性雷达图几何计算与 SVG 渲染模块（Phase 2 评估 UI 抽离）与 4 项测试 |

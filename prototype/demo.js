@@ -16,6 +16,7 @@
   const RADAR_VIEW = window.RadarView;
   const AUDIO_REPORT = window.AudioReport;
   const ASSET_CATALOG = window.AssetCatalog;
+  const DATA_EXPORT = window.DataExport;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -33,8 +34,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport 或 AssetCatalog 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog 或 DataExport 未加载');
     return;
   }
 
@@ -3377,58 +3378,17 @@
   }
 
   function buildUserDataExport() {
-    const projects = {};
-    Object.keys(state.projects || {}).forEach(function (key) {
-      const project = state.projects[key];
-      if (!project) return;
-      projects[key] = {
-        id: project.id,
-        title: project.title,
-        bars: project.bars,
-        tempo: project.tempo,
-        key: project.key,
-        source: project.source || null,
-        tracks: project.tracks,
-        effects: project.effects,
-        versions: project.versions || [],
-        updatedAt: project.updatedAt || null
-      };
-    });
-    return {
-      schemaVersion: 1,
-      exportedAt: new Date().toISOString(),
-      participantId: state.participantId || null,
-      sessionId: state.sessionId || null,
-      routes: state.routes || [],
-      projects: projects,
-      works: state.works || [],
-      feedback: state.feedback || [],
-      events: state.events || [],
-      assessment: state.assessment || null,
-      showcase: state.showcase || null,
-      exploration: state.exploration || { notes: [] },
-      system: state.system || { completed: [], active: null }
-    };
+    return DATA_EXPORT.buildUserDataExport(state);
   }
 
   function exportAllData() {
-    const payload = buildUserDataExport();
-    const baseName = state.participantId ? state.participantId.replace(/[^a-zA-Z0-9_-]/g, '') : 'local';
-    const fileName = 'music-learning-data-' + (baseName || 'local') + '.json';
-    downloadBlob(fileName, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    const result = DATA_EXPORT.buildExportResult(state);
+    downloadBlob(result.fileName, new Blob([JSON.stringify(result.payload, null, 2)], { type: 'application/json' }));
     logEvent('user_data_exported', {
       input: { participantId: state.participantId || null },
-      output: {
-        fileName: fileName,
-        events: payload.events.length,
-        routes: payload.routes.length,
-        projects: Object.keys(payload.projects).length,
-        works: payload.works.length,
-        feedback: payload.feedback.length,
-        hasShowcase: !!payload.showcase
-      }
+      output: Object.assign({ fileName: result.fileName }, result.summary)
     });
-    toast('已导出全部本地数据：' + fileName);
+    toast('已导出全部本地数据：' + result.fileName);
   }
 
   function clearAllData() {

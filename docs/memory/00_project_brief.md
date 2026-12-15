@@ -857,3 +857,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 资产库卡片渲染、Layer A 折叠计数、课程内“资产库聆听片段”查找与文案改为委托 `AssetCatalog`；`demo.html` 在 `assets/manifest.js` 前加载 `asset-catalog.js`。
 - 新增 `prototype/asset-catalog-test.js`（4 项：查找/空输入、分层计数与顺序、卡片元数据文案、课程映射完整性），接入 `npm test`。
 - 测试：项目完整性 44 个 JS 文件通过；资产一致性 5 项；单测 190 项（32+19+75+15+10+3+5+4+4+4+5+7+7）；E2E smoke 通过（23 张资产卡）。
+
+### 2026-12-15 本地数据导出抽离（Phase 2 模块化第 7 步）
+
+- 新增 `prototype/data-export.js`（UMD）：`buildUserDataExport(state, { exportedAt })`（工程白名单投影、跳过空工程、缺省兜底）、`buildExportFileName(participantId)`（非法字符清理、中文/空值回退 local）、`summarizeExport(payload)`（events/routes/projects/works/feedback/hasShowcase 计数）、`buildExportResult(state)`（组合 payload/fileName/summary）。
+- `demo.js` 的 `buildUserDataExport()` 与 `exportAllData()` 改为委托 `DataExport`；事件 `user_data_exported` 输出字段保持 `fileName + 摘要`；`demo.html` 在 `asset-catalog.js` 后加载 `data-export.js`。
+- 新增 `prototype/data-export-test.js`（4 项），接入 `npm test`。
+- 测试：项目完整性 46 个 JS 文件通过；资产一致性 5 项；单测 194 项（32+19+75+15+10+3+5+4+4+4+4+5+7+7）；E2E smoke 通过。
