@@ -296,6 +296,38 @@ return {
             raise AssertionError("自定义总小节数异常: %r" % (custom_bars,))
         results["custom_bars"] = custom_bars
 
+        # 2.8 乐段复制（12 → 16 小节）与试听/循环按钮存在
+        duplicated = sync("""
+const firstRow = document.querySelector('.project-section-row');
+if (!firstRow) throw new Error('找不到乐段行');
+const buttons = Array.from(firstRow.querySelectorAll('button')).map(b => b.textContent.trim());
+const copyBtn = Array.from(firstRow.querySelectorAll('button')).find(b => b.textContent.trim() === '复制');
+if (!copyBtn) throw new Error('找不到“复制”乐段按钮');
+copyBtn.click();
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const ev = (st.events || []).filter(e => e.name === 'section_duplicated').slice(-1)[0];
+return {
+  buttons: buttons,
+  bars: project ? project.bars : 0,
+  sections: project ? project.sections.length : 0,
+  lastSection: project ? project.sections[project.sections.length - 1] : null,
+  chords: project ? project.tracks.chords.length : 0,
+  melodyCount: project ? project.tracks.melody.length : 0,
+  hasEvent: !!ev
+};
+""")
+        if not (all(b in duplicated["buttons"] for b in ["试听", "循环", "复制"])
+                and duplicated["bars"] == 16 and duplicated["chords"] == 16
+                and duplicated["lastSection"]["name"].endswith("副本")
+                and duplicated["lastSection"]["startBar"] == 12
+                and duplicated["lastSection"]["bars"] == 4
+                and duplicated["hasEvent"]):
+            raise AssertionError("乐段复制异常: %r" % (duplicated,))
+        results["section_duplicate"] = duplicated
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
@@ -504,6 +536,7 @@ def main():
             "arrangement": results["arrangement"],
             "bar_drum": results["bar_drum"],
             "custom_bars": results["custom_bars"],
+            "section_duplicate": results["section_duplicate"],
             "micro_theories": results["project_check"]["microTitles"],
             "personal": results["personal_cards"],
             "ear_test": results["ear_test"],

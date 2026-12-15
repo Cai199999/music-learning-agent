@@ -2395,6 +2395,59 @@
       });
       row.appendChild(barsInput);
       row.appendChild(el('span', 'project-section-unit', '小节'));
+      const auditionSec = el('button', 'ghost small', '试听');
+      auditionSec.type = 'button';
+      auditionSec.title = '试听该乐段（' + sec.bars + ' 小节）';
+      auditionSec.addEventListener('click', function () {
+        const cfg = DEMO.projectSectionConfig(project, index);
+        if (!cfg) return;
+        DEMO.applyParams(project, state.practice.settings || {});
+        audio.playLoop(cfg);
+        logEvent('section_auditioned', {
+          input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
+          output: { bars: cfg.bars, melodyCount: cfg.melody.length, drums: cfg.drums }
+        });
+        toast('试听乐段：' + sec.name + '（' + sec.bars + ' 小节）');
+      });
+      row.appendChild(auditionSec);
+      const loopSec = el('button', 'ghost small', '循环');
+      loopSec.type = 'button';
+      loopSec.title = '循环播放该乐段（点停止结束）';
+      loopSec.addEventListener('click', function () {
+        const cfg = DEMO.projectSectionConfig(project, index);
+        if (!cfg) return;
+        DEMO.applyParams(project, state.practice.settings || {});
+        audio.playLooping(cfg);
+        logEvent('section_looped', {
+          input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
+          output: { bars: cfg.bars, melodyCount: cfg.melody.length }
+        });
+        toast('循环乐段：' + sec.name + '（点“停止”结束）');
+      });
+      row.appendChild(loopSec);
+      const duplicateSec = el('button', 'ghost small', '复制');
+      duplicateSec.type = 'button';
+      duplicateSec.title = '把该乐段复制追加到工程末尾（总小节数最多 ' + DEMO.MAX_PROJECT_BARS + '）';
+      duplicateSec.addEventListener('click', function () {
+        const res = DEMO.duplicateProjectSection(project, index);
+        if (!res.changed) {
+          toast(res.reason || '无法复制乐段');
+          return;
+        }
+        logEvent('section_duplicated', {
+          input: { index: index, sectionId: sec.id, name: sec.name },
+          output: {
+            bars: res.bars,
+            addedBars: res.addedBars,
+            addedSection: res.addedSection,
+            copiedNotes: res.copiedNotes
+          }
+        });
+        save();
+        renderActive();
+        toast('已复制乐段「' + sec.name + '」：+' + res.addedBars + ' 小节（共 ' + res.bars + ' 小节）');
+      });
+      row.appendChild(duplicateSec);
       if (project.sections.length > 1) {
         const removeSec = el('button', 'ghost small', '删除');
         removeSec.type = 'button';

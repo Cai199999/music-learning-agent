@@ -918,3 +918,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 工程条新增“工程总小节数（4–16）”数字输入，事件 `project_bars_changed`；编辑器内新增“第 N 小节鼓组”逐小节选择（`setProjectDrumBar`），工程小节显示鼓组短标签（如“鼓 过门”）；JSON 导入同步 `bars/sections/instruments`；展示作品快照保留原总小节数。
 - `logic.js` 与 `journey-audio.js` 鼓组 pattern 同步加入 `fill`（底鼓 1 · 军鼓 2/4/5/6/7 · 踩镲 0–3）；MIDI 鼓组导出测试扩到 28 个 channel-9 音符。
 - 测试：`test-logic.js` 33 项、`demo-test.js` 82 项，总单测 213 项；E2E 增加逐小节鼓组 fill 与总小节数 8→12 校验（21 条事件），全部通过。
+
+### 2026-12-15 乐段复制与段落级试听/循环
+
+- `demo-data.js` 新增 `projectSectionConfig(project, sectionIndex)`（只取该乐段小节并把旋律小节号重映射到 0、切片 chords/bass/drums、附带 instruments/section 信息；越界返回 null）与 `duplicateProjectSection(project, index)`（复制源乐段和弦/贝斯/鼓组/旋律并追加到工程末尾，总小节数不超 16；超出返回原因且不修改；返回 addedBars/copiedNotes/addedSection）。
+- 工程条“乐段与配器”每段新增按钮：试听（`audio.playLoop(sectionCfg)`，事件 `section_auditioned`）、循环（`audio.playLooping`，事件 `section_looped`）、复制（事件 `section_duplicated`）；新增事件标签与项目分类。
+- 测试：`demo-test.js` 新增 `projectSectionConfig` 与 `duplicateProjectSection` 2 项（共 84 项，总单测 215 项）；E2E 新增乐段按钮存在性 + 复制 12→16 小节校验（全部通过）。

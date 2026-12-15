@@ -29,7 +29,8 @@ check('事件标签覆盖所有实验/评估/会话事件', function () {
     'self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
     'showcase_saved', 'exploration_note', 'view_changed', 'session_started',
     'micro_theory_opened', 'user_data_exported', 'analysis_exported', 'teaching_asset_played',
-    'project_section_changed', 'project_instrument_changed', 'project_drums_changed', 'project_bars_changed'
+    'project_section_changed', 'project_instrument_changed', 'project_drums_changed', 'project_bars_changed',
+    'section_auditioned', 'section_looped', 'section_duplicated'
   ].forEach(function (name) {
     assert.ok(M.EVENT_LABELS[name], '缺少标签: ' + name);
     assert.ok(M.eventCategory(name), '缺少分类: ' + name);
@@ -48,6 +49,8 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('project_instrument_changed'), 'project');
   assert.strictEqual(M.eventCategory('project_drums_changed'), 'project');
   assert.strictEqual(M.eventCategory('project_bars_changed'), 'project');
+  assert.strictEqual(M.eventCategory('section_auditioned'), 'project');
+  assert.strictEqual(M.eventCategory('section_duplicated'), 'project');
   assert.strictEqual(M.eventCategory('metronome_toggled'), 'project');
   assert.strictEqual(M.eventCategory('project_checked'), 'check');
   assert.strictEqual(M.eventCategory('version_saved'), 'check');

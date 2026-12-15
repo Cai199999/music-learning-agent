@@ -1501,4 +1501,84 @@ test('总小节数变化参与版本对比/恢复与 JSON 导入', function () {
   assert.strictEqual(DEMO.importProjectJson(JSON.stringify({ bars: 99, tracks: {} })).bars, 16);
 });
 
+
+console.log('\n[17] 乐段复制与段落级试听配置');
+
+test('projectSectionConfig 只取指定乐段并重映射小节号', function () {
+  const project = DEMO.createProject(null);
+  DEMO.setProjectBars(project, 12);
+  // 默认 12 小节分段：A(4) B(4) 尾段(4)
+  DEMO.setProjectSectionName(project, 1, '副歌');
+  project.tracks.chords = ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'F', 'G', 'C', 'Am', 'F', 'G'];
+  project.tracks.bass = ['A2', 'F2', 'C3', 'G2', 'D3', 'E3', 'F2', 'G2', 'C3', 'A2', 'F2', 'G2'];
+  project.tracks.drums = ['none', 'basic', 'basic', 'basic', 'halfTime', 'halfTime', 'halfTime', 'halfTime', 'fill', 'fill', 'fill', 'fill'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 3, step: 2, pitch: 64, len: 2 },
+    { bar: 4, step: 0, pitch: 67 },
+    { bar: 7, step: 4, pitch: 69, len: 4 },
+    { bar: 10, step: 0, pitch: 72 }
+  ];
+  DEMO.setProjectInstrument(project, 'melody', 'guitar');
+  const cfg = DEMO.projectSectionConfig(project, 1);
+  assert.strictEqual(cfg.bars, 4);
+  assert.strictEqual(cfg.section.name, '副歌');
+  assert.strictEqual(cfg.section.startBar, 4);
+  assert.deepStrictEqual(cfg.chords, ['Dm', 'Em', 'F', 'G']);
+  assert.deepStrictEqual(cfg.bass, ['D3', 'E3', 'F2', 'G2']);
+  assert.deepStrictEqual(cfg.drums, ['halfTime', 'halfTime', 'halfTime', 'halfTime']);
+  assert.deepStrictEqual(cfg.melody, [
+    { bar: 0, step: 0, pitch: 67 },
+    { bar: 3, step: 4, pitch: 69, len: 4 }
+  ]);
+  assert.strictEqual(cfg.instruments.melody, 'guitar');
+  assert.strictEqual(DEMO.projectSectionConfig(project, 99), null);
+  assert.strictEqual(DEMO.projectSectionConfig(project, -1), null);
+});
+
+test('duplicateProjectSection 追加乐段内容并遵守 4–16 小节上限', function () {
+  const project = DEMO.createProject(null);
+  project.tracks.chords = ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'F', 'G'];
+  project.tracks.bass = ['A2', 'F2', 'C3', 'G2', 'D3', 'E3', 'F2', 'G2'];
+  project.tracks.drums = ['none', 'basic', 'basic', 'basic', 'halfTime', 'halfTime', 'halfTime', 'halfTime'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 3, step: 2, pitch: 64 },
+    { bar: 4, step: 0, pitch: 67 }
+  ];
+  DEMO.setProjectInstrument(project, 'melody', 'guitar');
+  const res = DEMO.duplicateProjectSection(project, 0);
+  assert.strictEqual(res.changed, true);
+  assert.strictEqual(res.bars, 12);
+  assert.strictEqual(res.addedBars, 4);
+  assert.strictEqual(res.copiedNotes, 2);
+  assert.strictEqual(res.addedSection.name, 'A 段 副本');
+  assert.strictEqual(res.addedSection.startBar, 8);
+  assert.strictEqual(res.addedSection.bars, 4);
+  assert.strictEqual(project.bars, 12);
+  assert.deepStrictEqual(project.tracks.chords, ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'F', 'G', 'Am', 'F', 'C', 'G']);
+  assert.deepStrictEqual(project.tracks.bass.slice(8), ['A2', 'F2', 'C3', 'G2']);
+  assert.deepStrictEqual(project.tracks.drums.slice(8), ['none', 'basic', 'basic', 'basic']);
+  assert.deepStrictEqual(project.tracks.melody, [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 3, step: 2, pitch: 64 },
+    { bar: 4, step: 0, pitch: 67 },
+    { bar: 8, step: 0, pitch: 60, len: 2 },
+    { bar: 11, step: 2, pitch: 64 }
+  ]);
+  assert.strictEqual(project.sections.length, 3);
+  assert.strictEqual(DEMO.sectionAtBar(project, 8).name, 'A 段 副本');
+  assert.strictEqual(DEMO.sectionAtBar(project, 11).name, 'A 段 副本');
+  // 12 + 4 = 16 可再复制一次，之后到上限失败且不修改
+  const second = DEMO.duplicateProjectSection(project, 0);
+  assert.strictEqual(second.changed, true);
+  assert.strictEqual(project.bars, 16);
+  const before = JSON.stringify(project);
+  const third = DEMO.duplicateProjectSection(project, 0);
+  assert.strictEqual(third.changed, false);
+  assert.ok(third.reason.indexOf('16') !== -1);
+  assert.strictEqual(JSON.stringify(project), before);
+  assert.strictEqual(DEMO.duplicateProjectSection(project, 99).changed, false);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

@@ -1285,6 +1285,58 @@
     return { changed: true, sections: sections, added: added };
   }
 
+  function duplicateProjectSection(project, index) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    const idx = Math.round(Number(index));
+    if (!isFinite(idx) || idx < 0 || idx >= sections.length) {
+      return { changed: false, reason: '乐段不存在' };
+    }
+    const source = sections[idx];
+    const addedBars = source.bars;
+    if (project.bars + addedBars > MAX_PROJECT_BARS) {
+      return { changed: false, reason: '总小节数最多 ' + MAX_PROJECT_BARS + ' 小节，无法再复制该乐段' };
+    }
+    const start = source.startBar;
+    const end = start + addedBars;
+    const newStart = project.bars;
+    const nextBars = project.bars + addedBars;
+    // 复制源乐段的和弦 / 贝斯 / 鼓组到工程末尾
+    project.tracks.chords = project.tracks.chords.concat(project.tracks.chords.slice(start, end));
+    project.tracks.bass = project.tracks.bass.concat(project.tracks.bass.slice(start, end));
+    project.tracks.drums = project.tracks.drums.concat(project.tracks.drums.slice(start, end));
+    // 复制源乐段的旋律并平移到新起点
+    const copiedNotes = [];
+    (project.tracks.melody || []).forEach(function (n) {
+      if (n.bar >= start && n.bar < end) {
+        const item = { bar: n.bar - start + newStart, step: n.step, pitch: n.pitch };
+        if ((n.len || 1) > 1) item.len = Math.max(1, Math.min(8, Math.round(n.len)));
+        copiedNotes.push(item);
+      }
+    });
+    project.tracks.melody = (project.tracks.melody || []).concat(copiedNotes);
+    project.tracks.melody.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+    project.bars = nextBars;
+    const added = {
+      id: nextSectionId(sections),
+      name: source.name + ' 副本',
+      startBar: newStart,
+      bars: addedBars
+    };
+    sections.push(added);
+    reflowSections(sections);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      bars: nextBars,
+      addedBars: addedBars,
+      addedSection: added,
+      copiedNotes: copiedNotes.length
+    };
+  }
+
   function removeProjectSection(project, index) {
     ensureProjectDesign(project);
     const sections = project.sections;
@@ -1515,6 +1567,36 @@
       chords: [((project.tracks.chords || [])[bar]) || null],
       bass: [((project.tracks.bass || [])[bar]) || null],
       drums: [((project.tracks.drums || [])[bar]) || 'none']
+    });
+  }
+
+  // 乐段级试听/循环配置：只取该乐段的小节，小节号重映射到 0
+  function projectSectionConfig(project, sectionIndex) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    const idx = Math.round(Number(sectionIndex));
+    if (!isFinite(idx) || idx < 0 || idx >= sections.length) return null;
+    const section = sections[idx];
+    const start = section.startBar;
+    const end = start + section.bars;
+    const base = projectToLoopConfig(project);
+    const melody = (project.tracks.melody || []).filter(function (n) {
+      return n.bar >= start && n.bar < end;
+    }).map(function (n) {
+      const step = Math.max(0, Math.min(7, Math.round(n.step || 0)));
+      const len = Math.max(1, Math.min(8, Math.round(n.len || 1)));
+      const clampedLen = Math.min(len, Math.max(1, 8 - step));
+      const item = { bar: n.bar - start, step: step, pitch: n.pitch };
+      if (clampedLen > 1) item.len = clampedLen;
+      return item;
+    });
+    return Object.assign({}, base, {
+      bars: section.bars,
+      melody: melody,
+      chords: (base.chords || []).slice(start, end),
+      bass: (base.bass || []).slice(start, end),
+      drums: (base.drums || []).slice(start, end),
+      section: { id: section.id, name: section.name, startBar: start, bars: section.bars }
     });
   }
 
@@ -2202,6 +2284,7 @@
     applyParams: applyParams,
     projectToLoopConfig: projectToLoopConfig,
     projectBarConfig: projectBarConfig,
+    projectSectionConfig: projectSectionConfig,
     projectToMidiProject: projectToMidiProject,
     INSTRUMENT_OPTIONS: INSTRUMENT_OPTIONS,
     DRUM_PATTERNS: DRUM_PATTERNS,
@@ -2217,6 +2300,7 @@
     setProjectSectionBars: setProjectSectionBars,
     addProjectSection: addProjectSection,
     removeProjectSection: removeProjectSection,
+    duplicateProjectSection: duplicateProjectSection,
     setProjectInstrument: setProjectInstrument,
     setProjectDrumsAll: setProjectDrumsAll,
     setProjectDrumBar: setProjectDrumBar,
