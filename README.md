@@ -10,6 +10,8 @@
 
 - [需求 Demo（推荐先看）](prototype/demo.html) — 学习中心 + AI 路线规划 + 学习面板 + 个人中心 + 本地真实音频分析
 - [真实歌曲案例拆解](docs/song-cases.md) — 《晴天》《海阔天空》《Love Song》与 4536251 二段式前奏如何映射到平台路径
+- [理论基础调研原文](docs/theory/00_theory_basis_user_input.md) — 非正式学习 / 建构主义 / 先声音后符号 / 4EX / 乐感多维量化
+- [平台理论基础与差距分析](docs/theory/01_platform_theory_and_gaps.md) — 理论如何约束平台设计、当前缺什么、P0/P1 路线
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
 - [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
