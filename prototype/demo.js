@@ -18,6 +18,16 @@
   const formatDateTime = EVENT_MODEL.formatDateTime;
   const audio = new window.JourneyAudio();
   const STORAGE_KEY = 'music-expression-demo-v1';
+  const STORAGE = window.StorageAdapter
+    ? window.StorageAdapter.createAdapter({ key: STORAGE_KEY })
+    : {
+      kind: 'memory',
+      isPersistent: function () { return false; },
+      load: function () { return null; },
+      save: function () { return false; },
+      clear: function () { return false; },
+      getLastError: function () { return null; }
+    };
 
   if (!DEMO || !CURRICULUM) {
     console.error('DEMO 或 CENTER_CURRICULUM 未加载');
@@ -124,6 +134,7 @@
 
   function defaultState() {
     return {
+      schemaVersion: (window.StorageAdapter && window.StorageAdapter.CURRENT_SCHEMA_VERSION) || 2,
       view: 'center',
       system: { completed: [], active: null },
       routes: [],
@@ -171,9 +182,8 @@
 
   function load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      const saved = JSON.parse(raw);
+      const saved = STORAGE.load();
+      if (!saved) return null;
       const base = defaultState();
       const merged = Object.assign(base, saved);
       merged.planner = Object.assign(base.planner, saved.planner || {});
@@ -221,10 +231,8 @@
   }
 
   function save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (err) {
-      console.warn('save demo failed', err);
+    if (!STORAGE.save(state)) {
+      console.warn('save demo failed', STORAGE.getLastError() || 'storage unavailable');
     }
   }
 
@@ -3569,7 +3577,7 @@
 
   function clearAllData() {
     if (!window.confirm('清空本机全部 Demo 数据？路线、工程、版本、过程事件与评估结果都会删除，且无法恢复。')) return;
-    localStorage.removeItem(STORAGE_KEY);
+    STORAGE.clear();
     audio.stop();
     audio.stopMetronome();
     audio.stopTapTask();
@@ -3582,7 +3590,9 @@
   function renderPrivacyCard(root) {
     const card = el('section', 'demo-card personal-card privacy-card');
     card.appendChild(el('h2', '', '数据与隐私（本地）'));
-    card.appendChild(el('p', 'demo-fine', '当前 Demo 的全部数据只保存在本机浏览器 localStorage，不上传服务器；导出的 JSON 可用于用户测试复盘，清空后无法恢复。'));
+    card.appendChild(el('p', 'demo-fine', STORAGE.isPersistent()
+      ? '当前 Demo 的全部数据只保存在本机浏览器本地存储（适配层：localStorage），不上传服务器；导出的 JSON 可用于用户测试复盘，清空后无法恢复。'
+      : '当前浏览器本地存储不可用，数据仅保存在本页内存中，刷新会丢失；请先导出 JSON 保存复盘数据。'));
 
     const idField = el('label', 'field');
     idField.appendChild(el('span', '', '用户测试编号（可选，如 U1）'));
@@ -4487,7 +4497,7 @@
     });
     els.reset.addEventListener('click', function () {
       if (!window.confirm('重置 Demo？所有路线、作品、反馈都会清空。')) return;
-      localStorage.removeItem(STORAGE_KEY);
+      STORAGE.clear();
       audioJobId += 1;
       state = defaultState();
       showView('center');

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:37:52.916Z",
+  "generatedAt": "2026-12-15T07:39:09.189Z",
   "title": "自建教学音频片段库（路线 1：MIDI + 程序合成）",
   "licenseNote": "所有音频与 MIDI 均由本脚本程序合成，不含第三方录音/采样；标记 original-synthetic-cc0。",
   "sampleRate": 16000,
@@ -1975,7 +1975,7 @@
       "layer": "B",
       "title": "A 小调 6/8 动机（Am–F–C–G，100 BPM）",
       "category": "motif",
-      "description": "6/8 拍 4 小节循环乐句：每小节 6 个八分音符（2+2+2 分组），适合感知复拍子摇摆与两拍大律动。",
+      "description": "6/8 拍 4 小节循环乐句：每小节 6 个八分音符按 3+3 分成两大拍（附点四分音符律动），与 3/4 的 2+2+2 形成对比。",
       "durationSec": 7.2,
       "bpm": 100,
       "meter": "6/8",
@@ -2000,111 +2000,75 @@
       "notes": [
         {
           "startSec": 0,
-          "durSec": 0.6,
+          "durSec": 0.9,
           "midi": 69,
           "name": "A4",
           "bar": 0,
           "step": 0,
-          "len": 2
+          "len": 3
         },
         {
-          "startSec": 0.6,
-          "durSec": 0.6,
-          "midi": 72,
-          "name": "C5",
-          "bar": 0,
-          "step": 2,
-          "len": 2
-        },
-        {
-          "startSec": 1.2,
-          "durSec": 0.6,
+          "startSec": 0.9,
+          "durSec": 0.9,
           "midi": 76,
           "name": "E5",
           "bar": 0,
-          "step": 4,
-          "len": 2
+          "step": 3,
+          "len": 3
         },
         {
           "startSec": 1.8,
-          "durSec": 0.6,
+          "durSec": 0.9,
           "midi": 72,
           "name": "C5",
           "bar": 1,
           "step": 0,
-          "len": 2
+          "len": 3
         },
         {
-          "startSec": 2.4,
-          "durSec": 0.6,
+          "startSec": 2.7,
+          "durSec": 0.9,
           "midi": 69,
           "name": "A4",
           "bar": 1,
-          "step": 2,
-          "len": 2
-        },
-        {
-          "startSec": 3,
-          "durSec": 0.6,
-          "midi": 65,
-          "name": "F4",
-          "bar": 1,
-          "step": 4,
-          "len": 2
+          "step": 3,
+          "len": 3
         },
         {
           "startSec": 3.6,
-          "durSec": 0.6,
+          "durSec": 0.9,
           "midi": 64,
           "name": "E4",
           "bar": 2,
           "step": 0,
-          "len": 2
+          "len": 3
         },
         {
-          "startSec": 4.2,
-          "durSec": 0.6,
-          "midi": 67,
-          "name": "G4",
-          "bar": 2,
-          "step": 2,
-          "len": 2
-        },
-        {
-          "startSec": 4.8,
-          "durSec": 0.6,
+          "startSec": 4.5,
+          "durSec": 0.9,
           "midi": 72,
           "name": "C5",
           "bar": 2,
-          "step": 4,
-          "len": 2
+          "step": 3,
+          "len": 3
         },
         {
           "startSec": 5.4,
-          "durSec": 0.6,
+          "durSec": 0.9,
           "midi": 71,
           "name": "B4",
           "bar": 3,
           "step": 0,
-          "len": 2
+          "len": 3
         },
         {
-          "startSec": 6,
-          "durSec": 0.6,
+          "startSec": 6.3,
+          "durSec": 0.9,
           "midi": 69,
           "name": "A4",
           "bar": 3,
-          "step": 2,
-          "len": 2
-        },
-        {
-          "startSec": 6.6,
-          "durSec": 0.6,
-          "midi": 67,
-          "name": "G4",
-          "bar": 3,
-          "step": 4,
-          "len": 2
+          "step": 3,
+          "len": 3
         }
       ],
       "loop": {
@@ -2117,7 +2081,7 @@
       "audio": "audio/motif-a-minor-6-8-100bpm-4bars.wav",
       "midi": "midi/motif-a-minor-6-8-100bpm-4bars.mid",
       "audioBytes": 230444,
-      "midiBytes": 277,
+      "midiBytes": 241,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [

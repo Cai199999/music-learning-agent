@@ -469,19 +469,15 @@ function buildAssets() {
 
   assets.push(layeredAsset('motif-a-minor-6-8-100bpm-4bars', {
     title: 'A 小调 6/8 动机（Am–F–C–G，100 BPM）',
-    description: '6/8 拍 4 小节循环乐句：每小节 6 个八分音符（2+2+2 分组），适合感知复拍子摇摆与两拍大律动。',
+    description: '6/8 拍 4 小节循环乐句：每小节 6 个八分音符按 3+3 分成两大拍（附点四分音符律动），与 3/4 的 2+2+2 形成对比。',
     bpm: 100, bars: 4, meter: '6/8', key: 'A 小调', scale: 'A minor',
     chords: ['Am', 'F', 'C', 'G'],
     bass: ['A2', 'F2', 'C3', 'G2'],
     melody: [
-      { bar: 0, step: 0, pitch: 69, len: 2 }, { bar: 0, step: 2, pitch: 72, len: 2 },
-      { bar: 0, step: 4, pitch: 76, len: 2 },
-      { bar: 1, step: 0, pitch: 72, len: 2 }, { bar: 1, step: 2, pitch: 69, len: 2 },
-      { bar: 1, step: 4, pitch: 65, len: 2 },
-      { bar: 2, step: 0, pitch: 64, len: 2 }, { bar: 2, step: 2, pitch: 67, len: 2 },
-      { bar: 2, step: 4, pitch: 72, len: 2 },
-      { bar: 3, step: 0, pitch: 71, len: 2 }, { bar: 3, step: 2, pitch: 69, len: 2 },
-      { bar: 3, step: 4, pitch: 67, len: 2 }
+      { bar: 0, step: 0, pitch: 69, len: 3 }, { bar: 0, step: 3, pitch: 76, len: 3 },
+      { bar: 1, step: 0, pitch: 72, len: 3 }, { bar: 1, step: 3, pitch: 69, len: 3 },
+      { bar: 2, step: 0, pitch: 64, len: 3 }, { bar: 2, step: 3, pitch: 72, len: 3 },
+      { bar: 3, step: 0, pitch: 71, len: 3 }, { bar: 3, step: 3, pitch: 69, len: 3 }
     ],
     tags: ['motif', 'loop', 'a-minor', '6-8', 'compound']
   }));

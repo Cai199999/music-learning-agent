@@ -394,9 +394,13 @@ node prototype/journey-test.js
 node prototype/demo-test.js
 node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
+node prototype/event-model-test.js
+node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 168 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 173 项）。四个入口都是纯静态页面，不需要安装依赖。
+
+存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
 
 ## 真实音频分析测试
 
@@ -413,7 +417,7 @@ node prototype/audio-analysis-test.js
 - **Layer A（11 个，0.5–3 秒）**：单音 C4/A4、大三度/小三度/纯五度音程、C 大调/A 自然小调音阶、C 大三/A 小三分解和弦、八分/四分节奏型
 - **Layer B（12 个，5–20 秒，4–8 小节可循环）**：C 大调 100 BPM、A 小调 90 BPM、G 大调 6-4-1-5 120 BPM、C 大调 8 小节 1645 120 BPM、C 大调借用和弦 Ab/Eb 100 BPM；5 个多速度变体（C 大调 70/120 BPM、A 小调 70 BPM、G 大调 90 BPM、C 大调 1645 110 BPM）；以及 3/4 华尔兹动机与 6/8 复拍子动机
 - 每个资产含：`audio/<id>.wav`（16-bit mono 16kHz，按采样点对齐小节与循环点）、`midi/<id>.mid`（format 0）、manifest 元数据（bpm/调性/音阶/拍号/小节/音级序列/难度/乐器/循环点/license）
-- 生成与测试：`node scripts/build-teaching-assets.js`（`npm run sample:assets`）、`node scripts/test-teaching-assets.js`（4 项一致性测试）
+- 生成与测试：`node scripts/build-teaching-assets.js`（`npm run sample:assets`）、`node scripts/test-teaching-assets.js`（5 项一致性测试）
 - **已接入前端**：学习中心“教学片段库”卡片按 Layer B（可循环动机/乐句）与 Layer A（折叠原子片段）展示 23 个资产，支持播放/停止，播放写入过程事件 `teaching_asset_played`；学习面板每节课示例片段下方增加“播放资产库聆听片段”按钮与对应资产说明
 - 素材路线评估与 CC0/CC-BY 使用规则见 `docs/assets/README.md`
 
@@ -457,10 +461,11 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `demo-data.js` | 意图分类、技法库、预置片段、路线分级、常见进行模板与工程逻辑 |
 | `song-cases-data.js` | 4 个真实歌曲 / 编曲案例数据（文字拆解与平台映射，不含原曲音频） |
 | `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
-| `assessment-test.js` | 形成性评估逻辑测试（7 项） |
+| `assessment-test.js` | 形成性评估逻辑测试（10 项） |
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
+| `storage-adapter.js` / `storage-adapter-test.js` | 可替换存储适配层（localStorage 信封 + 旧数据兼容 + 内存降级 + 损坏数据兜底）与 5 项测试；后续接后端同步可替换实现 |
 | `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |

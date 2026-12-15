@@ -238,7 +238,8 @@ return {hasRadar: !!document.querySelector('.radar-svg')};
         # 6. 事件日志结构校验
         events = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
-const evs = raw.events || [];
+const state = raw && raw.state ? raw.state : raw;
+const evs = state.events || [];
 const byName = {};
 evs.forEach(e => { byName[e.name] = e; });
 return {

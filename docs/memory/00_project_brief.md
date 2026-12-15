@@ -822,3 +822,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `logic.js` 新增 `METERS` / `parseMeter`，`buildMidi` 写入拍号元事件（FF 58）并按 `beats × 4 / beatUnit` 计算小节 tick；`parseMidi` 解析拍号并返回 `meter`、`stepsPerBar`、`timeSignature`；`extractProjectFromMidi` 按解析出的拍号计算小节边界。
 - 教学资产库扩至 23 个（Layer A 11 + Layer B 12）：新增 `motif-c-major-waltz-3-4-90bpm-4bars`（3/4）与 `motif-a-minor-6-8-100bpm-4bars`（6/8），每小节 6 个八分格，BPM 以四分音符计；前端资产卡显示拍号。
 - 测试：`test-logic.js` 新增拍号导出/解析回环测试（32 项）；`test-teaching-assets.js` 新增拍号资产与 MIDI 元数据一致性检查（5 项）；总单测 168 项 + 资产 5 项，E2E 资产卡断言更新为 ≥23。
+
+### 2026-12-15 存储适配层（Phase 2 前端工程化）+ 6/8 乐句重排
+
+- 新增 `prototype/storage-adapter.js`（UMD）：`createAdapter({ key, backend })` 提供 `load/save/clear/isPersistent/getLastError`；默认使用 localStorage，写入 `{ schemaVersion: 2, savedAt, state }` 信封，兼容读取旧版裸 state；损坏 JSON 返回 null 并记录错误；localStorage 不可用/配额失败时退回内存后端，`kind` 标识 `localStorage | custom | memory`。
+- `demo.js` 全部持久化操作（load/save/清空全部数据/重置）切换到适配器；隐私卡根据 `isPersistent()` 显示“本地存储 localStorage”或“仅当前内存”；`defaultState` 增加 `schemaVersion: 2`。
+- 新增 `prototype/storage-adapter-test.js`（5 项：信封读写、旧数据兼容、损坏数据、清空隔离、写入失败/内存降级），接入 `npm test`；`demo.html` 在 `event-model.js` 后加载适配器；E2E 事件校验兼容存储信封（`raw.state || raw`）。
+- 6/8 资产 `motif-a-minor-6-8-100bpm-4bars` 的旋律改为 3+3 八分音符分组（每小节两个附点四分音符大拍），与 3/4 每小节 3 个四分律动形成可听辨对比；重新生成资产。
+- 测试：项目完整性 36 个 JS 文件通过；资产一致性 5 项；单测 173 项（32+19+75+15+10+3+5+7+7）；E2E smoke 通过（资产卡 23 张、事件 12 条）。
