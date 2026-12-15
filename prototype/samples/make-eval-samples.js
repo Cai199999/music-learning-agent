@@ -6,6 +6,8 @@
  *   eval-dminor-slow.wav        D 小调 90 BPM Dm-Bb-F-C 进行
  *   eval-borrowed-cmajor.wav    C 大调 100 BPM 副歌前借用 Ab（♭VI）
  *   eval-fedup-noise.wav        高频噪声短促重复动机（失真/短促/固定音型）
+ *   eval-fmajor-251.wav         F 大调 96 BPM 2-5-1（Gm-C-F-Dm 两遍）
+ *   eval-cmajor-251.wav         C 大调 84 BPM 2-5-1（Dm-G-C-Am 两遍）
  * 说明：均为合成音频，仅用于回归评估，不代表真实商业录音。
  */
 'use strict';
@@ -120,11 +122,15 @@ function main() {
     Dm: { bass: 73.42, notes: [146.83, 174.61, 220.0, 293.66] },
     Bb: { bass: 116.54, notes: [116.54, 146.83, 174.61, 233.08] },
     F: { bass: 87.31, notes: [174.61, 220.0, 261.63, 349.23] },
-    Ab: { bass: 103.83, notes: [207.65, 261.63, 311.13, 415.3] }
+    Ab: { bass: 103.83, notes: [207.65, 261.63, 311.13, 415.3] },
+    Gm: { bass: 98.0, notes: [196.0, 233.08, 293.66, 392.0] },
+    Am: { bass: 110.0, notes: [220.0, 261.63, 329.63, 440.0] }
   };
   synthChordSong('eval-g-major-6415.wav', 120, ['Em', 'C', 'G', 'D', 'Em', 'C', 'G', 'D'], chords);
   synthChordSong('eval-dminor-slow.wav', 90, ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'F', 'Dm'], chords);
   synthChordSong('eval-borrowed-cmajor.wav', 100, ['C', 'F', 'C', 'G', 'C', 'F', 'Ab', 'C'], chords);
+  synthChordSong('eval-fmajor-251.wav', 96, ['Gm', 'C', 'F', 'Dm', 'Gm', 'C', 'F', 'F'], chords);
+  synthChordSong('eval-cmajor-251.wav', 84, ['Dm', 'G', 'C', 'Am', 'Dm', 'G', 'C', 'C'], chords);
 
   // 高频噪声短促重复动机
   const noisy = new Float32Array(Math.floor(4.0 * SR));

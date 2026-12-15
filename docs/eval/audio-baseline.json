@@ -1,9 +1,9 @@
 {
   "summary": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-15T06:37:56.596Z",
-    "caveat": "当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。",
-    "caseCount": 6,
+    "generatedAt": "2026-12-15T08:06:53.565Z",
+    "caveat": "当前仅评估平台自带/生成的合成示例（8 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。",
+    "caseCount": 8,
     "cases": [
       {
         "id": "demo-4536251",
@@ -57,6 +57,24 @@
         "chordsF1": null,
         "techniquesF1": 1,
         "techniquesRecall": 1,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "eval-fmajor-251",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": null,
+        "techniquesRecall": null,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "eval-cmajor-251",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": null,
+        "techniquesRecall": null,
         "melodyNoteAccuracy": null
       }
     ]
@@ -382,6 +400,100 @@
           ],
           "missing": [],
           "recallOnly": false,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        }
+      }
+    },
+    {
+      "id": "eval-fmajor-251",
+      "file": "eval-fmajor-251.wav",
+      "note": "合成 F 大调 96 BPM 2-5-1（Gm-C-F-Dm 两遍，末小节 F 持续两小节合并为一个和弦段）",
+      "durationSec": 20,
+      "metrics": {
+        "key": {
+          "expected": [
+            "F 大调"
+          ],
+          "actual": "F 大调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 96,
+          "actual": 94,
+          "error": 2,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "Gm",
+            "C",
+            "F",
+            "Dm",
+            "Gm",
+            "C",
+            "F"
+          ],
+          "actual": [
+            "Gm",
+            "C",
+            "F",
+            "Dm",
+            "Gm",
+            "C",
+            "F"
+          ],
+          "exactSequence": true,
+          "lcs": 7,
+          "expectedCount": 7,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        }
+      }
+    },
+    {
+      "id": "eval-cmajor-251",
+      "file": "eval-cmajor-251.wav",
+      "note": "合成 C 大调 84 BPM 2-5-1（Dm-G-C-Am 两遍，末小节 C 持续两小节合并为一个和弦段）",
+      "durationSec": 22.86,
+      "metrics": {
+        "key": {
+          "expected": [
+            "C 大调"
+          ],
+          "actual": "C 大调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 84,
+          "actual": 85,
+          "error": 1,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "Dm",
+            "G",
+            "C",
+            "Am",
+            "Dm",
+            "G",
+            "C"
+          ],
+          "actual": [
+            "Dm",
+            "G",
+            "C",
+            "Am",
+            "Dm",
+            "G",
+            "C"
+          ],
+          "exactSequence": true,
+          "lcs": 7,
+          "expectedCount": 7,
           "precision": 1,
           "recall": 1,
           "f1": 1

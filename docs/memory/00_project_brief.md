@@ -888,3 +888,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 的 `findSongCase`、`buildCaseRoute`、`buildPlannerRoute`（意图选择/音频分支）、`uniqueTechniques`、`saveRoute` 改为委托；`demo.html` 在 `editor-options.js` 后加载 `planner-model.js`。
 - 新增 `prototype/planner-model-test.js`（6 项），接入 `npm test`。
 - 测试：项目完整性 50 个 JS 文件通过；资产一致性 5 项；单测 205 项（32+19+75+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 音频评估基线扩充到 8 例并纳入测试门禁
+
+- `prototype/samples/make-eval-samples.js` 新增 `eval-fmajor-251.wav`（F 大调 96 BPM，Gm-C-F-Dm 两遍）与 `eval-cmajor-251.wav`（C 大调 84 BPM，Dm-G-C-Am 两遍），补充降号调与 2-5-1 进行覆盖；生成 2 个新 WAV。
+- `prototype/eval-audio.js` CASE 增至 8 个；注：末小节主和弦持续两小节会被和弦段合并，期望序列按 7 个和弦段标注；`summary.caveat` 改为动态案例数。重新运行后 8 例全部命中（F 大调：key HIT、BPM 94 vs 96、和弦 exact；C 大调：key HIT、BPM 85 vs 84、和弦 exact）。
+- 新增 `scripts/test-eval-baseline.js`（无依赖）：对内置 8 例断言调性/BPM/和弦精确序列/技法 recall 与 F1/旋律精确序列，纳入 `npm test` 开头；`docs/eval/audio-baseline.json` 重新生成。
+- 验证：项目完整性 51 个 JS 文件；资产一致性 5 项；音频基线回归 8 例；单测 205 项（32+19+75+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。

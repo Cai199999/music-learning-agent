@@ -13,7 +13,7 @@ node prototype/eval-intent.js   # 或 npm run eval:intent
 
 ### 1. 音频分析（`audio-baseline.json`）
 
-当前评估 6 个平台自带/生成的合成示例（无商业原曲音频）：
+当前评估 8 个平台自带/生成的合成示例（无商业原曲音频），并由 `scripts/test-eval-baseline.js` 纳入 `npm test` 回归：
 
 | 案例 | 调性 | BPM | 和弦/旋律 | 技法 |
 |---|---|---|---|---|
@@ -23,6 +23,8 @@ node prototype/eval-intent.js   # 或 npm run eval:intent
 | `eval-dminor-slow.wav` | D 小调 HIT | 90 (err 0) HIT | `Dm→Bb→F→C→Dm→Bb→F→Dm` exact，F1=1 | — |
 | `eval-borrowed-cmajor.wav` | C 大调 HIT | 99 (期望 100，err 1) HIT | `C→F→C→G→C→F→Ab→C` exact，F1=1 | `borrowedChord` recall=1 |
 | `eval-fedup-noise.wav` | —（噪声） | — | — | 失真/短促/固定音型/重复/不协和 F1=1 |
+| `eval-fmajor-251.wav` | F 大调 HIT | 94 (期望 96，err 2) HIT | `Gm→C→F→Dm→Gm→C→F` exact，F1=1（末小节 F 持续两小节合并） | — |
+| `eval-cmajor-251.wav` | C 大调 HIT | 85 (期望 84，err 1) HIT | `Dm→G→C→Am→Dm→G→C` exact，F1=1（末小节 C 持续两小节合并） | — |
 
 **本次评估驱动的分析器改进**：
 - chroma 改为基于谱峰 + 抛物线频率插值 + 分数半音权重，修复低采样率下低音被映射到相邻错误音级的问题（此前 C 三和弦会误判为 Em、D 会误判为 F#m）。
@@ -58,7 +60,7 @@ LLM_API_KEY=sk-... node prototype/eval-intent.js --llm --limit 10
 
 1. 准备**已获授权或公共领域**的 8–60 秒音频，转为 16-bit PCM WAV（可先用 ffmpeg：`ffmpeg -i clip.mp3 -ac 1 -ar 16000 -sample_fmt s16 clip.wav`），放入 `prototype/samples/`。
 2. 复制 `prototype/samples/eval-cases.example.json` 为 `prototype/samples/eval-cases.json`，按格式填写标注（`keyOptions` / `bpm` / `chords` / `techniques` / `melody`，不完整的技法标注可加 `techniquesIncomplete: true`）。
-3. 运行 `node prototype/eval-audio.js`（或 `--cases 自定义路径`），报告会合并内置 6 个合成案例与外部案例，写入 `docs/eval/audio-baseline.json`。
+3. 运行 `node prototype/eval-audio.js`（或 `--cases 自定义路径`），报告会合并内置 8 个合成案例与外部案例，写入 `docs/eval/audio-baseline.json`。
 4. 记录来源、许可与标注人；不要放入未授权商业歌曲完整音频。
 
 ## 已知缺口

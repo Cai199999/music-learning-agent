@@ -143,6 +143,28 @@ const CASES = [
     expected: {
       techniques: ['distortion', 'shortMotif', 'fixedPattern', 'repeat', 'dissonance']
     }
+  },
+  {
+    id: 'eval-fmajor-251',
+    file: 'eval-fmajor-251.wav',
+    note: '合成 F 大调 96 BPM 2-5-1（Gm-C-F-Dm 两遍，末小节 F 持续两小节合并为一个和弦段）',
+    expected: {
+      keyOptions: ['F 大调'],
+      bpm: 96,
+      bpmTolerance: 4,
+      chords: ['Gm', 'C', 'F', 'Dm', 'Gm', 'C', 'F']
+    }
+  },
+  {
+    id: 'eval-cmajor-251',
+    file: 'eval-cmajor-251.wav',
+    note: '合成 C 大调 84 BPM 2-5-1（Dm-G-C-Am 两遍，末小节 C 持续两小节合并为一个和弦段）',
+    expected: {
+      keyOptions: ['C 大调'],
+      bpm: 84,
+      bpmTolerance: 4,
+      chords: ['Dm', 'G', 'C', 'Am', 'Dm', 'G', 'C']
+    }
   }
 ];
 
@@ -266,7 +288,7 @@ function main() {
     generatedAt: new Date().toISOString(),
     caveat: custom.cases.length
       ? '包含平台合成示例与外部标注案例（' + (custom.file ? path.relative(process.cwd(), custom.file) : 'eval-cases.json') + '）；外部案例准确率取决于标注与音频质量，需人工复核。'
-      : '当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。',
+      : '当前仅评估平台自带/生成的合成示例（' + reports.length + ' 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。',
     caseCount: reports.length,
     cases: reports.map(function (r) {
       return {

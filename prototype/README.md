@@ -405,7 +405,7 @@ node prototype/planner-model-test.js
 node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 11 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、编辑器选项 4 项、规划模型 6 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 205 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查（51 个 JS 文件）+ 资产一致性 5 项 + 音频基线回归 8 例 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 11 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、编辑器选项 4 项、规划模型 6 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 205 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
 
@@ -468,7 +468,7 @@ node prototype/eval-audio.js    # 音频分析回归基线
 node prototype/eval-intent.js   # 文本意图规则分类基线
 ```
 
-- `eval-audio.js`：读取 16-bit WAV，对比调性/BPM/和弦序列/技法/单音旋律标注，输出 `docs/eval/audio-baseline.json`；当前 6 个合成样本全部命中（4536251、单音旋律、G 大调 6415、D 小调慢歌、C 大调借用 Ab、噪声短促动机），并驱动了 chroma 谱峰插值、小数 lag 速度估计 + 倍速纠偏、Pearson 调性 + 和弦拟合校正等分析器改进。仅作回归基线，不代表商业原曲准确率。
+- `eval-audio.js`：读取 16-bit WAV，对比调性/BPM/和弦序列/技法/单音旋律标注，输出 `docs/eval/audio-baseline.json`；当前 8 个合成样本全部命中（4536251、单音旋律、G 大调 6415、D 小调慢歌、C 大调借用 Ab、噪声短促动机、F 大调 2-5-1、C 大调 2-5-1），并驱动了 chroma 谱峰插值、小数 lag 速度估计 + 倍速纠偏、Pearson 调性 + 和弦拟合校正等分析器改进。`scripts/test-eval-baseline.js` 已作为回归门禁纳入 `npm test`。仅作回归基线，不代表商业原曲准确率。
 - `eval-intent.js`：46 条中文表达 → 期望意图，输出 `docs/eval/intent-baseline.json`；补充同义词后当前 Top-1 100%。数据集为自建，后续需用真实用户语料扩充并与 LLM 对比。
 - 解析器健壮性：MIDI 随机/截断字节 60 组测试与 JSON 异常字段类型/超长旋律测试已加入（`test-logic.js` / `demo-test.js`）。
 - `eval-sample` 生成器：`node prototype/samples/make-eval-samples.js`（生成 eval-g-major-6415 / eval-dminor-slow / eval-borrowed-cmajor / eval-fedup-noise 四个合成 WAV）。
@@ -501,6 +501,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `samples/eval-cases.example.json` | 外部/真实授权音频评估标注模板 |
 | `../scripts/e2e_smoke.py` | 无头 Firefox E2E 冒烟脚本（标准库 + geckodriver；需本地服务或 `--server-cmd`）：主路径 + 自评雷达 + 听辨小测抽答 + 数据导出事件 + 存储信封 + 3/4、6/8 拍资产卡校验 |
 | `../scripts/check_project.js` | 无依赖完整性检查（JS 语法 / demo.html 资源与脚本顺序 / package scripts 引用） |
+| `../scripts/test-eval-baseline.js` | 音频评估基线回归门禁（8 个合成案例的调性/BPM/和弦/技法/旋律断言） |
 | `../scripts/build-teaching-assets.js` / `test-teaching-assets.js` | 自建教学音频资产生成与一致性测试（Layer A/B） |
 | `assets/` | 自建教学音频资产库（manifest.json / audio/*.wav / midi/*.mid） |
 | `demo-test.js` | 需求 Demo 的纯逻辑测试 |
