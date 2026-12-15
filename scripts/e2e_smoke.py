@@ -116,6 +116,8 @@ def run_checks(base_url):
             time.sleep(0.3)
         if not sync("return !!document.querySelector('.audio-report');"):
             raise AssertionError("示例音频分析未完成")
+        if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('导出分析报告 JSON'));"):
+            raise AssertionError("音频分析报告导出按钮缺失")
         sync("window.__e2eErrors=[]; window.addEventListener('error', function(e){ window.__e2eErrors.push(e.message); });")
 
         # 1. 音频分析 → 路线 → 第一课 → 工程预填
@@ -207,11 +209,12 @@ return {
   hasAssessment: !!document.querySelector('.assessment-card'),
   hasShowcase: !!document.querySelector('.showcase-card'),
   hasEventLog: !!document.querySelector('.event-log-card'),
+  hasPrivacy: !!document.querySelector('.privacy-card'),
   radar: !!document.querySelector('.radar-svg'),
   fourExSteps: document.querySelectorAll('.four-ex-step').length
 };
 """)
-        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"]):
+        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"] and personal["hasPrivacy"]):
             raise AssertionError("个人中心卡片缺失: %r" % (personal,))
         results["personal_cards"] = personal
 

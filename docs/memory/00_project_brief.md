@@ -756,3 +756,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - `toRouteInput`：转成 `DEMO.buildRoute` 只读输入。
 - 新增 `docs/theory/03_backend_contract_draft.md`：最小实体表（users/routes/project/version/events/feedback/assessments/showcases/可选 audio_assets）、API 草案（auth/routes/progress/projects/events batch/assessments/showcases）、事件 v2 后端映射、乐观锁与游客迁移、隐私合规、Phase 3 最小落地顺序与待决策问题。
 - `package.json` test 脚本加入 llm-contract-test；README/prototype README/演进计划同步。
+
+
+### 2026-12-15 Phase 2 进展：数据隐私导出与音频分析报告导出
+
+- 个人中心新增“数据与隐私（本地）”卡：设置 `participantId`（用户测试编号）、导出全部本地数据 `music-learning-data-<U1|local>.json`（routes/projects/versions/works/feedback/events/assessment/showcase/exploration/system，记录 `user_data_exported`）、清空全部本地数据（含停止音频与清理任务，记录 reset 前状态清理）。
+- 音频分析报告新增“导出分析报告 JSON”按钮（features/techniques/similarTechniques/creationMethod/expression/melody/limitations，记录 `analysis_exported`）。
+- `docs/research/user-test-v0.md` 更新：测试者填写 participantId、导出全部本地数据作为测试复盘包、测试后清空本地数据。
+- E2E smoke 增加分析报告导出按钮与隐私卡检查并保持通过；全部 152 项测试通过。

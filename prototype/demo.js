@@ -117,6 +117,7 @@
       },
       exploration: { notes: [] },
       showcase: null,
+      participantId: '',
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -178,6 +179,7 @@
         ? saved.exploration
         : { notes: [] };
       merged.showcase = saved.showcase || null;
+      merged.participantId = typeof saved.participantId === 'string' ? saved.participantId : '';
       return merged;
     } catch (err) {
       console.warn('load demo failed', err);
@@ -253,7 +255,11 @@
     micro_theory_opened: '展开点式微理论',
     adjust_intent_toggled: '调整感受候选',
     event_detail_opened: '查看事件明细',
-    events_exported: '导出过程日志'
+    events_exported: '导出过程日志',
+    user_data_exported: '导出全部本地数据',
+    user_data_cleared: '清空全部本地数据',
+    participant_id_set: '设置测试编号',
+    analysis_exported: '导出音频分析报告'
   };
 
   // 本地过程日志：记录行为的输入/输出摘要，不存音频原文；最多保留 1000 条
@@ -955,6 +961,37 @@
     });
   }
 
+  function exportAudioAnalysisReport(result) {
+    if (!result) {
+      toast('还没有可导出的分析结果');
+      return;
+    }
+    const p = state.planner || {};
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      fileName: p.recordingName || p.fileName || '',
+      engine: result.engine,
+      features: result.features,
+      techniques: result.techniques,
+      similarTechniques: result.similarTechniques,
+      creationMethod: result.creationMethod,
+      expression: result.expression,
+      melody: result.melody || null,
+      limitations: result.limitations
+    };
+    downloadBlob('audio-analysis-report.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    logEvent('analysis_exported', {
+      input: { fileName: payload.fileName },
+      output: {
+        techniqueCount: (result.techniques || []).length,
+        candidateCount: result.expression && result.expression.candidates ? result.expression.candidates.length : 0,
+        hasMelody: !!(result.melody && result.melody.noteCount)
+      }
+    });
+    toast('音频分析报告已导出');
+  }
+
   function renderAudioAnalysisBlock(result, options) {
     const opts = options || {};
     const block = el('div', 'audio-report');
@@ -963,7 +1000,15 @@
     title.appendChild(el('span', 'eyebrow', '真实音频分析（实验）'));
     title.appendChild(el('h4', '', '本地 DSP 特征 → 平台技法库（只读候选）'));
     head.appendChild(title);
-    head.appendChild(el('span', 'demo-muted', '不上传服务器'));
+    const headActions = el('div', 'audio-report-actions');
+    headActions.appendChild(el('span', 'demo-muted', '不上传服务器'));
+    if (opts.onExportAnalysis) {
+      const exportBtn = el('button', 'ghost small', '导出分析报告 JSON');
+      exportBtn.type = 'button';
+      exportBtn.addEventListener('click', function () { opts.onExportAnalysis(result); });
+      headActions.appendChild(exportBtn);
+    }
+    head.appendChild(headActions);
     block.appendChild(head);
 
     const f = result.features;
@@ -1241,6 +1286,7 @@
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
         onExportMelody: exportMelodyMidi,
+        onExportAnalysis: exportAudioAnalysisReport,
         onToggle: function (cand) {
           const index = p.audioSelectedIntents.indexOf(cand.key);
           if (index !== -1) {
@@ -1504,7 +1550,8 @@
     if (p.audioAnalysis) {
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
-        onExportMelody: exportMelodyMidi
+        onExportMelody: exportMelodyMidi,
+        onExportAnalysis: exportAudioAnalysisReport
       }));
     }
 
@@ -3355,6 +3402,7 @@
     renderShowcaseCard(root);
     renderAssessmentCard(root);
     renderEventsCard(root);
+    renderPrivacyCard(root);
   }
 
   function renderVersionsCard(root) {
@@ -3424,6 +3472,107 @@
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started'].indexOf(name) !== -1) return 'assessment';
     if (['session_started', 'view_changed'].indexOf(name) !== -1) return 'system';
     return 'system';
+  }
+
+  function buildUserDataExport() {
+    const projects = {};
+    Object.keys(state.projects || {}).forEach(function (key) {
+      const project = state.projects[key];
+      if (!project) return;
+      projects[key] = {
+        id: project.id,
+        title: project.title,
+        bars: project.bars,
+        tempo: project.tempo,
+        key: project.key,
+        source: project.source || null,
+        tracks: project.tracks,
+        effects: project.effects,
+        versions: project.versions || [],
+        updatedAt: project.updatedAt || null
+      };
+    });
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      participantId: state.participantId || null,
+      sessionId: state.sessionId || null,
+      routes: state.routes || [],
+      projects: projects,
+      works: state.works || [],
+      feedback: state.feedback || [],
+      events: state.events || [],
+      assessment: state.assessment || null,
+      showcase: state.showcase || null,
+      exploration: state.exploration || { notes: [] },
+      system: state.system || { completed: [], active: null }
+    };
+  }
+
+  function exportAllData() {
+    const payload = buildUserDataExport();
+    const baseName = state.participantId ? state.participantId.replace(/[^a-zA-Z0-9_-]/g, '') : 'local';
+    const fileName = 'music-learning-data-' + (baseName || 'local') + '.json';
+    downloadBlob(fileName, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    logEvent('user_data_exported', {
+      input: { participantId: state.participantId || null },
+      output: {
+        fileName: fileName,
+        events: payload.events.length,
+        routes: payload.routes.length,
+        projects: Object.keys(payload.projects).length,
+        works: payload.works.length,
+        feedback: payload.feedback.length,
+        hasShowcase: !!payload.showcase
+      }
+    });
+    toast('已导出全部本地数据：' + fileName);
+  }
+
+  function clearAllData() {
+    if (!window.confirm('清空本机全部 Demo 数据？路线、工程、版本、过程事件与评估结果都会删除，且无法恢复。')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    audio.stop();
+    audio.stopMetronome();
+    audio.stopTapTask();
+    audioJobId += 1;
+    state = defaultState();
+    showView('center');
+    toast('本机 Demo 数据已清空');
+  }
+
+  function renderPrivacyCard(root) {
+    const card = el('section', 'demo-card personal-card privacy-card');
+    card.appendChild(el('h2', '', '数据与隐私（本地）'));
+    card.appendChild(el('p', 'demo-fine', '当前 Demo 的全部数据只保存在本机浏览器 localStorage，不上传服务器；导出的 JSON 可用于用户测试复盘，清空后无法恢复。'));
+
+    const idField = el('label', 'field');
+    idField.appendChild(el('span', '', '用户测试编号（可选，如 U1）'));
+    const idInput = document.createElement('input');
+    idInput.type = 'text';
+    idInput.maxLength = 20;
+    idInput.placeholder = '例如 U1';
+    idInput.value = state.participantId || '';
+    idInput.addEventListener('change', function () {
+      const value = idInput.value.trim().slice(0, 20);
+      state.participantId = value;
+      save();
+      logEvent('participant_id_set', { input: { participantId: value }, output: {} });
+      toast(value ? '测试编号已设为 ' + value : '已清空测试编号');
+    });
+    idField.appendChild(idInput);
+    card.appendChild(idField);
+
+    const actions = el('div', 'practice-actions');
+    const exportBtn = el('button', 'primary small', '导出全部本地数据');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', exportAllData);
+    const clearBtn = el('button', 'ghost small', '清空全部本地数据');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', clearAllData);
+    actions.append(exportBtn, clearBtn);
+    card.appendChild(actions);
+    root.appendChild(card);
   }
 
   function renderEventsCard(root) {
