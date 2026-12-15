@@ -2408,3 +2408,16 @@
   color: #9ec1ff;
   margin-bottom: 3px;
 }
+
+.project-drum {
+  font-size: 10px;
+  color: #f2b56b;
+  margin-top: 2px;
+}
+
+.project-bars-field {
+  max-width: 200px;
+}
+.project-total-bars {
+  width: 64px;
+}

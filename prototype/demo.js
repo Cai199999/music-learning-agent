@@ -2110,6 +2110,32 @@
     bassField.appendChild(bassSelect);
     harmony.appendChild(bassField);
 
+    // 当前小节鼓组节奏（逐小节编辑；全曲统一设置仍在工程条“乐段与配器”）
+    const drumBarField = el('label', 'field');
+    drumBarField.appendChild(el('span', '', '第 ' + (bar + 1) + ' 小节鼓组'));
+    const drumBarSelect = document.createElement('select');
+    DEMO.DRUM_PATTERNS.forEach(function (opt) {
+      const option = document.createElement('option');
+      option.value = opt.id;
+      option.textContent = opt.short + ' · ' + opt.label;
+      drumBarSelect.appendChild(option);
+    });
+    drumBarSelect.value = (project.tracks.drums || [])[bar] || 'none';
+    drumBarSelect.setAttribute('aria-label', '第 ' + (bar + 1) + ' 小节鼓组节奏');
+    drumBarSelect.addEventListener('change', function () {
+      const result = DEMO.setProjectDrumBar(project, bar, drumBarSelect.value);
+      audio.stop();
+      logEvent('project_drums_changed', {
+        input: { bar: bar, pattern: result.pattern || drumBarSelect.value },
+        output: { changed: result.changed, drums: (project.tracks.drums || []).slice() }
+      });
+      save();
+      renderActive();
+      toast('第 ' + (bar + 1) + ' 小节鼓组：' + DEMO.drumPatternLabel(drumBarSelect.value));
+    });
+    drumBarField.appendChild(drumBarSelect);
+    harmony.appendChild(drumBarField);
+
     const lenField = el('label', 'field');
     lenField.appendChild(el('span', '', '新音符时值'));
     const lenSelect = document.createElement('select');
@@ -2279,6 +2305,12 @@
       cell.appendChild(melody);
       cell.appendChild(el('div', 'project-chord', project.tracks.chords[bar] || '—'));
       cell.appendChild(el('div', 'project-bass', project.tracks.bass[bar] || '—'));
+      const barDrum = (project.tracks.drums || [])[bar] || 'none';
+      if (barDrum !== 'none') {
+        const drumTag = el('div', 'project-drum', '鼓 ' + DEMO.drumPatternShort(barDrum));
+        drumTag.title = DEMO.drumPatternLabel(barDrum);
+        cell.appendChild(drumTag);
+      }
       bars.appendChild(cell);
     }
     strip.appendChild(bars);
@@ -2291,6 +2323,37 @@
         return { id: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars };
       });
     }
+    const barsField = el('label', 'field project-bars-field');
+    barsField.appendChild(el('span', '', '工程总小节数（' + DEMO.MIN_PROJECT_BARS + '–' + DEMO.MAX_PROJECT_BARS + '）'));
+    const totalBarsInput = document.createElement('input');
+    totalBarsInput.type = 'number';
+    totalBarsInput.className = 'project-total-bars';
+    totalBarsInput.min = String(DEMO.MIN_PROJECT_BARS);
+    totalBarsInput.max = String(DEMO.MAX_PROJECT_BARS);
+    totalBarsInput.value = String(project.bars);
+    totalBarsInput.title = '调整总小节数（扩展会循环已有和弦/贝斯/鼓组，缩小时会移除超出范围的旋律音）';
+    totalBarsInput.setAttribute('aria-label', '工程总小节数');
+    totalBarsInput.addEventListener('change', function () {
+      const beforeBars = project.bars;
+      const res = DEMO.setProjectBars(project, totalBarsInput.value);
+      logEvent('project_bars_changed', {
+        input: { from: beforeBars, bars: Number(totalBarsInput.value) },
+        output: {
+          changed: res.changed,
+          bars: res.bars,
+          removedMelody: res.removedMelody || 0,
+          sections: sectionSnapshot()
+        }
+      });
+      save();
+      renderActive();
+      if (res.changed) {
+        toast('总小节数改为 ' + res.bars + ' 小节' + (res.removedMelody ? '（移除 ' + res.removedMelody + ' 个超界旋律音）' : ''));
+      }
+    });
+    barsField.appendChild(totalBarsInput);
+    arrange.appendChild(barsField);
+
     const sectionsRow = el('div', 'project-sections');
     project.sections.forEach(function (sec, index) {
       const row = el('div', 'project-section-row');
@@ -2640,12 +2703,15 @@
       file.text().then(function (text) {
         const imported = DEMO.importProjectJson(text);
         project.title = imported.title;
-        project.bars = 8;
+        project.bars = imported.bars || 8;
         project.tracks = imported.tracks;
         project.effects = imported.effects;
+        project.sections = imported.sections;
+        project.instruments = imported.instruments;
         project.tempo = imported.tempo;
         project.key = imported.key;
         project.source = imported.source;
+        DEMO.ensureProjectDesign(project);
         project.updatedAt = new Date().toISOString();
         audio.stop();
         logEvent('json_imported', {
@@ -3842,7 +3908,8 @@
       const chosen = versions.filter(function (v) { return v.id === versionId; })[0] || null;
       const source = chosen ? chosen.snapshot : project;
       const snapshot = JSON.parse(JSON.stringify(source));
-      snapshot.bars = 8;
+      DEMO.ensureProjectDesign(snapshot);
+      snapshot.bars = snapshot.bars || 8;
       snapshot.title = project.title;
       const creationNote = noteArea.value.trim() || '这首 8 小节想表达的是……';
       state.showcase = {

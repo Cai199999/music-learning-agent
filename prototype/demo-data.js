@@ -1080,13 +1080,16 @@
   };
 
   const DRUM_PATTERNS = [
-    { id: 'none', label: '无鼓' },
-    { id: 'basic', label: '基础 4/4（底鼓 1/3 · 军鼓 2/4 · 踩镲八分）' },
-    { id: 'halfTime', label: '半速律动（底鼓 1 · 军鼓 3 · 踩镲四分）' },
-    { id: 'fourOnFloor', label: '四拍底鼓（底鼓每拍 · 军鼓 2/4 · 踩镲八分）' }
+    { id: 'none', label: '无鼓', short: '—' },
+    { id: 'basic', label: '基础 4/4（底鼓 1/3 · 军鼓 2/4 · 踩镲八分）', short: '基础' },
+    { id: 'halfTime', label: '半速律动（底鼓 1 · 军鼓 3 · 踩镲四分）', short: '半速' },
+    { id: 'fourOnFloor', label: '四拍底鼓（底鼓每拍 · 军鼓 2/4 · 踩镲八分）', short: '四拍' },
+    { id: 'fill', label: '过门 fill（底鼓 1 · 后半军鼓加密 · 踩镲前半）', short: '过门' }
   ];
   const DRUM_PATTERN_IDS = DRUM_PATTERNS.map(function (item) { return item.id; });
   const DEFAULT_INSTRUMENTS = { melody: 'piano', chords: 'guitar', bass: 'bass' };
+  const MIN_PROJECT_BARS = 4;
+  const MAX_PROJECT_BARS = 16;
 
   function instrumentLabel(track, id) {
     const list = INSTRUMENT_OPTIONS[track] || [];
@@ -1097,6 +1100,11 @@
   function drumPatternLabel(id) {
     const found = DRUM_PATTERNS.filter(function (item) { return item.id === id; })[0];
     return found ? found.label : id;
+  }
+
+  function drumPatternShort(id) {
+    const found = DRUM_PATTERNS.filter(function (item) { return item.id === id; })[0];
+    return found ? found.short : id;
   }
 
   function normalizeInstruments(instruments) {
@@ -1321,6 +1329,46 @@
     project.tracks.drums[bar] = patternId;
     if (changed) project.updatedAt = new Date().toISOString();
     return { changed: changed, bar: bar, pattern: patternId, drums: project.tracks.drums.slice() };
+  }
+
+  function resizeSequence(list, bars, fallback) {
+    const old = Array.isArray(list) ? list : [];
+    const base = Array.isArray(fallback) && fallback.length ? fallback : [''];
+    const out = [];
+    for (let i = 0; i < bars; i += 1) {
+      if (i < old.length && old[i] !== undefined && old[i] !== null && old[i] !== '') {
+        out.push(old[i]);
+      } else if (old.length) {
+        const cycled = old[i % old.length];
+        out.push(cycled !== undefined && cycled !== null && cycled !== '' ? cycled : base[i % base.length]);
+      } else {
+        out.push(base[i % base.length]);
+      }
+    }
+    return out;
+  }
+
+  // 调整工程总小节数（4–16）：扩展时循环已有和弦/贝斯/鼓组，缩小时截断并清理超界旋律
+  function setProjectBars(project, barsValue) {
+    ensureProjectDesign(project);
+    const requested = Math.round(Number(barsValue));
+    if (!isFinite(requested)) return { changed: false, bars: project.bars, removedMelody: 0 };
+    const next = Math.max(MIN_PROJECT_BARS, Math.min(MAX_PROJECT_BARS, requested));
+    if (next === project.bars) return { changed: false, bars: project.bars, removedMelody: 0 };
+    const prev = project.bars;
+    const beforeMelody = project.tracks.melody.length;
+    project.tracks.melody = project.tracks.melody.filter(function (n) { return n.bar < next; });
+    project.tracks.chords = resizeSequence(project.tracks.chords, next, DEFAULT_PROJECT_CHORDS);
+    project.tracks.bass = resizeSequence(project.tracks.bass, next, DEFAULT_PROJECT_BASS);
+    project.bars = next;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      from: prev,
+      bars: next,
+      removedMelody: beforeMelody - project.tracks.melody.length
+    };
   }
 
   function createProject(route) {
@@ -1656,6 +1704,8 @@
     const cur = current || {};
     const old = snapshot || {};
     const curTracks = cur.tracks || {};
+    const curBars = Math.max(MIN_PROJECT_BARS, Math.round(Number(cur.bars) || 8));
+    const oldBars = Math.max(MIN_PROJECT_BARS, Math.round(Number(old.bars) || 8));
     const oldTracks = old.tracks || {};
     const curMelody = curTracks.melody || [];
     const oldMelody = oldTracks.melody || [];
@@ -1670,7 +1720,8 @@
 
     const chordChanges = [];
     const bassChanges = [];
-    for (let bar = 0; bar < 8; bar += 1) {
+    const compareBars = Math.max(curBars, oldBars, (curTracks.chords || []).length, (oldTracks.chords || []).length);
+    for (let bar = 0; bar < compareBars; bar += 1) {
       const curChord = (curTracks.chords || [])[bar] || '—';
       const oldChord = (oldTracks.chords || [])[bar] || '—';
       if (curChord !== oldChord) chordChanges.push({ bar: bar, from: oldChord, to: curChord });
@@ -1680,8 +1731,10 @@
     }
     const tempoChanged = cur.tempo !== old.tempo;
     const keyChanged = cur.key !== old.key;
+    const barsChanged = curBars !== oldBars;
 
     const parts = [];
+    if (barsChanged) parts.push('总小节数 ' + oldBars + ' → ' + curBars);
     if (tempoChanged) parts.push('速度 ' + old.tempo + ' → ' + cur.tempo + ' BPM');
     if (keyChanged) parts.push('调性 ' + (old.key || '—') + ' → ' + (cur.key || '—'));
     if (added || removed) {
@@ -1699,8 +1752,8 @@
       }).join('、');
       parts.push('贝斯变了 ' + bassChanges.length + ' 小节（' + examples + (bassChanges.length > 3 ? '…' : '') + '）');
     }
-    const curSections = normalizeSections(cur.sections, cur.bars || 8);
-    const oldSections = normalizeSections(old.sections, old.bars || 8);
+    const curSections = normalizeSections(cur.sections, curBars);
+    const oldSections = normalizeSections(old.sections, oldBars);
     const sectionsChanged = JSON.stringify(curSections) !== JSON.stringify(oldSections);
     const curInstruments = normalizeInstruments(cur.instruments);
     const oldInstruments = normalizeInstruments(old.instruments);
@@ -1722,6 +1775,7 @@
     return {
       same: same,
       summary: same ? '与当前工程相同' : parts.join('；'),
+      bars: { changed: barsChanged, from: oldBars, to: curBars },
       tempo: { changed: tempoChanged, from: old.tempo, to: cur.tempo },
       key: { changed: keyChanged, from: old.key, to: cur.key },
       melody: { changed: added > 0 || removed > 0, from: oldMelody.length, to: curMelody.length, added: added, removed: removed },
@@ -1741,6 +1795,7 @@
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
     if (snapshot.source) project.source = snapshot.source;
+    if (typeof snapshot.bars === 'number') project.bars = snapshot.bars;
     ensureProjectDesign(project);
     project.updatedAt = new Date().toISOString();
     return project;
@@ -1774,12 +1829,14 @@
     return PROJECT_NOTE_NAMES[root] + ' ' + mode;
   }
 
-  function normalizeChordBassList(value, fallback) {
-    if (!Array.isArray(value)) return fallback.slice();
+  function normalizeChordBassList(value, fallback, bars) {
+    const total = Math.max(MIN_PROJECT_BARS, Math.min(MAX_PROJECT_BARS, Math.round(Number(bars) || 8)));
+    const source = Array.isArray(value) ? value : [];
+    const base = Array.isArray(fallback) && fallback.length ? fallback : [''];
     const out = [];
-    for (let i = 0; i < 8; i += 1) {
-      const item = value[i];
-      out.push(typeof item === 'string' && item.trim() ? item.trim().slice(0, 16) : fallback[i]);
+    for (let i = 0; i < total; i += 1) {
+      const item = source[i];
+      out.push(typeof item === 'string' && item.trim() ? item.trim().slice(0, 16) : base[i % base.length]);
     }
     return out;
   }
@@ -1797,16 +1854,21 @@
     if (!raw.tracks || typeof raw.tracks !== 'object') {
       throw new Error('不是有效的工程 JSON：缺少 tracks');
     }
+    const rawBars = Number(raw.bars);
+    const importedBars = isFinite(rawBars)
+      ? Math.max(MIN_PROJECT_BARS, Math.min(MAX_PROJECT_BARS, Math.round(rawBars)))
+      : 8;
     const melody = [];
     const seen = {};
+    const maxMelody = importedBars * 8;
     (Array.isArray(raw.tracks.melody) ? raw.tracks.melody : []).forEach(function (note) {
       if (!note || typeof note !== 'object') return;
       const bar = Number(note.bar);
       const step = Number(note.step);
       const pitch = Number(note.pitch);
       if (!isFinite(bar) || !isFinite(step) || !isFinite(pitch)) return;
-      if (melody.length >= 64) return;
-      const b = Math.max(0, Math.min(7, Math.round(bar)));
+      if (melody.length >= maxMelody) return;
+      const b = Math.max(0, Math.min(importedBars - 1, Math.round(bar)));
       const s = Math.max(0, Math.min(7, Math.round(step)));
       const p = Math.max(36, Math.min(84, Math.round(pitch)));
       const len = Math.max(1, Math.min(8, Math.round(Number(note.len) || 1)));
@@ -1827,14 +1889,14 @@
     const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 60) : '导入的工程';
     return ensureProjectDesign({
       title: title,
-      bars: 8,
+      bars: importedBars,
       tempo: tempo,
       key: normalizeProjectKey(raw.key),
       tracks: {
         melody: melody,
-        chords: normalizeChordBassList(raw.tracks.chords, DEFAULT_PROJECT_CHORDS),
-        bass: normalizeChordBassList(raw.tracks.bass, DEFAULT_PROJECT_BASS),
-        drums: normalizeDrumsList(raw.tracks.drums, 8)
+        chords: normalizeChordBassList(raw.tracks.chords, DEFAULT_PROJECT_CHORDS, importedBars),
+        bass: normalizeChordBassList(raw.tracks.bass, DEFAULT_PROJECT_BASS, importedBars),
+        drums: normalizeDrumsList(raw.tracks.drums, importedBars)
       },
       effects: {
         space: clampNumber(rawEffects.space, 0.1, 0.75, 0.34),
@@ -1842,7 +1904,7 @@
         bassLevel: clampNumber(rawEffects.bassLevel, 0, 1, 0.5),
         pulse: Math.max(1, Math.min(4, Math.round(clampNumber(rawEffects.pulse, 1, 4, 1))))
       },
-      sections: normalizeSections(raw.sections, 8),
+      sections: normalizeSections(raw.sections, importedBars),
       instruments: normalizeInstruments(raw.instruments),
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
@@ -1865,6 +1927,8 @@
 
   function analyzeProject(project) {
     const melody = project.tracks.melody;
+    const projectBars = Math.max(MIN_PROJECT_BARS, Math.round(Number(project.bars) || 8));
+    const halfBar = Math.floor(projectBars / 2);
     const messages = [];
     const issues = [];
     let level = 'good';
@@ -1893,8 +1957,8 @@
       level = 'warn';
     }
 
-    const first = melody.filter(function (n) { return n.bar < 4; });
-    const second = melody.filter(function (n) { return n.bar >= 4; });
+    const first = melody.filter(function (n) { return n.bar < halfBar; });
+    const second = melody.filter(function (n) { return n.bar >= halfBar; });
     if (first.length && second.length) {
       const avg = function (list) {
         return list.reduce(function (sum, n) { return sum + n.pitch; }, 0) / list.length;
@@ -1928,9 +1992,9 @@
     }
 
     // 小节分布与拥挤程度
-    const barCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+    const barCounts = new Array(projectBars).fill(0);
     melody.forEach(function (n) {
-      if (n.bar >= 0 && n.bar < 8) barCounts[n.bar] += 1;
+      if (n.bar >= 0 && n.bar < projectBars) barCounts[n.bar] += 1;
     });
     const crowdedBars = [];
     barCounts.forEach(function (count, bar) {
@@ -1944,7 +2008,8 @@
       level = 'warn';
     }
     const emptyBars = barCounts.filter(function (count) { return count === 0; }).length;
-    if (melody.length >= 6 && emptyBars >= 4 && (first.length === 0 || second.length === 0)) {
+    const emptyThreshold = Math.max(2, Math.ceil(projectBars / 2));
+    if (melody.length >= 6 && emptyBars >= emptyThreshold && (first.length === 0 || second.length === 0)) {
       messages.push('旋律集中在少数小节，有 ' + emptyBars + ' 小节没有旋律，听感容易断；可以把动机移到后半或补一两句。');
       issues.push('concentratedMelody');
       level = 'warn';
@@ -1976,7 +2041,7 @@
     }
     const bassList = project.tracks.bass || [];
     const bassMismatches = [];
-    for (let bar = 0; bar < 8; bar += 1) {
+    for (let bar = 0; bar < projectBars; bar += 1) {
       const chord = (project.tracks.chords || [])[bar];
       const bass = bassList[bar];
       if (!chord || !bass) continue;
@@ -2143,6 +2208,7 @@
     DRUM_PATTERN_IDS: DRUM_PATTERN_IDS,
     instrumentLabel: instrumentLabel,
     drumPatternLabel: drumPatternLabel,
+    drumPatternShort: drumPatternShort,
     normalizeInstruments: normalizeInstruments,
     normalizeSections: normalizeSections,
     ensureProjectDesign: ensureProjectDesign,
@@ -2154,6 +2220,9 @@
     setProjectInstrument: setProjectInstrument,
     setProjectDrumsAll: setProjectDrumsAll,
     setProjectDrumBar: setProjectDrumBar,
+    MIN_PROJECT_BARS: MIN_PROJECT_BARS,
+    MAX_PROJECT_BARS: MAX_PROJECT_BARS,
+    setProjectBars: setProjectBars,
     analyzeProject: analyzeProject,
     scalePitchClasses: scalePitchClasses,
     isPitchInScale: isPitchInScale,

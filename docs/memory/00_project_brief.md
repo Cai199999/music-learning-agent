@@ -911,3 +911,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 工程条新增“乐段与配器”UI：乐段改名/调小节数/添加/删除，主旋律/和弦/贝斯音色下拉，全曲鼓组下拉；小节显示乐段标签；事件 `project_section_changed` / `project_instrument_changed` / `project_drums_changed` 加入 `event-model.js` 与分类；`data-export.js` 导出补充 sections/instruments。
 - E2E 新增：乐段改名、乐器切吉他、鼓组切 basic、添加乐段（3 段合计 8 小节）与事件/状态校验；`scripts/e2e_smoke.py` 通过（19 条事件）。
 - 测试：项目完整性 51 个 JS 文件；资产 5 项；音频基线 8 例；单测 211 项（33+19+80+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 逐小节鼓组 / fill / 自定义总小节数（4–16）
+
+- `demo-data.js`：`DRUM_PATTERNS` 新增 `fill` 与 `short` 短标签（`drumPatternShort`）；新增 `setProjectBars(project, bars)`（4–16 小节：扩展循环已有和弦/贝斯/鼓组，缩小截断并移除超界旋律并返回 `removedMelody`；`compareProjects` 对比总小节数；`applyProjectSnapshot` 恢复 `bars`；`analyzeProject` 改为按 `project.bars` 计算前后半/小节密度/贝斯冲突；`importProjectJson` 支持 `raw.bars` 并规范化旋律/和弦/贝斯/鼓组/乐段长度）。
+- `demo.js` 工程条新增“工程总小节数（4–16）”数字输入，事件 `project_bars_changed`；编辑器内新增“第 N 小节鼓组”逐小节选择（`setProjectDrumBar`），工程小节显示鼓组短标签（如“鼓 过门”）；JSON 导入同步 `bars/sections/instruments`；展示作品快照保留原总小节数。
+- `logic.js` 与 `journey-audio.js` 鼓组 pattern 同步加入 `fill`（底鼓 1 · 军鼓 2/4/5/6/7 · 踩镲 0–3）；MIDI 鼓组导出测试扩到 28 个 channel-9 音符。
+- 测试：`test-logic.js` 33 项、`demo-test.js` 82 项，总单测 213 项；E2E 增加逐小节鼓组 fill 与总小节数 8→12 校验（21 条事件），全部通过。

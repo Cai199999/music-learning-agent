@@ -583,21 +583,25 @@ test('MIDI 鼓组导出：channel 9 按 pattern 写入底鼓/军鼓/踩镲，non
     melody: [{ bar: 0, step: 0, pitch: 60 }],
     chords: [],
     bass: [],
-    drums: ['basic', 'none', 'halfTime']
+    drums: ['basic', 'none', 'halfTime', 'fill']
   });
   const parsed = L.parseMidi(bytes);
   const drumNotes = parsed.notes.filter(function (n) { return n.channel === 9; });
-  // basic: kick 2 + snare 2 + hat 8 = 12；none: 0；halfTime: kick 1 + snare 1 + hat 4 = 6
-  assert.strictEqual(drumNotes.length, 18);
+  // basic: 12；none: 0；halfTime: 6；fill: kick 1 + snare 5 + hat 4 = 10
+  assert.strictEqual(drumNotes.length, 28);
   const basicNotes = drumNotes.filter(function (n) { return n.startTick < 1920; });
   assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 36; }).length, 2);
   assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 38; }).length, 2);
   assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 42; }).length, 8);
   const kickStarts = basicNotes.filter(function (n) { return n.midi === 36; }).map(function (n) { return n.startTick; }).sort(function (a, b) { return a - b; });
   assert.deepStrictEqual(kickStarts, [0, 960]); // 第 1、3 拍（每拍 480 ticks）
-  const half = drumNotes.filter(function (n) { return n.startTick >= 3840; });
+  const half = drumNotes.filter(function (n) { return n.startTick >= 3840 && n.startTick < 5760; });
   assert.strictEqual(half.length, 6);
   assert.strictEqual(half.filter(function (n) { return n.midi === 36; })[0].startTick, 3840);
+  const fill = drumNotes.filter(function (n) { return n.startTick >= 5760; });
+  assert.strictEqual(fill.length, 10);
+  assert.deepStrictEqual(fill.filter(function (n) { return n.midi === 38; }).map(function (n) { return n.startTick - 5760; }),
+    [480, 960, 1200, 1440, 1680]);
   // 无鼓时导出音符数保持原样
   const plain = L.parseMidi(L.buildMidi({ tempo: 100, melody: [{ bar: 0, step: 0, pitch: 60 }], chords: [], bass: [] }));
   assert.strictEqual(plain.notes.filter(function (n) { return n.channel === 9; }).length, 0);

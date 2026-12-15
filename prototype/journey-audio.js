@@ -239,7 +239,8 @@
     const drumPatterns = {
       basic: { kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
       halfTime: { kick: [0], snare: [4], hat: [0, 2, 4, 6] },
-      fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
+      fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
+      fill: { kick: [0], snare: [2, 4, 5, 6, 7], hat: [0, 1, 2, 3] }
     };
     (config.drums || []).forEach((patternId, bar) => {
       if (bar >= bars) return;

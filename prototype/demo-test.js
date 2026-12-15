@@ -1374,12 +1374,17 @@ test('乐器音色与鼓组设置、播放配置与单小节配置同步', funct
   assert.strictEqual(single.bar, 2);
   assert.strictEqual(project.tracks.drums[2], 'halfTime');
   assert.strictEqual(DEMO.setProjectDrumBar(project, 2, 'bad').changed, false);
+  assert.strictEqual(DEMO.setProjectDrumBar(project, 3, 'fill').changed, true);
+  assert.strictEqual(project.tracks.drums[3], 'fill');
+  assert.strictEqual(DEMO.drumPatternShort('fill'), '过门');
   assert.ok(DEMO.drumPatternLabel('basic').indexOf('基础 4/4') !== -1);
+  assert.ok(DEMO.drumPatternLabel('fill').indexOf('过门') !== -1);
 
   const loop = DEMO.projectToLoopConfig(project);
   assert.deepStrictEqual(loop.instruments, { melody: 'guitar', chords: 'guitar', bass: 'synthBass' });
   assert.strictEqual(loop.drums.length, 8);
   assert.strictEqual(loop.drums[2], 'halfTime');
+  assert.strictEqual(loop.drums[3], 'fill');
   assert.strictEqual(loop.drums[0], 'basic');
   const barCfg = DEMO.projectBarConfig(project, 2);
   assert.deepStrictEqual(barCfg.drums, ['halfTime']);
@@ -1419,6 +1424,81 @@ test('版本对比/恢复与 JSON 导入包含乐段、音色和鼓组', functio
   ]);
   assert.deepStrictEqual(imported.instruments, { melody: 'synth', chords: 'pad', bass: 'synthBass' });
   assert.deepStrictEqual(imported.tracks.drums, ['basic', 'none', 'halfTime', 'none', 'none', 'none', 'none', 'none']);
+});
+
+
+console.log('\n[16] 自定义总小节数（4–16）');
+
+test('setProjectBars 扩展/缩小时同步和弦、贝斯、鼓组、乐段与旋律范围', function () {
+  const project = DEMO.createProject(null);
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 3, step: 2, pitch: 64 },
+    { bar: 6, step: 4, pitch: 67 }
+  ];
+  project.tracks.drums[0] = 'basic';
+  const expanded = DEMO.setProjectBars(project, 12);
+  assert.strictEqual(expanded.changed, true);
+  assert.strictEqual(expanded.from, 8);
+  assert.strictEqual(expanded.bars, 12);
+  assert.strictEqual(expanded.removedMelody, 0);
+  assert.strictEqual(project.bars, 12);
+  assert.strictEqual(project.tracks.chords.length, 12);
+  assert.strictEqual(project.tracks.bass.length, 12);
+  assert.strictEqual(project.tracks.drums.length, 12);
+  assert.strictEqual(project.tracks.chords[0], 'Am');
+  assert.strictEqual(project.tracks.chords[8], project.tracks.chords[0]);
+  assert.strictEqual(project.tracks.melody.length, 3);
+  assert.strictEqual(project.sections.reduce(function (sum, s) { return sum + s.bars; }, 0), 12);
+  assert.strictEqual(project.sections[project.sections.length - 1].name, '尾段');
+  // 超范围被夹到 4..16
+  DEMO.setProjectBars(project, 99);
+  assert.strictEqual(project.bars, 16);
+  DEMO.setProjectBars(project, 1);
+  assert.strictEqual(project.bars, 4);
+  assert.strictEqual(project.tracks.chords.length, 4);
+  assert.strictEqual(project.tracks.bass.length, 4);
+  assert.strictEqual(project.tracks.drums.length, 4);
+  // 缩小到 4：第 6 小节的旋律音被移除，第 3 小节保留
+  assert.deepStrictEqual(project.tracks.melody.map(function (n) { return n.bar; }), [0, 3]);
+  assert.strictEqual(project.sections.reduce(function (sum, s) { return sum + s.bars; }, 0), 4);
+  assert.strictEqual(DEMO.setProjectBars(project, 4).changed, false);
+  assert.strictEqual(DEMO.setProjectBars(project, 'abc').changed, false);
+});
+
+test('总小节数变化参与版本对比/恢复与 JSON 导入', function () {
+  const project = DEMO.createProject(null);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  DEMO.setProjectBars(project, 12);
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.same, false);
+  assert.deepStrictEqual(diff.bars, { changed: true, from: 8, to: 12 });
+  assert.ok(diff.summary.indexOf('总小节数 8 → 12') !== -1, diff.summary);
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.strictEqual(project.bars, 8);
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.strictEqual(DEMO.compareProjects(project, snapshot).same, true);
+
+  const melody12 = [];
+  for (let i = 0; i < 100; i += 1) melody12.push({ bar: i % 12, step: Math.floor(i / 12) % 8, pitch: 60 });
+  const imported = DEMO.importProjectJson(JSON.stringify({
+    title: '12 小节',
+    bars: 12,
+    tracks: { melody: melody12, chords: ['C'], bass: ['C3'] },
+    sections: [{ name: '主歌', bars: 4 }, { name: '副歌', bars: 8 }]
+  }));
+  assert.strictEqual(imported.bars, 12);
+  assert.strictEqual(imported.tracks.chords.length, 12);
+  assert.strictEqual(imported.tracks.bass.length, 12);
+  assert.strictEqual(imported.tracks.drums.length, 12);
+  assert.ok(imported.tracks.melody.length <= 96);
+  assert.ok(imported.tracks.melody.every(function (n) { return n.bar < 12; }));
+  assert.deepStrictEqual(imported.sections.map(function (s) { return [s.name, s.startBar, s.bars]; }), [
+    ['主歌', 0, 4], ['副歌', 4, 8]
+  ]);
+  // 无 bars 字段仍默认 8 小节；99 小节被夹取到 16
+  assert.strictEqual(DEMO.importProjectJson(JSON.stringify({ tracks: {} })).bars, 8);
+  assert.strictEqual(DEMO.importProjectJson(JSON.stringify({ bars: 99, tracks: {} })).bars, 16);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

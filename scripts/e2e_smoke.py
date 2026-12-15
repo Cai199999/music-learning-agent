@@ -247,6 +247,55 @@ return {
             raise AssertionError("乐段/配器交互异常: %r" % (arrangement,))
         results["arrangement"] = arrangement
 
+        # 2.6 逐小节鼓组编辑（编辑器内当前小节）
+        bar_drum = sync("""
+const sel = document.querySelector('.bar-editor select[aria-label$="小节鼓组节奏"]');
+if (!sel) throw new Error('找不到逐小节鼓组选择');
+sel.value = 'fill';
+sel.dispatchEvent(new Event('change', { bubbles: true }));
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const drumTag = document.querySelector('.project-drum');
+return {
+  drums: project ? project.tracks.drums : null,
+  bar0: project ? project.tracks.drums[0] : null,
+  hasBarTag: !!drumTag,
+  tagText: drumTag ? drumTag.textContent : ''
+};
+""")
+        if not (bar_drum["bar0"] == "fill" and bar_drum["hasBarTag"] and "过门" in bar_drum["tagText"]):
+            raise AssertionError("逐小节鼓组编辑异常: %r" % (bar_drum,))
+        results["bar_drum"] = bar_drum
+
+        # 2.7 自定义工程总小节数（8 → 12）
+        custom_bars = sync("""
+const input = document.querySelector('.project-total-bars');
+if (!input) throw new Error('找不到工程总小节数输入');
+input.value = '12';
+input.dispatchEvent(new Event('change', { bubbles: true }));
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const ev = (st.events || []).filter(e => e.name === 'project_bars_changed').slice(-1)[0];
+return {
+  bars: project ? project.bars : 0,
+  chords: project ? project.tracks.chords.length : 0,
+  bass: project ? project.tracks.bass.length : 0,
+  drums: project ? project.tracks.drums.length : 0,
+  sectionBars: project ? project.sections.reduce((s, x) => s + x.bars, 0) : 0,
+  meta: Array.from(document.querySelectorAll('.project-meta span')).map(n => n.textContent),
+  hasEvent: !!ev
+};
+""")
+        if not (custom_bars["bars"] == 12 and custom_bars["chords"] == 12 and custom_bars["bass"] == 12
+                and custom_bars["drums"] == 12 and custom_bars["sectionBars"] == 12
+                and custom_bars["hasEvent"] and any("12 小节" in m for m in custom_bars["meta"])):
+            raise AssertionError("自定义总小节数异常: %r" % (custom_bars,))
+        results["custom_bars"] = custom_bars
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
@@ -453,6 +502,8 @@ def main():
             "meta": results["project_prefill"]["meta"],
             "chords_after_1645": results["progression_template"]["chords"],
             "arrangement": results["arrangement"],
+            "bar_drum": results["bar_drum"],
+            "custom_bars": results["custom_bars"],
             "micro_theories": results["project_check"]["microTitles"],
             "personal": results["personal_cards"],
             "ear_test": results["ear_test"],
