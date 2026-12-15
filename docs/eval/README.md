@@ -13,14 +13,23 @@ node prototype/eval-intent.js   # 或 npm run eval:intent
 
 ### 1. 音频分析（`audio-baseline.json`）
 
-当前仅评估 2 个平台自带合成示例（无商业原曲音频）：
+当前评估 6 个平台自带/生成的合成示例（无商业原曲音频）：
 
 | 案例 | 调性 | BPM | 和弦/旋律 | 技法 |
 |---|---|---|---|---|
-| `samples/demo-4536251.wav` | C 大调 HIT | 99 (err 0) HIT | `F→G→Em→Am→Dm→G→C` exact，F1=1 | 6 个期望技法 F1=1 |
-| `samples/demo-monophonic-melody.wav` | A 小调（期望 C/A 小调）HIT | 60 (err 0) HIT | 单音旋律 `C4 D4 E4 G4 E4 C4` 6/6，平均 0.6 cents | — |
+| `demo-4536251.wav` | C 大调 HIT | 100 (期望 99，err 1) HIT | `F→G→Em→Am→Dm→G→C` exact，F1=1 | 6 个期望技法 F1=1 |
+| `demo-monophonic-melody.wav` | C 大调（期望 C/A 小调）HIT | 60 (err 0) HIT | 单音旋律 `C4 D4 E4 G4 E4 C4` 6/6，平均 0.6 cents | — |
+| `eval-g-major-6415.wav` | G 大调 HIT | 121 (期望 120，err 1) HIT | `Em→C→G→D` 两遍 exact，F1=1 | — |
+| `eval-dminor-slow.wav` | D 小调 HIT | 90 (err 0) HIT | `Dm→Bb→F→C→Dm→Bb→F→Dm` exact，F1=1 | — |
+| `eval-borrowed-cmajor.wav` | C 大调 HIT | 99 (期望 100，err 1) HIT | `C→F→C→G→C→F→Ab→C` exact，F1=1 | `borrowedChord` recall=1 |
+| `eval-fedup-noise.wav` | —（噪声） | — | — | 失真/短促/固定音型/重复/不协和 F1=1 |
 
-**边界**：这是回归基线，只能防止已有能力退化；不能证明对鼓、人声、混响、复杂和弦/商业混音准确。后续需按 `docs/theory/02_evolution_plan.md` Phase 2.1 收集 20–30 段授权/公共领域音频并人工标注。
+**本次评估驱动的分析器改进**：
+- chroma 改为基于谱峰 + 抛物线频率插值 + 分数半音权重，修复低采样率下低音被映射到相邻错误音级的问题（此前 C 三和弦会误判为 Em、D 会误判为 F#m）。
+- 速度估计改为小数 lag 插值自相关 + 倍速纠偏，避免帧量化相位漂移和慢速倍频误判（120 不再被稳定判成 60）。
+- 调性检测改为 Pearson 相关 + 结尾和弦/和弦拟合辅助校正（C 大调 4536251 不再被误判为 G 大调）。
+
+**边界**：这是回归基线，只能防止已有能力退化；样本均为合成音频，不能证明对鼓、人声、混响、复杂和弦/商业混音准确。真实音频标注集仍待按 `docs/theory/02_evolution_plan.md` Phase 2.1 收集 20–30 段授权/公共领域音频。
 
 ### 2. 文本意图规则分类（`intent-baseline.json`）
 

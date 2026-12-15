@@ -727,3 +727,14 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 `prototype/eval-intent-data.js`（46 条中文表达，7 类意图 + generic）与 `prototype/eval-intent.js`、`docs/eval/intent-baseline.json`：初版规则 Top-1 83%，补充常见同义词（孤单/怀念/期待/慌/炸了 等）后 100%。
 - 新增 `package.json` npm 脚本 `test / eval:audio / eval:intent / sample:audio / sample:midi`（无依赖），新增 `docs/eval/README.md` 说明基线与缺口。
 - 测试：全部 144 项通过；评估脚本可重复运行。
+
+
+### 2026-12-15 Phase 2 进展：音频评估集扩充、分析器修复与 E2E 冒烟入库
+
+- 新增 `prototype/samples/make-eval-samples.js` 生成 4 个合成评估样本（G 大调 6415 / D 小调慢歌 / C 大调借用 Ab / 噪声短促动机），`eval-audio.js` 扩展到 6 个案例，`docs/eval/audio-baseline.json` 全部命中（调性/BPM 误差 ≤1/和弦 exact F1=1/技法/单音旋律）。
+- 评估驱动修复 `audio-analysis.js`：
+  1. chroma 改为谱峰 + 抛物线插值 + 分数半音权重，修复低采样率下 C→Em、D→F#m 等低音误映射；
+  2. 速度估计改为小数 lag 插值 + 倍速纠偏，修复 120 BPM 被判成 60 BPM；
+  3. 调性检测改为 Pearson 相关 + 结尾和弦/和弦拟合校正，修复 C 大调 4536251 被判成 G 大调。
+- 新增 `scripts/e2e_smoke.py`（标准库 + geckodriver，无 selenium）：自动/复用本地服务，跑通音频分析→路线→第一课→工程预填→编辑器套用 1645→检查/微理论→个人中心评估/展示/事件日志校验；`npm run e2e` 通过。
+- `package.json` 增加 `e2e` 脚本；文档 `docs/eval/README.md`、`prototype/README.md`、`README.md`、演进计划同步。

@@ -8,6 +8,7 @@
     "eval:audio": "node prototype/eval-audio.js",
     "eval:intent": "node prototype/eval-intent.js",
     "sample:audio": "node prototype/samples/make-demo-4536251.js && node prototype/samples/make-demo-melody.js",
-    "sample:midi": "node prototype/samples/make-demo-midi.js"
+    "sample:midi": "node prototype/samples/make-demo-midi.js",
+    "e2e": "python3 scripts/e2e_smoke.py"
   }
 }

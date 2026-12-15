@@ -100,6 +100,49 @@ const CASES = [
       bpmTolerance: 4,
       melody: ['C4', 'D4', 'E4', 'G4', 'E4', 'C4']
     }
+  },
+  {
+    id: 'eval-g-major-6415',
+    file: 'eval-g-major-6415.wav',
+    note: '合成 G 大调 120 BPM 6-4-1-5（Em-C-G-D 两遍）',
+    expected: {
+      keyOptions: ['G 大调'],
+      bpm: 120,
+      bpmTolerance: 4,
+      chords: ['Em', 'C', 'G', 'D', 'Em', 'C', 'G', 'D']
+    }
+  },
+  {
+    id: 'eval-dminor-slow',
+    file: 'eval-dminor-slow.wav',
+    note: '合成 D 小调 90 BPM Dm-Bb-F-C 进行（结尾回 Dm）',
+    expected: {
+      keyOptions: ['D 小调'],
+      bpm: 90,
+      bpmTolerance: 4,
+      chords: ['Dm', 'Bb', 'F', 'C', 'Dm', 'Bb', 'F', 'Dm']
+    }
+  },
+  {
+    id: 'eval-borrowed-cmajor',
+    file: 'eval-borrowed-cmajor.wav',
+    note: '合成 C 大调 100 BPM，第 7 小节借用 Ab（♭VI）',
+    expected: {
+      keyOptions: ['C 大调'],
+      bpm: 100,
+      bpmTolerance: 4,
+      chords: ['C', 'F', 'C', 'G', 'C', 'F', 'Ab', 'C'],
+      techniques: ['borrowedChord'],
+      techniquesIncomplete: true
+    }
+  },
+  {
+    id: 'eval-fedup-noise',
+    file: 'eval-fedup-noise.wav',
+    note: '合成噪声短促重复动机（失真/短促/固定音型/重复）',
+    expected: {
+      techniques: ['distortion', 'shortMotif', 'fixedPattern', 'repeat', 'dissonance']
+    }
   }
 ];
 
@@ -163,9 +206,10 @@ function evaluateCase(testCase) {
       actual: actualIds,
       hits: hits,
       missing: exp.techniques.filter(function (id) { return actualIds.indexOf(id) === -1; }),
-      precision: round(precision, 2),
+      recallOnly: !!exp.techniquesIncomplete,
+      precision: exp.techniquesIncomplete ? null : round(precision, 2),
       recall: round(recall, 2),
-      f1: round(precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0, 2)
+      f1: exp.techniquesIncomplete ? null : round(precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0, 2)
     };
   }
   if (exp.melody) {
@@ -192,7 +236,7 @@ function main() {
   const summary = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
-    caveat: '当前仅评估平台自带合成示例（demo-4536251.wav / demo-monophonic-melody.wav），只能作为回归基线，不能代表商业原曲准确率。',
+    caveat: '当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。',
     caseCount: reports.length,
     cases: reports.map(function (r) {
       return {
@@ -201,6 +245,7 @@ function main() {
         bpmHit: r.metrics.bpm ? r.metrics.bpm.hit : null,
         chordsF1: r.metrics.chords ? r.metrics.chords.f1 : null,
         techniquesF1: r.metrics.techniques ? r.metrics.techniques.f1 : null,
+        techniquesRecall: r.metrics.techniques ? r.metrics.techniques.recall : null,
         melodyNoteAccuracy: r.metrics.melody ? r.metrics.melody.noteAccuracy : null
       };
     })
@@ -218,7 +263,7 @@ function main() {
       if (name === 'key') console.log('  key: expected ' + m.expected.join('/') + ', actual ' + m.actual + ' -> ' + (m.hit ? 'HIT' : 'MISS'));
       else if (name === 'bpm') console.log('  bpm: expected ' + m.expected + ', actual ' + m.actual + ' (err ' + m.error + ') -> ' + (m.hit ? 'HIT' : 'MISS'));
       else if (name === 'chords') console.log('  chords: expected ' + m.expected.join('→') + ', actual ' + m.actual.join('→') + ' | exact=' + m.exactSequence + ' LCS=' + m.lcs + '/' + m.expectedCount + ' F1=' + m.f1);
-      else if (name === 'techniques') console.log('  techniques: F1=' + m.f1 + ' precision=' + m.precision + ' recall=' + m.recall + ' missing=[' + m.missing.join(',') + ']');
+      else if (name === 'techniques') console.log('  techniques: recall=' + m.recall + (m.recallOnly ? ' (annotated subset)' : ' F1=' + m.f1 + ' precision=' + m.precision) + ' missing=[' + m.missing.join(',') + ']');
       else if (name === 'melody') console.log('  melody: expected ' + m.expected.join(' ') + ', actual ' + m.actual.join(' ') + ' | accuracy=' + m.noteAccuracy + ' meanCents=' + m.meanAbsCents);
     });
   });

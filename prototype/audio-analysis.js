@@ -226,6 +226,23 @@
     });
   }
 
+  function pearson(a, b) {
+    const ma = mean(a);
+    const mb = mean(b);
+    let num = 0;
+    let da = 0;
+    let db = 0;
+    for (let i = 0; i < a.length; i += 1) {
+      const x = a[i] - ma;
+      const y = b[i] - mb;
+      num += x * y;
+      da += x * x;
+      db += y * y;
+    }
+    if (da <= 1e-12 || db <= 1e-12) return 0;
+    return num / Math.sqrt(da * db);
+  }
+
   function detectKey(chroma) {
     const total = chroma.reduce(function (s, v) { return s + v; }, 0);
     if (total <= 1e-9) return { tonic: 0, mode: 'major', label: 'C 大调', confidence: 0 };
@@ -236,7 +253,7 @@
       for (let root = 0; root < 12; root += 1) {
         const rotated = new Array(12);
         for (let i = 0; i < 12; i += 1) rotated[i] = profile[(i - root + 12) % 12];
-        results.push({ tonic: root, mode: mode, corr: cosine(chroma, rotated) });
+        results.push({ tonic: root, mode: mode, corr: pearson(chroma, rotated) });
       }
     });
     results.sort(function (a, b) { return b.corr - a.corr; });
@@ -369,6 +386,7 @@
       let totalEnergy = 0;
       let logPowerSum = 0;
       let powerCount = 0;
+      let maxMag = 0;
       const chroma = new Float64Array(12);
 
       for (let k = 1; k <= maxBin; k += 1) {
@@ -386,14 +404,36 @@
           logPowerSum += Math.log(power + 1e-12);
           powerCount += 1;
         }
-        if (freq >= 60 && freq <= 2000) {
-          const midi = 69 + 12 * Math.log2(freq / 440);
-          const pc = ((Math.round(midi) % 12) + 12) % 12;
-          chroma[pc] += m;
-          globalChroma[pc] += m;
-        }
+        if (m > maxMag) maxMag = m;
       }
       for (let k = maxBin + 1; k <= half; k += 1) mag[k] = 0;
+
+      // 基于谱峰的 chroma：抛物线插值估计峰值频率 + 分数半音权重，
+      // 避免低音在低采样率下被量化到相邻错误音级（例如 C3 被映射成 B2）
+      if (maxMag > 1e-9) {
+        for (let k = 2; k < maxBin; k += 1) {
+          const m = mag[k];
+          if (m < maxMag * 0.02) continue;
+          if (!(m > mag[k - 1] && m >= mag[k + 1])) continue;
+          let peakBin = k;
+          const left = Math.log(mag[k - 1] + 1e-12);
+          const center = Math.log(m + 1e-12);
+          const right = Math.log(mag[k + 1] + 1e-12);
+          const denom = left - 2 * center + right;
+          if (Math.abs(denom) > 1e-9) {
+            const delta = 0.5 * (left - right) / denom;
+            if (Math.abs(delta) <= 0.5) peakBin = k + delta;
+          }
+          const freq = peakBin * binHz;
+          if (freq < 60 || freq > 2000) continue;
+          const midiFloat = 69 + 12 * Math.log2(freq / 440);
+          const pcFloat = ((midiFloat % 12) + 12) % 12;
+          const p0 = Math.floor(pcFloat);
+          const frac = pcFloat - p0;
+          chroma[p0 % 12] += m * (1 - frac);
+          chroma[(p0 + 1) % 12] += m * frac;
+        }
+      }
 
       centroidList[f] = magSum > 1e-9 ? weightedFreq / magSum : 0;
       lowList[f] = totalEnergy > 1e-12 ? lowEnergy / totalEnergy : 0;
@@ -404,7 +444,10 @@
         flatnessList[f] = arithmetic > 1e-12 ? clamp01(geometric / arithmetic) : 0;
       }
       const chromaSum = chroma.reduce(function (s, v) { return s + v; }, 0);
-      for (let p = 0; p < 12; p += 1) chroma[p] = chromaSum > 1e-9 ? chroma[p] / chromaSum : 0;
+      for (let p = 0; p < 12; p += 1) {
+        chroma[p] = chromaSum > 1e-9 ? chroma[p] / chromaSum : 0;
+        globalChroma[p] += chroma[p];
+      }
       chromaFrames[f] = chroma;
 
       // 对数幅度谱通量：相比按总能量归一化，持续铺底之上新加入的音符也能被检测为起音
@@ -478,7 +521,8 @@
       ? iois.filter(function (d) { return ioiMedian > 0 && Math.abs(d - ioiMedian) <= ioiMedian * 0.28; }).length / iois.length
       : 0;
 
-    // ---------------- 速度估计（通量自相关） ----------------
+    // ---------------- 速度估计（小数延迟通量自相关） ----------------
+    // 使用浮点 lag + 线性插值，避免整数帧 lag 在整段音频上相位漂移（例如 120 BPM 在 16k/512 下为 15.625 帧）
     let bpm = null;
     let tempoConfidence = 0;
     const fluxArr = Array.from(fluxList);
@@ -487,27 +531,51 @@
     let fluxEnergy = 0;
     for (let i = 0; i < centeredFlux.length; i += 1) fluxEnergy += centeredFlux[i] * centeredFlux[i];
     if (fluxEnergy > 1e-9 && duration >= 2) {
-      const minLag = Math.max(1, Math.floor((60 / 180) * frameRate));
-      const maxLag = Math.min(Math.floor(centeredFlux.length / 2), Math.ceil((60 / 50) * frameRate));
-      let bestLag = 0;
-      let bestScore = 0;
-      for (let lag = minLag; lag <= maxLag; lag += 1) {
+      function fluxAt(pos) {
+        const i = Math.floor(pos);
+        const f = pos - i;
+        const a = centeredFlux[i] !== undefined ? centeredFlux[i] : 0;
+        const b = centeredFlux[i + 1] !== undefined ? centeredFlux[i + 1] : 0;
+        return a * (1 - f) + b * f;
+      }
+      function scoreAt(candidate) {
+        const lag = (60 * frameRate) / candidate;
+        if (lag < 2 || lag > centeredFlux.length / 2) return 0;
         let sum = 0;
         let count = 0;
-        for (let i = 0; i + lag < centeredFlux.length; i += 1) {
-          sum += centeredFlux[i] * centeredFlux[i + lag];
+        for (let i = 0; i + lag + 1 < centeredFlux.length; i += 1) {
+          sum += centeredFlux[i] * fluxAt(i + lag);
           count += 1;
         }
-        const score = count ? sum / count / (fluxEnergy / centeredFlux.length) : 0;
-        if (score > bestScore) {
-          bestScore = score;
-          bestLag = lag;
+        return count ? sum / count / (fluxEnergy / centeredFlux.length) : 0;
+      }
+      let bestBpm = null;
+      let bestScore = 0;
+      let bestRawScore = 0;
+      for (let candidate = 50; candidate <= 180; candidate += 0.5) {
+        const score = scoreAt(candidate);
+        // 常见速度区间轻微先验，边界速度略降权
+        const prior = candidate >= 60 && candidate <= 150 ? 1 : 0.92;
+        const weighted = score * prior;
+        if (weighted > bestScore) {
+          bestScore = weighted;
+          bestRawScore = score;
+          bestBpm = candidate;
+        }
+      }
+      // 倍速纠偏：慢速候选（<75）如果其 2 倍速度自相关也足够强，则采用更符合节拍感的速度
+      if (bestBpm && bestBpm < 75 && bestBpm * 2 <= 160) {
+        const altBpm = bestBpm * 2;
+        const altScore = scoreAt(altBpm);
+        if (altScore >= bestRawScore * 0.65 && altScore > 0.2) {
+          bestBpm = altBpm;
+          bestRawScore = altScore;
+          bestScore = altScore * (altBpm >= 60 && altBpm <= 150 ? 1 : 0.92);
         }
       }
       // 自相关有峰但不够强时不强行给速度
-      if (bestLag > 0 && bestScore > 0.18) {
-        const est = (60 * frameRate) / bestLag;
-        bpm = Math.round(est);
+      if (bestBpm && bestScore > 0.18) {
+        bpm = Math.round(bestBpm);
         tempoConfidence = round(clamp01(bestScore), 2);
       }
     }
@@ -620,6 +688,34 @@
         key.tonic = (key.tonic + 9) % 12;
         key.mode = 'minor';
         key.label = NOTE_NAMES[key.tonic] + ' 小调';
+      }
+    }
+
+    // 和弦进行辅助纠正调性：如果结尾和弦作为主和弦的新调能解释更多和弦（如 C 大调进行被 Krumhansl 误判为属调 G 大调），采用更贴合和弦的调
+    if (validChords.length >= 2 && lastChord && key.confidence >= 0.12) {
+      function scalePcsFor(tonicPc, mode) {
+        const steps = mode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+        return steps.map(function (step) { return (tonicPc + step) % 12; });
+      }
+      function chordFitFor(tonicPc, mode) {
+        const scale = scalePcsFor(tonicPc, mode);
+        let fitCount = 0;
+        validChords.forEach(function (chord) {
+          if (chord.root === null || !chord.quality) return;
+          const intervals = chord.quality === 'minor' ? [0, 3, 7] : [0, 4, 7];
+          if (intervals.every(function (interval) { return scale.indexOf((chord.root + interval) % 12) !== -1; })) {
+            fitCount += 1;
+          }
+        });
+        return fitCount / validChords.length;
+      }
+      const candidateMode = lastChord.quality === 'minor' ? 'minor' : 'major';
+      const currentFit = chordFitFor(key.tonic, key.mode);
+      const candidateFit = chordFitFor(lastChord.root, candidateMode);
+      if (candidateFit >= currentFit + 0.12) {
+        key.tonic = lastChord.root;
+        key.mode = candidateMode;
+        key.label = NOTE_NAMES[key.tonic] + (key.mode === 'major' ? ' 大调' : ' 小调');
       }
     }
 
@@ -997,6 +1093,7 @@
       minorChordRatio: round(minorChordRatio, 2),
       avgChordScore: round(avgChordScore, 2),
       key: key,
+      chroma: Array.from(chromaNorm).map(function (v) { return round(v, 4); }),
       chords: chords,
       chordProgression: validChords.map(function (c) { return c.label; }),
       segments: segments

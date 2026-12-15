@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""
+Firefox 无头 E2E 冒烟测试（标准库 + geckodriver，无需 selenium）
+
+用法：
+  python3 scripts/e2e_smoke.py                 # 需要本地服务已在运行
+  python3 scripts/e2e_smoke.py --base-url http://127.0.0.1:5183
+  python3 scripts/e2e_smoke.py --server-cmd    # 自动启动/停止本项目的静态服务（端口 5183）
+
+覆盖主路径：
+  打开 demo?demo=audio → 清空本地状态 → 等待示例音频分析
+  → 生成音频路线 → 开始第一课 → 校验工程预填
+  → 展开编辑器 / 套用常见进行 → 检查工程与点式微理论
+  → 个人中心评估卡 / 展示作品卡 / 过程记录 → 导出事件结构校验
+"""
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def http_ok(url, timeout=2):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def wd(base, method, path, body=None, timeout=60):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(
+        base + path,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as err:
+        body = err.read().decode(errors="replace")
+        raise RuntimeError("WebDriver HTTP %s: %s" % (err.code, body[:500]))
+
+
+def create_session(geckodriver, port):
+    proc = subprocess.Popen(
+        [geckodriver, "--port", str(port)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    wd_base = "http://127.0.0.1:%d" % port
+    deadline = time.time() + 15
+    last_err = None
+    while time.time() < deadline:
+        try:
+            result = wd(
+                wd_base,
+                "POST",
+                "/session",
+                {
+                    "capabilities": {
+                        "alwaysMatch": {"moz:firefoxOptions": {"args": ["-headless"]}}
+                    }
+                },
+                timeout=30,
+            )
+            sid = result["value"]["sessionId"]
+            return proc, wd_base + "/session/" + sid
+        except Exception as err:  # geckodriver 可能还没启动完
+            last_err = err
+            time.sleep(0.4)
+    proc.terminate()
+    raise RuntimeError("无法创建 WebDriver 会话: %s" % last_err)
+
+
+def run_checks(base_url):
+    port = free_port()
+    proc, wd_base = create_session("geckodriver", port)
+    results = {}
+    try:
+        def sync(script, args=None):
+            res = wd(wd_base, "POST", "/execute/sync", {"script": script, "args": args or []})
+            value = res.get("value")
+            if isinstance(value, dict) and value.get("__error"):
+                raise AssertionError(value["__error"])
+            return value
+
+        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?demo=audio"})
+        time.sleep(1.0)
+        sync("localStorage.clear(); location.reload();")
+        time.sleep(2.0)
+        # 等待示例音频分析完成（.audio-report 出现）
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            ready = sync("return !!document.querySelector('.audio-report');")
+            if ready:
+                break
+            time.sleep(0.3)
+        if not sync("return !!document.querySelector('.audio-report');"):
+            raise AssertionError("示例音频分析未完成")
+        sync("window.__e2eErrors=[]; window.addEventListener('error', function(e){ window.__e2eErrors.push(e.message); });")
+
+        # 1. 音频分析 → 路线 → 第一课 → 工程预填
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '用音频分析生成路线');
+if (!b) throw new Error('找不到“用音频分析生成路线”');
+b.click();
+""")
+        time.sleep(0.4)
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '生成学习路线');
+if (!b) throw new Error('找不到“生成学习路线”');
+b.click();
+""")
+        time.sleep(0.4)
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '开始第一课');
+if (!b) throw new Error('找不到“开始第一课”');
+b.click();
+""")
+        time.sleep(0.8)
+        project = sync("""
+const strip = document.querySelector('.project-strip');
+if (!strip) throw new Error('工程条未渲染');
+return {
+  title: strip.querySelector('h3') ? strip.querySelector('h3').textContent : '',
+  meta: Array.from(strip.querySelectorAll('.project-meta span')).map(s => s.textContent),
+  dots: strip.querySelectorAll('.project-dot').length,
+  chords: Array.from(strip.querySelectorAll('.project-chord')).map(n => n.textContent)
+};
+""")
+        if "8 小节" not in project["meta"]:
+            raise AssertionError("工程预填缺少 8 小节: %r" % (project,))
+        if project["dots"] < 1:
+            raise AssertionError("音频工程未预填旋律音")
+        if len(project["chords"]) != 8:
+            raise AssertionError("工程和弦不是 8 小节: %r" % (project["chords"],))
+        results["project_prefill"] = project
+
+        # 2. 编辑旋律 + 套用常见进行
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '编辑旋律');
+if (!b) throw new Error('找不到“编辑旋律”');
+b.click();
+""")
+        time.sleep(0.4)
+        editor = sync("""
+const ed = document.querySelector('.bar-editor');
+if (!ed) throw new Error('编辑器未展开');
+const sel = ed.querySelector('.bar-progression select');
+sel.value = '1645';
+sel.dispatchEvent(new Event('change', { bubbles: true }));
+const strip = document.querySelector('.project-strip');
+return {
+  chords: Array.from(strip.querySelectorAll('.project-chord')).map(n => n.textContent),
+  bass: Array.from(strip.querySelectorAll('.project-bass')).map(n => n.textContent),
+  toast: document.getElementById('toast').textContent
+};
+""")
+        if editor["chords"][:4] != ["C", "Am", "F", "G"]:
+            raise AssertionError("常见进行模板未生效: %r" % (editor,))
+        results["progression_template"] = editor
+
+        # 3. 检查工程 + 点式微理论
+        check = sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
+if (!b) throw new Error('找不到“检查工程”');
+b.click();
+const card = document.querySelector('.micro-theory');
+return {
+  hasMicroTheory: !!card,
+  microTitles: card ? Array.from(card.querySelectorAll('.micro-card h5')).map(n => n.textContent) : [],
+  coach: Array.from(document.querySelectorAll('.coach-msg')).map(n => n.textContent)
+};
+""")
+        if not check["hasMicroTheory"]:
+            raise AssertionError("检查后未出现点式微理论卡")
+        results["project_check"] = check
+
+        # 4. 个人中心：评估卡 / 展示作品 / 过程记录
+        sync("""
+document.querySelectorAll('.demo-nav-btn').forEach(b => {
+  if (b.textContent.trim() === '个人中心') b.click();
+});
+""")
+        time.sleep(0.5)
+        personal = sync("""
+return {
+  hasAssessment: !!document.querySelector('.assessment-card'),
+  hasShowcase: !!document.querySelector('.showcase-card'),
+  hasEventLog: !!document.querySelector('.event-log-card'),
+  radar: !!document.querySelector('.radar-svg'),
+  fourExSteps: document.querySelectorAll('.four-ex-step').length
+};
+""")
+        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"]):
+            raise AssertionError("个人中心卡片缺失: %r" % (personal,))
+        results["personal_cards"] = personal
+
+        # 5. 自评提交 → 雷达
+        self_report = sync("""
+const selects = Array.from(document.querySelectorAll('.self-report-form select'));
+if (!selects.length) throw new Error('自评表单未渲染');
+selects.forEach((sel, i) => { sel.value = i % 2 === 0 ? '4' : '3'; });
+const btn = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '提交起点自评');
+if (!btn) throw new Error('找不到提交自评按钮');
+btn.click();
+return {hasRadar: !!document.querySelector('.radar-svg')};
+""")
+        if not self_report["hasRadar"]:
+            raise AssertionError("提交自评后未生成雷达图")
+        results["self_report"] = self_report
+
+        # 6. 事件日志结构校验
+        events = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const evs = raw.events || [];
+const byName = {};
+evs.forEach(e => { byName[e.name] = e; });
+return {
+  count: evs.length,
+  allSeqSession: evs.every(e => typeof e.seq === 'number' && !!e.sessionId),
+  analysisEvent: byName.analysis_finished ? {
+    hasInput: !!byName.analysis_finished.input,
+    hasOutput: !!byName.analysis_finished.output
+  } : null,
+  checked: !!byName.project_checked,
+  progression: !!byName.progression_applied,
+  selfReport: !!byName.self_report_submitted,
+  errors: window.__e2eErrors || []
+};
+""")
+        if not events["allSeqSession"]:
+            raise AssertionError("事件缺少 seq/sessionId")
+        if not (events["analysisEvent"] and events["analysisEvent"]["hasInput"] and events["analysisEvent"]["hasOutput"]):
+            raise AssertionError("analysis_finished 缺少 input/output: %r" % (events,))
+        if not (events["checked"] and events["progression"] and events["selfReport"]):
+            raise AssertionError("关键事件缺失: %r" % (events,))
+        if events["errors"]:
+            raise AssertionError("页面 JS 错误: %r" % (events["errors"],))
+        results["events"] = events
+        return results
+    finally:
+        try:
+            wd(wd_base, "DELETE", "")
+        except Exception:
+            pass
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", default="http://127.0.0.1:5183")
+    parser.add_argument("--server-cmd", action="store_true", help="自动启动/停止 5183 静态服务")
+    args = parser.parse_args()
+    base_url = args.base_url.rstrip("/")
+    server = None
+    try:
+        if not http_ok(base_url + "/demo.html"):
+            if not args.server_cmd:
+                print("FAIL: 无法访问 %s/demo.html，请先启动本地服务或加 --server-cmd" % base_url)
+                return 1
+            port = int(base_url.rsplit(":", 1)[-1])
+            server = subprocess.Popen(
+                [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(ROOT / "prototype")],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            deadline = time.time() + 8
+            while time.time() < deadline and not http_ok(base_url + "/demo.html"):
+                time.sleep(0.2)
+            if not http_ok(base_url + "/demo.html"):
+                print("FAIL: 自动启动静态服务失败")
+                return 1
+        results = run_checks(base_url)
+        print("PASS: E2E smoke")
+        print(json.dumps({
+            "project": results["project_prefill"]["title"],
+            "meta": results["project_prefill"]["meta"],
+            "chords_after_1645": results["progression_template"]["chords"],
+            "micro_theories": results["project_check"]["microTitles"],
+            "personal": results["personal_cards"],
+            "events": results["events"]
+        }, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as err:
+        print("FAIL:", err)
+        return 1
+    finally:
+        if server is not None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except Exception:
+                server.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

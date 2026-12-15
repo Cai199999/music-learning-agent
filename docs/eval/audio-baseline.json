@@ -1,9 +1,9 @@
 {
   "summary": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-15T06:23:28.541Z",
-    "caveat": "当前仅评估平台自带合成示例（demo-4536251.wav / demo-monophonic-melody.wav），只能作为回归基线，不能代表商业原曲准确率。",
-    "caseCount": 2,
+    "generatedAt": "2026-12-15T06:35:53.672Z",
+    "caveat": "当前仅评估平台自带/生成的合成示例（6 个 WAV），只能作为回归基线，不能代表商业原曲准确率。真实音频标注集仍待补充（20–30 段授权/公共领域片段）。",
+    "caseCount": 6,
     "cases": [
       {
         "id": "demo-4536251",
@@ -11,6 +11,7 @@
         "bpmHit": true,
         "chordsF1": 1,
         "techniquesF1": 1,
+        "techniquesRecall": 1,
         "melodyNoteAccuracy": null
       },
       {
@@ -19,7 +20,44 @@
         "bpmHit": true,
         "chordsF1": null,
         "techniquesF1": null,
+        "techniquesRecall": null,
         "melodyNoteAccuracy": 1
+      },
+      {
+        "id": "eval-g-major-6415",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": null,
+        "techniquesRecall": null,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "eval-dminor-slow",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": null,
+        "techniquesRecall": null,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "eval-borrowed-cmajor",
+        "keyHit": true,
+        "bpmHit": true,
+        "chordsF1": 1,
+        "techniquesF1": null,
+        "techniquesRecall": 1,
+        "melodyNoteAccuracy": null
+      },
+      {
+        "id": "eval-fedup-noise",
+        "keyHit": null,
+        "bpmHit": null,
+        "chordsF1": null,
+        "techniquesF1": 1,
+        "techniquesRecall": 1,
+        "melodyNoteAccuracy": null
       }
     ]
   },
@@ -39,8 +77,8 @@
         },
         "bpm": {
           "expected": 99,
-          "actual": 99,
-          "error": 0,
+          "actual": 100,
+          "error": 1,
           "hit": true
         },
         "chords": {
@@ -95,6 +133,7 @@
             "verseRestraint"
           ],
           "missing": [],
+          "recallOnly": false,
           "precision": 1,
           "recall": 1,
           "f1": 1
@@ -112,7 +151,7 @@
             "C 大调",
             "A 小调"
           ],
-          "actual": "A 小调",
+          "actual": "C 大调",
           "hit": true
         },
         "bpm": {
@@ -143,6 +182,209 @@
           "matchedNotes": 6,
           "noteAccuracy": 1,
           "meanAbsCents": 0.6
+        }
+      }
+    },
+    {
+      "id": "eval-g-major-6415",
+      "file": "eval-g-major-6415.wav",
+      "note": "合成 G 大调 120 BPM 6-4-1-5（Em-C-G-D 两遍）",
+      "durationSec": 16,
+      "metrics": {
+        "key": {
+          "expected": [
+            "G 大调"
+          ],
+          "actual": "G 大调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 120,
+          "actual": 121,
+          "error": 1,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "Em",
+            "C",
+            "G",
+            "D",
+            "Em",
+            "C",
+            "G",
+            "D"
+          ],
+          "actual": [
+            "Em",
+            "C",
+            "G",
+            "D",
+            "Em",
+            "C",
+            "G",
+            "D"
+          ],
+          "exactSequence": true,
+          "lcs": 8,
+          "expectedCount": 8,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        }
+      }
+    },
+    {
+      "id": "eval-dminor-slow",
+      "file": "eval-dminor-slow.wav",
+      "note": "合成 D 小调 90 BPM Dm-Bb-F-C 进行（结尾回 Dm）",
+      "durationSec": 21.33,
+      "metrics": {
+        "key": {
+          "expected": [
+            "D 小调"
+          ],
+          "actual": "D 小调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 90,
+          "actual": 90,
+          "error": 0,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "Dm",
+            "Bb",
+            "F",
+            "C",
+            "Dm",
+            "Bb",
+            "F",
+            "Dm"
+          ],
+          "actual": [
+            "Dm",
+            "Bb",
+            "F",
+            "C",
+            "Dm",
+            "Bb",
+            "F",
+            "Dm"
+          ],
+          "exactSequence": true,
+          "lcs": 8,
+          "expectedCount": 8,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        }
+      }
+    },
+    {
+      "id": "eval-borrowed-cmajor",
+      "file": "eval-borrowed-cmajor.wav",
+      "note": "合成 C 大调 100 BPM，第 7 小节借用 Ab（♭VI）",
+      "durationSec": 19.2,
+      "metrics": {
+        "key": {
+          "expected": [
+            "C 大调"
+          ],
+          "actual": "C 大调",
+          "hit": true
+        },
+        "bpm": {
+          "expected": 100,
+          "actual": 99,
+          "error": 1,
+          "hit": true
+        },
+        "chords": {
+          "expected": [
+            "C",
+            "F",
+            "C",
+            "G",
+            "C",
+            "F",
+            "Ab",
+            "C"
+          ],
+          "actual": [
+            "C",
+            "F",
+            "C",
+            "G",
+            "C",
+            "F",
+            "Ab",
+            "C"
+          ],
+          "exactSequence": true,
+          "lcs": 8,
+          "expectedCount": 8,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "techniques": {
+          "expected": [
+            "borrowedChord"
+          ],
+          "actual": [
+            "warm",
+            "softTimbre",
+            "lowPulse",
+            "borrowedChord",
+            "sync"
+          ],
+          "hits": [
+            "borrowedChord"
+          ],
+          "missing": [],
+          "recallOnly": true,
+          "precision": null,
+          "recall": 1,
+          "f1": null
+        }
+      }
+    },
+    {
+      "id": "eval-fedup-noise",
+      "file": "eval-fedup-noise.wav",
+      "note": "合成噪声短促重复动机（失真/短促/固定音型/重复）",
+      "durationSec": 4,
+      "metrics": {
+        "techniques": {
+          "expected": [
+            "distortion",
+            "shortMotif",
+            "fixedPattern",
+            "repeat",
+            "dissonance"
+          ],
+          "actual": [
+            "distortion",
+            "shortMotif",
+            "fixedPattern",
+            "repeat",
+            "dissonance"
+          ],
+          "hits": [
+            "distortion",
+            "shortMotif",
+            "fixedPattern",
+            "repeat",
+            "dissonance"
+          ],
+          "missing": [],
+          "recallOnly": false,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
         }
       }
     }
