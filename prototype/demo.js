@@ -17,6 +17,7 @@
   const AUDIO_REPORT = window.AudioReport;
   const ASSET_CATALOG = window.AssetCatalog;
   const DATA_EXPORT = window.DataExport;
+  const EDITOR_OPTIONS = window.EditorOptions;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -34,8 +35,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog 或 DataExport 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport 或 EditorOptions 未加载');
     return;
   }
 
@@ -2037,11 +2038,9 @@
     wrap.appendChild(head);
 
     // 音高范围：覆盖现有旋律并至少包含 C4–C5，留 2 个半音边距
-    const pitches = project.tracks.melody.map(function (n) { return n.pitch; });
-    const minPitch = pitches.length ? Math.min.apply(null, pitches) : 60;
-    const maxPitch = pitches.length ? Math.max.apply(null, pitches) : 72;
-    const low = Math.max(36, Math.min(60, minPitch) - 2);
-    const high = Math.min(84, Math.max(72, maxPitch) + 2);
+    const pitchRange = EDITOR_OPTIONS.computePitchRange(project);
+    const low = pitchRange.low;
+    const high = pitchRange.high;
 
     const grid = el('div', 'bar-roll-grid');
     grid.appendChild(el('span', 'bar-row-label', '音高'));
@@ -2098,12 +2097,10 @@
     const harmony = el('div', 'bar-harmony');
     const chordNames = window.MusicLogic && window.MusicLogic.CHORDS
       ? Object.keys(window.MusicLogic.CHORDS)
-      : ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'E', 'A'];
-    const commonChords = ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'E', 'A'];
-    const orderedChords = commonChords.filter(function (name) { return chordNames.indexOf(name) !== -1; })
-      .concat(chordNames.filter(function (name) { return commonChords.indexOf(name) === -1; }).sort());
-    const currentChord = project.tracks.chords[bar] || orderedChords[0] || 'Am';
-    if (orderedChords.indexOf(currentChord) === -1) orderedChords.unshift(currentChord);
+      : EDITOR_OPTIONS.COMMON_CHORDS;
+    const chordChoice = EDITOR_OPTIONS.orderedChordOptions(project, bar, chordNames);
+    const orderedChords = chordChoice.options;
+    const currentChord = chordChoice.current;
 
     const chordField = el('label', 'field');
     chordField.appendChild(el('span', '', '第 ' + (bar + 1) + ' 小节和弦'));
@@ -2131,14 +2128,10 @@
 
     const bassNames = window.MusicLogic && window.MusicLogic.BASS_NOTES
       ? Object.keys(window.MusicLogic.BASS_NOTES)
-      : ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'];
-    const orderedBass = ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'].filter(function (name) {
-      return bassNames.indexOf(name) !== -1;
-    }).concat(bassNames.filter(function (name) {
-      return ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'].indexOf(name) === -1;
-    }).sort());
-    const currentBass = project.tracks.bass[bar] || orderedBass[0] || 'A2';
-    if (orderedBass.indexOf(currentBass) === -1) orderedBass.unshift(currentBass);
+      : EDITOR_OPTIONS.COMMON_BASS;
+    const bassChoice = EDITOR_OPTIONS.orderedBassOptions(project, bar, bassNames);
+    const orderedBass = bassChoice.options;
+    const currentBass = bassChoice.current;
 
     const bassField = el('label', 'field');
     bassField.appendChild(el('span', '', '第 ' + (bar + 1) + ' 小节贝斯'));
@@ -2167,12 +2160,7 @@
     const lenField = el('label', 'field');
     lenField.appendChild(el('span', '', '新音符时值'));
     const lenSelect = document.createElement('select');
-    [
-      ['1', '1 格 · 八分音符'],
-      ['2', '2 格 · 四分音符'],
-      ['4', '4 格 · 二分音符'],
-      ['8', '8 格 · 全音符']
-    ].forEach(function (pair) {
+    EDITOR_OPTIONS.noteLengthOptions().forEach(function (pair) {
       const option = document.createElement('option');
       option.value = pair[0];
       option.textContent = pair[1];
@@ -2189,15 +2177,10 @@
     const progressionField = el('label', 'field bar-progression');
     progressionField.appendChild(el('span', '', '套用常见进行（替换全曲和弦 / 贝斯，保留旋律）'));
     const progressionSelect = document.createElement('select');
-    const emptyOption = document.createElement('option');
-    emptyOption.value = '';
-    emptyOption.textContent = '选择常见进行…';
-    progressionSelect.appendChild(emptyOption);
-    Object.keys(DEMO.PROGRESSION_TEMPLATES || {}).forEach(function (id) {
-      const tpl = DEMO.PROGRESSION_TEMPLATES[id];
+    EDITOR_OPTIONS.progressionOptions(DEMO.PROGRESSION_TEMPLATES).forEach(function (item) {
       const option = document.createElement('option');
-      option.value = id;
-      option.textContent = tpl.label + '：' + tpl.chords.join(' → ');
+      option.value = item.value;
+      option.textContent = item.label;
       progressionSelect.appendChild(option);
     });
     progressionSelect.value = '';

@@ -874,3 +874,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - 事件校验增加 `ear_test_answered`、`user_data_exported`、`envelopeOk`；
   - 资产库校验增加 3/4、6/8 卡片元数据与播放按钮、多速度变体卡片（>=4）、全部卡片有播放按钮。
 - 验证：项目完整性 46 个 JS 文件；资产一致性 5 项；单测 195 项（32+19+75+15+11+3+5+4+4+4+4+5+7+7）；E2E smoke 通过（23 卡、15 条事件）。
+
+### 2026-12-15 工程编辑器选项抽离（Phase 2 模块化第 8 步）
+
+- 新增 `prototype/editor-options.js`（UMD）：`computePitchRange(project)`（空工程默认 C4–C5+2 半音边距即 58–74；随旋律扩展并夹取 36–84，忽略非法 pitch）、`orderedChordOptions` / `orderedBassOptions`（常用项固定顺序优先、其余排序、当前值不在列表时置顶）、`noteLengthOptions`、`progressionOptions`。
+- `demo.js` 的 `renderProjectEditor` 中音高范围、和弦/贝斯下拉排序、新音符时值选项、常见进行选项改为委托 `EditorOptions`；`demo.html` 在 `data-export.js` 后加载 `editor-options.js`。
+- 新增 `prototype/editor-options-test.js`（4 项），接入 `npm test`。
+- 测试：项目完整性 48 个 JS 文件通过；资产一致性 5 项；单测 199 项（32+19+75+15+11+3+5+4+4+4+4+4+5+7+7）；E2E smoke 通过。
