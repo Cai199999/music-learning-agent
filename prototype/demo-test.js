@@ -271,4 +271,60 @@ test('路线带有表达轴，不是单一标签', function () {
   assert.strictEqual(typeof route.axes.density, 'number');
 });
 
+console.log('\n[6] 学习中调整感受');
+
+test('路线记录原始描述，方便学习中途重新识别', function () {
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  assert.strictEqual(route.sourceText, '我想对一个人说对不起。');
+});
+
+test('调整感受保留路线 id、创建时间与仍然存在的进度', function () {
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  route.progress = { completed: ['intent-map', 'apology'], active: 'apology' };
+  const adjusted = DEMO.adjustRoute(route, { selectedIntents: ['fedup'] });
+  assert.strictEqual(adjusted.id, route.id);
+  assert.strictEqual(adjusted.createdAt, route.createdAt);
+  assert.ok(adjusted.intentLabel.includes('受够了'));
+  assert.ok(adjusted.lessons.some(function (l) { return l.id === 'fedup'; }));
+  assert.ok(adjusted.progress.completed.includes('intent-map'));
+  assert.ok(!adjusted.progress.completed.includes('apology'));
+  assert.ok(adjusted.adjustedAt);
+});
+
+test('调整感受支持多选与说不清', function () {
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const multi = DEMO.adjustRoute(route, { selectedIntents: ['apology', 'lonely'] });
+  assert.ok(multi.intentLabel.includes('抱歉'));
+  assert.ok(multi.intentLabel.includes('孤独'));
+  const unsure = DEMO.adjustRoute(route, { selectedIntents: ['uncertain'], text: '写到一半发现说不清，只是有点堵。' });
+  assert.strictEqual(unsure.intentLabel, '说不清 / 混合');
+  assert.strictEqual(unsure.sourceText, '写到一半发现说不清，只是有点堵。');
+});
+
+test('换成新的一句话会重新给出候选感受', function () {
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const adjusted = DEMO.adjustRoute(route, { text: '写到一半才发现，其实我受够了。', selectedIntents: ['fedup'] });
+  assert.ok(adjusted.candidates.some(function (c) { return c.key === 'fedup'; }));
+  assert.strictEqual(adjusted.sourceText, '写到一半才发现，其实我受够了。');
+});
+
+test('调整感受后：空工程跟随新感受，已有旋律的工程不被覆盖', function () {
+  const route = DEMO.buildRoute({ mode: 'express', text: '我想对一个人说对不起。', level: '完全零基础', target: '8 小节草稿' });
+  const empty = DEMO.createProject(route);
+  const adjusted = DEMO.adjustRoute(route, { selectedIntents: ['fedup'] });
+  DEMO.syncProjectWithRoute(empty, adjusted);
+  assert.strictEqual(empty.title, adjusted.title);
+  assert.strictEqual(empty.tempo, 96);
+  assert.strictEqual(empty.tracks.chords[0], 'Em');
+  assert.strictEqual(empty.effects.pulse, 4);
+
+  const written = DEMO.createProject(route);
+  DEMO.applyMotif(written, [{ bar: 0, step: 0, pitch: 69 }, { bar: 0, step: 2, pitch: 67 }, { bar: 0, step: 4, pitch: 64 }]);
+  const originalChords = written.tracks.chords.slice();
+  DEMO.syncProjectWithRoute(written, adjusted);
+  assert.strictEqual(written.title, adjusted.title);
+  assert.strictEqual(written.tracks.melody.length, 3);
+  assert.deepStrictEqual(written.tracks.chords, originalChords);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

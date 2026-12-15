@@ -725,7 +725,7 @@
       : '我的第一首表达';
 
     return {
-      id: 'route-' + Date.now(),
+      id: safe.id || 'route-' + Date.now(),
       title: title,
       mode: safe.mode || 'inspiration',
       modeLabel: modeLabel,
@@ -736,13 +736,41 @@
       guessedIntent: classified.intent.label,
       axes: axesForTechniques(mergedTechniques),
       keywords: classified.keywords,
+      sourceText: text,
       summary: '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
         '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
       level: safe.level || '完全零基础',
       target: safe.target || '8 小节草稿',
       lessons: lessons,
-      createdAt: new Date().toISOString()
+      createdAt: safe.createdAt || new Date().toISOString()
     };
+  }
+
+  // 学习过程中调整感受：保留路线 id、已完成的进度；如果课程结构变了，只保留仍然存在的课。
+  function adjustRoute(route, changes) {
+    if (!route) return null;
+    const safe = changes || {};
+    const text = safe.text !== undefined ? String(safe.text || '').trim() : String(route.sourceText || '');
+    const selected = Array.isArray(safe.selectedIntents) && safe.selectedIntents.length
+      ? safe.selectedIntents.slice()
+      : (route.selectedIntents || [route.intentKey]);
+    const next = buildRoute({
+      id: route.id,
+      createdAt: route.createdAt,
+      mode: route.mode,
+      text: text,
+      level: route.level,
+      target: route.target,
+      selectedIntents: selected
+    });
+    const validIds = next.lessons.map(function (lesson) { return lesson.id; });
+    const oldProgress = route.progress || { completed: [], active: null };
+    next.progress = {
+      completed: (oldProgress.completed || []).filter(function (id) { return validIds.indexOf(id) !== -1; }),
+      active: oldProgress.active && validIds.indexOf(oldProgress.active) !== -1 ? oldProgress.active : null
+    };
+    next.adjustedAt = new Date().toISOString();
+    return next;
   }
 
 
@@ -791,6 +819,25 @@
       versions: [],
       updatedAt: new Date().toISOString()
     };
+  }
+
+  // 调整感受后同步工程：标题总是跟着路线走；如果用户还没写旋律，和声/速度/音色跟着新感受更新，
+  // 一旦写了旋律就不覆盖任何用户内容（只改标题）。
+  function syncProjectWithRoute(project, route) {
+    if (!project || !route) return project;
+    project.title = route.title;
+    const hasMelody = project.tracks && Array.isArray(project.tracks.melody) && project.tracks.melody.length > 0;
+    if (!hasMelody) {
+      const fresh = createProject(route);
+      project.bars = fresh.bars;
+      project.tempo = fresh.tempo;
+      project.key = fresh.key;
+      project.tracks.chords = fresh.tracks.chords;
+      project.tracks.bass = fresh.tracks.bass;
+      project.effects = fresh.effects;
+    }
+    project.updatedAt = new Date().toISOString();
+    return project;
   }
 
   function applyMotif(project, notes) {
@@ -881,11 +928,13 @@
     LESSONS: LESSONS,
     classify: classify,
     buildRoute: buildRoute,
+    adjustRoute: adjustRoute,
     lessonIdsForIntent: lessonIdsForIntent,
     TECHNIQUE_LESSONS: TECHNIQUE_LESSONS,
     axesForTechniques: axesForTechniques,
     AXIS_KEYS: AXIS_KEYS,
     createProject: createProject,
+    syncProjectWithRoute: syncProjectWithRoute,
     applyMotif: applyMotif,
     applyParams: applyParams,
     projectToLoopConfig: projectToLoopConfig,

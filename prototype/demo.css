@@ -827,6 +827,89 @@
   line-height: 1.6;
 }
 
+.learn-intent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.learn-intent-row .learn-intent {
+  flex: 1;
+  margin: 0;
+}
+
+.learn-intent-row .adjust-toggle {
+  flex: none;
+  white-space: nowrap;
+}
+
+.adjust-panel {
+  margin: 0 0 10px;
+  padding: 11px;
+  border: 1px solid rgba(245, 179, 92, 0.45);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.adjust-head h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+}
+
+.adjust-head p {
+  margin: 0 0 8px;
+}
+
+.adjust-chips {
+  margin-bottom: 8px;
+}
+
+.adjust-more {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.adjust-more summary {
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.adjust-text {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.adjust-text span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.adjust-text textarea {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--panel);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.adjust-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adjust-actions .primary {
+  margin-left: auto;
+}
+
 .tech-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;

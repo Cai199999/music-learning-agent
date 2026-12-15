@@ -55,6 +55,8 @@
 
   let state = load() || defaultState();
   let recorder = null;
+  // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
+  let adjustState = null;
 
   // ============================================================
   // 工具
@@ -183,6 +185,7 @@
     Array.from(els.nav.children).forEach(function (button) {
       button.classList.toggle('active', button.dataset.view === view);
     });
+    if (view !== 'learn') adjustState = null;
     audio.stop();
     renderActive();
     save();
@@ -797,7 +800,31 @@
     stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? 'AI 路线' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
     stage.appendChild(el('h2', '', lesson.title));
     stage.appendChild(el('p', 'demo-muted', lesson.why));
-    stage.appendChild(el('div', 'learn-intent', context.type === 'route' ? context.route.summary : '系统学习：先把“感受 → 技法 → 使用技法”练成习惯。'));
+    if (context.type === 'route') {
+      if (adjustState && adjustState.routeId !== context.route.id) adjustState = null;
+      const intentRow = el('div', 'learn-intent-row');
+      intentRow.appendChild(el('div', 'learn-intent', context.route.summary));
+      const adjustToggle = el('button', 'ghost small adjust-toggle', adjustState ? '收起调整' : '写着写着发现不是这个感受？');
+      adjustToggle.type = 'button';
+      adjustToggle.addEventListener('click', function () {
+        if (adjustState) {
+          adjustState = null;
+        } else {
+          adjustState = {
+            routeId: context.route.id,
+            text: context.route.sourceText || '',
+            selected: (context.route.selectedIntents || [context.route.intentKey]).slice(),
+            candidates: (context.route.candidates || []).slice()
+          };
+        }
+        renderActive();
+      });
+      intentRow.appendChild(adjustToggle);
+      stage.appendChild(intentRow);
+      if (adjustState) stage.appendChild(renderAdjustPanel(context.route));
+    } else {
+      stage.appendChild(el('div', 'learn-intent', '系统学习：先把“感受 → 技法 → 使用技法”练成习惯。'));
+    }
 
     const techs = el('div', 'tech-cards');
     lesson.techniques.forEach(function (tech) {
@@ -861,7 +888,149 @@
     root.appendChild(grid);
   }
 
+  // 学习中途重选感受：可以多选、可以说“说不清”，也可以换一句话重新识别。
+  function renderAdjustPanel(route) {
+    const panel = el('div', 'adjust-panel');
+    let textarea = null;
+    const syncDraftText = function () {
+      if (textarea) adjustState.text = textarea.value;
+    };
+    const head = el('div', 'adjust-head');
+    head.appendChild(el('h4', '', '调整感受'));
+    head.appendChild(el('p', 'demo-fine', '路线会按新感受重新选技法；已完成且仍然存在的课会保留。已经写下的旋律不会动；还没写旋律时，工程的和声/速度会跟着新感受更新。'));
+    panel.appendChild(head);
+
+    // 候选 + 已选 + 说不清，保证当前选中的感受一定可见
+    const optionMap = {};
+    const addOption = function (item) {
+      if (!item || optionMap[item.key]) return;
+      optionMap[item.key] = item;
+    };
+    (adjustState.candidates || []).forEach(addOption);
+    adjustState.selected.forEach(function (key) {
+      if (DEMO.INTENTS[key]) addOption({ key: key, label: DEMO.INTENTS[key].label, score: null });
+    });
+    addOption({ key: 'uncertain', label: '说不清 / 混合', score: null });
+
+    const toggleIntent = function (key) {
+      syncDraftText();
+      const index = adjustState.selected.indexOf(key);
+      if (index !== -1) {
+        if (adjustState.selected.length === 1) {
+          toast('至少保留一个感受；也可以选“说不清”');
+          return;
+        }
+        adjustState.selected.splice(index, 1);
+      } else {
+        adjustState.selected.push(key);
+      }
+      renderActive();
+    };
+
+    const row = el('div', 'candidate-row adjust-chips');
+    Object.keys(optionMap).forEach(function (key) {
+      const cand = optionMap[key];
+      const selected = adjustState.selected.indexOf(cand.key) !== -1;
+      const chip = el('button', 'candidate-chip' + (selected ? ' selected' : ''));
+      chip.type = 'button';
+      chip.appendChild(el('span', '', cand.label));
+      if (cand.score !== null && cand.score !== undefined) chip.appendChild(el('b', '', cand.score + '%'));
+      chip.addEventListener('click', function () { toggleIntent(cand.key); });
+      row.appendChild(chip);
+    });
+    panel.appendChild(row);
+
+    // 其余感受折叠起来，避免把人限定在第一次的候选里
+    const otherKeys = Object.keys(DEMO.INTENTS).filter(function (key) {
+      return key !== 'generic' && !optionMap[key];
+    });
+    if (otherKeys.length) {
+      const more = document.createElement('details');
+      more.className = 'adjust-more';
+      const summary = document.createElement('summary');
+      summary.textContent = '更多感受（' + otherKeys.length + '）';
+      more.appendChild(summary);
+      const moreRow = el('div', 'candidate-row adjust-chips');
+      otherKeys.forEach(function (key) {
+        const intent = DEMO.INTENTS[key];
+        const selected = adjustState.selected.indexOf(key) !== -1;
+        const chip = el('button', 'candidate-chip' + (selected ? ' selected' : ''));
+        chip.type = 'button';
+        chip.textContent = intent.label;
+        chip.addEventListener('click', function () { toggleIntent(key); });
+        moreRow.appendChild(chip);
+      });
+      more.appendChild(moreRow);
+      panel.appendChild(more);
+    }
+
+    const textField = el('label', 'field adjust-text');
+    textField.appendChild(el('span', '', '或者换一句话描述现在的感受'));
+    textarea = document.createElement('textarea');
+    textarea.value = adjustState.text;
+    textarea.rows = 2;
+    textarea.placeholder = '例如：写到一半发现，其实我不是难过，是有点生气。';
+    textField.appendChild(textarea);
+    panel.appendChild(textField);
+
+    const actions = el('div', 'adjust-actions');
+    const reclassify = el('button', 'ghost small', '重新识别这句话');
+    reclassify.type = 'button';
+    reclassify.addEventListener('click', function () {
+      const value = textarea.value.trim();
+      if (value.length < 4) {
+        toast('先写一句完整一点的话');
+        return;
+      }
+      const result = DEMO.classify(value);
+      adjustState.text = value;
+      adjustState.candidates = result.candidates.slice();
+      adjustState.selected = result.candidates.length ? [result.candidates[0].key] : ['uncertain'];
+      renderActive();
+      toast('已重新识别；可以继续多选或修改');
+    });
+    const cancel = el('button', 'ghost small', '取消');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      adjustState = null;
+      renderActive();
+    });
+    const apply = el('button', 'primary small', '按新感受更新路线');
+    apply.type = 'button';
+    apply.addEventListener('click', function () {
+      const newText = textarea.value.trim();
+      if (newText.length < 4 && newText !== (route.sourceText || '')) {
+        toast('先写一句完整一点的话');
+        return;
+      }
+      const index = state.routes.map(function (r) { return r.id; }).indexOf(route.id);
+      if (index === -1) {
+        toast('当前路线还没保存，先回到路线页开始学习');
+        return;
+      }
+      const adjusted = DEMO.adjustRoute(route, {
+        text: newText,
+        selectedIntents: adjustState.selected.slice()
+      });
+      state.routes[index] = adjusted;
+      if (state.projects[route.id]) DEMO.syncProjectWithRoute(state.projects[route.id], adjusted);
+      const stillExists = adjusted.lessons.some(function (l) { return l.id === state.activeLessonId; });
+      if (!stillExists) {
+        state.activeLessonId = adjusted.lessons[0].id;
+        state.practice = freshPractice(adjusted.lessons[0]);
+      }
+      adjustState = null;
+      save();
+      renderActive();
+      toast('路线已按新感受更新；已写下的旋律保留不动');
+    });
+    actions.append(reclassify, cancel, apply);
+    panel.appendChild(actions);
+    return panel;
+  }
+
   function openLesson(lessonId) {
+    adjustState = null;
     const context = activeContext();
     const lesson = context.lessons.filter(function (l) { return l.id === lessonId; })[0];
     if (!lesson) return;
