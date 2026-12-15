@@ -930,3 +930,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `logic.js`：`CHORDS` 扩展 12 根音 × maj7/m7/属七（12 音程 `[0,4,7,11] / [0,3,7,10] / [0,4,7,10]`，quality 仍归 major/minor 家族），并加入常用转位斜杠和弦 `C/E,C/G,F/A,F/C,G/B,G/D,Am/C,Am/E,Dm/F,Em/G`（保留本体音程 + `slashBass`）；MIDI 导入和弦轨允许 3 或 4 音分组（支持七和弦四音轨识别）。
 - `demo-data.js`：新增 `chordRootName`；`bassForChord` 与 `chordRootPitchClass` 支持斜杠转位低音（`C/E → E3`，检查器按转位低音比对）；`isMinorChordName` 支持 `Am7` 并排除 `Cmaj7`；七和弦/转位参与工程播放、MIDI 导出导入与检查。
 - 测试：`demo-test.js` 新增 3 项（共 87 项，总单测 218 项）；验证七和弦音程、斜杠低音与检查器、MIDI 四音和弦轨回环。
+
+### 2026-12-15 扩展合成音色与切分鼓组
+
+- `demo-data.js` `INSTRUMENT_OPTIONS` 扩充：主旋律新增 electricPiano / distortionGuitar / strings；和弦新增 electricPiano / organ / strings；贝斯新增 pickedBass；`DRUM_PATTERNS` 新增 `syncopated`（切分律动，底鼓 0/3/6、军鼓 2/5、踩镲八分）。
+- `journey-audio.js` `INSTRUMENT_PRESETS` 同步新增 5 个音色预设（电钢琴、失真吉他、弦乐、风琴、拨弦贝斯），鼓组 pattern map 加入 syncopated；`logic.js` DRUM_MIDI_PATTERNS 同步加入 syncopated。
+- 测试：`demo-test.js` 新增扩展音色/切分鼓组配置测试（共 88 项，总单测 219 项）；`test-logic.js` 鼓组 MIDI 断言扩到 syncopated（13 个 channel-9 音符）；mock AudioContext 验证 Cmaj7/C/E + 新音色 + syncopated/fill 排程正常；E2E 通过。

@@ -179,7 +179,8 @@
     basic: { kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
     halfTime: { kick: [0], snare: [4], hat: [0, 2, 4, 6] },
     fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
-    fill: { kick: [0], snare: [2, 4, 5, 6, 7], hat: [0, 1, 2, 3] }
+    fill: { kick: [0], snare: [2, 4, 5, 6, 7], hat: [0, 1, 2, 3] },
+    syncopated: { kick: [0, 3, 6], snare: [2, 5], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
   };
   const DRUM_MIDI_NOTES = { kick: 36, snare: 38, hat: 42 };
   const DRUM_MIDI_VELOCITY = { kick: 100, snare: 92, hat: 56 };

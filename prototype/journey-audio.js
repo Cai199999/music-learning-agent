@@ -63,11 +63,16 @@
   // 基础乐器音色预设：钢琴 / 吉他 / 铺底 / 贝斯 / 合成低音 / 合成主音
   const INSTRUMENT_PRESETS = {
     piano: { type: 'triangle', attack: 0.008, release: 0.42, filter: 2400, sustain: 0.55 },
+    electricPiano: { type: 'sine', attack: 0.012, release: 0.38, filter: 2000, sustain: 0.5 },
     guitar: { type: 'sawtooth', attack: 0.006, release: 0.14, filter: 1500, sustain: 0.3 },
+    distortionGuitar: { type: 'sawtooth', attack: 0.005, release: 0.16, filter: 2800, sustain: 0.38 },
     synth: { type: 'triangle', attack: 0.02, release: 0.4, filter: 2200, sustain: 0.65 },
     pad: { type: 'sawtooth', attack: 0.35, release: 0.9, filter: 1000, sustain: 0.8 },
+    strings: { type: 'sawtooth', attack: 0.28, release: 0.85, filter: 1400, sustain: 0.85 },
+    organ: { type: 'sawtooth', attack: 0.01, release: 0.22, filter: 1700, sustain: 0.85 },
     bass: { type: 'sine', attack: 0.01, release: 0.22, filter: 380, sustain: 0.7 },
-    synthBass: { type: 'square', attack: 0.01, release: 0.18, filter: 520, sustain: 0.6 }
+    synthBass: { type: 'square', attack: 0.01, release: 0.18, filter: 520, sustain: 0.6 },
+    pickedBass: { type: 'triangle', attack: 0.008, release: 0.16, filter: 600, sustain: 0.5 }
   };
 
   JourneyAudio.prototype.ensureNoiseBuffer = function () {
@@ -240,7 +245,8 @@
       basic: { kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
       halfTime: { kick: [0], snare: [4], hat: [0, 2, 4, 6] },
       fourOnFloor: { kick: [0, 2, 4, 6], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] },
-      fill: { kick: [0], snare: [2, 4, 5, 6, 7], hat: [0, 1, 2, 3] }
+      fill: { kick: [0], snare: [2, 4, 5, 6, 7], hat: [0, 1, 2, 3] },
+      syncopated: { kick: [0, 3, 6], snare: [2, 5], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
     };
     (config.drums || []).forEach((patternId, bar) => {
       if (bar >= bars) return;

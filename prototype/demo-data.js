@@ -1076,17 +1076,24 @@
   const INSTRUMENT_OPTIONS = {
     melody: [
       { id: 'piano', label: '钢琴' },
+      { id: 'electricPiano', label: '电钢琴' },
       { id: 'guitar', label: '吉他' },
-      { id: 'synth', label: '合成主音' }
+      { id: 'distortionGuitar', label: '失真吉他' },
+      { id: 'synth', label: '合成主音' },
+      { id: 'strings', label: '弦乐' }
     ],
     chords: [
       { id: 'piano', label: '钢琴' },
+      { id: 'electricPiano', label: '电钢琴' },
       { id: 'guitar', label: '吉他' },
-      { id: 'pad', label: '铺底' }
+      { id: 'pad', label: '铺底' },
+      { id: 'organ', label: '风琴' },
+      { id: 'strings', label: '弦乐' }
     ],
     bass: [
       { id: 'bass', label: '贝斯' },
-      { id: 'synthBass', label: '合成低音' }
+      { id: 'synthBass', label: '合成低音' },
+      { id: 'pickedBass', label: '拨弦贝斯' }
     ]
   };
 
@@ -1095,7 +1102,8 @@
     { id: 'basic', label: '基础 4/4（底鼓 1/3 · 军鼓 2/4 · 踩镲八分）', short: '基础' },
     { id: 'halfTime', label: '半速律动（底鼓 1 · 军鼓 3 · 踩镲四分）', short: '半速' },
     { id: 'fourOnFloor', label: '四拍底鼓（底鼓每拍 · 军鼓 2/4 · 踩镲八分）', short: '四拍' },
-    { id: 'fill', label: '过门 fill（底鼓 1 · 后半军鼓加密 · 踩镲前半）', short: '过门' }
+    { id: 'fill', label: '过门 fill（底鼓 1 · 后半军鼓加密 · 踩镲前半）', short: '过门' },
+    { id: 'syncopated', label: '切分律动（底鼓 1/2.5/4 · 军鼓 3/5 步 · 踩镲八分）', short: '切分' }
   ];
   const DRUM_PATTERN_IDS = DRUM_PATTERNS.map(function (item) { return item.id; });
   const DEFAULT_INSTRUMENTS = { melody: 'piano', chords: 'guitar', bass: 'bass' };

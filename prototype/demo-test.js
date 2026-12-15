@@ -1639,4 +1639,37 @@ test('七和弦/转位参与 MIDI 导出与四音和弦轨导入识别', functio
   assert.strictEqual(extracted.chordBars, 4);
 });
 
+
+console.log('\n[19] 扩展音色与切分鼓组');
+
+test('扩展乐器音色与切分鼓组可选并可写入工程配置', function () {
+  const melodyIds = DEMO.INSTRUMENT_OPTIONS.melody.map(function (o) { return o.id; });
+  const chordIds = DEMO.INSTRUMENT_OPTIONS.chords.map(function (o) { return o.id; });
+  const bassIds = DEMO.INSTRUMENT_OPTIONS.bass.map(function (o) { return o.id; });
+  ['electricPiano', 'distortionGuitar', 'strings'].forEach(function (id) {
+    assert.ok(melodyIds.indexOf(id) !== -1, 'melody missing ' + id);
+  });
+  ['electricPiano', 'organ', 'strings'].forEach(function (id) {
+    assert.ok(chordIds.indexOf(id) !== -1, 'chords missing ' + id);
+  });
+  assert.ok(bassIds.indexOf('pickedBass') !== -1);
+  assert.strictEqual(DEMO.instrumentLabel('melody', 'electricPiano'), '电钢琴');
+  assert.strictEqual(DEMO.instrumentLabel('chords', 'organ'), '风琴');
+  assert.strictEqual(DEMO.instrumentLabel('bass', 'pickedBass'), '拨弦贝斯');
+
+  const project = DEMO.createProject(null);
+  assert.strictEqual(DEMO.setProjectInstrument(project, 'melody', 'distortionGuitar').changed, true);
+  assert.strictEqual(DEMO.setProjectInstrument(project, 'chords', 'strings').changed, true);
+  assert.strictEqual(DEMO.setProjectInstrument(project, 'bass', 'pickedBass').changed, true);
+  assert.strictEqual(DEMO.setProjectDrumsAll(project, 'syncopated').changed, true);
+  assert.strictEqual(DEMO.drumPatternShort('syncopated'), '切分');
+  assert.ok(DEMO.drumPatternLabel('syncopated').indexOf('切分') !== -1);
+  assert.strictEqual(project.tracks.drums[0], 'syncopated');
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.deepStrictEqual(loop.instruments, {
+    melody: 'distortionGuitar', chords: 'strings', bass: 'pickedBass'
+  });
+  assert.ok(loop.drums.every(function (p) { return p === 'syncopated'; }));
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

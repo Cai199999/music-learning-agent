@@ -583,12 +583,12 @@ test('MIDI 鼓组导出：channel 9 按 pattern 写入底鼓/军鼓/踩镲，non
     melody: [{ bar: 0, step: 0, pitch: 60 }],
     chords: [],
     bass: [],
-    drums: ['basic', 'none', 'halfTime', 'fill']
+    drums: ['basic', 'none', 'halfTime', 'fill', 'syncopated']
   });
   const parsed = L.parseMidi(bytes);
   const drumNotes = parsed.notes.filter(function (n) { return n.channel === 9; });
-  // basic: 12；none: 0；halfTime: 6；fill: kick 1 + snare 5 + hat 4 = 10
-  assert.strictEqual(drumNotes.length, 28);
+  // basic: 12；none: 0；halfTime: 6；fill: 10；syncopated: kick 3 + snare 2 + hat 8 = 13
+  assert.strictEqual(drumNotes.length, 41);
   const basicNotes = drumNotes.filter(function (n) { return n.startTick < 1920; });
   assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 36; }).length, 2);
   assert.strictEqual(basicNotes.filter(function (n) { return n.midi === 38; }).length, 2);
@@ -598,10 +598,14 @@ test('MIDI 鼓组导出：channel 9 按 pattern 写入底鼓/军鼓/踩镲，non
   const half = drumNotes.filter(function (n) { return n.startTick >= 3840 && n.startTick < 5760; });
   assert.strictEqual(half.length, 6);
   assert.strictEqual(half.filter(function (n) { return n.midi === 36; })[0].startTick, 3840);
-  const fill = drumNotes.filter(function (n) { return n.startTick >= 5760; });
+  const fill = drumNotes.filter(function (n) { return n.startTick >= 5760 && n.startTick < 7680; });
   assert.strictEqual(fill.length, 10);
   assert.deepStrictEqual(fill.filter(function (n) { return n.midi === 38; }).map(function (n) { return n.startTick - 5760; }),
     [480, 960, 1200, 1440, 1680]);
+  const syncopated = drumNotes.filter(function (n) { return n.startTick >= 7680; });
+  assert.strictEqual(syncopated.length, 13);
+  assert.deepStrictEqual(syncopated.filter(function (n) { return n.midi === 36; }).map(function (n) { return n.startTick - 7680; }),
+    [0, 720, 1440]);
   // 无鼓时导出音符数保持原样
   const plain = L.parseMidi(L.buildMidi({ tempo: 100, melody: [{ bar: 0, step: 0, pitch: 60 }], chords: [], bass: [] }));
   assert.strictEqual(plain.notes.filter(function (n) { return n.channel === 9; }).length, 0);
