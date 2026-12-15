@@ -13,6 +13,7 @@
   const TEACHING_ASSETS = window.TEACHING_ASSETS || null;
   const EVENT_MODEL = window.EventModel;
   const STATE_MODEL = window.StateModel;
+  const RADAR_VIEW = window.RadarView;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -30,8 +31,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL) {
-    console.error('DEMO、CENTER_CURRICULUM 或 StateModel 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel 或 RadarView 未加载');
     return;
   }
 
@@ -3700,64 +3701,7 @@
   }
 
   function renderRadarSvg(dims) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '-28 -12 296 270');
-    svg.setAttribute('class', 'radar-svg');
-    const cx = 120;
-    const cy = 118;
-    const radius = 74;
-    const order = ASSESS.DIM_ORDER;
-    const shortLabels = { pitch: '音高', rhythm: '节奏', harmony: '和声', structure: '结构', expression: '表达' };
-    function point(index, value) {
-      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / 5;
-      const r = radius * (Math.max(0, Math.min(5, value)) / 5);
-      return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
-    }
-    [1, 2, 3, 4, 5].forEach(function (level) {
-      const poly = document.createElementNS(ns, 'polygon');
-      poly.setAttribute('points', order.map(function (_, i) {
-        const p = point(i, level);
-        return p.x.toFixed(1) + ',' + p.y.toFixed(1);
-      }).join(' '));
-      poly.setAttribute('class', level === 5 ? 'radar-ring outer' : 'radar-ring');
-      svg.appendChild(poly);
-    });
-    order.forEach(function (dim, index) {
-      const outer = point(index, 5);
-      const line = document.createElementNS(ns, 'line');
-      line.setAttribute('x1', cx);
-      line.setAttribute('y1', cy);
-      line.setAttribute('x2', outer.x.toFixed(1));
-      line.setAttribute('y2', outer.y.toFixed(1));
-      line.setAttribute('class', 'radar-axis');
-      svg.appendChild(line);
-      const labelPoint = point(index, 6.3);
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', labelPoint.x.toFixed(1));
-      label.setAttribute('y', labelPoint.y.toFixed(1));
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('class', 'radar-label');
-      label.textContent = shortLabels[dim] + ' ' + dims[dim];
-      svg.appendChild(label);
-    });
-    const valuePoly = document.createElementNS(ns, 'polygon');
-    valuePoly.setAttribute('points', order.map(function (dim, i) {
-      const p = point(i, dims[dim] || 0);
-      return p.x.toFixed(1) + ',' + p.y.toFixed(1);
-    }).join(' '));
-    valuePoly.setAttribute('class', 'radar-value');
-    svg.appendChild(valuePoly);
-    order.forEach(function (dim, index) {
-      const p = point(index, dims[dim] || 0);
-      const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', p.x.toFixed(1));
-      dot.setAttribute('cy', p.y.toFixed(1));
-      dot.setAttribute('r', '3.2');
-      dot.setAttribute('class', 'radar-dot');
-      svg.appendChild(dot);
-    });
-    return svg;
+    return RADAR_VIEW.renderRadarSvg(document, dims, { order: ASSESS.DIM_ORDER });
   }
 
   function processHumBlob(blob, sourceLabel) {

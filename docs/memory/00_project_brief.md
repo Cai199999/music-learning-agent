@@ -837,3 +837,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：`defaultState()` 与 `load()` 改为委托 `window.StateModel`；`demo.html` 在 `storage-adapter.js` 后加载 `state-model.js`。
 - 新增 `prototype/state-model-test.js`（5 项：默认状态独立性、空/非法输入、路线/工程保留、音频临时字段清理与部分 planner 回填、事件裁剪与嵌套修复），接入 `npm test`。
 - 测试：项目完整性 38 个 JS 文件通过；资产一致性 5 项；单测 178 项（32+19+75+15+10+3+5+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 雷达视图抽离（Phase 2 模块化第 4 步）
+
+- 新增 `prototype/radar-view.js`（UMD）：`createRadarGeometry(dims, { order, labels, cx, cy, radius })` 输出 viewBox、5 层网格、轴、标签、值多边形与点（分数夹取 0–5，非法值按 0）；`renderRadarSvg(doc, dims, options)` 用传入 document 构建 SVG 节点，不直接依赖全局 document。
+- `demo.js` 的 `renderRadarSvg(dims)` 精简为调用 `RadarView.renderRadarSvg(document, dims, { order: ASSESS.DIM_ORDER })`；`demo.html` 在 `state-model.js` 后加载 `radar-view.js`。
+- 新增 `prototype/radar-view-test.js`（4 项：几何数量/标签、角度与夹取、自定义维度/半径、伪 DOM 渲染 SVG 属性与文本），接入 `npm test`。
+- 测试：项目完整性 40 个 JS 文件通过；资产一致性 5 项；单测 182 项（32+19+75+15+10+3+5+4+5+7+7）；E2E smoke 通过。
