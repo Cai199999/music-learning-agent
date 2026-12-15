@@ -28,7 +28,7 @@ check('事件标签覆盖所有实验/评估/会话事件', function () {
     'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
     'self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
     'showcase_saved', 'exploration_note', 'view_changed', 'session_started',
-    'micro_theory_opened', 'user_data_exported', 'analysis_exported'
+    'micro_theory_opened', 'user_data_exported', 'analysis_exported', 'teaching_asset_played'
   ].forEach(function (name) {
     assert.ok(M.EVENT_LABELS[name], '缺少标签: ' + name);
     assert.ok(M.eventCategory(name), '缺少分类: ' + name);

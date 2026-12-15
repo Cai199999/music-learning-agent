@@ -156,6 +156,8 @@ return {
         if len(project["chords"]) != 8:
             raise AssertionError("工程和弦不是 8 小节: %r" % (project["chords"],))
         results["project_prefill"] = project
+        if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '播放资产库片段');"):
+            raise AssertionError("课程页缺少资产库聆听片段按钮")
 
         # 2. 编辑旋律 + 套用常见进行
         sync("""
@@ -260,6 +262,25 @@ return {
         if events["errors"]:
             raise AssertionError("页面 JS 错误: %r" % (events["errors"],))
         results["events"] = events
+
+        # 7. 学习中心教学片段库
+        sync("""
+document.querySelectorAll('.demo-nav-btn').forEach(b => {
+  if (b.textContent.trim() === '学习中心') b.click();
+});
+""")
+        time.sleep(0.4)
+        asset_lib = sync("""
+return {
+  hasAssetLibrary: !!document.querySelector('.asset-library-card'),
+  assetCards: document.querySelectorAll('.asset-card').length,
+  hasLayerB: !!Array.from(document.querySelectorAll('.asset-group h3')).find(h => h.textContent.indexOf('Layer B') !== -1),
+  hasLayerA: !!document.querySelector('.asset-details')
+};
+""")
+        if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"] and asset_lib["assetCards"] >= 16):
+            raise AssertionError("教学片段库卡片缺失: %r" % (asset_lib,))
+        results["asset_library"] = asset_lib
         return results
     finally:
         try:
@@ -305,7 +326,8 @@ def main():
             "chords_after_1645": results["progression_template"]["chords"],
             "micro_theories": results["project_check"]["microTitles"],
             "personal": results["personal_cards"],
-            "events": results["events"]
+            "events": results["events"],
+            "asset_library": results["asset_library"]
         }, ensure_ascii=False, indent=2))
         return 0
     except Exception as err:

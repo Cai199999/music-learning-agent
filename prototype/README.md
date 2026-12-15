@@ -414,6 +414,7 @@ node prototype/audio-analysis-test.js
 - **Layer B（5 个，5–20 秒，4–8 小节可循环）**：C 大调 100 BPM、A 小调 90 BPM、G 大调 6-4-1-5 120 BPM、C 大调 8 小节 1645 120 BPM、C 大调借用和弦 Ab/Eb 100 BPM
 - 每个资产含：`audio/<id>.wav`（16-bit mono 16kHz，按采样点对齐小节与循环点）、`midi/<id>.mid`（format 0）、manifest 元数据（bpm/调性/音阶/拍号/小节/音级序列/难度/乐器/循环点/license）
 - 生成与测试：`node scripts/build-teaching-assets.js`（`npm run sample:assets`）、`node scripts/test-teaching-assets.js`（4 项一致性测试）
+- **已接入前端**：学习中心“教学片段库”卡片按 Layer B（可循环动机/乐句）与 Layer A（折叠原子片段）展示 16 个资产，支持播放/停止，播放写入过程事件 `teaching_asset_played`；学习面板每节课示例片段下方增加“播放资产库聆听片段”按钮与对应资产说明
 - 素材路线评估与 CC0/CC-BY 使用规则见 `docs/assets/README.md`
 
 ## LLM 只读契约（Phase 2 准备）

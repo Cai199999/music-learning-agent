@@ -71,7 +71,8 @@
     user_data_exported: '导出全部本地数据',
     user_data_cleared: '清空全部本地数据',
     participant_id_set: '设置测试编号',
-    analysis_exported: '导出音频分析报告'
+    analysis_exported: '导出音频分析报告',
+    teaching_asset_played: '播放教学资产片段'
   };
 
 const EVENT_CATEGORIES = [
@@ -90,7 +91,7 @@ const EVENT_CATEGORIES = [
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
-      'draft_saved'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
+      'draft_saved', 'teaching_asset_played'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'scale_snapped', 'project_played',
       'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',

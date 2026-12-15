@@ -460,6 +460,13 @@ const manifest = {
   assets: assets
 };
 fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
+fs.writeFileSync(path.join(OUT_DIR, 'manifest.js'),
+  '/* 自动生成：由 scripts/build-teaching-assets.js 从 manifest.json 生成，请勿手改 */\n' +
+  '(function (root) {\n' +
+  '  var manifest = ' + JSON.stringify(manifest, null, 2) + ';\n' +
+  '  if (typeof module !== \'undefined\' && module.exports) module.exports = manifest;\n' +
+  '  if (root) root.TEACHING_ASSETS = manifest;\n' +
+  '})(typeof window !== \'undefined\' ? window : (typeof globalThis !== \'undefined\' ? globalThis : this));\n');
 console.log('Built ' + assets.length + ' teaching assets (A=' + manifest.layers.A.count + ', B=' + manifest.layers.B.count + ')');
 console.log('Manifest: ' + path.relative(ROOT, path.join(OUT_DIR, 'manifest.json')));
 assets.forEach(function (asset) {

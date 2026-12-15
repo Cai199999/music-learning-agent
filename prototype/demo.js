@@ -10,6 +10,7 @@
   const DEMO = window.DEMO;
   const CURRICULUM = window.CENTER_CURRICULUM;
   const ASSESS = window.Assessment;
+  const TEACHING_ASSETS = window.TEACHING_ASSETS || null;
   const EVENT_MODEL = window.EventModel;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
@@ -75,6 +76,24 @@
   let assessRecorder = null;
   let assessHumTimer = null;
   let eventFilter = 'all';
+  let assetAudio = null;
+  const LESSON_ASSET_IDS = {
+    'intent-map': 'motif-c-major-100bpm-4bars',
+    'space-descending': 'motif-a-minor-90bpm-4bars',
+    'low-pulse': 'motif-c-major-100bpm-4bars',
+    motif: 'motif-g-major-120bpm-4bars',
+    structure: 'phrase-c-major-1645-120bpm-8bars',
+    arrangement: 'phrase-c-major-1645-120bpm-8bars',
+    feedback: 'motif-c-major-100bpm-4bars',
+    finish: 'motif-a-minor-90bpm-4bars',
+    apology: 'motif-a-minor-90bpm-4bars',
+    fedup: 'rhythm-eighths-c4',
+    summer: 'phrase-c-major-1645-120bpm-8bars',
+    borrowed: 'motif-borrowed-cmajor-100bpm-4bars',
+    'lyrics-hook': 'motif-c-major-100bpm-4bars',
+    'vocal-melody': 'motif-a-minor-90bpm-4bars',
+    mix: 'motif-c-major-100bpm-4bars'
+  };
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -272,6 +291,42 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
   }
 
+  function findTeachingAsset(id) {
+    if (!TEACHING_ASSETS || !Array.isArray(TEACHING_ASSETS.assets)) return null;
+    return TEACHING_ASSETS.assets.filter(function (asset) { return asset.id === id; })[0] || null;
+  }
+
+  function stopAssetClip() {
+    if (assetAudio) {
+      try {
+        assetAudio.pause();
+        assetAudio.currentTime = 0;
+      } catch (err) { /* 忽略 */ }
+      assetAudio = null;
+    }
+  }
+
+  function playAssetClip(asset) {
+    if (!asset) return;
+    stopAssetClip();
+    audio.stop();
+    audio.stopMetronome();
+    const player = new window.Audio('assets/' + asset.audio);
+    assetAudio = player;
+    player.addEventListener('ended', function () {
+      if (assetAudio === player) assetAudio = null;
+    });
+    player.play().then(function () {
+      toast('正在播放：' + asset.title);
+    }).catch(function (err) {
+      toast('播放失败：' + (err && err.message ? err.message : '浏览器限制'));
+    });
+    logEvent('teaching_asset_played', {
+      input: { assetId: asset.id, layer: asset.layer, title: asset.title },
+      output: { audio: asset.audio, durationSec: asset.durationSec, bpm: asset.bpm, key: asset.key }
+    });
+  }
+
   // ============================================================
   // 视图
   // ============================================================
@@ -295,6 +350,7 @@
     audio.stop();
     audio.stopMetronome();
     audio.stopTapTask();
+    stopAssetClip();
     renderActive();
     save();
     if (previousView !== view) {
@@ -474,6 +530,65 @@
     exploreActions.append(exploreToProject, improv, exploreClear);
     exploreCard.appendChild(exploreActions);
     root.appendChild(exploreCard);
+
+    // 自建教学片段库（Layer A 原子 / Layer B 可循环动机）
+    if (TEACHING_ASSETS && Array.isArray(TEACHING_ASSETS.assets) && TEACHING_ASSETS.assets.length) {
+      const libCard = el('section', 'demo-card asset-library-card');
+      const libHead = el('div', 'demo-section-head');
+      const libTitle = el('div');
+      libTitle.appendChild(el('span', 'eyebrow', '教学片段库 · 自建合成'));
+      libTitle.appendChild(el('h2', '', '清晰、可循环、版权可控的聆听素材'));
+      libHead.appendChild(libTitle);
+      const libActions = el('div', 'asset-lib-actions');
+      libActions.appendChild(el('span', 'demo-muted', TEACHING_ASSETS.assets.length + ' 个 · WAV + MIDI'));
+      const stopAsset = el('button', 'ghost small', '停止播放');
+      stopAsset.type = 'button';
+      stopAsset.addEventListener('click', stopAssetClip);
+      libActions.appendChild(stopAsset);
+      libHead.appendChild(libActions);
+      libCard.appendChild(libHead);
+      libCard.appendChild(el('p', 'demo-muted', '全部为程序合成的原创教学片段（original-synthetic-cc0），不含第三方录音；每个片段带音高/节拍/调性/循环点元数据。'));
+
+      function renderAssetGroup(layer, heading) {
+        const list = TEACHING_ASSETS.assets.filter(function (asset) { return asset.layer === layer; });
+        if (!list.length) return null;
+        const grid = el('div', 'asset-grid');
+        list.forEach(function (asset) {
+          const item = el('div', 'asset-card');
+          item.appendChild(el('h4', '', asset.title));
+          const meta = [];
+          meta.push(asset.durationSec + ' 秒');
+          if (asset.bpm) meta.push(asset.bpm + ' BPM');
+          if (asset.key) meta.push(asset.key);
+          meta.push(asset.notes.length + ' 音');
+          item.appendChild(el('p', 'asset-meta', meta.join(' · ')));
+          item.appendChild(el('p', 'demo-fine', asset.description || ''));
+          const play = el('button', 'ghost small', '播放');
+          play.type = 'button';
+          play.addEventListener('click', function () { playAssetClip(asset); });
+          item.appendChild(play);
+          grid.appendChild(item);
+        });
+        const wrap = el('div', 'asset-group');
+        wrap.appendChild(el('h3', '', heading + '（' + list.length + '）'));
+        wrap.appendChild(grid);
+        return wrap;
+      }
+
+      const bGroup = renderAssetGroup('B', 'Layer B · 4–8 小节可循环动机 / 乐句');
+      if (bGroup) libCard.appendChild(bGroup);
+      const aGroup = renderAssetGroup('A', 'Layer A · 教学原子片段（单音 / 音程 / 音阶 / 分解 / 节奏）');
+      if (aGroup) {
+        const details = document.createElement('details');
+        details.className = 'asset-details';
+        const summary = document.createElement('summary');
+        summary.textContent = '展开 Layer A 教学原子片段（' + TEACHING_ASSETS.layers.A.count + ' 个）';
+        details.appendChild(summary);
+        details.appendChild(aGroup);
+        libCard.appendChild(details);
+      }
+      root.appendChild(libCard);
+    }
 
     const curriculum = el('section', 'demo-card');
     const curriculumHead = el('div', 'demo-section-head');
@@ -1766,6 +1881,16 @@
     stopFrag.type = 'button';
     stopFrag.addEventListener('click', function () { audio.stop(); });
     fragment.append(playFrag, stopFrag);
+    const lessonAsset = findTeachingAsset(LESSON_ASSET_IDS[lesson.id] || '');
+    if (lessonAsset) {
+      fragmentBody.appendChild(el('p', 'demo-fine', '资产库聆听片段：' + lessonAsset.title + '（' +
+        lessonAsset.durationSec + ' 秒 · ' + (lessonAsset.bpm ? lessonAsset.bpm + ' BPM · ' : '') +
+        lessonAsset.key + '，可循环）'));
+      const playAsset = el('button', 'ghost small', '播放资产库片段');
+      playAsset.type = 'button';
+      playAsset.addEventListener('click', function () { playAssetClip(lessonAsset); });
+      fragment.appendChild(playAsset);
+    }
     stage.appendChild(fragment);
 
     stage.appendChild(renderPractice(lesson));

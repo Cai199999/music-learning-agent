@@ -60,10 +60,20 @@ node scripts/build-teaching-assets.js   # 重新生成 16 个资产与 manifest�
 node scripts/test-teaching-assets.js    # 校验 manifest/文件/WAV 头/MIDI/循环点/分层约束（4 项）
 ```
 
-### 1.5 后续扩展建议
+### 1.5 前端接入（已完成）
+
+- `prototype/assets/manifest.js` 由生成脚本自动产出，随 `demo.html` 加载为 `window.TEACHING_ASSETS`（file:// 直接打开也可用）。
+- 学习中心新增“教学片段库 · 自建合成”卡片：
+  - Layer B（5 个可循环动机/乐句）直接展示；
+  - Layer A（11 个原子片段）折叠展示；
+  - 每个卡片显示时长/BPM/调性/音数，支持播放/停止，播放写入过程事件 `teaching_asset_played`。
+- 学习面板：每节课示例片段下方显示对应资产库聆听片段标题与“播放资产库片段”按钮（课程映射见 `demo.js` 的 `LESSON_ASSET_IDS`）。
+- E2E smoke 已校验：课程页存在资产库聆听按钮；学习中心存在 16 个资产卡片与 Layer A/B 分组。
+
+### 1.6 后续扩展建议
 
 - 扩充 B 层：为现有动机生成多速度（70/90/120 BPM）与多调式变体；增加 3/4 拍与 6/8 拍。
-- 把 manifest 接入前端：学习面板片段选择、听辨练习、项目预置；A 层用于音高/音程/节奏测评。
+- A 层用于音高/音程/节奏测评与探索音块素材；B 层用于项目预置与听辨练习。
 - 增加“素材导入规则”：第三方素材必须通过校验清单（见下）。
 
 ---

@@ -74,7 +74,7 @@ if (refsOk) ok('demo.html 静态资源引用存在（' + refs.length + ' 项）'
 
 // demo 关键脚本顺序
 const scripts = refs.filter(function (r) { return r.endsWith('.js'); });
-const orderCheck = ['logic.js', 'journey-audio.js', 'demo-data.js', 'song-cases-data.js', 'audio-analysis.js', 'assessment.js', 'event-model.js', 'demo.js'];
+const orderCheck = ['logic.js', 'journey-audio.js', 'demo-data.js', 'song-cases-data.js', 'audio-analysis.js', 'assessment.js', 'event-model.js', 'assets/manifest.js', 'demo.js'];
 const positions = orderCheck.map(function (name) { return scripts.indexOf(name); });
 if (positions.some(function (p) { return p === -1; })) {
   fail('demo.html 缺少关键脚本: ' + orderCheck.filter(function (n, i) { return positions[i] === -1; }).join(', '));

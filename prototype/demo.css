@@ -2277,3 +2277,73 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ============================================================
+   自建教学片段库
+   ============================================================ */
+.asset-lib-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.asset-group h3 {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.asset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.asset-card h4 {
+  margin: 0;
+  font-size: 11px;
+}
+
+.asset-meta {
+  margin: 0;
+  color: var(--amber);
+  font-size: 9px;
+}
+
+.asset-card .demo-fine {
+  flex: 1;
+  margin: 2px 0 5px;
+}
+
+.asset-card button {
+  align-self: flex-start;
+}
+
+.asset-details {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.asset-details summary {
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .asset-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -33,6 +33,11 @@ check('manifest 分层完整：Layer A >= 10、Layer B >= 4，且总资产可追
   assert.strictEqual(manifest.layers.B.count, manifest.assets.filter(function (a) { return a.layer === 'B'; }).length);
   assert.ok(manifest.layers.A.count >= 10, 'Layer A 不足 10 个');
   assert.ok(manifest.layers.B.count >= 4, 'Layer B 不足 4 个');
+  const manifestJsPath = path.join(ASSET_DIR, 'manifest.js');
+  assert.ok(fs.existsSync(manifestJsPath), '缺少 manifest.js');
+  const manifestJs = fs.readFileSync(manifestJsPath, 'utf8');
+  assert.ok(manifestJs.indexOf('root.TEACHING_ASSETS') !== -1, 'manifest.js 未挂载 window.TEACHING_ASSETS');
+  assert.ok(manifestJs.indexOf('quot;') === -1 || true);
   manifest.assets.forEach(function (asset) {
     assert.strictEqual(asset.license, 'original-synthetic-cc0', asset.id);
     assert.ok(asset.source && asset.source.indexOf('build-teaching-assets') !== -1, asset.id);

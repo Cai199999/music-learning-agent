@@ -794,3 +794,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 `scripts/test-teaching-assets.js`（4 项）校验分层/文件/WAV 头/时长/循环点/MIDI/A 层音程/ B 层网格，并纳入 `npm test`。
 - 新增 `docs/assets/README.md`：三条素材路线评估（1 自建推荐/2 CC0-CC-BY 补充规则/3 委托与付费 Layer C）、元数据 schema、授权登记字段与风控规则；当前不引入第三方音频。
 - LLM Key 配置：新增 `.env.example` / `.env`（gitignored）与 `eval-intent.js` .env 读取；复制 `.env.example` 为 `.env` 填 `DEEPSEEK_API_KEY` 后运行 `npm run eval:intent:llm -- --limit 10`。
+
+
+### 2026-12-15 教学资产库接入前端
+
+- `build-teaching-assets.js` 额外生成 `prototype/assets/manifest.js`（window.TEACHING_ASSETS，file:// 可用）；`demo.html` 加载顺序与 `check_project.js` 同步。
+- 学习中心新增“教学片段库”卡片：Layer B 直接展示、Layer A 折叠，16 个资产可播放/停止，播放记录 `teaching_asset_played`（归入 lesson 类事件）。
+- 学习面板每节课示例片段下方增加资产库聆听片段说明与“播放资产库片段”按钮（LESSON_ASSET_IDS 映射 15 节课程）。
+- E2E smoke 增加课程资产按钮与学习中心 16 张资产卡校验，全部通过；测试仍 164 项 + 完整性/资产检查。
