@@ -2111,3 +2111,72 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   探索音块 & 展示作品
+   ============================================================ */
+.explore-pad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+.explore-pad-btn {
+  min-width: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--panel-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s ease;
+}
+
+.explore-pad-btn:hover {
+  border-color: rgba(245, 179, 92, 0.6);
+  background: var(--amber-soft);
+  transform: translateY(-1px);
+}
+
+.explore-card .practice-actions {
+  margin-top: 8px;
+}
+
+.showcase-view {
+  margin: 10px 0 12px;
+  padding: 11px;
+  border: 1px solid rgba(245, 179, 92, 0.4);
+  border-radius: 9px;
+  background: var(--amber-soft);
+}
+
+.showcase-view h4 {
+  margin: 0 0 5px;
+  font-size: 12px;
+}
+
+.showcase-note {
+  margin: 0 0 5px;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.showcase-form .field {
+  margin-bottom: 8px;
+}
+
+.showcase-form textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--panel-2);
+  font: inherit;
+  font-size: 11px;
+  resize: vertical;
+}

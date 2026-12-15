@@ -274,6 +274,14 @@
     return !!(this.metronome && this.metronome.active);
   };
 
+  // 单音播放（探索 / 音块用，不经过 loop 配置）
+  JourneyAudio.prototype.playNote = function (pitch, options) {
+    this.ensure();
+    const opts = options || {};
+    const when = this.ctx.currentTime + 0.01;
+    this.scheduleVoice(pitch, when, opts.duration || 0.45, opts.type || 'triangle', opts.peak || 0.12, opts.filter || 2200, 0);
+  };
+
   // 8 拍节奏拍击小测：4 拍预备 + 8 拍点击，按 AudioContext 时间记录偏移
   JourneyAudio.prototype.startTapTask = function (bpm, beats) {
     this.stopTapTask();

@@ -110,6 +110,8 @@
         tapTest: null,
         history: []
       },
+      exploration: { notes: [] },
+      showcase: null,
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -166,6 +168,10 @@
       }, saved.assessment || {});
       if (!Array.isArray(merged.assessment.rubrics)) merged.assessment.rubrics = [];
       if (!Array.isArray(merged.assessment.history)) merged.assessment.history = [];
+      merged.exploration = (saved.exploration && Array.isArray(saved.exploration.notes))
+        ? saved.exploration
+        : { notes: [] };
+      merged.showcase = saved.showcase || null;
       return merged;
     } catch (err) {
       console.warn('load demo failed', err);
@@ -216,7 +222,11 @@
     self_report_submitted: '提交起点自评',
     rubric_submitted: '提交作品自评',
     hum_test_submitted: '完成哼唱小测',
-    tap_test_submitted: '完成节奏拍击'
+    tap_test_submitted: '完成节奏拍击',
+    exploration_note: '探索：点击音块',
+    exploration_imported: '探索音写入工程',
+    improv_started: '开始即兴变体',
+    showcase_saved: '保存展示作品'
   };
 
   // 本地过程日志：只记录行为参数摘要，不存音频原文；最多保留 1000 条
@@ -382,6 +392,84 @@
     progress.append(bar, el('span', '', state.system.completed.length + ' / ' + SYSTEM_LESSONS.length));
     system.appendChild(progress);
     root.appendChild(system);
+
+    // 探索与即兴（4EX：Exploration / Improvisation）
+    const exploreCard = el('section', 'demo-card explore-card');
+    const exploreHead = el('div', 'demo-section-head');
+    const exploreTitle = el('div');
+    exploreTitle.appendChild(el('span', 'eyebrow', '探索与即兴 · 4EX'));
+    exploreTitle.appendChild(el('h2', '', '先玩一下，不要求好听'));
+    exploreHead.appendChild(exploreTitle);
+    exploreHead.appendChild(el('span', 'demo-muted', '不评分 · 不打断'));
+    exploreCard.appendChild(exploreHead);
+    exploreCard.appendChild(el('p', 'demo-muted', '点几个音听听看，或者把当前动机连续改 3 个变体。探索和即兴是创作的起点，不需要先懂乐理。'));
+
+    const pad = el('div', 'explore-pad');
+    const exploreNotes = [
+      { name: 'C4', midi: 60 }, { name: 'D4', midi: 62 }, { name: 'E4', midi: 64 }, { name: 'G4', midi: 67 },
+      { name: 'A4', midi: 69 }, { name: 'C5', midi: 72 }, { name: 'D5', midi: 74 }, { name: 'E5', midi: 76 }
+    ];
+    const exploreStatus = el('p', 'demo-fine', '');
+    function updateExploreStatus() {
+      const notes = state.exploration.notes || [];
+      exploreStatus.textContent = notes.length
+        ? '已探索 ' + notes.length + ' 个音：' + notes.slice(-10).map(function (n) { return n.name; }).join(' · ')
+        : '还没有点音。随便点，不需要好听。';
+    }
+    exploreNotes.forEach(function (note) {
+      const btn = el('button', 'explore-pad-btn', note.name);
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        audio.playNote(note.midi, { duration: 0.45 });
+        if (!state.exploration || !Array.isArray(state.exploration.notes)) state.exploration = { notes: [] };
+        state.exploration.notes.push({ name: note.name, midi: note.midi, ts: new Date().toISOString() });
+        if (state.exploration.notes.length > 24) state.exploration.notes = state.exploration.notes.slice(-24);
+        logEvent('exploration_note', { midi: note.midi, name: note.name, total: state.exploration.notes.length });
+        updateExploreStatus();
+      });
+      pad.appendChild(btn);
+    });
+    exploreCard.appendChild(pad);
+    exploreCard.appendChild(exploreStatus);
+    updateExploreStatus();
+
+    const exploreActions = el('div', 'practice-actions');
+    const exploreClear = el('button', 'ghost small', '清空探索');
+    exploreClear.type = 'button';
+    exploreClear.addEventListener('click', function () {
+      state.exploration = { notes: [] };
+      save();
+      updateExploreStatus();
+    });
+    const exploreToProject = el('button', 'primary small', '把探索音写进工程第 1 小节');
+    exploreToProject.type = 'button';
+    exploreToProject.addEventListener('click', function () {
+      const notes = (state.exploration && state.exploration.notes) || [];
+      if (!notes.length) {
+        toast('先点几个音，再去工程里听');
+        return;
+      }
+      const taken = notes.slice(-8);
+      const project = getProject();
+      project.tracks.melody = taken.map(function (note, index) {
+        return { bar: 0, step: index, pitch: note.midi };
+      });
+      project.updatedAt = new Date().toISOString();
+      logEvent('exploration_imported', { count: taken.length, pitches: taken.map(function (n) { return n.midi; }) });
+      save();
+      openSystemLesson(SYSTEM_IDS[0]);
+      toast('已把 ' + taken.length + ' 个探索音放进工程第 1 小节');
+    });
+    const improv = el('button', 'ghost small', '开始即兴：做 3 个变体');
+    improv.type = 'button';
+    improv.addEventListener('click', function () {
+      logEvent('improv_started', {});
+      openSystemLesson(SYSTEM_IDS[0]);
+      toast('提示：在工程里把当前动机连续改 3 个版本（原样 / 换一个音 / 改节奏），每次保存版本');
+    });
+    exploreActions.append(exploreToProject, improv, exploreClear);
+    exploreCard.appendChild(exploreActions);
+    root.appendChild(exploreCard);
 
     const curriculum = el('section', 'demo-card');
     const curriculumHead = el('div', 'demo-section-head');
@@ -2922,6 +3010,7 @@
 
     root.appendChild(grid);
     renderVersionsCard(root);
+    renderShowcaseCard(root);
     renderAssessmentCard(root);
     renderEventsCard(root);
   }
@@ -3038,8 +3127,8 @@
     const hasLessons = state.system.completed.length > 0 ||
       state.routes.some(function (r) { return r.progress && r.progress.completed && r.progress.completed.length > 0; }) ||
       !!state.activeLessonId;
-    const hasExhibition = (state.events || []).some(function (e) {
-      return ['version_saved', 'midi_exported', 'json_exported'].indexOf(e.name) !== -1;
+    const hasExhibition = !!state.showcase || (state.events || []).some(function (e) {
+      return ['version_saved', 'midi_exported', 'json_exported', 'showcase_saved'].indexOf(e.name) !== -1;
     }) || Object.keys(state.projects || {}).some(function (key) {
       return state.projects[key] && state.projects[key].versions && state.projects[key].versions.length > 0;
     });
@@ -3182,6 +3271,118 @@
     }).catch(function () {
       toast('没有拿到麦克风权限');
     });
+  }
+
+  function renderShowcaseCard(root) {
+    const card = el('section', 'demo-card personal-card showcase-card');
+    card.appendChild(el('h2', '', '展示作品（Exhibition）'));
+    card.appendChild(el('p', 'demo-fine', '从当前工程选一个版本，写一句创作说明并冻结为“展示作品”；之后的修改不会覆盖它。'));
+
+    if (state.showcase) {
+      const sc = state.showcase;
+      const view = el('div', 'showcase-view');
+      view.appendChild(el('h4', '', sc.projectTitle + ' · ' + sc.versionNote));
+      view.appendChild(el('p', 'showcase-note', '“' + (sc.creationNote || '') + '”'));
+      view.appendChild(el('p', 'demo-fine', '保存于 ' + formatDateTime(sc.createdAt)));
+      const snapshot = sc.snapshot || {};
+      const melodyCount = snapshot.tracks && snapshot.tracks.melody ? snapshot.tracks.melody.length : 0;
+      const rubric = (state.assessment.rubrics || []).filter(function (r) {
+        return r.projectId === sc.projectId;
+      })[0];
+      const metaLine = [];
+      if (snapshot.tempo) metaLine.push(snapshot.tempo + ' BPM');
+      if (snapshot.key) metaLine.push(DEMO.scaleDisplayLabel(snapshot.key));
+      metaLine.push(melodyCount + ' 个旋律音');
+      if (rubric) metaLine.push('CAT 平均 ' + rubric.average + '/7');
+      view.appendChild(el('p', 'demo-fine', metaLine.join(' · ')));
+      const actions = el('div', 'practice-actions');
+      const playBtn = el('button', 'primary small', '播放展示作品');
+      playBtn.type = 'button';
+      playBtn.addEventListener('click', function () {
+        audio.playLoop(DEMO.projectToLoopConfig(sc.snapshot));
+        toast('播放展示作品：' + sc.projectTitle);
+      });
+      const stopBtn = el('button', 'ghost small', '停止');
+      stopBtn.type = 'button';
+      stopBtn.addEventListener('click', function () { audio.stop(); });
+      const exportMidiBtn = el('button', 'ghost small', '导出 MIDI');
+      exportMidiBtn.type = 'button';
+      exportMidiBtn.addEventListener('click', function () {
+        if (!window.MusicLogic) { toast('MIDI 模块未加载'); return; }
+        const bytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(sc.snapshot));
+        downloadBlob('showcase-project.mid', new Blob([bytes], { type: 'audio/midi' }));
+        toast('展示作品 MIDI 已导出');
+      });
+      actions.append(playBtn, stopBtn, exportMidiBtn);
+      view.appendChild(actions);
+      card.appendChild(view);
+    }
+
+    const projectEntry = getActiveOrLatestProject();
+    if (!projectEntry) {
+      card.appendChild(el('p', 'demo-fine', '先在路线里进入课程创建 8 小节工程，再选择版本作为展示作品。'));
+      root.appendChild(card);
+      return;
+    }
+    const project = projectEntry.project;
+    const versions = project.versions || [];
+    const form = el('div', 'showcase-form');
+    form.appendChild(el('p', 'repeat-context', '当前项目：' + project.title + '（' + project.tracks.melody.length + ' 个旋律音）'));
+    const versionField = el('label', 'field');
+    versionField.appendChild(el('span', '', '选择要展示的版本'));
+    const versionSelect = document.createElement('select');
+    const curOption = document.createElement('option');
+    curOption.value = '';
+    curOption.textContent = '当前工程（最新状态）';
+    versionSelect.appendChild(curOption);
+    versions.forEach(function (version) {
+      const option = document.createElement('option');
+      option.value = version.id;
+      option.textContent = version.note + ' · ' + formatDateTime(version.createdAt);
+      versionSelect.appendChild(option);
+    });
+    versionField.appendChild(versionSelect);
+    form.appendChild(versionField);
+    const noteField = el('label', 'field');
+    noteField.appendChild(el('span', '', '创作说明（一句就够）'));
+    const noteArea = document.createElement('textarea');
+    noteArea.rows = 2;
+    noteArea.placeholder = '这首 8 小节想表达的是……我用了……因为……';
+    noteArea.value = state.showcase && state.showcase.creationNote ? state.showcase.creationNote : '';
+    noteField.appendChild(noteArea);
+    form.appendChild(noteField);
+    const saveShowcase = el('button', 'primary small', '保存为展示作品');
+    saveShowcase.type = 'button';
+    saveShowcase.addEventListener('click', function () {
+      const versionId = versionSelect.value;
+      const chosen = versions.filter(function (v) { return v.id === versionId; })[0] || null;
+      const source = chosen ? chosen.snapshot : project;
+      const snapshot = JSON.parse(JSON.stringify(source));
+      snapshot.bars = 8;
+      snapshot.title = project.title;
+      const creationNote = noteArea.value.trim() || '这首 8 小节想表达的是……';
+      state.showcase = {
+        projectId: project.id,
+        projectTitle: project.title,
+        versionId: chosen ? chosen.id : null,
+        versionNote: chosen ? chosen.note : '当前工程',
+        creationNote: creationNote,
+        snapshot: snapshot,
+        createdAt: new Date().toISOString()
+      };
+      logEvent('showcase_saved', {
+        projectId: project.id,
+        versionId: chosen ? chosen.id : null,
+        versionNote: chosen ? chosen.note : '当前工程',
+        melodyNotes: snapshot.tracks.melody.length
+      });
+      save();
+      renderActive();
+      toast('已保存为展示作品');
+    });
+    form.appendChild(saveShowcase);
+    card.appendChild(form);
+    root.appendChild(card);
   }
 
   function saveTapResult(result) {
