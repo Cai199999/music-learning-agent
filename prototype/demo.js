@@ -18,6 +18,7 @@
   const ASSET_CATALOG = window.AssetCatalog;
   const DATA_EXPORT = window.DataExport;
   const EDITOR_OPTIONS = window.EditorOptions;
+  const PLANNER_MODEL = window.PlannerModel;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -35,8 +36,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport 或 EditorOptions 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions 或 PlannerModel 未加载');
     return;
   }
 
@@ -660,34 +661,11 @@
   }
 
   function findSongCase(caseId) {
-    return (window.SONG_CASES || []).filter(function (c) { return c.id === caseId; })[0] || null;
+    return PLANNER_MODEL.findCase(window.SONG_CASES || [], caseId);
   }
 
   function buildCaseRoute(caseData, selectedIntents) {
-    const p = state.planner;
-    return DEMO.buildRoute({
-      mode: 'case',
-      text: caseData.inputText,
-      level: p.level || '完全零基础',
-      target: p.target || '8 小节草稿',
-      selectedIntents: Array.isArray(selectedIntents) && selectedIntents.length
-        ? selectedIntents
-        : caseData.intents,
-      extraTechniques: caseData.techniques,
-      caseMeta: {
-        id: caseData.id,
-        title: caseData.title,
-        source: caseData.source,
-        sourceUrl: caseData.sourceUrl,
-        expression: caseData.expression,
-        keyPoints: caseData.keyPoints,
-        techniques: caseData.techniques,
-        practiceGoal: caseData.practiceGoal,
-        productionNote: caseData.productionNote,
-        progressionTemplate: caseData.progressionTemplate || null,
-        sampleAudio: caseData.sampleAudio || null
-      }
-    });
+    return DEMO.buildRoute(PLANNER_MODEL.buildCaseRouteInput(state.planner, caseData, selectedIntents));
   }
 
   function applySongCase(caseData) {
@@ -862,9 +840,7 @@
   // 统一路线构造：音频来源路线带实测技法/候选/摘要，案例路线带案例拆解，文字来源走原有分类
   function buildPlannerRoute(selectedIntents) {
     const p = state.planner;
-    const selected = Array.isArray(selectedIntents) && selectedIntents.length
-      ? selectedIntents
-      : (p.selectedIntents && p.selectedIntents.length ? p.selectedIntents : p.audioSelectedIntents);
+    const selected = PLANNER_MODEL.resolveSelectedIntents(selectedIntents, p);
     if (p.routeSource === 'case' && p.caseId) {
       const caseData = findSongCase(p.caseId);
       if (caseData) {
@@ -877,19 +853,11 @@
       }
     }
     if (p.routeSource === 'audio' && p.audioAnalysis) {
-      return DEMO.buildRoute({
-        id: p.route ? p.route.id : undefined,
-        createdAt: p.route ? p.route.createdAt : undefined,
-        mode: 'audio',
-        text: p.text.trim(),
-        level: p.level,
-        target: p.target,
-        selectedIntents: selected,
-        audioCandidates: p.audioAnalysis.expression.candidates,
-        audioTechniques: p.audioAnalysis.techniques.map(function (t) { return t.id; }),
-        audioKeywords: p.audioAnalysis.techniques.slice(0, 4).map(function (t) { return t.name; }),
-        audioSummary: compactAudioSummary(p.audioAnalysis, p.recordingName || p.fileName)
-      });
+      return DEMO.buildRoute(PLANNER_MODEL.buildAudioRouteInput(
+        p,
+        selected,
+        compactAudioSummary(p.audioAnalysis, p.recordingName || p.fileName)
+      ));
     }
     return DEMO.buildRoute(Object.assign({}, p, { selectedIntents: selected }));
   }
@@ -1606,27 +1574,11 @@
   }
 
   function uniqueTechniques(route) {
-    const seen = {};
-    const list = [];
-    route.lessons.forEach(function (lesson) {
-      lesson.techniques.forEach(function (tech) {
-        if (!seen[tech.id]) {
-          seen[tech.id] = true;
-          list.push(tech);
-        }
-      });
-    });
-    return list;
+    return PLANNER_MODEL.uniqueTechniques(route);
   }
 
   function saveRoute(route) {
-    if (!route.progress) route.progress = { completed: [], active: null };
-    const existing = state.routes.filter(function (r) { return r.id === route.id; })[0];
-    if (!existing) state.routes.push(route);
-    state.planner.route = null;
-    state.planner.step = 1;
-    state.planner.mode = null;
-    state.planner.text = '';
+    PLANNER_MODEL.saveRouteToState(state, route);
     save();
   }
 

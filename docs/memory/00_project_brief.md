@@ -881,3 +881,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 的 `renderProjectEditor` 中音高范围、和弦/贝斯下拉排序、新音符时值选项、常见进行选项改为委托 `EditorOptions`；`demo.html` 在 `data-export.js` 后加载 `editor-options.js`。
 - 新增 `prototype/editor-options-test.js`（4 项），接入 `npm test`。
 - 测试：项目完整性 48 个 JS 文件通过；资产一致性 5 项；单测 199 项（32+19+75+15+11+3+5+4+4+4+4+4+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 路线规划逻辑抽离（Phase 2 模块化第 9 步）
+
+- 新增 `prototype/planner-model.js`（UMD）：`findCase(cases,id)`、`resolveSelectedIntents`、`uniqueTechniques`、`buildCaseRouteInput(planner, caseData, selectedIntents)`、`buildAudioRouteInput(planner, selectedIntents, summary)`、`saveRouteToState(state, route)`；全部纯逻辑、不依赖 DOM。
+- `demo.js` 的 `findSongCase`、`buildCaseRoute`、`buildPlannerRoute`（意图选择/音频分支）、`uniqueTechniques`、`saveRoute` 改为委托；`demo.html` 在 `editor-options.js` 后加载 `planner-model.js`。
+- 新增 `prototype/planner-model-test.js`（6 项），接入 `npm test`。
+- 测试：项目完整性 50 个 JS 文件通过；资产一致性 5 项；单测 205 项（32+19+75+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E smoke 通过。

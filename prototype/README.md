@@ -401,10 +401,11 @@ node prototype/audio-report-test.js
 node prototype/asset-catalog-test.js
 node prototype/data-export-test.js
 node prototype/editor-options-test.js
+node prototype/planner-model-test.js
 node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 11 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、编辑器选项 4 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 199 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 11 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、编辑器选项 4 项、规划模型 6 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 205 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
 
@@ -419,6 +420,8 @@ node prototype/storage-adapter-test.js
 数据导出（`data-export.js`）：`buildUserDataExport(state)` 生成完整导出 JSON（工程按白名单字段投影、跳过空工程）；`buildExportFileName(participantId)` 清理测试编号并兜底 local；`summarizeExport` / `buildExportResult` 生成事件日志所需数量摘要，`demo.js` 一键导出已委托。
 
 编辑器选项（`editor-options.js`）：`computePitchRange` 计算音高行范围（至少 C4–C5 并留 2 半音边距、夹取 36–84）；`orderedChordOptions/orderedBassOptions` 常用项优先、其余排序、未知当前值置顶；`noteLengthOptions/progressionOptions` 生成时值与常见进行下拉项；`renderProjectEditor` 已改为委托。
+
+规划模型（`planner-model.js`）：`findCase`、`resolveSelectedIntents`（显式意图 > planner.selectedIntents > audioSelectedIntents，返回副本）、`uniqueTechniques`（跨课程去重保序）、`buildCaseRouteInput`、`buildAudioRouteInput`、`saveRouteToState`（补 progress、按 id 去重、重置 planner）；`demo.js` 的案例/音频路线构造、技法去重与 `saveRoute` 已改为委托。
 
 ## 真实音频分析测试
 
@@ -483,6 +486,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
+| `planner-model.js` / `planner-model-test.js` | 路线规划纯逻辑（案例查找、意图优先级、技法去重、案例/音频路线输入构造、保存路线状态更新）与 6 项测试 |
 | `editor-options.js` / `editor-options-test.js` | 工程编辑器音高范围、和弦/贝斯排序、时值与进行选项纯逻辑与 4 项测试 |
 | `data-export.js` / `data-export-test.js` | 本地数据导出结构、文件名清理与摘要（隐私/用户测试复盘）与 4 项测试 |
 | `asset-catalog.js` / `asset-catalog-test.js` | 教学资产目录纯逻辑（课程映射/查找/分层/卡片与课程文案）与 4 项测试 |
