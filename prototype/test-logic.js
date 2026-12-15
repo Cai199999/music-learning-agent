@@ -527,4 +527,35 @@ test('MIDI 导出/导入保留旋律时值（len 格）', function () {
   ]);
 });
 
+test('MIDI 解析健壮性：随机/截断字节不会崩溃或泄露非预期错误', function () {
+  let state = 12345;
+  function nextByte() {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state & 0xff;
+  }
+  for (let i = 0; i < 60; i += 1) {
+    const len = i * 3;
+    const bytes = new Uint8Array(len);
+    for (let j = 0; j < len; j += 1) bytes[j] = nextByte();
+    try {
+      const parsed = L.parseMidi(bytes);
+      assert.ok(parsed && typeof parsed.noteCount === 'number');
+      assert.ok(Array.isArray(parsed.notes));
+    } catch (err) {
+      assert.ok(/不是有效的 MIDI 文件/.test(err.message), '非预期错误: ' + err.message);
+    }
+  }
+  // 带合法 MThd 头但轨道截断
+  const truncated = new Uint8Array([
+    0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+    0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 50, 0, 0x90, 0x3c
+  ]);
+  try {
+    const parsed = L.parseMidi(truncated);
+    assert.strictEqual(parsed.noteCount, 0);
+  } catch (err) {
+    assert.ok(/不是有效的 MIDI 文件/.test(err.message), err.message);
+  }
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

@@ -33,6 +33,7 @@ node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 node prototype/llm-contract-test.js
 node prototype/llm-client-test.js
+node prototype/event-model-test.js
 ```
 
 也可以使用 `npm test`（先跑 `npm run check` 项目完整性检查）、`npm run eval:audio`、`npm run eval:intent`、`npm run eval:intent:llm`（需自备 API Key）、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。

@@ -1,0 +1,68 @@
+/*
+ * 事件模型模块测试（Node 直接运行）
+ * 用法：node prototype/event-model-test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const M = require('./event-model.js');
+
+let passed = 0;
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('✓ ' + name);
+  } catch (err) {
+    console.error('✗ ' + name);
+    console.error(err.stack || err.message);
+    process.exitCode = 1;
+  }
+}
+
+check('事件标签覆盖所有实验/评估/会话事件', function () {
+  [
+    'analysis_started', 'analysis_finished', 'analysis_failed', 'route_generated', 'route_confirmed',
+    'lesson_completed', 'completion_warning_prompted', 'project_checked', 'version_saved', 'version_restored',
+    'midi_imported', 'json_imported', 'midi_exported', 'json_exported',
+    'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
+    'self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
+    'showcase_saved', 'exploration_note', 'view_changed', 'session_started',
+    'micro_theory_opened', 'user_data_exported', 'analysis_exported'
+  ].forEach(function (name) {
+    assert.ok(M.EVENT_LABELS[name], '缺少标签: ' + name);
+    assert.ok(M.eventCategory(name), '缺少分类: ' + name);
+  });
+});
+
+check('eventCategory 把事件归类到 8 个类别', function () {
+  const valid = M.EVENT_CATEGORIES.map(function (pair) { return pair[0]; });
+  assert.strictEqual(M.EVENT_CATEGORIES.length, 8);
+  assert.strictEqual(M.eventCategory('analysis_finished'), 'analysis');
+  assert.strictEqual(M.eventCategory('route_confirmed'), 'analysis');
+  assert.strictEqual(M.eventCategory('practice_params_changed'), 'lesson');
+  assert.strictEqual(M.eventCategory('completion_blocked'), 'lesson');
+  assert.strictEqual(M.eventCategory('note_added'), 'project');
+  assert.strictEqual(M.eventCategory('metronome_toggled'), 'project');
+  assert.strictEqual(M.eventCategory('project_checked'), 'check');
+  assert.strictEqual(M.eventCategory('version_saved'), 'check');
+  assert.strictEqual(M.eventCategory('midi_imported'), 'io');
+  assert.strictEqual(M.eventCategory('self_report_submitted'), 'assessment');
+  assert.strictEqual(M.eventCategory('showcase_saved'), 'assessment');
+  assert.strictEqual(M.eventCategory('view_changed'), 'system');
+  assert.strictEqual(M.eventCategory('unknown_event'), 'system');
+  ['analysis_finished', 'note_added', 'project_checked', 'self_report_submitted'].forEach(function (name) {
+    assert.ok(valid.indexOf(M.eventCategory(name)) !== -1);
+  });
+});
+
+check('formatDateTime 格式化与非法输入兜底', function () {
+  const out = M.formatDateTime('2026-12-15T10:05:00');
+  assert.ok(/12月15日 \d{2}:\d{2}/.test(out), out);
+  assert.strictEqual(M.formatDateTime('not-a-date'), '');
+  assert.strictEqual(M.formatDateTime(''), '');
+  assert.strictEqual(M.formatDateTime(null), '');
+});
+
+console.log('\n共 ' + passed + ' 项通过');
+if (process.exitCode) process.exit(process.exitCode);

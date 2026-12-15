@@ -1228,4 +1228,35 @@ test('核心课程包含 3 步动作、聆听任务与完成标准，路线课�
   assert.ok(first.successCriteria.length > 5);
 });
 
+test('工程 JSON 导入健壮性：异常字段类型安全回退默认值', function () {
+  const project = DEMO.importProjectJson(JSON.stringify({
+    title: 123,
+    tempo: 'abc',
+    key: {},
+    tracks: {
+      melody: 'oops',
+      chords: { a: 1 },
+      bass: [123, 'G2']
+    },
+    effects: 'oops'
+  }));
+  assert.strictEqual(project.title, '导入的工程');
+  assert.strictEqual(project.tempo, 72);
+  assert.strictEqual(project.key, 'A minor');
+  assert.deepStrictEqual(project.tracks.melody, []);
+  assert.strictEqual(project.tracks.chords.length, 8);
+  assert.strictEqual(project.tracks.chords[0], 'Am');
+  assert.strictEqual(project.tracks.bass.length, 8);
+  assert.strictEqual(project.tracks.bass[0], 'A2');
+  assert.strictEqual(project.tracks.bass[1], 'G2');
+  assert.deepStrictEqual(project.effects, { space: 0.34, density: 2, bassLevel: 0.5, pulse: 1 });
+  // 超长旋律被截断到 64 个音
+  const many = [];
+  for (let i = 0; i < 200; i += 1) {
+    many.push({ bar: i % 8, step: Math.floor(i / 8) % 8, pitch: 36 + (i % 49) });
+  }
+  const limited = DEMO.importProjectJson(JSON.stringify({ tracks: { melody: many } }));
+  assert.strictEqual(limited.tracks.melody.length, 64);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

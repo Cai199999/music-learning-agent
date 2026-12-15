@@ -215,7 +215,7 @@
 - 分层解释（初 / 中 / 高），对应 ComposeOn 的“边创作边学”；
 - 进阶课程地图中至少补完编曲实战 3 节与曲式基础 1 节（替代占位）。
 
-#### 2.4 前端工程化（2026-12-15 起步：已加入无依赖 npm 脚本、`scripts/check_project.js` 完整性检查、`scripts/e2e_smoke.py` 冒烟测试、系统路线扩到 8 节；模块拆分/TS/构建仍待做）
+#### 2.4 前端工程化（2026-12-15 进展：无依赖 npm 脚本、完整性检查、E2E 冒烟、系统路线 8 节、`event-model.js` 首步模块抽离、MIDI/JSON 解析器健壮性测试；完整模块拆分/TS/构建仍待做）
 - 拆分 `demo.js`：状态、存储适配层（localStorage → 可替换 API）、音频分析、工程编辑器、路线规划、学习面板、评估模块；
 - 引入 TypeScript / 构建工具 / lint / 单测框架；
 - E2E 自动化脚本入库（Playwright 或现有 WebDriver Python 脚本化）；

@@ -778,3 +778,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `SYSTEM_IDS` 扩为 8 节：emotion-map → space → low-pulse → motif → structure → arrangement → feedback → finish（每节继承 3 步/聆听任务/完成标准）。
 - 新增 `scripts/check_project.js`（无需依赖）：检查 prototype/scripts 全部 JS 语法（node --check）、demo.html 静态资源引用与关键脚本顺序、package.json script 引用的本地文件存在；`package.json` 增加 `check` 并置于 `test` 之前。
 - 测试：新增检查脚本后 `npm test` 仍全套通过（159 项 + 完整性检查）；E2E smoke 通过。
+
+
+### 2026-12-15 Phase 2 进展：模块化第 1 步与解析器健壮性
+
+- 从 `demo.js` 抽出 `prototype/event-model.js`（EVENT_LABELS / EVENT_CATEGORIES / eventCategory / formatDateTime），`demo.html` 加载顺序与 `scripts/check_project.js` 校验同步；新增 `event-model-test.js`（3 项）。
+- 修复 `formatDateTime` 对空/null 输入返回空字符串；恢复并保留个人中心隐私/导出函数（E2E smoke 重新通过）。
+- 新增健壮性测试：`test-logic.js` 随机/截断 MIDI 字节 60 组不崩溃且只抛明确错误；`demo-test.js` JSON 导入异常字段类型回退默认值、200 音旋律截断到 64。
+- 测试总计 164 项（31+19+75+15+7+3+7+7）+ 项目完整性检查；E2E smoke 通过。

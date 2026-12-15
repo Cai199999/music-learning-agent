@@ -396,7 +396,7 @@ node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 ```
 
-当前结果：工作室 30 项、课程播放器 19 项、需求 Demo 73 项、真实音频分析 15 项、形成性评估 7 项通过。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 工作室 31 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 7 项、事件模型 3 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 164 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -434,6 +434,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 
 - `eval-audio.js`：读取 16-bit WAV，对比调性/BPM/和弦序列/技法/单音旋律标注，输出 `docs/eval/audio-baseline.json`；当前 6 个合成样本全部命中（4536251、单音旋律、G 大调 6415、D 小调慢歌、C 大调借用 Ab、噪声短促动机），并驱动了 chroma 谱峰插值、小数 lag 速度估计 + 倍速纠偏、Pearson 调性 + 和弦拟合校正等分析器改进。仅作回归基线，不代表商业原曲准确率。
 - `eval-intent.js`：46 条中文表达 → 期望意图，输出 `docs/eval/intent-baseline.json`；补充同义词后当前 Top-1 100%。数据集为自建，后续需用真实用户语料扩充并与 LLM 对比。
+- 解析器健壮性：MIDI 随机/截断字节 60 组测试与 JSON 异常字段类型/超长旋律测试已加入（`test-logic.js` / `demo-test.js`）。
 - `eval-sample` 生成器：`node prototype/samples/make-eval-samples.js`（生成 eval-g-major-6415 / eval-dminor-slow / eval-borrowed-cmajor / eval-fedup-noise 四个合成 WAV）。
 - 外部标注案例：复制 `samples/eval-cases.example.json` 为 `samples/eval-cases.json` 填写授权/公共领域音频标注，或运行 `node prototype/eval-audio.js --cases <file>`。
 
@@ -448,6 +449,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `assessment-test.js` | 形成性评估逻辑测试（7 项） |
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
+| `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
 | `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |

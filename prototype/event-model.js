@@ -1,0 +1,225 @@
+/*
+ * 事件模型与时间格式化（Phase 2 模块化第 1 步）
+ * ------------------------------------------------------------
+ * 从 demo.js 抽出的纯逻辑：事件中文标签、事件分类、时间格式化。
+ * 不依赖 DOM，可在浏览器与 Node 测试中共用。
+ */
+(function (root) {
+  'use strict';
+
+  const EVENT_LABELS = {
+    analysis_started: '开始分析',
+    analysis_finished: '分析完成',
+    analysis_failed: '分析失败',
+    case_opened: '打开真实歌曲案例',
+    route_generated: '生成路线候选',
+    route_confirmed: '生成学习路线',
+    intent_toggled: '调整感受候选',
+    lesson_opened: '打开课程',
+    lesson_completed: '完成课程',
+    completion_blocked: '完成前检查拦截',
+    project_created: '创建工程',
+    note_added: '写入旋律音',
+    note_removed: '删除旋律音',
+    chord_changed: '修改和弦',
+    bass_changed: '修改贝斯',
+    bar_cleared: '清空小节',
+    progression_applied: '套用常见进行',
+    scale_snapped: '调外音移到调内',
+    bar_auditioned: '试听小节',
+    bar_loop_toggled: '单小节循环',
+    loop_toggled: '工程循环播放',
+    metronome_toggled: '节拍器开关',
+    project_played: '播放工程',
+    project_checked: '检查工程',
+    version_saved: '保存版本',
+    version_restored: '恢复版本',
+    midi_imported: '导入 MIDI',
+    json_imported: '导入 JSON',
+    midi_exported: '导出 MIDI',
+    json_exported: '导出 JSON',
+    project_reset: '清空工程',
+    self_report_submitted: '提交起点自评',
+    rubric_submitted: '提交作品自评',
+    hum_test_submitted: '完成哼唱小测',
+    tap_test_submitted: '完成节奏拍击',
+    exploration_note: '探索：点击音块',
+    exploration_imported: '探索音写入工程',
+    improv_started: '开始即兴变体',
+    showcase_saved: '保存展示作品',
+    session_started: '会话开始',
+    view_changed: '切换视图',
+    planner_text_committed: '填写规划文本',
+    route_adjusted: '调整路线感受',
+    adjust_text_reclassified: '重新识别调整文本',
+    practice_params_changed: '调整练习参数',
+    practice_params_played: '播放练习参数',
+    practice_params_checked: '检查练习参数',
+    practice_motif_toggled: '动机练习点音',
+    practice_motif_played: '播放动机练习',
+    practice_motif_checked: '检查动机练习',
+    practice_choice_selected: '选择练习选项',
+    practice_text_committed: '填写练习文本',
+    practice_text_checked: '检查练习文本',
+    practice_checklist_toggled: '勾选收尾清单',
+    draft_saved: '保存草稿',
+    completion_warning_prompted: '完成前检查确认',
+    micro_theory_opened: '展开点式微理论',
+    adjust_intent_toggled: '调整感受候选',
+    event_detail_opened: '查看事件明细',
+    events_exported: '导出过程日志',
+    user_data_exported: '导出全部本地数据',
+    user_data_cleared: '清空全部本地数据',
+    participant_id_set: '设置测试编号',
+    analysis_exported: '导出音频分析报告'
+  };
+
+const EVENT_CATEGORIES = [
+    ['all', '全部'],
+    ['analysis', '分析与路线'],
+    ['lesson', '课程与练习'],
+    ['project', '工程编辑与播放'],
+    ['check', '检查/版本/微理论'],
+    ['io', '导入导出'],
+    ['assessment', '评估与展示'],
+    ['system', '会话与视图']
+  ];
+
+  function eventCategory(name) {
+    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'case_opened',
+      'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted',
+      'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
+    if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
+      'draft_saved'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
+    if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
+      'bar_cleared', 'progression_applied', 'scale_snapped', 'project_played',
+      'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
+      'project_reset'].indexOf(name) !== -1) return 'project';
+    if (['project_checked', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
+    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported'].indexOf(name) !== -1) return 'io';
+    if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
+      'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started'].indexOf(name) !== -1) return 'assessment';
+    if (['session_started', 'view_changed'].indexOf(name) !== -1) return 'system';
+    return 'system';
+  }
+
+  function buildUserDataExport() {
+    const projects = {};
+    Object.keys(state.projects || {}).forEach(function (key) {
+      const project = state.projects[key];
+      if (!project) return;
+      projects[key] = {
+        id: project.id,
+        title: project.title,
+        bars: project.bars,
+        tempo: project.tempo,
+        key: project.key,
+        source: project.source || null,
+        tracks: project.tracks,
+        effects: project.effects,
+        versions: project.versions || [],
+        updatedAt: project.updatedAt || null
+      };
+    });
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      participantId: state.participantId || null,
+      sessionId: state.sessionId || null,
+      routes: state.routes || [],
+      projects: projects,
+      works: state.works || [],
+      feedback: state.feedback || [],
+      events: state.events || [],
+      assessment: state.assessment || null,
+      showcase: state.showcase || null,
+      exploration: state.exploration || { notes: [] },
+      system: state.system || { completed: [], active: null }
+    };
+  }
+
+  function exportAllData() {
+    const payload = buildUserDataExport();
+    const baseName = state.participantId ? state.participantId.replace(/[^a-zA-Z0-9_-]/g, '') : 'local';
+    const fileName = 'music-learning-data-' + (baseName || 'local') + '.json';
+    downloadBlob(fileName, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    logEvent('user_data_exported', {
+      input: { participantId: state.participantId || null },
+      output: {
+        fileName: fileName,
+        events: payload.events.length,
+        routes: payload.routes.length,
+        projects: Object.keys(payload.projects).length,
+        works: payload.works.length,
+        feedback: payload.feedback.length,
+        hasShowcase: !!payload.showcase
+      }
+    });
+    toast('已导出全部本地数据：' + fileName);
+  }
+
+  function clearAllData() {
+    if (!window.confirm('清空本机全部 Demo 数据？路线、工程、版本、过程事件与评估结果都会删除，且无法恢复。')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    audio.stop();
+    audio.stopMetronome();
+    audio.stopTapTask();
+    audioJobId += 1;
+    state = defaultState();
+    showView('center');
+    toast('本机 Demo 数据已清空');
+  }
+
+  function renderPrivacyCard(root) {
+    const card = el('section', 'demo-card personal-card privacy-card');
+    card.appendChild(el('h2', '', '数据与隐私（本地）'));
+    card.appendChild(el('p', 'demo-fine', '当前 Demo 的全部数据只保存在本机浏览器 localStorage，不上传服务器；导出的 JSON 可用于用户测试复盘，清空后无法恢复。'));
+
+    const idField = el('label', 'field');
+    idField.appendChild(el('span', '', '用户测试编号（可选，如 U1）'));
+    const idInput = document.createElement('input');
+    idInput.type = 'text';
+    idInput.maxLength = 20;
+    idInput.placeholder = '例如 U1';
+    idInput.value = state.participantId || '';
+    idInput.addEventListener('change', function () {
+      const value = idInput.value.trim().slice(0, 20);
+      state.participantId = value;
+      save();
+      logEvent('participant_id_set', { input: { participantId: value }, output: {} });
+      toast(value ? '测试编号已设为 ' + value : '已清空测试编号');
+    });
+    idField.appendChild(idInput);
+    card.appendChild(idField);
+
+    const actions = el('div', 'practice-actions');
+    const exportBtn = el('button', 'primary small', '导出全部本地数据');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', exportAllData);
+    const clearBtn = el('button', 'ghost small', '清空全部本地数据');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', clearAllData);
+    actions.append(exportBtn, clearBtn);
+    card.appendChild(actions);
+    root.appendChild(card);
+  }
+
+function formatDateTime(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return '';
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + hh + ':' + mm;
+  }
+
+  const api = {
+    EVENT_LABELS: EVENT_LABELS,
+    EVENT_CATEGORIES: EVENT_CATEGORIES,
+    eventCategory: eventCategory,
+    formatDateTime: formatDateTime
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.EventModel = api;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
