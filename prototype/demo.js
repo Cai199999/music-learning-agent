@@ -1540,23 +1540,34 @@
       const inScale = DEMO.isPitchInScale(pitch, project.key);
       grid.appendChild(el('span', 'bar-row-label' + (inScale ? '' : ' off-key'), DEMO.noteNameFromMidi(pitch)));
       for (let step = 0; step < 8; step += 1) {
-        const has = project.tracks.melody.some(function (n) {
+        const existing = project.tracks.melody.filter(function (n) {
           return n.bar === bar && n.step === step && n.pitch === pitch;
-        });
+        })[0];
+        const has = !!existing;
+        const existingLen = existing ? Math.max(1, Math.min(8, Math.round(existing.len || 1))) : 1;
         const cell = el('button', 'bar-cell' +
           (step % 2 === 0 ? ' beat-start' : '') +
           (has ? ' on' : '') +
+          (has && existingLen > 1 ? ' long' : '') +
           (has && !inScale ? ' off-key' : ''));
         cell.type = 'button';
         const noteName = DEMO.noteNameFromMidi(pitch);
-        cell.title = '第 ' + (bar + 1) + ' 小节 · 格 ' + (step + 1) + ' · ' + noteName + (inScale ? '' : '（调外音）');
+        cell.title = '第 ' + (bar + 1) + ' 小节 · 格 ' + (step + 1) + ' · ' + noteName +
+          (has && existingLen > 1 ? ' · 时值 ' + existingLen + ' 格' : '') +
+          (inScale ? '' : '（调外音）');
         cell.setAttribute('aria-label', cell.title);
         cell.addEventListener('click', function () {
-          const result = DEMO.toggleProjectNote(project, { bar: bar, step: step, pitch: pitch });
+          const result = DEMO.toggleProjectNote(project, {
+            bar: bar,
+            step: step,
+            pitch: pitch,
+            len: editorState.noteLen || 1
+          });
           save();
           renderActive();
+          const len = result.note.len || 1;
           toast(result.added
-            ? '已写入 ' + noteName + '（第 ' + (bar + 1) + ' 小节 格 ' + (step + 1) + '）'
+            ? '已写入 ' + noteName + '（第 ' + (bar + 1) + ' 小节 格 ' + (step + 1) + '，' + len + ' 格）'
             : '已删除 ' + noteName);
         });
         grid.appendChild(cell);
@@ -1625,6 +1636,27 @@
     });
     bassField.appendChild(bassSelect);
     harmony.appendChild(bassField);
+
+    const lenField = el('label', 'field');
+    lenField.appendChild(el('span', '', '新音符时值'));
+    const lenSelect = document.createElement('select');
+    [
+      ['1', '1 格 · 八分音符'],
+      ['2', '2 格 · 四分音符'],
+      ['4', '4 格 · 二分音符'],
+      ['8', '8 格 · 全音符']
+    ].forEach(function (pair) {
+      const option = document.createElement('option');
+      option.value = pair[0];
+      option.textContent = pair[1];
+      lenSelect.appendChild(option);
+    });
+    lenSelect.value = String(editorState.noteLen || 1);
+    lenSelect.addEventListener('change', function () {
+      editorState.noteLen = parseInt(lenSelect.value, 10) || 1;
+    });
+    lenField.appendChild(lenSelect);
+    harmony.appendChild(lenField);
     wrap.appendChild(harmony);
 
     const actions = el('div', 'bar-actions');
@@ -1648,7 +1680,7 @@
     });
     actions.append(clearBar, close);
     wrap.appendChild(actions);
-    wrap.appendChild(el('p', 'demo-fine', '点格子写入 / 删除音符；红格是相对当前调性的调外音。下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
+    wrap.appendChild(el('p', 'demo-fine', '点空格按“新音符时值”写入，点已有音符删除（想改时值：先选时值，删掉再写一次）；红格是相对当前调性的调外音；下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
     return wrap;
   }
 
@@ -1687,9 +1719,13 @@
         notes.forEach(function (note) {
           const inScale = DEMO.isPitchInScale(note.pitch, project.key);
           const label = DEMO.noteNameFromMidi(note.pitch);
+          const noteLen = Math.max(1, Math.min(8, Math.round(note.len || 1)));
           const dot = el('button', 'project-dot' + (inScale ? '' : ' off-key'));
           dot.type = 'button';
-          dot.title = label + ' · 第 ' + (note.step + 1) + ' 格' + (inScale ? '' : '（调外音）') + ' · 点击删除';
+          if (noteLen > 1) dot.style.width = Math.min(24, 7 + (noteLen - 1) * 3) + 'px';
+          dot.title = label + ' · 第 ' + (note.step + 1) + ' 格' +
+            (noteLen > 1 ? ' · 时值 ' + noteLen + ' 格' : '') +
+            (inScale ? '' : '（调外音）') + ' · 点击删除';
           dot.setAttribute('aria-label', dot.title);
           dot.addEventListener('click', function (event) {
             event.stopPropagation();

@@ -755,4 +755,74 @@ test('applyProjectSnapshot 完整恢复轨道、效果、速度、调性与来�
   assert.ok(project.updatedAt);
 });
 
+console.log('\n[13] 音符时值（连音/延长）');
+
+test('toggleProjectNote 支持 len（1–8 格）并夹取，默认 1 格不写 len 字段', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.melody = [];
+  const one = DEMO.toggleProjectNote(project, { bar: 0, step: 0, pitch: 60 });
+  assert.deepStrictEqual(one.note, { bar: 0, step: 0, pitch: 60 });
+  assert.strictEqual('len' in project.tracks.melody[0], false);
+
+  const four = DEMO.toggleProjectNote(project, { bar: 0, step: 2, pitch: 64, len: 4 });
+  assert.deepStrictEqual(four.note, { bar: 0, step: 2, pitch: 64, len: 4 });
+  assert.strictEqual(project.tracks.melody.filter(function (n) { return n.pitch === 64; })[0].len, 4);
+
+  const clampedHigh = DEMO.toggleProjectNote(project, { bar: 0, step: 4, pitch: 67, len: 99 });
+  assert.strictEqual(clampedHigh.note.len, 8);
+  const clampedLow = DEMO.toggleProjectNote(project, { bar: 0, step: 6, pitch: 67, len: -3 });
+  assert.deepStrictEqual(clampedLow.note, { bar: 0, step: 6, pitch: 67 });
+  assert.strictEqual('len' in project.tracks.melody.filter(function (n) { return n.step === 6; })[0], false);
+
+  // 点击已有音符仍然删除
+  const removed = DEMO.toggleProjectNote(project, { bar: 0, step: 2, pitch: 64, len: 2 });
+  assert.strictEqual(removed.added, false);
+  assert.ok(!project.tracks.melody.some(function (n) { return n.bar === 0 && n.step === 2 && n.pitch === 64; }));
+});
+
+test('音频转写旋律的时值按步长换算成 len 并保留', function () {
+  const summary = Object.assign({}, audioSummaryFixture, {
+    melody: {
+      noteCount: 2,
+      range: { minMidi: 60, maxMidi: 64, minNote: 'C4', maxNote: 'E4' },
+      notes: [
+        { start: 0.0, dur: 0.62, midi: 60, note: 'C4' }, // 99 BPM 下约 2 格
+        { start: 0.62, dur: 0.3, midi: 64, note: 'E4' }  // 约 1 格
+      ]
+    }
+  });
+  const route = buildAudioRoute({ audioSummary: summary });
+  const project = DEMO.createProject(route);
+  assert.deepStrictEqual(project.tracks.melody[0], { bar: 0, step: 0, pitch: 60, len: 2 });
+  assert.deepStrictEqual(project.tracks.melody[1], { bar: 0, step: 2, pitch: 64 });
+});
+
+test('版本对比能识别时值变化；移到调内时保留 len', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  project.tracks.melody[0].len = 4;
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.same, false);
+  assert.strictEqual(diff.melody.added, 1);
+  assert.strictEqual(diff.melody.removed, 1);
+  assert.ok(diff.summary.indexOf('旋律') !== -1, diff.summary);
+
+  const scaleProject = {
+    source: 'audio',
+    key: 'C major',
+    tracks: {
+      chords: ['C'], bass: ['C3'],
+      melody: [
+        { bar: 0, step: 0, pitch: 61, len: 4 },
+        { bar: 0, step: 0, pitch: 61, len: 2 }
+      ]
+    },
+    effects: {}
+  };
+  DEMO.snapProjectToScale(scaleProject);
+  assert.deepStrictEqual(scaleProject.tracks.melody, [{ bar: 0, step: 0, pitch: 60, len: 4 }]);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

@@ -329,7 +329,7 @@ test('MIDI 导入：解析带 running status 的 format 0 文件', function () {
   assert.deepStrictEqual(parsed.notes.map(function (n) { return n.midi; }), [60, 64]);
   const result = L.midiToProjectNotes(parsed);
   assert.deepStrictEqual(result.notes, [
-    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 0, pitch: 60, len: 3 },
     { bar: 0, step: 2, pitch: 64 }
   ]);
 });
@@ -499,6 +499,32 @@ test('MIDI 调性识别：大调 / 小调 / 降号调与多轨提取一致', fun
 
 test('MIDI 调性识别：空音符返回 null', function () {
   assert.strictEqual(L.detectKeyFromMidi({ notes: [] }), null);
+});
+
+test('MIDI 导出/导入保留旋律时值（len 格）', function () {
+  const project = {
+    tempo: 96,
+    melody: [
+      { bar: 0, step: 0, pitch: 60, len: 2 },
+      { bar: 0, step: 2, pitch: 64 },
+      { bar: 0, step: 4, pitch: 67, len: 4 }
+    ],
+    chords: [],
+    bass: []
+  };
+  const parsed = L.parseMidi(L.buildMidi(project));
+  assert.strictEqual(parsed.noteCount, 3);
+  const byPitch = {};
+  parsed.notes.forEach(function (n) { byPitch[n.midi] = n; });
+  assert.strictEqual(byPitch[60].durTicks, 480); // 2 格 × 240 ticks
+  assert.strictEqual(byPitch[64].durTicks, 240); // 默认 1 格
+  assert.strictEqual(byPitch[67].durTicks, 960); // 4 格
+  const result = L.midiToProjectNotes(parsed);
+  assert.deepStrictEqual(result.notes, [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 0, step: 2, pitch: 64 },
+    { bar: 0, step: 4, pitch: 67, len: 4 }
+  ]);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

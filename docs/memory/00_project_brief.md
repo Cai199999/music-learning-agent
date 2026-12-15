@@ -601,3 +601,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `logic.js` 新增 `detectKeyFromMidi(parsed, lastChordLabel)`：Krumhansl-Schmuckler 大/小调轮廓对 12 个调做 Pearson 相关；结合结尾和弦偏向关系大小调（如 C 大调 / A 小调共享音列时按落点裁定）；输出平台内部升号规范 key（如 `D# major`）。
 - `extractProjectFromMidi` 返回 `key` / `keyConfidence`；工程条“导入 MIDI”同步更新 `project.key`，toast 显示识别到的调性，避免新调 MIDI 被旧调性误标调外音。
 - 测试：工作室逻辑 29 项通过（C 大调、D 大调、A 小调、Eb→D# 大调、仅旋律 D 大调、空音符）；无头 Firefox 验证导入 D 大调 MIDI 后 108 BPM、D 大调、和弦 D→G→A→D、0 个调外音。
+
+### 2026-12-15 追加：音符时值（连音 / 延长）
+
+- 旋律音符新增可选字段 `len`（1–8 格，1 格 = 八分音符；默认 1 不写入字段以保持兼容）：`toggleProjectNote` 支持输入 len 并夹取；`snapProjectToScale` 保留 len 且同格去重保留更长时值；`compareProjects` 把时值纳入差异签名；`audioMelodyToProjectNotes` 按音符时长换算出 len；`logic.js` 的 `buildMidi` 按 `len * ticksPerStep` 写入音符时长，`midiToProjectNotes` 从 `durTicks` 反推 len；`journey-audio.js` 播放按 len 延长音符。
+- 编辑器新增“新音符时值”下拉框（1/2/4/8 格）；工程点按时值变宽、悬停显示时值、长音符格加内描边。
+- 测试：需求 Demo 55 项（时值夹取、音频转写时值、版本差异与调内吸附保留时值）、工作室逻辑 30 项（MIDI 导出/导入时值回环）。

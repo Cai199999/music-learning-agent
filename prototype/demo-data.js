@@ -872,7 +872,10 @@
       const key = stepIndex + ':' + pitch;
       if (seen[key]) return;
       seen[key] = true;
-      out.push({ bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch });
+      const item = { bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch };
+      const len = Math.max(1, Math.min(8, Math.round((note.dur || stepSec) / stepSec)));
+      if (len > 1) item.len = len;
+      out.push(item);
     });
     return out;
   }
@@ -1089,21 +1092,32 @@
         pitch = next;
       }
       const dedupeKey = note.bar + ':' + note.step + ':' + pitch;
-      if (seen[dedupeKey]) return;
-      seen[dedupeKey] = true;
-      melody.push({ bar: note.bar, step: note.step, pitch: pitch });
+      if (seen[dedupeKey]) {
+        // 同格同音碰撞时保留更长的时值
+        const existing = melody[seen[dedupeKey] - 1];
+        if (existing && (note.len || 1) > (existing.len || 1)) {
+          const nextLen = Math.max(1, Math.min(8, Math.round(note.len || 1)));
+          if (nextLen > 1) existing.len = nextLen;
+        }
+        return;
+      }
+      const nextNote = { bar: note.bar, step: note.step, pitch: pitch };
+      if ((note.len || 1) > 1) nextNote.len = Math.max(1, Math.min(8, Math.round(note.len)));
+      melody.push(nextNote);
+      seen[dedupeKey] = melody.length;
     });
     project.tracks.melody = melody;
     project.updatedAt = new Date().toISOString();
     return { project: project, changed: changed, moved: moved };
   }
 
-  // 工程旋律编辑：点击网格加入/删除一个音（数值夹取到 8 小节 / 8 格 / 36–84 音域）
+  // 工程旋律编辑：点击网格加入/删除一个音（数值夹取到 8 小节 / 8 格 / 36–84 音域；len 为 1–8 格时值）
   function toggleProjectNote(project, input) {
     const safe = input || {};
     const bar = Math.max(0, Math.min((project.bars || 8) - 1, Math.round(safe.bar || 0)));
     const step = Math.max(0, Math.min(7, Math.round(safe.step || 0)));
     const pitch = Math.max(36, Math.min(84, Math.round(safe.pitch)));
+    const len = Math.max(1, Math.min(8, Math.round(safe.len || 1)));
     const melody = project.tracks.melody;
     const index = melody.findIndex(function (n) {
       return n.bar === bar && n.step === step && n.pitch === pitch;
@@ -1113,14 +1127,18 @@
       melody.splice(index, 1);
       added = false;
     } else {
-      melody.push({ bar: bar, step: step, pitch: pitch });
+      const note = { bar: bar, step: step, pitch: pitch };
+      if (len > 1) note.len = len;
+      melody.push(note);
       added = true;
     }
     melody.sort(function (a, b) {
       return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
     });
     project.updatedAt = new Date().toISOString();
-    return { added: added, note: { bar: bar, step: step, pitch: pitch }, count: melody.length };
+    const resultNote = { bar: bar, step: step, pitch: pitch };
+    if (len > 1) resultNote.len = len;
+    return { added: added, note: resultNote, count: melody.length };
   }
 
   // 清空某一小节的旋律音
@@ -1172,8 +1190,8 @@
     const oldMelody = oldTracks.melody || [];
     const curMap = {};
     const oldMap = {};
-    curMelody.forEach(function (n) { curMap[n.bar + ':' + n.step + ':' + n.pitch] = true; });
-    oldMelody.forEach(function (n) { oldMap[n.bar + ':' + n.step + ':' + n.pitch] = true; });
+    curMelody.forEach(function (n) { curMap[n.bar + ':' + n.step + ':' + n.pitch + ':' + (n.len || 1)] = true; });
+    oldMelody.forEach(function (n) { oldMap[n.bar + ':' + n.step + ':' + n.pitch + ':' + (n.len || 1)] = true; });
     let added = 0;
     let removed = 0;
     Object.keys(curMap).forEach(function (k) { if (!oldMap[k]) added += 1; });

@@ -126,7 +126,10 @@
     const melodyPeak = config.melodyPeak || 0.14;
     (config.melody || []).forEach((note) => {
       const when = start + (note.bar * 8 + note.step) * stepSec;
-      this.scheduleVoice(note.pitch, when, stepSec * melodyDuration, melodyType, melodyPeak, melodyFilter, 0.12);
+      // len = 时值格数（1 格 = 八分音符）；未设置 len 时保持原来的默认音长
+      const len = Math.max(1, Math.min(8, Math.round(note.len || 1)));
+      const duration = note.len ? stepSec * len * 0.92 : stepSec * melodyDuration;
+      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12);
     });
 
     (config.chords || []).forEach((name, bar) => {

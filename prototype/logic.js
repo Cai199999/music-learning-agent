@@ -822,11 +822,12 @@
     const usPerQuarter = Math.round(60000000 / clamp(safe.tempo || 72, 30, 240));
     addEvent(0, 0, [0xff, 0x51, 0x03, (usPerQuarter >> 16) & 0xff, (usPerQuarter >> 8) & 0xff, usPerQuarter & 0xff]);
 
-    // 旋律
+    // 旋律（len = 时值格数，1 格 = 八分音符，缺省 1）
     (safe.melody || []).forEach(function (n) {
+      const len = Math.max(1, Math.min(8, Math.round(n.len || 1)));
       const tick = (n.bar * STEPS_PER_BAR + n.step) * ticksPerStep;
       addEvent(tick, 1, [0x90, n.pitch, 96]);
-      addEvent(tick + ticksPerStep, 0, [0x80, n.pitch, 0]);
+      addEvent(tick + ticksPerStep * len, 0, [0x80, n.pitch, 0]);
     });
 
     // 和弦（每小节一个长音）
@@ -1106,7 +1107,10 @@
         return;
       }
       seen[key] = true;
-      out.push({ bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch });
+      const item = { bar: Math.floor(stepIndex / 8), step: stepIndex % 8, pitch: pitch };
+      const len = Math.max(1, Math.min(8, Math.round((note.durTicks || ticksPerStep) / ticksPerStep)));
+      if (len > 1) item.len = len;
+      out.push(item);
     });
     return {
       notes: out,
