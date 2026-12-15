@@ -15,6 +15,7 @@
   const STATE_MODEL = window.StateModel;
   const RADAR_VIEW = window.RadarView;
   const AUDIO_REPORT = window.AudioReport;
+  const ASSET_CATALOG = window.AssetCatalog;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -32,8 +33,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView 或 AudioReport 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport 或 AssetCatalog 未加载');
     return;
   }
 
@@ -91,23 +92,6 @@
   let eventFilter = 'all';
   let assetAudio = null;
   let earCurrentQuestion = null;
-  const LESSON_ASSET_IDS = {
-    'intent-map': 'motif-c-major-100bpm-4bars',
-    'space-descending': 'motif-a-minor-90bpm-4bars',
-    'low-pulse': 'motif-c-major-100bpm-4bars',
-    motif: 'motif-g-major-120bpm-4bars',
-    structure: 'phrase-c-major-1645-120bpm-8bars',
-    arrangement: 'phrase-c-major-1645-120bpm-8bars',
-    feedback: 'motif-c-major-100bpm-4bars',
-    finish: 'motif-a-minor-90bpm-4bars',
-    apology: 'motif-a-minor-90bpm-4bars',
-    fedup: 'rhythm-eighths-c4',
-    summer: 'phrase-c-major-1645-120bpm-8bars',
-    borrowed: 'motif-borrowed-cmajor-100bpm-4bars',
-    'lyrics-hook': 'motif-c-major-100bpm-4bars',
-    'vocal-melody': 'motif-a-minor-90bpm-4bars',
-    mix: 'motif-c-major-100bpm-4bars'
-  };
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -229,8 +213,7 @@
   }
 
   function findTeachingAsset(id) {
-    if (!TEACHING_ASSETS || !Array.isArray(TEACHING_ASSETS.assets)) return null;
-    return TEACHING_ASSETS.assets.filter(function (asset) { return asset.id === id; })[0] || null;
+    return ASSET_CATALOG.findAsset(TEACHING_ASSETS, id);
   }
 
   function stopAssetClip() {
@@ -487,19 +470,13 @@
       libCard.appendChild(el('p', 'demo-muted', '全部为程序合成的原创教学片段（original-synthetic-cc0），不含第三方录音；每个片段带音高/节拍/调性/循环点元数据。'));
 
       function renderAssetGroup(layer, heading) {
-        const list = TEACHING_ASSETS.assets.filter(function (asset) { return asset.layer === layer; });
+        const list = ASSET_CATALOG.groupByLayer(TEACHING_ASSETS)[layer] || [];
         if (!list.length) return null;
         const grid = el('div', 'asset-grid');
         list.forEach(function (asset) {
           const item = el('div', 'asset-card');
           item.appendChild(el('h4', '', asset.title));
-          const meta = [];
-          meta.push(asset.durationSec + ' 秒');
-          if (asset.bpm) meta.push(asset.bpm + ' BPM');
-          if (asset.meter) meta.push(asset.meter + ' 拍');
-          if (asset.key) meta.push(asset.key);
-          meta.push(asset.notes.length + ' 音');
-          item.appendChild(el('p', 'asset-meta', meta.join(' · ')));
+          item.appendChild(el('p', 'asset-meta', ASSET_CATALOG.assetMetaLine(asset)));
           item.appendChild(el('p', 'demo-fine', asset.description || ''));
           const play = el('button', 'ghost small', '播放');
           play.type = 'button';
@@ -520,7 +497,7 @@
         const details = document.createElement('details');
         details.className = 'asset-details';
         const summary = document.createElement('summary');
-        summary.textContent = '展开 Layer A 教学原子片段（' + TEACHING_ASSETS.layers.A.count + ' 个）';
+        summary.textContent = '展开 Layer A 教学原子片段（' + ASSET_CATALOG.layerCount(TEACHING_ASSETS, 'A') + ' 个）';
         details.appendChild(summary);
         details.appendChild(aGroup);
         libCard.appendChild(details);
@@ -1780,11 +1757,9 @@
     stopFrag.type = 'button';
     stopFrag.addEventListener('click', function () { audio.stop(); });
     fragment.append(playFrag, stopFrag);
-    const lessonAsset = findTeachingAsset(LESSON_ASSET_IDS[lesson.id] || '');
+    const lessonAsset = ASSET_CATALOG.assetForLesson(lesson.id, TEACHING_ASSETS);
     if (lessonAsset) {
-      fragmentBody.appendChild(el('p', 'demo-fine', '资产库聆听片段：' + lessonAsset.title + '（' +
-        lessonAsset.durationSec + ' 秒 · ' + (lessonAsset.bpm ? lessonAsset.bpm + ' BPM · ' : '') +
-        lessonAsset.key + '，可循环）'));
+      fragmentBody.appendChild(el('p', 'demo-fine', '资产库聆听片段：' + ASSET_CATALOG.lessonAssetLine(lessonAsset)));
       const playAsset = el('button', 'ghost small', '播放资产库片段');
       playAsset.type = 'button';
       playAsset.addEventListener('click', function () { playAssetClip(lessonAsset); });

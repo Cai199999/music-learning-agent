@@ -850,3 +850,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 `prototype/audio-report.js`（UMD）：`compactSummary(analysis, fileName)`（路由/本地摘要：和弦前 8、技法精简、旋律前 120 音，残缺对象不抛异常）、`buildAnalysisReport(result, meta)`（导出 JSON 结构，支持传入 exportedAt/fileName）、`buildMetricRows(features)`（8 行分析面板指标文案：时长截断提示、速度置信度、调性低置信、和弦 10 项截断）。`demo.js` 的 `compactAudioSummary`、`exportAudioAnalysisReport`、分析面板指标渲染改为委托。
 - 新增 `prototype/audio-report-test.js`（4 项）并接入 `npm test`；`demo.html` 在 `radar-view.js` 后加载 `audio-report.js`。
 - 测试：项目完整性 42 个 JS 文件通过；资产一致性 5 项；单测 186 项（32+19+75+15+10+3+5+4+4+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 教学资产目录抽离（Phase 2 模块化第 6 步）
+
+- 新增 `prototype/asset-catalog.js`（UMD）：`LESSON_ASSET_IDS`（从 demo.js 迁出）、`findAsset`、`assetForLesson`、`groupByLayer`、`layerCount`、`assetMetaLine`、`lessonAssetLine`；manifest 由调用方传入，不依赖 DOM。
+- `demo.js` 资产库卡片渲染、Layer A 折叠计数、课程内“资产库聆听片段”查找与文案改为委托 `AssetCatalog`；`demo.html` 在 `assets/manifest.js` 前加载 `asset-catalog.js`。
+- 新增 `prototype/asset-catalog-test.js`（4 项：查找/空输入、分层计数与顺序、卡片元数据文案、课程映射完整性），接入 `npm test`。
+- 测试：项目完整性 44 个 JS 文件通过；资产一致性 5 项；单测 190 项（32+19+75+15+10+3+5+4+4+4+5+7+7）；E2E smoke 通过（23 张资产卡）。
