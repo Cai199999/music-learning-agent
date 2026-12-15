@@ -864,3 +864,13 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 的 `buildUserDataExport()` 与 `exportAllData()` 改为委托 `DataExport`；事件 `user_data_exported` 输出字段保持 `fileName + 摘要`；`demo.html` 在 `asset-catalog.js` 后加载 `data-export.js`。
 - 新增 `prototype/data-export-test.js`（4 项），接入 `npm test`。
 - 测试：项目完整性 46 个 JS 文件通过；资产一致性 5 项；单测 194 项（32+19+75+15+10+3+5+4+4+4+4+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 听辨作答纯函数 + E2E 覆盖扩展（Phase 2）
+
+- `assessment.js` 新增 `applyEarAnswer(earTest, question, chosenId)` 纯函数：不修改入参，累计 attempts/correct/byCategory/last 并返回 result/expectedLabel/chosenLabel；`demo.js` 听辨选项点击逻辑改为调用该函数；`assessment-test.js` 新增 1 项（总 11 项，全套 195 项）。
+- `scripts/e2e_smoke.py` 扩展：
+  - 个人中心抽听辨题→点击选项→校验 attempts=1、last、分类与“已答 1 题”汇总；
+  - 点击“导出全部本地数据”→校验 `user_data_exported` 事件（input/output/fileName）与存储信封 `schemaVersion=2 + state`；
+  - 事件校验增加 `ear_test_answered`、`user_data_exported`、`envelopeOk`；
+  - 资产库校验增加 3/4、6/8 卡片元数据与播放按钮、多速度变体卡片（>=4）、全部卡片有播放按钮。
+- 验证：项目完整性 46 个 JS 文件；资产一致性 5 项；单测 195 项（32+19+75+15+11+3+5+4+4+4+4+5+7+7）；E2E smoke 通过（23 卡、15 条事件）。

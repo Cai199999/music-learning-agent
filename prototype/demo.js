@@ -4116,44 +4116,32 @@
         btn.type = 'button';
         btn.appendChild(el('span', '', choice.label));
         btn.addEventListener('click', function () {
-          const result = ASSESS.scoreEarAnswer(currentQuestion, choice.id);
-          earTest.attempts = (earTest.attempts || 0) + 1;
-          if (result.correct) earTest.correct = (earTest.correct || 0) + 1;
-          if (!earTest.byCategory[currentQuestion.category]) {
-            earTest.byCategory[currentQuestion.category] = { attempts: 0, correct: 0 };
-          }
-          earTest.byCategory[currentQuestion.category].attempts += 1;
-          if (result.correct) earTest.byCategory[currentQuestion.category].correct += 1;
-          const expectedChoice = currentQuestion.choices.filter(function (c) { return c.id === currentQuestion.answer; })[0];
-          earTest.last = {
-            questionId: currentQuestion.id,
-            category: currentQuestion.category,
-            chosen: choice.id,
-            chosenLabel: choice.label,
-            expected: currentQuestion.answer,
-            expectedLabel: expectedChoice ? expectedChoice.label : currentQuestion.answer,
-            correct: result.correct,
-            ts: new Date().toISOString()
-          };
-          state.assessment.earTest = earTest;
+          const outcome = ASSESS.applyEarAnswer(earTest, currentQuestion, choice.id);
+          state.assessment.earTest = outcome.earTest;
           state.assessment.history.push({
             type: 'earTest',
-            ts: earTest.last.ts,
-            data: { questionId: currentQuestion.id, category: currentQuestion.category, chosen: choice.id, expected: currentQuestion.answer, correct: result.correct }
+            ts: outcome.earTest.last.ts,
+            data: {
+              questionId: currentQuestion.id,
+              category: currentQuestion.category,
+              chosen: choice.id,
+              expected: currentQuestion.answer,
+              correct: outcome.result.correct
+            }
           });
           logEvent('ear_test_answered', {
             input: { questionId: currentQuestion.id, category: currentQuestion.category, chosen: choice.id },
             output: {
-              correct: result.correct,
+              correct: outcome.result.correct,
               expected: currentQuestion.answer,
-              attempts: earTest.attempts,
-              correctTotal: earTest.correct,
-              accuracy: Math.round((earTest.correct / earTest.attempts) * 100) / 100
+              attempts: outcome.earTest.attempts,
+              correctTotal: outcome.earTest.correct,
+              accuracy: Math.round((outcome.earTest.correct / outcome.earTest.attempts) * 100) / 100
             }
           });
           earCurrentQuestion = null;
           renderActive();
-          toast(result.correct ? '答对了！' : '不对，正确答案是：' + (expectedChoice ? expectedChoice.label : currentQuestion.answer));
+          toast(outcome.result.correct ? '答对了！' : '不对，正确答案是：' + outcome.expectedLabel);
         });
         choiceRow.appendChild(btn);
       });

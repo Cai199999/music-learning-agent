@@ -218,7 +218,7 @@
 #### 2.3.1 教学音频资产库（2026-12-15 起步：自建 Layer A 11 + Layer B 12（含 5 个多速度变体、3/4 与 6/8 拍），WAV + MIDI + 元数据 + 一致性测试；Layer C 待手工/授权制作）
 - 路线选择：自建合成作为主库（版权可控、标注精确、可循环）；CC0/CC-BY 平台仅作补充并需逐条核验；详见 `docs/assets/README.md`。
 
-#### 2.4 前端工程化（2026-12-15 进展：无依赖 npm 脚本、完整性检查、E2E 冒烟、系统路线 8 节、`event-model.js` 首步模块抽离、`storage-adapter.js` 存储适配层（schemaVersion 信封/旧数据兼容/内存降级）与 5 项测试、`state-model.js` 状态工厂/旧数据迁移与 5 项测试、`radar-view.js` 雷达几何/SVG 渲染与 4 项测试、`audio-report.js` 分析摘要/报告/指标文案与 4 项测试、`asset-catalog.js` 资产目录/课程映射与 4 项测试、`data-export.js` 数据导出/文件名/摘要与 4 项测试、MIDI/JSON 解析器健壮性测试；完整模块拆分/TS/构建仍待做）
+#### 2.4 前端工程化（2026-12-15 进展：无依赖 npm 脚本、完整性检查、E2E 冒烟、系统路线 8 节、`event-model.js` 首步模块抽离、`storage-adapter.js` 存储适配层（schemaVersion 信封/旧数据兼容/内存降级）与 5 项测试、`state-model.js` 状态工厂/旧数据迁移与 5 项测试、`radar-view.js` 雷达几何/SVG 渲染与 4 项测试、`audio-report.js` 分析摘要/报告/指标文案与 4 项测试、`asset-catalog.js` 资产目录/课程映射与 4 项测试、`data-export.js` 数据导出/文件名/摘要与 4 项测试、`assessment.applyEarAnswer` 听辨作答纯合并（11 项评估测试）、E2E 覆盖扩展（听辨抽答/数据导出/存储信封/3/4 与 6/8 资产卡）、MIDI/JSON 解析器健壮性测试；完整模块拆分/TS/构建仍待做）
 - 拆分 `demo.js`：状态、存储适配层（localStorage → 可替换 API）、音频分析、工程编辑器、路线规划、学习面板、评估模块；
 - 引入 TypeScript / 构建工具 / lint / 单测框架；
 - E2E 自动化脚本入库（Playwright 或现有 WebDriver Python 脚本化）；

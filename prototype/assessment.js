@@ -406,6 +406,52 @@
     };
   }
 
+  // 纯函数：把一次听辨作答合并进 earTest 状态（不修改入参），供 UI 与测试共用
+  function applyEarAnswer(earTest, question, chosenId) {
+    const safe = earTest || {};
+    const byCategory = {};
+    Object.keys(safe.byCategory || {}).forEach(function (category) {
+      const entry = safe.byCategory[category] || {};
+      byCategory[category] = {
+        attempts: Number(entry.attempts) || 0,
+        correct: Number(entry.correct) || 0
+      };
+    });
+    const result = scoreEarAnswer(question, chosenId);
+    const attempts = (Number(safe.attempts) || 0) + 1;
+    const correct = (Number(safe.correct) || 0) + (result.correct ? 1 : 0);
+    const category = question && question.category;
+    if (category) {
+      if (!byCategory[category]) byCategory[category] = { attempts: 0, correct: 0 };
+      byCategory[category].attempts += 1;
+      if (result.correct) byCategory[category].correct += 1;
+    }
+    const choices = question && Array.isArray(question.choices) ? question.choices : [];
+    const chosenChoice = choices.filter(function (c) { return c.id === chosenId; })[0];
+    const expectedChoice = choices.filter(function (c) { return c.id === (question && question.answer); })[0];
+    const last = {
+      questionId: question ? question.id : null,
+      category: category || null,
+      chosen: chosenId || null,
+      chosenLabel: chosenChoice ? chosenChoice.label : (chosenId || ''),
+      expected: question ? question.answer : null,
+      expectedLabel: expectedChoice ? expectedChoice.label : (question ? question.answer : ''),
+      correct: result.correct,
+      ts: new Date().toISOString()
+    };
+    return {
+      earTest: {
+        attempts: attempts,
+        correct: correct,
+        byCategory: byCategory,
+        last: last
+      },
+      result: result,
+      expectedLabel: last.expectedLabel,
+      chosenLabel: last.chosenLabel
+    };
+  }
+
   function summarizeEarTest(earTest) {
     const safe = earTest || {};
     const attempts = Number(safe.attempts) || 0;
@@ -449,6 +495,7 @@
     pickEarQuestion: pickEarQuestion,
     getEarQuestion: getEarQuestion,
     scoreEarAnswer: scoreEarAnswer,
+    applyEarAnswer: applyEarAnswer,
     summarizeEarTest: summarizeEarTest,
     scoreSelfReport: scoreSelfReport,
     scoreCatRubric: scoreCatRubric,

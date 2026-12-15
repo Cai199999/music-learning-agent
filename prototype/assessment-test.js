@@ -166,6 +166,38 @@ check('听辨小测：随机抽题避免连续同题，判分与汇总正确', f
   assert.strictEqual(A.summarizeEarTest(null).accuracy, 0);
 });
 
+check('听辨作答合并：纯函数累计 attempts/correct/byCategory/last，不修改入参', function () {
+  const question = A.getEarQuestion('interval-major-third');
+  const initial = { attempts: 0, correct: 0, byCategory: {}, last: null };
+  const wrong = A.applyEarAnswer(initial, question, 'minor-third');
+  assert.strictEqual(wrong.result.correct, false);
+  assert.strictEqual(wrong.expectedLabel, '大三度');
+  assert.strictEqual(wrong.chosenLabel, '小三度');
+  assert.deepStrictEqual(wrong.earTest.byCategory, { interval: { attempts: 1, correct: 0 } });
+  assert.strictEqual(wrong.earTest.attempts, 1);
+  assert.strictEqual(wrong.earTest.correct, 0);
+  assert.strictEqual(wrong.earTest.last.questionId, 'interval-major-third');
+  assert.strictEqual(wrong.earTest.last.expected, 'major-third');
+  // 入参未被修改
+  assert.deepStrictEqual(initial, { attempts: 0, correct: 0, byCategory: {}, last: null });
+  // 连续作答：上一题结果作为下一题输入
+  const triad = A.getEarQuestion('arpeggio-a-minor-triad');
+  const right = A.applyEarAnswer(wrong.earTest, triad, 'minor');
+  assert.strictEqual(right.result.correct, true);
+  assert.strictEqual(right.earTest.attempts, 2);
+  assert.strictEqual(right.earTest.correct, 1);
+  assert.deepStrictEqual(right.earTest.byCategory, {
+    interval: { attempts: 1, correct: 0 },
+    triad: { attempts: 1, correct: 1 }
+  });
+  const summary = A.summarizeEarTest(right.earTest);
+  assert.strictEqual(summary.accuracy, 0.5);
+  // 空状态/未知题不抛异常
+  const empty = A.applyEarAnswer(null, null, 'x');
+  assert.strictEqual(empty.result.correct, false);
+  assert.strictEqual(empty.earTest.attempts, 1);
+});
+
 check('形成性雷达融合听辨小测：音程→音高、和弦/音阶→和声', function () {
   const radar = A.buildRadarScores({
     selfReport: { dims: { pitch: 2, rhythm: 3, harmony: 2, structure: 3, expression: 3 } },

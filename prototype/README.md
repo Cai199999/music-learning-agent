@@ -403,7 +403,7 @@ node prototype/data-export-test.js
 node prototype/storage-adapter-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 194 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 11 项、事件模型 3 项、状态模型 5 项、雷达视图 4 项、音频报告 4 项、资产目录 4 项、数据导出 4 项、存储适配 5 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 195 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 存储适配层（`storage-adapter.js`）：`createAdapter({ key, backend })` 暴露 `load/save/clear/isPersistent`，默认包装浏览器 `localStorage` 并写入 `{ schemaVersion, savedAt, state }` 信封，兼容旧版裸 state；localStorage 不可用或写入失败时退回内存并暴露 `getLastError()`；`demo.js` 已全部切换到该适配器。
 
@@ -476,7 +476,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `demo-data.js` | 意图分类、技法库、预置片段、路线分级、常见进行模板与工程逻辑 |
 | `song-cases-data.js` | 4 个真实歌曲 / 编曲案例数据（文字拆解与平台映射，不含原曲音频） |
 | `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
-| `assessment-test.js` | 形成性评估逻辑测试（10 项） |
+| `assessment-test.js` | 形成性评估逻辑测试（11 项，含 `applyEarAnswer` 纯合并） |
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
@@ -491,7 +491,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |
 | `samples/make-eval-samples.js` | 生成 4 个评估用合成 WAV |
 | `samples/eval-cases.example.json` | 外部/真实授权音频评估标注模板 |
-| `../scripts/e2e_smoke.py` | 无头 Firefox E2E 冒烟脚本（标准库 + geckodriver；需本地服务或 `--server-cmd`） |
+| `../scripts/e2e_smoke.py` | 无头 Firefox E2E 冒烟脚本（标准库 + geckodriver；需本地服务或 `--server-cmd`）：主路径 + 自评雷达 + 听辨小测抽答 + 数据导出事件 + 存储信封 + 3/4、6/8 拍资产卡校验 |
 | `../scripts/check_project.js` | 无依赖完整性检查（JS 语法 / demo.html 资源与脚本顺序 / package scripts 引用） |
 | `../scripts/build-teaching-assets.js` / `test-teaching-assets.js` | 自建教学音频资产生成与一致性测试（Layer A/B） |
 | `assets/` | 自建教学音频资产库（manifest.json / audio/*.wav / midi/*.mid） |

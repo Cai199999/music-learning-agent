@@ -235,6 +235,52 @@ return {hasRadar: !!document.querySelector('.radar-svg')};
             raise AssertionError("提交自评后未生成雷达图")
         results["self_report"] = self_report
 
+        # 5.5 听辨小测：抽题 → 选择答案 → 累计与 last 持久化
+        ear = sync("""
+const startBtn = Array.from(document.querySelectorAll('.ear-train-section button'))
+  .find(b => b.textContent.trim() === '出一道听辨题');
+if (!startBtn) throw new Error('找不到“出一道听辨题”');
+startBtn.click();
+const chip = document.querySelector('.ear-train-section .candidate-chip');
+if (!chip) throw new Error('听辨题选项未渲染');
+chip.click();
+const summary = document.querySelector('.ear-train-section .repeat-context');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const earState = st.assessment && st.assessment.earTest;
+return {
+  attempts: earState ? earState.attempts : 0,
+  correct: earState ? earState.correct : 0,
+  categoryKeys: earState && earState.byCategory ? Object.keys(earState.byCategory) : [],
+  hasLast: !!(earState && earState.last && earState.last.questionId),
+  summaryText: summary ? summary.textContent : ''
+};
+""")
+        if not (ear["attempts"] == 1 and ear["hasLast"] and ear["categoryKeys"] and "已答 1 题" in ear["summaryText"]):
+            raise AssertionError("听辨小测流程异常: %r" % (ear,))
+        results["ear_test"] = ear
+
+        # 5.6 一键导出数据：触发 user_data_exported 事件，保留存储信封结构
+        exported = sync("""
+const btn = Array.from(document.querySelectorAll('.privacy-card button'))
+  .find(b => b.textContent.trim() === '导出全部本地数据');
+if (!btn) throw new Error('找不到“导出全部本地数据”');
+btn.click();
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const ev = (st.events || []).filter(e => e.name === 'user_data_exported').slice(-1)[0] || null;
+return {
+  hasEvent: !!ev,
+  fileName: ev && ev.output ? ev.output.fileName : '',
+  eventCount: ev && ev.output ? ev.output.events : -1,
+  hasInputOutput: !!(ev && ev.input && ev.output),
+  envelopeOk: raw.schemaVersion === 2 && !!raw.state
+};
+""")
+        if not (exported["hasEvent"] and exported["hasInputOutput"] and exported["envelopeOk"] and exported["fileName"].endswith(".json")):
+            raise AssertionError("数据导出流程异常: %r" % (exported,))
+        results["data_export"] = exported
+
         # 6. 事件日志结构校验
         events = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
@@ -252,6 +298,9 @@ return {
   checked: !!byName.project_checked,
   progression: !!byName.progression_applied,
   selfReport: !!byName.self_report_submitted,
+  earAnswered: !!byName.ear_test_answered,
+  exported: !!byName.user_data_exported,
+  envelopeOk: raw.schemaVersion === 2 && !!raw.state,
   errors: window.__e2eErrors || []
 };
 """)
@@ -259,7 +308,7 @@ return {
             raise AssertionError("事件缺少 seq/sessionId")
         if not (events["analysisEvent"] and events["analysisEvent"]["hasInput"] and events["analysisEvent"]["hasOutput"]):
             raise AssertionError("analysis_finished 缺少 input/output: %r" % (events,))
-        if not (events["checked"] and events["progression"] and events["selfReport"]):
+        if not (events["checked"] and events["progression"] and events["selfReport"] and events["earAnswered"] and events["exported"] and events["envelopeOk"]):
             raise AssertionError("关键事件缺失: %r" % (events,))
         if events["errors"]:
             raise AssertionError("页面 JS 错误: %r" % (events["errors"],))
@@ -273,14 +322,27 @@ document.querySelectorAll('.demo-nav-btn').forEach(b => {
 """)
         time.sleep(0.4)
         asset_lib = sync("""
+const cards = Array.from(document.querySelectorAll('.asset-card')).map(c => ({
+  title: (c.querySelector('h4') || {}).textContent || '',
+  meta: (c.querySelector('.asset-meta') || {}).textContent || '',
+  hasPlay: !!Array.from(c.querySelectorAll('button')).find(b => b.textContent.trim() === '播放')
+}));
+const waltz = cards.find(c => c.title.indexOf('3/4') !== -1);
+const six = cards.find(c => c.title.indexOf('6/8') !== -1);
 return {
   hasAssetLibrary: !!document.querySelector('.asset-library-card'),
-  assetCards: document.querySelectorAll('.asset-card').length,
+  assetCards: cards.length,
   hasLayerB: !!Array.from(document.querySelectorAll('.asset-group h3')).find(h => h.textContent.indexOf('Layer B') !== -1),
-  hasLayerA: !!document.querySelector('.asset-details')
+  hasLayerA: !!document.querySelector('.asset-details'),
+  waltzOk: !!waltz && waltz.meta.indexOf('3/4 拍') !== -1 && waltz.hasPlay,
+  sixEightOk: !!six && six.meta.indexOf('6/8 拍') !== -1 && six.hasPlay,
+  tempoVariantCards: cards.filter(c => /慢速版|快速版|中速版/.test(c.title)).length,
+  allHavePlay: cards.every(c => c.hasPlay)
 };
 """)
-        if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"] and asset_lib["assetCards"] >= 23):
+        if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"]
+                and asset_lib["assetCards"] >= 23 and asset_lib["waltzOk"] and asset_lib["sixEightOk"]
+                and asset_lib["tempoVariantCards"] >= 4 and asset_lib["allHavePlay"]):
             raise AssertionError("教学片段库卡片缺失: %r" % (asset_lib,))
         results["asset_library"] = asset_lib
         return results
@@ -328,6 +390,8 @@ def main():
             "chords_after_1645": results["progression_template"]["chords"],
             "micro_theories": results["project_check"]["microTitles"],
             "personal": results["personal_cards"],
+            "ear_test": results["ear_test"],
+            "data_export": results["data_export"],
             "events": results["events"],
             "asset_library": results["asset_library"]
         }, ensure_ascii=False, indent=2))
