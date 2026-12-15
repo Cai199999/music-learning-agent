@@ -1118,6 +1118,119 @@
     };
   }
 
+  // 从多轨 MIDI 中额外识别和弦轨（每小节 3 音三和弦）与贝斯轨（每小节 1 个根音）
+  function extractProjectFromMidi(parsed, options) {
+    const safe = parsed || {};
+    const division = safe.division || 480;
+    const notes = Array.isArray(safe.notes) ? safe.notes : [];
+    const melody = midiToProjectNotes(safe, options);
+    const melodyChannel = melody.usedChannel;
+    const barTicks = division * 4;
+    const tolerance = Math.max(10, division / 8);
+
+    const byChannel = {};
+    notes.forEach(function (note) {
+      const channel = note.channel === undefined ? 0 : note.channel;
+      if (!byChannel[channel]) byChannel[channel] = [];
+      byChannel[channel].push(note);
+    });
+
+    // 归组每小节起点附近的 note-on
+    function barStartNotes(list) {
+      const grouped = {};
+      list.forEach(function (note) {
+        const bar = Math.floor(note.startTick / barTicks);
+        if (bar < 0 || bar >= 8) return;
+        const pos = note.startTick - bar * barTicks;
+        if (pos < 0 || pos > tolerance) return;
+        if (!grouped[bar]) grouped[bar] = [];
+        grouped[bar].push(note);
+      });
+      return grouped;
+    }
+
+    // 和弦模板签名：3 个音级排序后的串 → 和弦名
+    const chordSig = {};
+    Object.keys(CHORDS).forEach(function (label) {
+      const chord = CHORDS[label];
+      const pcs = chord.intervals.map(function (i) { return (chord.root + i) % 12; })
+        .sort(function (a, b) { return a - b; });
+      const sig = pcs.join(',');
+      if (!chordSig[sig]) chordSig[sig] = label;
+    });
+    const bassByPitch = {};
+    Object.keys(BASS_NOTES).forEach(function (name) {
+      const pitch = BASS_NOTES[name];
+      if (bassByPitch[pitch] === undefined) bassByPitch[pitch] = name;
+    });
+
+    let chordChannel = null;
+    let chordHits = {};
+    let bassChannel = null;
+    let bassHits = {};
+
+    Object.keys(byChannel).forEach(function (channelKey) {
+      const channel = Number(channelKey);
+      // 旋律通道不作为和弦/贝斯轨重复识别
+      if (melodyChannel !== null && channel === melodyChannel) return;
+      const grouped = barStartNotes(byChannel[channelKey]);
+      const bars = Object.keys(grouped);
+
+      if (chordChannel === null) {
+        const hits = {};
+        bars.forEach(function (barKey) {
+          const group = grouped[barKey];
+          if (group.length !== 3) return;
+          const pcs = group.map(function (n) { return ((n.midi % 12) + 12) % 12; })
+            .sort(function (a, b) { return a - b; });
+          const unique = pcs.filter(function (v, i) { return i === 0 || v !== pcs[i - 1]; });
+          if (unique.length !== 3) return;
+          const label = chordSig[unique.join(',')];
+          if (label) hits[barKey] = label;
+        });
+        if (Object.keys(hits).length >= 4) {
+          chordChannel = channel;
+          chordHits = hits;
+        }
+      }
+
+      if (bassChannel === null) {
+        const hits = {};
+        bars.forEach(function (barKey) {
+          const group = grouped[barKey];
+          if (group.length !== 1) return;
+          const name = bassByPitch[group[0].midi];
+          if (name) hits[barKey] = name;
+        });
+        if (Object.keys(hits).length >= 4) {
+          bassChannel = channel;
+          bassHits = hits;
+        }
+      }
+    });
+
+    function toBars(hits) {
+      const arr = new Array(8).fill(null);
+      Object.keys(hits).forEach(function (barKey) { arr[Number(barKey)] = hits[barKey]; });
+      return arr;
+    }
+
+    return {
+      melody: melody.notes,
+      melodySourceNotes: melody.sourceNotes,
+      usedMelodyChannel: melody.usedChannel,
+      droppedMelodyNotes: melody.dropped,
+      channelCount: melody.channelCount,
+      chords: chordChannel !== null ? toBars(chordHits) : null,
+      usedChordChannel: chordChannel,
+      chordBars: chordChannel !== null ? Object.keys(chordHits).length : 0,
+      bass: bassChannel !== null ? toBars(bassHits) : null,
+      usedBassChannel: bassChannel,
+      bassBars: bassChannel !== null ? Object.keys(bassHits).length : 0,
+      tempo: safe.tempo || null
+    };
+  }
+
   // ============================================================
   // 9. 导出
   // ============================================================
@@ -1129,6 +1242,7 @@
     BASS_NOTES: BASS_NOTES,
     parseMidi: parseMidi,
     midiToProjectNotes: midiToProjectNotes,
+    extractProjectFromMidi: extractProjectFromMidi,
     TOTAL_BARS: TOTAL_BARS,
     STEPS_PER_BAR: STEPS_PER_BAR,
     COURSE_EXAMPLE: COURSE_EXAMPLE,

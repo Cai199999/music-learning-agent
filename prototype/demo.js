@@ -1768,20 +1768,46 @@
       }
       file.arrayBuffer().then(function (buffer) {
         const parsed = window.MusicLogic.parseMidi(new Uint8Array(buffer));
-        const result = window.MusicLogic.midiToProjectNotes(parsed);
-        if (!result.notes.length) {
-          toast('MIDI 里没有可导入的旋律音符');
+        const result = window.MusicLogic.extractProjectFromMidi(parsed);
+        const hasMelody = result.melody && result.melody.length;
+        const hasChords = result.chords && result.chords.some(Boolean);
+        const hasBass = result.bass && result.bass.some(Boolean);
+        if (!hasMelody && !hasChords && !hasBass) {
+          toast('MIDI 里没有可导入的音符');
           return;
         }
-        project.tracks.melody = result.notes;
+        const imported = [];
+        if (hasMelody) {
+          project.tracks.melody = result.melody;
+          imported.push(result.melody.length + ' 个旋律音');
+        }
+        if (hasChords) {
+          let chordBars = 0;
+          for (let bar = 0; bar < project.bars; bar += 1) {
+            if (!result.chords[bar]) continue;
+            project.tracks.chords[bar] = result.chords[bar];
+            if (!hasBass) project.tracks.bass[bar] = DEMO.bassForChord(result.chords[bar]);
+            chordBars += 1;
+          }
+          imported.push(chordBars + ' 小节和弦');
+        }
+        if (hasBass) {
+          let bassBars = 0;
+          for (let bar = 0; bar < project.bars; bar += 1) {
+            if (!result.bass[bar]) continue;
+            project.tracks.bass[bar] = result.bass[bar];
+            bassBars += 1;
+          }
+          imported.push(bassBars + ' 小节贝斯');
+        }
         if (result.tempo && result.tempo >= 30 && result.tempo <= 240) {
           project.tempo = Math.round(result.tempo);
         }
         project.updatedAt = new Date().toISOString();
         save();
         renderActive();
-        let message = '已从 ' + file.name + ' 导入 ' + result.notes.length + ' 个旋律音（通道 ' + result.usedChannel + '）';
-        if (result.dropped) message += '，丢弃 ' + result.dropped + ' 个网格外/重复音';
+        let message = '已从 ' + file.name + ' 导入：' + imported.join('、');
+        if (result.droppedMelodyNotes) message += '（丢弃 ' + result.droppedMelodyNotes + ' 个网格外/重复旋律音）';
         toast(message);
       }).catch(function (err) {
         toast(err && err.message ? err.message : 'MIDI 解析失败');
@@ -1789,7 +1815,7 @@
     });
     const importMidi = el('button', 'ghost small', '导入 MIDI');
     importMidi.type = 'button';
-    importMidi.title = '导入 .mid 替换当前旋律轨（和弦 / 贝斯保留）';
+    importMidi.title = '导入 .mid：自动识别旋律 / 和弦 / 贝斯轨；识别不到的和弦或贝斯会保留当前值';
     importMidi.addEventListener('click', function () {
       midiInput.value = '';
       midiInput.click();

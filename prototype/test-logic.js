@@ -381,4 +381,77 @@ test('MIDI 导入：非法数据抛出明确错误，空 MIDI 返回空结果', 
   assert.strictEqual(empty.dropped, 0);
 });
 
+test('MIDI 多轨导入：旋律 + 和弦 + 贝斯完整回环', function () {
+  const project = {
+    tempo: 96,
+    scale: 'C major',
+    melody: [
+      { bar: 0, step: 0, pitch: 60 },
+      { bar: 0, step: 2, pitch: 64 },
+      { bar: 1, step: 3, pitch: 67 }
+    ],
+    chords: ['Bbm', 'Eb', 'Abm', 'F', 'C', 'G', 'Am', 'Dm'],
+    bass: ['Bb2', 'Eb3', 'Ab2', 'F2', 'C3', 'G2', 'A2', 'D3']
+  };
+  const parsed = L.parseMidi(L.buildMidi(project));
+  const result = L.extractProjectFromMidi(parsed);
+  assert.strictEqual(result.tempo, 96);
+  assert.strictEqual(result.usedMelodyChannel, 0);
+  assert.strictEqual(result.usedChordChannel, 1);
+  assert.strictEqual(result.usedBassChannel, 2);
+  assert.strictEqual(result.chordBars, 8);
+  assert.strictEqual(result.bassBars, 8);
+  assert.deepStrictEqual(result.melody, project.melody);
+  assert.deepStrictEqual(result.chords, project.chords);
+  assert.deepStrictEqual(result.bass, project.bass);
+});
+
+test('MIDI 多轨导入：没有和弦/贝斯轨时返回 null，不误判', function () {
+  const project = {
+    tempo: 90,
+    melody: [
+      { bar: 0, step: 0, pitch: 60 },
+      { bar: 0, step: 2, pitch: 62 }
+    ],
+    chords: [],
+    bass: []
+  };
+  const result = L.extractProjectFromMidi(L.parseMidi(L.buildMidi(project)));
+  assert.strictEqual(result.melody.length, 2);
+  assert.strictEqual(result.chords, null);
+  assert.strictEqual(result.bass, null);
+  assert.strictEqual(result.usedChordChannel, null);
+  assert.strictEqual(result.usedBassChannel, null);
+  assert.strictEqual(result.chordBars, 0);
+  assert.strictEqual(result.bassBars, 0);
+});
+
+test('MIDI 多轨导入：不足 4 小节的和弦轨不作为和弦导入', function () {
+  const project = {
+    tempo: 90,
+    melody: [{ bar: 0, step: 0, pitch: 72 }],
+    chords: ['C', 'G', 'Am'],
+    bass: []
+  };
+  const result = L.extractProjectFromMidi(L.parseMidi(L.buildMidi(project)));
+  assert.strictEqual(result.chords, null);
+  assert.strictEqual(result.usedChordChannel, null);
+});
+
+test('MIDI 多轨导入：旋律通道里每小节一个低音不会被误判为贝斯轨', function () {
+  const melody = [];
+  for (let bar = 0; bar < 8; bar += 1) {
+    melody.push({ bar: bar, step: 0, pitch: 48 }); // C3 恰好在 BASS_NOTES 里
+  }
+  const result = L.extractProjectFromMidi(L.parseMidi(L.buildMidi({
+    tempo: 100,
+    melody: melody,
+    chords: [],
+    bass: []
+  })));
+  assert.strictEqual(result.melody.length, 8);
+  assert.strictEqual(result.bass, null);
+  assert.strictEqual(result.usedBassChannel, null);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

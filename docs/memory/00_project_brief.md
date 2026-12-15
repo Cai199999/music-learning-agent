@@ -582,3 +582,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `setProjectChord(project, bar, chord)`（改和弦并自动把贝斯设为根音，越界小节夹取）与 `setProjectBass(project, bar, bass)`（单独改贝斯），并导出 `bassForChord`。
 - 学习面板编辑器下方加入“第 N 小节和弦 / 贝斯”下拉框（选项来自 `MusicLogic.CHORDS` / `BASS_NOTES`），切换小节标签时显示对应小节值；改动即时保存并同步工程条上和弦/贝斯显示与播放。
 - 测试：需求 Demo 50 项通过（新增和弦跟随贝斯、越界夹取、贝斯独立修改、空值不改变）；无头 Firefox 验证第 1 小节 F/F2 → 改 C 后贝斯 C3 → 单改贝斯 E3 → 第 2 小节仍 G/G2。
+
+### 2026-12-15 追加：MIDI 多轨导入（旋律 / 和弦 / 贝斯回环）
+
+- `logic.js` 新增 `extractProjectFromMidi(parsed)`：先按现有规则提旋律（通道 0 / 最高平均音高），跳过旋律通道；对其余通道按小节线附近 note-on 分组识别和弦轨（每小节恰好 3 个音且音级集合匹配 `CHORDS` 三和弦，≥4 小节）与贝斯轨（每小节 1 个音且音高命中 `BASS_NOTES`，≥4 小节），返回 8 小节 chords/bass 数组（未识别小节为 null）与统计。
+- 工程条“导入 MIDI”改用 `extractProjectFromMidi`：有旋律则替换旋律轨，有和弦/贝斯则按小节写入（无贝斯轨时贝斯跟随新和弦根音），识别不到的部分保留当前值；toast 列出导入的旋律音/和弦小节/贝斯小节数。
+- 示例脚本新增 `samples/demo-project.mid`（旋律 + 和弦 + 贝斯，96 BPM）；`samples/demo-melody.mid` 仍为仅旋律。
+- 测试：工作室逻辑 27 项通过（新增完整多轨回环、无和弦/贝斯不误判、不足 4 小节不识别、旋律通道低音不误判贝斯）；无头 Firefox 验证导入后 8 音、96 BPM、和弦 Am→F→C→G→Am→F→C→G、贝斯 A2→F2→C3→G2…；再导入仅旋律 MIDI 时和弦/贝斯保留。
