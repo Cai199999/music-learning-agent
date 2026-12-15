@@ -844,3 +844,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 的 `renderRadarSvg(dims)` 精简为调用 `RadarView.renderRadarSvg(document, dims, { order: ASSESS.DIM_ORDER })`；`demo.html` 在 `state-model.js` 后加载 `radar-view.js`。
 - 新增 `prototype/radar-view-test.js`（4 项：几何数量/标签、角度与夹取、自定义维度/半径、伪 DOM 渲染 SVG 属性与文本），接入 `npm test`。
 - 测试：项目完整性 40 个 JS 文件通过；资产一致性 5 项；单测 182 项（32+19+75+15+10+3+5+4+5+7+7）；E2E smoke 通过。
+
+### 2026-12-15 音频报告逻辑抽离（Phase 2 模块化第 5 步）
+
+- 新增 `prototype/audio-report.js`（UMD）：`compactSummary(analysis, fileName)`（路由/本地摘要：和弦前 8、技法精简、旋律前 120 音，残缺对象不抛异常）、`buildAnalysisReport(result, meta)`（导出 JSON 结构，支持传入 exportedAt/fileName）、`buildMetricRows(features)`（8 行分析面板指标文案：时长截断提示、速度置信度、调性低置信、和弦 10 项截断）。`demo.js` 的 `compactAudioSummary`、`exportAudioAnalysisReport`、分析面板指标渲染改为委托。
+- 新增 `prototype/audio-report-test.js`（4 项）并接入 `npm test`；`demo.html` 在 `radar-view.js` 后加载 `audio-report.js`。
+- 测试：项目完整性 42 个 JS 文件通过；资产一致性 5 项；单测 186 项（32+19+75+15+10+3+5+4+4+5+7+7）；E2E smoke 通过。

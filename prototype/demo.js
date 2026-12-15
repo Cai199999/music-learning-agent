@@ -14,6 +14,7 @@
   const EVENT_MODEL = window.EventModel;
   const STATE_MODEL = window.StateModel;
   const RADAR_VIEW = window.RadarView;
+  const AUDIO_REPORT = window.AudioReport;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -31,8 +32,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel 或 RadarView 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView 或 AudioReport 未加载');
     return;
   }
 
@@ -876,27 +877,7 @@
 
   // 只保留能存进 localStorage 的紧凑音频摘要（挂在 route.audio 上）
   function compactAudioSummary(analysis, fileName) {
-    if (!analysis) return null;
-    const f = analysis.features;
-    return {
-      fileName: fileName || '',
-      durationSec: f.durationSec,
-      bpm: f.bpm,
-      keyLabel: f.key.label,
-      chordProgression: (f.chordProgression || []).slice(0, 8),
-      techniques: (analysis.techniques || []).map(function (t) {
-        return { id: t.id, name: t.name, confidence: t.confidence };
-      }),
-      candidates: (analysis.expression && analysis.expression.candidates || []).slice(),
-      axes: Object.assign({}, analysis.expression && analysis.expression.axes || {}),
-      creationMethod: analysis.creationMethod || [],
-      segments: analysis.segments || [],
-      melody: analysis.melody ? {
-        noteCount: analysis.melody.noteCount,
-        range: analysis.melody.range,
-        notes: (analysis.melody.notes || []).slice(0, 120)
-      } : null
-    };
+    return AUDIO_REPORT.compactSummary(analysis, fileName);
   }
 
   // 统一路线构造：音频来源路线带实测技法/候选/摘要，案例路线带案例拆解，文字来源走原有分类
@@ -957,19 +938,9 @@
       return;
     }
     const p = state.planner || {};
-    const payload = {
-      schemaVersion: 1,
-      exportedAt: new Date().toISOString(),
-      fileName: p.recordingName || p.fileName || '',
-      engine: result.engine,
-      features: result.features,
-      techniques: result.techniques,
-      similarTechniques: result.similarTechniques,
-      creationMethod: result.creationMethod,
-      expression: result.expression,
-      melody: result.melody || null,
-      limitations: result.limitations
-    };
+    const payload = AUDIO_REPORT.buildAnalysisReport(result, {
+      fileName: p.recordingName || p.fileName || ''
+    });
     downloadBlob('audio-analysis-report.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     logEvent('analysis_exported', {
       input: { fileName: payload.fileName },
@@ -1003,16 +974,7 @@
 
     const f = result.features;
     const metrics = el('div', 'audio-metrics');
-    [
-      ['时长', f.durationSec + ' 秒' + (f.truncated ? '（只分析前 60 秒）' : '')],
-      ['估算速度', f.bpm ? f.bpm + ' BPM（置信 ' + Math.round(f.tempoConfidence * 100) + '%）' : '节奏不明显'],
-      ['调性', f.key.label + (f.key.confidence >= 0.2 ? '（' + Math.round(f.key.confidence * 100) + '%）' : '（低置信）')],
-      ['频谱重心', f.spectralCentroidHz + ' Hz'],
-      ['起音密度', f.onsetDensity + ' 次/秒'],
-      ['安静比例', Math.round(f.quietRatio * 100) + '%'],
-      ['前后半能量差', (f.energyDeltaDb >= 0 ? '+' : '') + f.energyDeltaDb + ' dB'],
-      ['和弦估计', f.chordProgression.length ? f.chordProgression.slice(0, 10).join(' → ') + (f.chordProgression.length > 10 ? ' …' : '') : '未识别']
-    ].forEach(function (pair) {
+    AUDIO_REPORT.buildMetricRows(f).forEach(function (pair) {
       const item = el('div', 'audio-metric');
       item.appendChild(el('span', '', pair[0]));
       item.appendChild(el('b', '', pair[1]));
