@@ -1817,6 +1817,10 @@
         if (result.tempo && result.tempo >= 30 && result.tempo <= 240) {
           project.tempo = Math.round(result.tempo);
         }
+        if (result.key) {
+          project.key = result.key;
+          imported.push('调性 ' + DEMO.scaleDisplayLabel(result.key));
+        }
         project.updatedAt = new Date().toISOString();
         save();
         renderActive();

@@ -1118,6 +1118,84 @@
     };
   }
 
+  // 从 MIDI 音符直方图估计调性（Krumhansl-Schmuckler），再用结尾和弦偏向关系大/小调
+  const KRUH_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+  const KRUH_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+
+  function pearsonCorrelation(a, b) {
+    let meanA = 0;
+    let meanB = 0;
+    for (let i = 0; i < 12; i += 1) {
+      meanA += a[i];
+      meanB += b[i];
+    }
+    meanA /= 12;
+    meanB /= 12;
+    let num = 0;
+    let denA = 0;
+    let denB = 0;
+    for (let i = 0; i < 12; i += 1) {
+      const da = a[i] - meanA;
+      const db = b[i] - meanB;
+      num += da * db;
+      denA += da * da;
+      denB += db * db;
+    }
+    if (denA <= 1e-12 || denB <= 1e-12) return 0;
+    return num / Math.sqrt(denA * denB);
+  }
+
+  function detectKeyFromMidi(parsed, lastChordLabel) {
+    const safe = parsed || {};
+    const notes = Array.isArray(safe.notes) ? safe.notes : [];
+    if (!notes.length) return null;
+    const histogram = new Array(12).fill(0);
+    notes.forEach(function (note) {
+      const pc = ((Math.round(note.midi) % 12) + 12) % 12;
+      histogram[pc] += 1;
+    });
+    let best = null;
+    let second = -2;
+    [['major', KRUH_MAJOR], ['minor', KRUH_MINOR]].forEach(function (entry) {
+      for (let root = 0; root < 12; root += 1) {
+        const rotated = new Array(12);
+        for (let pc = 0; pc < 12; pc += 1) {
+          rotated[pc] = entry[1][(pc - root + 12) % 12];
+        }
+        const corr = pearsonCorrelation(histogram, rotated);
+        if (!best || corr > best.corr) {
+          if (best) second = Math.max(second, best.corr);
+          best = { tonic: root, mode: entry[0], corr: corr };
+        } else if (corr > second) {
+          second = corr;
+        }
+      }
+    });
+    if (!best) return null;
+    let tonic = best.tonic;
+    let mode = best.mode;
+    // 结尾和弦偏向关系大小调：C 大调 vs A 小调共享音列时用落点判断
+    if (lastChordLabel && CHORDS[lastChordLabel]) {
+      const chord = CHORDS[lastChordLabel];
+      const chordRootPc = chord.root % 12;
+      if (mode === 'minor' && chord.quality === 'major' && chordRootPc === (tonic + 3) % 12) {
+        tonic = (tonic + 3) % 12;
+        mode = 'major';
+      } else if (mode === 'major' && chord.quality === 'minor' && chordRootPc === (tonic + 9) % 12) {
+        tonic = (tonic + 9) % 12;
+        mode = 'minor';
+      }
+    }
+    const confidence = Math.max(0, Math.min(1, (best.corr - Math.max(second, 0)) / 0.35 + 0.5));
+    return {
+      key: NOTE_NAMES[tonic] + ' ' + mode,
+      tonic: tonic,
+      mode: mode,
+      confidence: Math.round(confidence * 100) / 100,
+      correlation: Math.round(best.corr * 1000) / 1000
+    };
+  }
+
   // 从多轨 MIDI 中额外识别和弦轨（每小节 3 音三和弦）与贝斯轨（每小节 1 个根音）
   function extractProjectFromMidi(parsed, options) {
     const safe = parsed || {};
@@ -1215,6 +1293,19 @@
       return arr;
     }
 
+    // 结尾和弦：用于大小调关系偏向
+    let lastChordLabel = null;
+    if (chordChannel !== null) {
+      let lastBar = -1;
+      Object.keys(chordHits).forEach(function (barKey) {
+        if (Number(barKey) > lastBar) {
+          lastBar = Number(barKey);
+          lastChordLabel = chordHits[barKey];
+        }
+      });
+    }
+    const keyInfo = detectKeyFromMidi(safe, lastChordLabel);
+
     return {
       melody: melody.notes,
       melodySourceNotes: melody.sourceNotes,
@@ -1227,6 +1318,8 @@
       bass: bassChannel !== null ? toBars(bassHits) : null,
       usedBassChannel: bassChannel,
       bassBars: bassChannel !== null ? Object.keys(bassHits).length : 0,
+      key: keyInfo ? keyInfo.key : null,
+      keyConfidence: keyInfo ? keyInfo.confidence : 0,
       tempo: safe.tempo || null
     };
   }
@@ -1243,6 +1336,7 @@
     parseMidi: parseMidi,
     midiToProjectNotes: midiToProjectNotes,
     extractProjectFromMidi: extractProjectFromMidi,
+    detectKeyFromMidi: detectKeyFromMidi,
     TOTAL_BARS: TOTAL_BARS,
     STEPS_PER_BAR: STEPS_PER_BAR,
     COURSE_EXAMPLE: COURSE_EXAMPLE,

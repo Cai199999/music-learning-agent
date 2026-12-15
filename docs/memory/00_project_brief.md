@@ -595,3 +595,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `compareProjects(current, snapshot)`（对比速度、调性、旋律新增/删除、和弦/贝斯变化小节，生成可读摘要）与 `applyProjectSnapshot(project, snapshot)`（完整恢复轨道/效果/速度/调性/来源）。
 - 学习面板工程条新增“版本对比”开关（按钮显示版本数）：展开面板列出每个版本名、时间、基线 BPM/调性/旋律音数与“当前工程 vs 该版本”差异摘要；点“恢复此版本”原地恢复（无需去个人中心）。修复个人中心恢复未还原调性/来源的问题。
 - 测试：需求 Demo 52 项通过（新增对比摘要与快照恢复测试）；无头 Firefox 验证保存版本 → 导入多轨 MIDI 后差异摘要正确 → 恢复后回到 17 音/99 BPM/F→G→Em…，面板显示“与当前工程相同”。
+
+### 2026-12-15 追加：MIDI 导入自动识别调性
+
+- `logic.js` 新增 `detectKeyFromMidi(parsed, lastChordLabel)`：Krumhansl-Schmuckler 大/小调轮廓对 12 个调做 Pearson 相关；结合结尾和弦偏向关系大小调（如 C 大调 / A 小调共享音列时按落点裁定）；输出平台内部升号规范 key（如 `D# major`）。
+- `extractProjectFromMidi` 返回 `key` / `keyConfidence`；工程条“导入 MIDI”同步更新 `project.key`，toast 显示识别到的调性，避免新调 MIDI 被旧调性误标调外音。
+- 测试：工作室逻辑 29 项通过（C 大调、D 大调、A 小调、Eb→D# 大调、仅旋律 D 大调、空音符）；无头 Firefox 验证导入 D 大调 MIDI 后 108 BPM、D 大调、和弦 D→G→A→D、0 个调外音。

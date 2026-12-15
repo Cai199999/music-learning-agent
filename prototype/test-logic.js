@@ -454,4 +454,51 @@ test('MIDI 多轨导入：旋律通道里每小节一个低音不会被误判为
   assert.strictEqual(result.usedBassChannel, null);
 });
 
+test('MIDI 调性识别：大调 / 小调 / 降号调与多轨提取一致', function () {
+  function detect(chords, bass, melody) {
+    const parsed = L.parseMidi(L.buildMidi({ tempo: 100, melody: melody, chords: chords, bass: bass }));
+    return L.extractProjectFromMidi(parsed);
+  }
+  const cMajor = detect(
+    ['C', 'F', 'G', 'C', 'C', 'F', 'G', 'C'],
+    ['C3', 'F2', 'G2', 'C3', 'C3', 'F2', 'G2', 'C3'],
+    [{ bar: 0, step: 0, pitch: 60 }, { bar: 0, step: 2, pitch: 64 }, { bar: 0, step: 4, pitch: 67 }]
+  );
+  assert.strictEqual(cMajor.key, 'C major');
+  assert.ok(cMajor.keyConfidence > 0.5);
+
+  const dMajor = detect(
+    ['D', 'G', 'A', 'D', 'D', 'G', 'A', 'D'],
+    ['D3', 'G2', 'A2', 'D3', 'D3', 'G2', 'A2', 'D3'],
+    [{ bar: 0, step: 0, pitch: 62 }, { bar: 0, step: 2, pitch: 66 }, { bar: 0, step: 4, pitch: 69 }]
+  );
+  assert.strictEqual(dMajor.key, 'D major');
+
+  const aMinor = detect(
+    ['Am', 'Dm', 'Em', 'Am', 'Am', 'Dm', 'Em', 'Am'],
+    ['A2', 'D3', 'E3', 'A2', 'A2', 'D3', 'E3', 'A2'],
+    [{ bar: 0, step: 0, pitch: 69 }, { bar: 0, step: 2, pitch: 72 }, { bar: 0, step: 4, pitch: 76 }]
+  );
+  assert.strictEqual(aMinor.key, 'A minor');
+
+  const flatMajor = detect(
+    ['Eb', 'Ab', 'Bb', 'Eb', 'Eb', 'Ab', 'Bb', 'Eb'],
+    ['Eb3', 'Ab2', 'Bb2', 'Eb3', 'Eb3', 'Ab2', 'Bb2', 'Eb3'],
+    [{ bar: 0, step: 0, pitch: 63 }, { bar: 0, step: 2, pitch: 67 }, { bar: 0, step: 4, pitch: 70 }]
+  );
+  assert.strictEqual(flatMajor.key, 'D# major'); // 平台内部统一用升号规范
+
+  const melodyOnly = detect(
+    [],
+    [],
+    [{ bar: 0, step: 0, pitch: 62 }, { bar: 0, step: 2, pitch: 66 }, { bar: 0, step: 4, pitch: 69 }, { bar: 1, step: 0, pitch: 74 }, { bar: 1, step: 2, pitch: 69 }]
+  );
+  assert.strictEqual(melodyOnly.key, 'D major');
+  assert.strictEqual(melodyOnly.chords, null);
+});
+
+test('MIDI 调性识别：空音符返回 null', function () {
+  assert.strictEqual(L.detectKeyFromMidi({ notes: [] }), null);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');
