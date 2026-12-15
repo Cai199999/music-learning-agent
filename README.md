@@ -9,6 +9,7 @@
 ## 现在有什么
 
 - [需求 Demo（推荐先看）](prototype/demo.html) — 学习中心 + AI 路线规划 + 学习面板 + 个人中心 + 本地真实音频分析
+- [真实歌曲案例拆解](docs/song-cases.md) — 《晴天》《海阔天空》《Love Song》与 4536251 二段式前奏如何映射到平台路径
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
 - [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
