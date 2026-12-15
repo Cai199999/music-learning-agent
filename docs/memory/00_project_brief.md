@@ -674,3 +674,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增技法 `borrowedChord` 与课程 `borrowed`（借用和弦：给 8 小节加一次转弯），映射 `TECHNIQUE_LESSONS.borrowedChord = 'borrowed'`；音频分析在调性可信时检测调外三和弦并输出 `borrowedChord` + 证据（C 大调加入 Ab 测试通过）。
 - 新增 `DEMO.PROGRESSION_TEMPLATES` 与 `applyProgressionTemplate`：4536251、1645、卡农、6415、2-5-1、borrowed-cmajor；编辑器新增“套用常见进行”下拉，替换和弦/贝斯并保留旋律。
 - 测试：Demo 71 项、音频分析 15 项、工作室 30 项、课程播放器 19 项全部通过；无头 Firefox 验证案例库 4 卡片、Love Song 生成路线含借用和弦课、套用 borrowed-cmajor 后和弦 C→Am→F→G→C→Am→Ab→Eb、贝斯同步、旋律保留。
+
+
+### 2026-12-15 Phase 1 进展：点式微理论卡与本地过程日志
+
+- `demo-data.js`：`analyzeProject` 增加 `issues`（tooFewNotes/tooManyNotes/outOfKey/ascending/lowRegister/highRegister/wideRange/crowdedBar/concentratedMelody/singleChord/chordStagnation/bassMismatch/majorChordBias）；新增 `MICRO_THEORIES`、`microTheoriesForProject(project)`、`summarizeEvents(events)`。
+- 学习面板工程条下方按当前 issue 展示折叠“点式微理论”卡；个人中心新增“过程记录（本地）”卡片（事件统计、最近 10 条、导出 `process-events.json`、清空）。
+- `state.events[]` + `logEvent` 记录 30 类事件（分析开始/完成/失败、案例、路线生成/确认、候选切换、开课/完成课、完成前检查拦截、工程创建/编辑/和弦/贝斯/常见进行/调外音吸附/试听/循环/节拍器/检查/版本/导入导出/清空），最多 1000 条，只存行为摘要。
+- 测试：Demo 73 项通过（新增 issue→微理论映射与事件汇总测试）；无头 Firefox 验证检查工程产生 2 条微理论卡，事件写入 localStorage，个人中心显示 6 条事件及最近记录。

@@ -96,6 +96,8 @@
       works: [],
       feedback: [],
       projects: {},
+      events: [],
+      eventSeq: 0,
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -141,6 +143,8 @@
       }
       merged.practice = Object.assign(base.practice, saved.practice || {});
       merged.projects = saved.projects || {};
+      merged.events = Array.isArray(saved.events) ? saved.events.slice(-1000) : [];
+      merged.eventSeq = saved.eventSeq || merged.events.length;
       return merged;
     } catch (err) {
       console.warn('load demo failed', err);
@@ -154,6 +158,61 @@
     } catch (err) {
       console.warn('save demo failed', err);
     }
+  }
+
+  const EVENT_LABELS = {
+    analysis_started: '开始分析',
+    analysis_finished: '分析完成',
+    analysis_failed: '分析失败',
+    case_opened: '打开真实歌曲案例',
+    route_generated: '生成路线候选',
+    route_confirmed: '生成学习路线',
+    intent_toggled: '调整感受候选',
+    lesson_opened: '打开课程',
+    lesson_completed: '完成课程',
+    completion_blocked: '完成前检查拦截',
+    project_created: '创建工程',
+    note_added: '写入旋律音',
+    note_removed: '删除旋律音',
+    chord_changed: '修改和弦',
+    bass_changed: '修改贝斯',
+    bar_cleared: '清空小节',
+    progression_applied: '套用常见进行',
+    scale_snapped: '调外音移到调内',
+    bar_auditioned: '试听小节',
+    bar_loop_toggled: '单小节循环',
+    loop_toggled: '工程循环播放',
+    metronome_toggled: '节拍器开关',
+    project_played: '播放工程',
+    project_checked: '检查工程',
+    version_saved: '保存版本',
+    version_restored: '恢复版本',
+    midi_imported: '导入 MIDI',
+    json_imported: '导入 JSON',
+    midi_exported: '导出 MIDI',
+    json_exported: '导出 JSON',
+    project_reset: '清空工程'
+  };
+
+  // 本地过程日志：只记录行为参数摘要，不存音频原文；最多保留 1000 条
+  function logEvent(name, payload) {
+    if (!name) return;
+    if (!Array.isArray(state.events)) state.events = [];
+    state.eventSeq = (state.eventSeq || 0) + 1;
+    const p = state.planner || {};
+    const projectKey = state.activeRouteId || 'system';
+    const activeProject = state.projects && state.projects[projectKey];
+    state.events.push({
+      id: 'evt-' + Date.now() + '-' + state.eventSeq,
+      name: name,
+      ts: new Date().toISOString(),
+      routeId: state.activeRouteId || (p.route && p.route.id) || null,
+      lessonId: state.activeLessonId || null,
+      projectId: activeProject ? activeProject.id : null,
+      payload: payload || undefined
+    });
+    if (state.events.length > 1000) state.events = state.events.slice(-1000);
+    save();
   }
 
   function freshPractice(lesson) {
@@ -172,7 +231,9 @@
     const key = state.activeRouteId || 'system';
     if (!state.projects[key]) {
       const context = activeContext();
-      state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
+      const route = context.type === 'route' ? context.route : null;
+      state.projects[key] = DEMO.createProject(route);
+      logEvent('project_created', { source: route && route.audio ? 'audio' : route && route.case ? 'case' : 'default' });
     }
     return state.projects[key];
   }
@@ -493,6 +554,7 @@
     p.step = 3;
     audio.stop();
     audio.stopMetronome();
+    logEvent('case_opened', { caseId: caseData.id, title: caseData.title });
     renderActive();
     save();
     toast('已载入真实歌曲案例：' + caseData.title);
@@ -546,6 +608,7 @@
     p.audioAnalysis = null;
     p.audioSelectedIntents = [];
     p.routeSource = 'text';
+    logEvent('analysis_started', { fileName: p.fileName || p.recordingName || '' });
     renderActive();
     save();
     decodeAudioBlob(blob).then(function (result) {
@@ -554,6 +617,13 @@
       p.audioError = '';
       p.audioAnalysis = result;
       p.audioSelectedIntents = result.expression.candidates.length ? [result.expression.candidates[0].key] : [];
+      logEvent('analysis_finished', {
+        durationSec: result.features.durationSec,
+        bpm: result.features.bpm,
+        key: result.features.key.label,
+        techniques: result.techniques.slice(0, 5).map(function (t) { return t.id; }),
+        candidates: result.expression.candidates.map(function (c) { return c.key; })
+      });
       renderActive();
       save();
       toast('音频分析完成：' + result.techniques.slice(0, 3).map(function (t) { return t.name; }).join(' / '));
@@ -561,6 +631,7 @@
       if (jobId !== audioJobId) return;
       p.audioAnalyzing = false;
       p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A）';
+      logEvent('analysis_failed', { error: p.audioError });
       renderActive();
       save();
     });
@@ -981,6 +1052,11 @@
       p.selectedIntents = [p.route.intentKey];
       p.route.progress = { completed: [], active: null };
       p.step = 3;
+      logEvent('route_generated', {
+        source: 'text',
+        intents: p.selectedIntents,
+        lessons: p.route.lessons.map(function (l) { return l.id; })
+      });
       renderActive();
       save();
     });
@@ -999,6 +1075,11 @@
         p.route = buildPlannerRoute(p.selectedIntents);
         p.route.progress = { completed: [], active: null };
         p.step = 3;
+        logEvent('route_generated', {
+          source: 'audio',
+          intents: p.selectedIntents,
+          lessons: p.route.lessons.map(function (l) { return l.id; })
+        });
         renderActive();
         save();
       });
@@ -1083,6 +1164,7 @@
         }
         p.route = buildPlannerRoute(p.selectedIntents);
         p.route.progress = { completed: [], active: null };
+        logEvent('intent_toggled', { intent: cand.key, selected: p.selectedIntents.slice() });
         renderActive();
         save();
       });
@@ -1184,6 +1266,11 @@
       p.route = buildPlannerRoute(p.selectedIntents);
       p.route.progress = { completed: [], active: null };
       p.step = 4;
+      logEvent('route_confirmed', {
+        source: p.route.mode,
+        intents: p.selectedIntents.slice(),
+        lessons: p.route.lessons.map(function (l) { return l.id; })
+      });
       renderActive();
       save();
     });
@@ -1439,6 +1526,7 @@
       const project = getProject();
       const warning = DEMO.projectCompletionWarning(project);
       if (warning && !window.confirm('工程检查还有提示：\n' + warning.message + '\n\n可以点“取消”先在工程里修改；点“确定”仍然完成本课。')) {
+        logEvent('completion_blocked', { lessonId: lesson.id, issues: warning.issues || [] });
         addFeedback(lesson, 'warn', '完成前检查：' + warning.message);
         renderActive();
         return;
@@ -1618,6 +1706,7 @@
     state.practice = freshPractice(lesson);
     if (context.type === 'system') state.system.active = lesson.id;
     else if (context.route) context.route.progress.active = lesson.id;
+    logEvent('lesson_opened', { lessonId: lesson.id, title: lesson.title });
     renderActive();
     save();
   }
@@ -1698,9 +1787,10 @@
             len: editorState.noteLen || 1
           });
           audio.stop();
+          const len = result.note.len || 1;
+          logEvent(result.added ? 'note_added' : 'note_removed', { bar: bar, step: step, pitch: pitch, len: len });
           save();
           renderActive();
-          const len = result.note.len || 1;
           toast(result.added
             ? '已写入 ' + noteName + '（第 ' + (bar + 1) + ' 小节 格 ' + (step + 1) + '，' + len + ' 格）'
             : '已删除 ' + noteName);
@@ -1736,6 +1826,7 @@
     chordSelect.addEventListener('change', function () {
       const result = DEMO.setProjectChord(project, bar, chordSelect.value);
       audio.stop();
+      logEvent('chord_changed', { bar: bar, chord: result.chord, bass: result.bass });
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节和弦改为 ' + result.chord + '，贝斯跟随 ' + result.bass);
@@ -1767,6 +1858,7 @@
     bassSelect.addEventListener('change', function () {
       const result = DEMO.setProjectBass(project, bar, bassSelect.value);
       audio.stop();
+      logEvent('bass_changed', { bar: bar, bass: result.bass });
       save();
       renderActive();
       toast('第 ' + (bar + 1) + ' 小节贝斯改为 ' + result.bass);
@@ -1817,6 +1909,7 @@
       const result = DEMO.applyProgressionTemplate(project, templateId);
       if (!result.changed) return;
       audio.stop();
+      logEvent('progression_applied', { templateId: templateId, chords: result.chords.slice() });
       save();
       renderActive();
       toast('已套用 ' + result.template.label + '，旋律保持不变');
@@ -1829,6 +1922,7 @@
     audition.type = 'button';
     audition.addEventListener('click', function () {
       audio.playLoop(DEMO.projectBarConfig(project, bar));
+      logEvent('bar_auditioned', { bar: bar });
       loopBar.textContent = '循环本小节';
       toast('试听第 ' + (bar + 1) + ' 小节（只播放本小节）');
     });
@@ -1837,11 +1931,13 @@
     loopBar.addEventListener('click', function () {
       if (audio.isLooping()) {
         audio.stop();
+        logEvent('bar_loop_toggled', { bar: bar, on: false });
         loopBar.textContent = '循环本小节';
         toast('已停止循环');
         return;
       }
       audio.playLooping(DEMO.projectBarConfig(project, bar));
+      logEvent('bar_loop_toggled', { bar: bar, on: true });
       loopBar.textContent = '停止循环';
       toast('循环播放第 ' + (bar + 1) + ' 小节（再点停止）');
     });
@@ -1860,6 +1956,7 @@
         return;
       }
       audio.stop();
+      logEvent('bar_cleared', { bar: bar, removed: result.removed });
       save();
       renderActive();
       toast('已清空第 ' + (bar + 1) + ' 小节（' + result.removed + ' 个音）');
@@ -1951,6 +2048,7 @@
       DEMO.applyParams(project, state.practice.settings || {});
       save();
       audio.playLoop(DEMO.projectToLoopConfig(project));
+      logEvent('project_played', { tempo: project.tempo });
       loopPlay.textContent = '循环播放';
       toast('播放你的 8 小节工程');
     });
@@ -1959,6 +2057,7 @@
     loopPlay.addEventListener('click', function () {
       if (audio.isLooping()) {
         audio.stop();
+        logEvent('loop_toggled', { on: false });
         loopPlay.textContent = '循环播放';
         toast('已停止循环播放');
         return;
@@ -1966,6 +2065,7 @@
       DEMO.applyParams(project, state.practice.settings || {});
       save();
       audio.playLooping(DEMO.projectToLoopConfig(project));
+      logEvent('loop_toggled', { on: true });
       loopPlay.textContent = '停止循环';
       toast('循环播放 8 小节工程（再点停止）');
     });
@@ -1983,11 +2083,13 @@
     metro.addEventListener('click', function () {
       if (audio.isMetronomeOn()) {
         audio.stopMetronome();
+        logEvent('metronome_toggled', { on: false });
         metro.textContent = '节拍器';
         toast('节拍器已关闭');
         return;
       }
       audio.startMetronome(project.tempo);
+      logEvent('metronome_toggled', { on: true, bpm: project.tempo });
       metro.textContent = '停止节拍器';
       toast('节拍器开：' + project.tempo + ' BPM');
     });
@@ -1996,6 +2098,7 @@
     check.addEventListener('click', function () {
       DEMO.applyParams(project, state.practice.settings || {});
       const feedback = DEMO.analyzeProject(project);
+      logEvent('project_checked', { level: feedback.level, issues: feedback.issues || [] });
       addFeedback(lesson, feedback.level, feedback.message);
       renderActive();
     });
@@ -2085,6 +2188,14 @@
           imported.push('调性 ' + DEMO.scaleDisplayLabel(result.key));
         }
         project.updatedAt = new Date().toISOString();
+        logEvent('midi_imported', {
+          fileName: file.name,
+          melodyNotes: hasMelody ? result.melody.length : 0,
+          chords: hasChords ? result.chordBars : 0,
+          bass: hasBass ? result.bassBars : 0,
+          tempo: project.tempo,
+          key: result.key || project.key
+        });
         save();
         renderActive();
         let message = '已从 ' + file.name + ' 导入：' + imported.join('、');
@@ -2121,6 +2232,12 @@
         project.source = imported.source;
         project.updatedAt = new Date().toISOString();
         audio.stop();
+        logEvent('json_imported', {
+          fileName: file.name,
+          melodyNotes: imported.tracks.melody.length,
+          tempo: imported.tempo,
+          key: imported.key
+        });
         save();
         renderActive();
         toast('已从 ' + file.name + ' 导入工程：' + imported.tracks.melody.length + ' 个旋律音 · ' +
@@ -2146,6 +2263,7 @@
       snap.type = 'button';
       snap.addEventListener('click', function () {
         const result = DEMO.snapProjectToScale(project);
+        logEvent('scale_snapped', { changed: result.changed });
         save();
         renderActive();
         toast('已移动 ' + result.changed + ' 个调外音到最近的调内音');
@@ -2161,6 +2279,24 @@
       : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
     if (editing) strip.appendChild(renderProjectEditor(project, editing));
     if (versionOpen) strip.appendChild(renderProjectVersions(project));
+
+    // 点式微理论：由当前工程检查问题自动映射，折叠展示
+    const theories = DEMO.microTheoriesForProject ? DEMO.microTheoriesForProject(project) : [];
+    if (theories.length) {
+      const details = document.createElement('details');
+      details.className = 'micro-theory';
+      const summary = document.createElement('summary');
+      summary.textContent = '点式微理论（' + theories.length + ' 条 · 每条 1 分钟）';
+      details.appendChild(summary);
+      theories.forEach(function (theory) {
+        const card = el('div', 'micro-card');
+        card.appendChild(el('h5', '', theory.title));
+        card.appendChild(el('p', '', theory.body));
+        card.appendChild(el('p', 'micro-action', '现在做：' + theory.action));
+        details.appendChild(card);
+      });
+      strip.appendChild(details);
+    }
     return strip;
   }
 
@@ -2212,12 +2348,14 @@
   function saveVersion(project) {
     const note = window.prompt('这一版想记录什么？', 'v' + (project.versions.length + 1) + ' 草稿');
     if (note === null) return;
+    const versionId = 'ver-' + Date.now();
     project.versions.unshift({
-      id: 'ver-' + Date.now(),
+      id: versionId,
       note: note || '草稿',
       snapshot: JSON.parse(JSON.stringify(project)),
       createdAt: new Date().toISOString()
     });
+    logEvent('version_saved', { versionId: versionId, note: note || '草稿' });
     save();
     renderActive();
     toast('版本已保存');
@@ -2230,6 +2368,7 @@
     }
     const bytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(project));
     downloadBlob('expression-project.mid', new Blob([bytes], { type: 'audio/midi' }));
+    logEvent('midi_exported', { melodyNotes: project.tracks.melody.length });
     toast('MIDI 已导出：这是你自己的音符');
   }
 
@@ -2238,6 +2377,7 @@
       'expression-project.json',
       new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
     );
+    logEvent('json_exported', { melodyNotes: project.tracks.melody.length, tempo: project.tempo, key: project.key });
     toast('工程 JSON 已导出');
   }
 
@@ -2248,6 +2388,7 @@
     projectEditor = null;
     projectVersionsOpen = null;
     state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
+    logEvent('project_reset', { key: key });
     save();
     renderActive();
     toast('工程已清空');
@@ -2645,6 +2786,7 @@
   function completeLesson(context, lesson) {
     const list = context.type === 'route' ? context.route.progress.completed : state.system.completed;
     if (list.indexOf(lesson.id) === -1) list.push(lesson.id);
+    logEvent('lesson_completed', { lessonId: lesson.id, title: lesson.title, totalCompleted: list.length });
     const index = context.lessons.findIndex(function (l) { return l.id === lesson.id; });
     const next = context.lessons[index + 1];
     if (next) {
@@ -2752,6 +2894,7 @@
 
     root.appendChild(grid);
     renderVersionsCard(root);
+    renderEventsCard(root);
   }
 
   function renderVersionsCard(root) {
@@ -2794,10 +2937,61 @@
     root.appendChild(card);
   }
 
+  function renderEventsCard(root) {
+    const summary = DEMO.summarizeEvents(state.events || []);
+    const card = el('section', 'demo-card personal-card event-log-card');
+    card.appendChild(el('h2', '', '过程记录（本地）'));
+    card.appendChild(el('p', 'demo-fine', '只保存在本机浏览器，用于自测与用户测试过程指标；不存音频原文、不上传。'));
+    const stats = el('div', 'event-stats');
+    stats.appendChild(el('span', 'event-stat-total', '共 ' + summary.total + ' 条事件'));
+    Object.keys(summary.counts).sort(function (a, b) {
+      return summary.counts[b] - summary.counts[a];
+    }).slice(0, 8).forEach(function (name) {
+      stats.appendChild(el('span', 'event-stat', (EVENT_LABELS[name] || name) + ' ' + summary.counts[name]));
+    });
+    card.appendChild(stats);
+    const list = el('div', 'personal-list event-list');
+    if (!summary.recent.length) {
+      list.appendChild(el('div', 'empty', '还没有过程事件。完成一次分析、路线、编辑或检查后会出现。'));
+    } else {
+      summary.recent.forEach(function (event) {
+        const row = el('div', 'personal-item event-item');
+        row.appendChild(el('h4', '', EVENT_LABELS[event.name] || event.name));
+        const payload = event.payload ? JSON.stringify(event.payload) : '';
+        row.appendChild(el('p', '', formatDateTime(event.ts) + (payload ? ' · ' + payload.slice(0, 110) : '')));
+        list.appendChild(row);
+      });
+    }
+    card.appendChild(list);
+    const actions = el('div', 'practice-actions');
+    const exportBtn = el('button', 'ghost small', '导出过程 JSON');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', function () {
+      downloadBlob(
+        'process-events.json',
+        new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), events: state.events || [] }, null, 2)], { type: 'application/json' })
+      );
+      toast('过程记录已导出');
+    });
+    const clearBtn = el('button', 'ghost small', '清空过程日志');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', function () {
+      if (!window.confirm('清空本地过程日志？不影响路线、工程和作品。')) return;
+      state.events = [];
+      save();
+      renderActive();
+      toast('过程日志已清空');
+    });
+    actions.append(exportBtn, clearBtn);
+    card.appendChild(actions);
+    root.appendChild(card);
+  }
+
   function restoreVersion(key, version) {
     const project = state.projects[key];
     if (!project) return;
     DEMO.applyProjectSnapshot(project, version.snapshot);
+    logEvent('version_restored', { versionId: version.id, note: version.note });
     save();
     toast('已恢复：' + version.note);
     renderActive();

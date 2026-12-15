@@ -1163,4 +1163,47 @@ test('常见进行模板可替换全曲和弦/贝斯并保留旋律', function (
   assert.ok(Object.keys(DEMO.PROGRESSION_TEMPLATES).length >= 5);
 });
 
+console.log('\n[19] 点式微理论卡与本地事件日志');
+
+test('analyzeProject 返回 issue ids，microTheoriesForProject 映射到微理论卡', function () {
+  const clean = makeCleanArrangementProject();
+  const cleanReport = DEMO.analyzeProject(clean);
+  assert.deepStrictEqual(cleanReport.issues, []);
+  assert.deepStrictEqual(DEMO.microTheoriesForProject(clean), []);
+
+  const mismatch = makeCleanArrangementProject();
+  mismatch.tracks.bass[1] = 'A2';
+  assert.ok(DEMO.analyzeProject(mismatch).issues.indexOf('bassMismatch') !== -1);
+  const theories = DEMO.microTheoriesForProject(mismatch);
+  assert.ok(theories.some(function (t) { return t.id === 'bassMismatch'; }));
+  theories.forEach(function (t) {
+    assert.ok(t.title && t.body && t.action);
+  });
+
+  const outOfKey = makeCleanArrangementProject();
+  outOfKey.tracks.melody.push({ bar: 1, step: 0, pitch: 61 });
+  assert.ok(DEMO.analyzeProject(outOfKey).issues.indexOf('outOfKey') !== -1);
+  const oKeyTheories = DEMO.microTheoriesForProject(outOfKey);
+  assert.ok(oKeyTheories.some(function (t) { return t.id === 'outOfKey'; }));
+});
+
+test('summarizeEvents 统计事件次数与最近 10 条', function () {
+  const events = [
+    { name: 'analysis_finished', ts: '2026-12-15T10:00:00Z' },
+    { name: 'route_generated', ts: '2026-12-15T10:01:00Z' },
+    { name: 'note_added', ts: '2026-12-15T10:02:00Z' },
+    { name: 'note_added', ts: '2026-12-15T10:03:00Z' },
+    { name: 'project_checked', ts: '2026-12-15T10:04:00Z' }
+  ];
+  const summary = DEMO.summarizeEvents(events);
+  assert.strictEqual(summary.total, 5);
+  assert.strictEqual(summary.counts.note_added, 2);
+  assert.strictEqual(summary.counts.project_checked, 1);
+  assert.strictEqual(summary.recent.length, 5);
+  assert.strictEqual(summary.recent[0].name, 'project_checked');
+  const empty = DEMO.summarizeEvents(null);
+  assert.strictEqual(empty.total, 0);
+  assert.deepStrictEqual(empty.recent, []);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

@@ -1482,15 +1482,18 @@
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
+    const issues = [];
     let level = 'good';
     const keyName = project.key || 'A minor';
 
     if (melody.length < 3) {
       messages.push('先写 3 个音，让工程有一个可听的动机。');
+      issues.push('tooFewNotes');
       level = 'warn';
     }
     if (melody.length > 24) {
       messages.push('音符有点满，试试删掉一半，留出空间。');
+      issues.push('tooManyNotes');
       level = 'warn';
     }
 
@@ -1502,6 +1505,7 @@
       }).join('、');
       messages.push((project.source === 'audio' ? '音频转写旋律里' : '旋律里') + '有 ' +
         outOfScale.length + ' 个调外音（相对 ' + scaleDisplayLabel(keyName) + '）：' + examples + '；可以删掉/改成调内音，或保留作色彩音。');
+      issues.push('outOfKey');
       level = 'warn';
     }
 
@@ -1513,6 +1517,7 @@
       };
       if (avg(second) - avg(first) > 3) {
         messages.push('旋律整体上行；如果想收住，可以试试下行。');
+        issues.push('ascending');
         level = 'warn';
       }
     }
@@ -1523,14 +1528,17 @@
       const avgPitch = pitches.reduce(function (sum, p) { return sum + p; }, 0) / pitches.length;
       if (avgPitch < 55) {
         messages.push('旋律平均音高偏低（' + noteNameFromMidi(Math.round(avgPitch)) + '），容易和和弦/贝斯挤在低音区；可以试试升高一个八度或提高 4–8 个半音。');
+        issues.push('lowRegister');
         level = 'warn';
       } else if (avgPitch > 76) {
         messages.push('旋律平均音高偏高（' + noteNameFromMidi(Math.round(avgPitch)) + '）；降一点会更松弛、更耐听。');
+        issues.push('highRegister');
         level = 'warn';
       }
       const span = Math.max.apply(null, pitches) - Math.min.apply(null, pitches);
       if (melody.length >= 4 && span > 24) {
         messages.push('旋律音域跨度 ' + span + ' 个半音，有点大；可以在常用音区里收一收。');
+        issues.push('wideRange');
         level = 'warn';
       }
     }
@@ -1548,11 +1556,13 @@
       const firstCrowded = crowdedBars[0];
       messages.push('第 ' + (firstCrowded.bar + 1) + ' 小节旋律太挤（' + firstCrowded.count +
         ' 个音）；试试删到 3–4 个音，留出呼吸。');
+      issues.push('crowdedBar');
       level = 'warn';
     }
     const emptyBars = barCounts.filter(function (count) { return count === 0; }).length;
     if (melody.length >= 6 && emptyBars >= 4 && (first.length === 0 || second.length === 0)) {
       messages.push('旋律集中在少数小节，有 ' + emptyBars + ' 小节没有旋律，听感容易断；可以把动机移到后半或补一两句。');
+      issues.push('concentratedMelody');
       level = 'warn';
     }
 
@@ -1561,6 +1571,7 @@
     const uniqueChords = unique(chordList);
     if (chordList.length && uniqueChords.length <= 1) {
       messages.push('整段几乎只有 ' + uniqueChords[0] + ' 一个和弦，缺少推进；可以给第 5–8 小节换 1–2 个和弦。');
+      issues.push('singleChord');
       level = 'warn';
     }
     let runChord = null;
@@ -1576,6 +1587,7 @@
     });
     if (chordList.length >= 6 && longestRun.len >= 5) {
       messages.push('和弦连续 ' + longestRun.len + ' 小节停在 ' + longestRun.chord + '；可以提前换和弦，让进行有推动力。');
+      issues.push('chordStagnation');
       level = 'warn';
     }
     const bassList = project.tracks.bass || [];
@@ -1595,6 +1607,7 @@
       messages.push('有 ' + bassMismatches.length + ' 小节贝斯与和弦根音不一致（第 ' + (firstMismatch.bar + 1) +
         ' 小节：和弦 ' + firstMismatch.chord + ' 建议 ' + firstMismatch.expected + '，现在是 ' + firstMismatch.bass +
         '）；可能听起来打架，除非是故意做转位。');
+      issues.push('bassMismatch');
       level = 'warn';
     }
 
@@ -1602,6 +1615,7 @@
     const major = chordList.length - minor;
     if (major > minor && chordList.length) {
       messages.push('大和弦偏多；想要更收，可以换 2 个小和弦。');
+      issues.push('majorChordBias');
       level = 'warn';
     }
 
@@ -1618,7 +1632,105 @@
       messages.push('工程有旋律、和声、低频；' + (observations.length ? observations.join('，') + '。' : '') +
         '下一步只改一个参数，听它怎么变。');
     }
-    return { level: level, message: messages.join(' ') };
+    return { level: level, message: messages.join(' '), issues: issues };
+  }
+
+  // ============================================================
+  // 点式微理论卡（由工程检查问题触发，1 分钟可读完）
+  // ============================================================
+
+  const MICRO_THEORIES = {
+    tooFewNotes: {
+      title: '先写 3 个音：什么是动机？',
+      body: '动机 = 短小、可重复的音型。它不需要复杂，3 个音就能让人记住。',
+      action: '在钢琴卷帘里点 3 个音，再在第 3 小节重复一次。'
+    },
+    tooManyNotes: {
+      title: '留白：为什么少反而更有空间？',
+      body: '每小节塞满音符会没有呼吸。留白让听众有时间记住动机。',
+      action: '删掉一半音符，试着每小节只留 1–2 个重要音。'
+    },
+    outOfKey: {
+      title: '调外音：删掉还是保留？',
+      body: '调外音不一定是错。先判断它是故意做色彩，还是音频转写/手滑写错。',
+      action: '点红点删掉，或点“把调外音移到调内”；如果故意保留，在创作说明里写清理由。'
+    },
+    ascending: {
+      title: '旋律走向：上行还是收住？',
+      body: '后半整体上行会把情绪推高；如果想收住或留一点遗憾，句尾可以往下落。',
+      action: '把后半句尾最高的音降 2–3 度，再听一次。'
+    },
+    lowRegister: {
+      title: '旋律和伴奏抢低音区',
+      body: '低音区通常留给贝斯和和弦根音；旋律挤进去容易听起来混。',
+      action: '把旋律整体提高 4–8 个半音或一个八度。'
+    },
+    highRegister: {
+      title: '旋律太高会累',
+      body: '一直待在高音区会缺少对比，听久了会疲劳；副歌抬升前主歌可以低一点。',
+      action: '把全段或副歌降低 2–4 个半音试试。'
+    },
+    wideRange: {
+      title: '音域跨度多大合适？',
+      body: '跨度太大会让旋律像东跳西跳，听众较难跟住；先在一个舒服的音区里说话。',
+      action: '把最高或最低的几个音往中间收 2–4 个半音。'
+    },
+    crowdedBar: {
+      title: '一小节放几个音？',
+      body: '一小节 3–4 个音通常最容易听懂；更多音符需要更强的节奏理由。',
+      action: '删到 3–4 个音，把多出来的音移到下一小节。'
+    },
+    concentratedMelody: {
+      title: '旋律要分布到前后半吗？',
+      body: '8 小节也需要进入、停留、离开；全挤在前两小节会让后面空掉。',
+      action: '把第 1 小节的动机复制到第 5 小节，试着重复。'
+    },
+    singleChord: {
+      title: '只用一个和弦会怎样？',
+      body: '一个和弦可以营造静态氛围，但如果一直不换，音乐很难有推进。',
+      action: '在编辑器下方“套用常见进行”里试 1645 或 4536251。'
+    },
+    chordStagnation: {
+      title: '和弦为什么会停住？',
+      body: '同一个和弦连续太久，耳朵会失去方向感。提前换和弦能制造推动。',
+      action: '在连续和弦的第 3–4 小节提前换一次，或套用常见进行。'
+    },
+    bassMismatch: {
+      title: '贝斯为什么要跟和弦根音？',
+      body: '根音是和弦的地基。贝斯转位/换低音可以制造张力，但如果不是故意的，会听起来打架。',
+      action: '用编辑器下方贝斯下拉框改成建议根音；如果是故意转位，写进创作说明。'
+    },
+    majorChordBias: {
+      title: '大和弦偏多怎么办？',
+      body: '大和弦明亮开阔，小和弦暗色内收。全是明亮和弦会让“收住/温柔”变难。',
+      action: '挑 2 个小节换成小和弦，或试 6415 模板。'
+    }
+  };
+
+  function microTheoriesForProject(project) {
+    const report = analyzeProject(project);
+    const seen = {};
+    const list = [];
+    (report.issues || []).forEach(function (id) {
+      if (seen[id] || !MICRO_THEORIES[id]) return;
+      seen[id] = true;
+      list.push(Object.assign({ id: id }, MICRO_THEORIES[id]));
+    });
+    return list;
+  }
+
+  // 事件日志汇总（过程指标用）
+  function summarizeEvents(events) {
+    const list = Array.isArray(events) ? events : [];
+    const counts = {};
+    list.forEach(function (event) {
+      if (event && event.name) counts[event.name] = (counts[event.name] || 0) + 1;
+    });
+    return {
+      total: list.length,
+      counts: counts,
+      recent: list.slice(-10).reverse()
+    };
   }
 
   root.DEMO = {
@@ -1657,6 +1769,9 @@
     compareProjects: compareProjects,
     applyProjectSnapshot: applyProjectSnapshot,
     importProjectJson: importProjectJson,
-    projectCompletionWarning: projectCompletionWarning
+    projectCompletionWarning: projectCompletionWarning,
+    MICRO_THEORIES: MICRO_THEORIES,
+    microTheoriesForProject: microTheoriesForProject,
+    summarizeEvents: summarizeEvents
   };
 })(window);

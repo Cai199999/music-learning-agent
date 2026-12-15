@@ -1834,3 +1834,71 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   点式微理论 & 本地过程日志
+   ============================================================ */
+.micro-theory {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.micro-theory summary {
+  color: var(--text);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.micro-card {
+  margin-top: 7px;
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.micro-card h5 {
+  margin: 0 0 3px;
+  color: var(--amber);
+  font-size: 11px;
+}
+
+.micro-card p {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.micro-card .micro-action {
+  color: var(--text);
+}
+
+.event-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+
+.event-stats span {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.event-stats .event-stat-total {
+  border-color: rgba(245, 179, 92, 0.45);
+  color: var(--amber);
+}
+
+.event-item p {
+  font-size: 9px;
+  color: var(--muted);
+  word-break: break-word;
+}
