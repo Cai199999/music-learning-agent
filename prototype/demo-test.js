@@ -327,4 +327,94 @@ test('调整感受后：空工程跟随新感受，已有旋律的工程不被�
   assert.deepStrictEqual(written.tracks.chords, originalChords);
 });
 
+console.log('\n[7] 音频实测 → 路线');
+
+const audioSummaryFixture = {
+  fileName: 'demo-4536251.wav',
+  durationSec: 17,
+  bpm: 99,
+  keyLabel: 'C 大调',
+  chordProgression: ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C'],
+  techniques: [
+    { id: 'warm', name: '暖音色', confidence: 0.92 },
+    { id: 'softTimbre', name: '柔和音色', confidence: 0.89 },
+    { id: 'layer', name: '逐层加入', confidence: 0.85 },
+    { id: 'descending', name: '下行旋律', confidence: 0.75 },
+    { id: 'verseRestraint', name: '主歌克制', confidence: 0.71 },
+    { id: 'lowPulse', name: '低频脉冲', confidence: 0.57 }
+  ],
+  candidates: [
+    { key: 'warm', label: '温柔 / 怀念', score: 40 },
+    { key: 'apology', label: '抱歉 / 对不起', score: 31 },
+    { key: 'summerEnd', label: '告别 / 夏天结束', score: 29 }
+  ],
+  axes: { brightness: -0.18, warmth: 1, density: -0.3, tension: 0.06, distance: 0.15, roughness: -0.23 },
+  creationMethod: [],
+  segments: []
+};
+
+function buildAudioRoute(overrides) {
+  return DEMO.buildRoute(Object.assign({
+    mode: 'audio',
+    level: '完全零基础',
+    target: '8 小节草稿',
+    selectedIntents: ['warm'],
+    audioCandidates: audioSummaryFixture.candidates,
+    audioTechniques: audioSummaryFixture.techniques.map(function (t) { return t.id; }),
+    audioKeywords: audioSummaryFixture.techniques.slice(0, 4).map(function (t) { return t.name; }),
+    audioSummary: audioSummaryFixture
+  }, overrides || {}));
+}
+
+test('音频路线包含实测来源、候选、表达轴与实测技法课程', function () {
+  const route = buildAudioRoute();
+  assert.strictEqual(route.mode, 'audio');
+  assert.strictEqual(route.modeLabel, '一段真实音频');
+  assert.ok(route.title.indexOf('从音频出发') !== -1);
+  assert.ok(route.title.indexOf('温柔') !== -1);
+  assert.strictEqual(route.intentLabel, '温柔 / 怀念');
+  assert.ok(route.audio && route.audio.fileName === 'demo-4536251.wav');
+  assert.deepStrictEqual(route.audio.chordProgression, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C']);
+  assert.deepStrictEqual(route.candidates.map(function (c) { return c.key; }), ['warm', 'apology', 'summerEnd']);
+  assert.ok(route.keywords.indexOf('暖音色') !== -1);
+  assert.strictEqual(route.axes.warmth, 1);
+  assert.ok(route.summary.indexOf('音频') !== -1);
+  const lessonIds = route.lessons.map(function (l) { return l.id; });
+  assert.ok(lessonIds.indexOf('apology') !== -1, '柔和音色应带出 apology 课: ' + lessonIds.join(','));
+  assert.ok(lessonIds.indexOf('space-descending') !== -1, '下行旋律应带出 space-descending 课: ' + lessonIds.join(','));
+});
+
+test('音频路线支持多选候选并合并对应技法/感受', function () {
+  const route = buildAudioRoute({ selectedIntents: ['warm', 'apology'] });
+  assert.ok(route.intentLabel.indexOf('温柔') !== -1);
+  assert.ok(route.intentLabel.indexOf('抱歉') !== -1);
+  assert.deepStrictEqual(route.selectedIntents, ['warm', 'apology']);
+  assert.ok(route.lessons.some(function (l) { return l.id === 'apology'; }));
+  assert.strictEqual(route.audio.fileName, 'demo-4536251.wav');
+});
+
+test('音频路线只接受平台存在的候选/技法 id', function () {
+  const route = buildAudioRoute({
+    audioCandidates: [{ key: 'nope', label: 'x', score: 50 }, { key: 'warm', label: '温柔', score: 50 }],
+    audioTechniques: ['not-a-tech', 'layer']
+  });
+  assert.strictEqual(route.candidates.length, 1);
+  assert.strictEqual(route.candidates[0].key, 'warm');
+  assert.ok(route.audio.techniques.every(function (t) { return DEMO.TECHNIQUES[t.id]; }));
+});
+
+test('音频路线在学习中途调整感受时保留音频摘要与实测证据', function () {
+  const route = buildAudioRoute();
+  route.progress = { completed: ['intent-map', 'apology'], active: 'apology' };
+  const adjusted = DEMO.adjustRoute(route, { selectedIntents: ['apology', 'warm'] });
+  assert.strictEqual(adjusted.id, route.id);
+  assert.strictEqual(adjusted.mode, 'audio');
+  assert.ok(adjusted.audio && adjusted.audio.fileName === 'demo-4536251.wav');
+  assert.strictEqual(adjusted.candidates.length, 3);
+  assert.strictEqual(adjusted.axes.warmth, 1);
+  assert.ok(adjusted.intentLabel.indexOf('抱歉') !== -1);
+  assert.ok(adjusted.intentLabel.indexOf('温柔') !== -1);
+  assert.ok(adjusted.lessons.some(function (l) { return l.id === 'apology'; }));
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

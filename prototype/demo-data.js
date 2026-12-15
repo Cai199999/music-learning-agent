@@ -590,6 +590,7 @@
   const TECHNIQUE_LESSONS = {
     space: 'space-descending',
     descending: 'space-descending',
+    minorColor: 'space-descending',
     lowPulse: 'low-pulse',
     motif: 'motif',
     sync: 'motif',
@@ -682,15 +683,33 @@
 
   function buildRoute(input) {
     const safe = input || {};
+    const audioMode = safe.mode === 'audio';
+    const audioCandidates = Array.isArray(safe.audioCandidates)
+      ? safe.audioCandidates.filter(function (c) { return c && INTENTS[c.key]; }).slice(0, 3).map(function (c) {
+        return { key: c.key, label: INTENTS[c.key].label, score: c.score };
+      })
+      : [];
+    const audioTechniques = Array.isArray(safe.audioTechniques)
+      ? safe.audioTechniques.filter(function (id) { return TECHNIQUES[id]; })
+      : [];
+    const audioKeywords = Array.isArray(safe.audioKeywords) ? safe.audioKeywords.slice(0, 6) : [];
     const text = String(safe.text || '').trim();
-    const classified = classify(text);
+    const classified = audioMode
+      ? {
+        intent: INTENTS[(audioCandidates[0] && audioCandidates[0].key) || 'generic'] || INTENTS.generic,
+        candidates: audioCandidates.length ? audioCandidates : classify(text).candidates,
+        keywords: audioKeywords.length ? audioKeywords : ['音频实测'],
+        hits: 1
+      }
+      : classify(text);
     const selectedKeys = Array.isArray(safe.selectedIntents) && safe.selectedIntents.length
       ? safe.selectedIntents
       : [classified.intent.key];
     const selectedIntents = selectedKeys.map(function (key) { return INTENTS[key]; }).filter(Boolean);
-    const mergedTechniques = unique(selectedIntents.reduce(function (list, intent) {
+    // 音频实测技法放在前面：路线优先覆盖“这段音频真的用到了什么”
+    const mergedTechniques = unique(audioTechniques.concat(selectedIntents.reduce(function (list, intent) {
       return list.concat(intent.techniques);
-    }, []));
+    }, [])));
     const mergedLabel = selectedIntents.map(function (intent) { return intent.label; }).join(' + ');
     const mergedIntent = {
       key: selectedKeys[0],
@@ -715,14 +734,28 @@
       };
     });
 
-    const modeLabel = safe.mode === 'make' ? '我想做一种音乐'
-      : safe.mode === 'express' ? '我想表达一件事'
-      : '我有一个灵感';
+    const modeLabel = safe.mode === 'audio' ? '一段真实音频'
+      : safe.mode === 'make' ? '我想做一种音乐'
+        : safe.mode === 'express' ? '我想表达一件事'
+          : '我有一个灵感';
 
     const short = text.length > 14 ? text.slice(0, 14) + '…' : text;
-    const title = text
-      ? (safe.mode === 'make' ? '做一首「' + short + '」' : '表达「' + short + '」')
-      : '我的第一首表达';
+    const title = audioMode
+      ? '从音频出发：' + (selectedIntents[0] ? selectedIntents[0].label : '一段音频')
+      : text
+        ? (safe.mode === 'make' ? '做一首「' + short + '」' : '表达「' + short + '」')
+        : '我的第一首表达';
+
+    const audioSummary = audioMode && safe.audioSummary ? safe.audioSummary : null;
+    let axes = axesForTechniques(mergedTechniques);
+    if (audioSummary && audioSummary.axes && typeof audioSummary.axes === 'object') {
+      // 音频路线优先使用音频实测的表达轴
+      axes = {};
+      AXIS_KEYS.forEach(function (key) {
+        const value = audioSummary.axes[key];
+        axes[key] = typeof value === 'number' ? Math.max(-1, Math.min(1, value)) : 0;
+      });
+    }
 
     return {
       id: safe.id || 'route-' + Date.now(),
@@ -733,12 +766,18 @@
       intentKey: selectedKeys[0],
       selectedIntents: selectedKeys,
       candidates: classified.candidates,
-      guessedIntent: classified.intent.label,
-      axes: axesForTechniques(mergedTechniques),
+      guessedIntent: audioMode
+        ? ((classified.candidates[0] && classified.candidates[0].label) || mergedLabel)
+        : classified.intent.label,
+      axes: axes,
       keywords: classified.keywords,
       sourceText: text,
-      summary: '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
-        '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
+      audio: audioSummary,
+      summary: audioMode
+        ? '根据这段音频的实测特征，可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
+          '。你确认的是：' + mergedLabel + '。技法来自音频特征映射，感觉仍由你确认。'
+        : '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
+          '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
       level: safe.level || '完全零基础',
       target: safe.target || '8 小节草稿',
       lessons: lessons,
@@ -761,7 +800,14 @@
       text: text,
       level: route.level,
       target: route.target,
-      selectedIntents: selected
+      selectedIntents: selected,
+      // 音频路线在学习中途调整感受时，保留音频实测证据与候选
+      audioCandidates: route.audio ? route.audio.candidates : undefined,
+      audioTechniques: route.audio && Array.isArray(route.audio.techniques)
+        ? route.audio.techniques.map(function (t) { return t.id; })
+        : undefined,
+      audioKeywords: route.audio ? route.keywords : undefined,
+      audioSummary: route.audio || undefined
     });
     const validIds = next.lessons.map(function (lesson) { return lesson.id; });
     const oldProgress = route.progress || { completed: [], active: null };

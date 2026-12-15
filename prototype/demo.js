@@ -107,6 +107,8 @@
         audioAnalysis: null,
         audioAnalyzing: false,
         audioError: '',
+        audioSelectedIntents: [],
+        routeSource: 'text',
         route: null,
         selectedIntents: []
       },
@@ -127,6 +129,11 @@
       merged.planner.audioAnalysis = null;
       merged.planner.audioAnalyzing = false;
       merged.planner.audioError = '';
+      merged.planner.audioSelectedIntents = [];
+      if (merged.planner.route && merged.planner.route.mode === 'audio') {
+        // 路线结果本身可以保留，但刷新后音频文件不在内存里
+        merged.planner.routeSource = 'text';
+      }
       merged.practice = Object.assign(base.practice, saved.practice || {});
       merged.projects = saved.projects || {};
       return merged;
@@ -393,6 +400,7 @@
       button.appendChild(el('p', '', mode.desc));
       button.addEventListener('click', function () {
         p.mode = mode.id;
+        p.routeSource = 'text';
         p.step = 2;
         renderActive();
         save();
@@ -442,6 +450,8 @@
     p.audioAnalyzing = true;
     p.audioError = '';
     p.audioAnalysis = null;
+    p.audioSelectedIntents = [];
+    p.routeSource = 'text';
     renderActive();
     save();
     decodeAudioBlob(blob).then(function (result) {
@@ -449,6 +459,7 @@
       p.audioAnalyzing = false;
       p.audioError = '';
       p.audioAnalysis = result;
+      p.audioSelectedIntents = result.expression.candidates.length ? [result.expression.candidates[0].key] : [];
       renderActive();
       save();
       toast('音频分析完成：' + result.techniques.slice(0, 3).map(function (t) { return t.name; }).join(' / '));
@@ -459,6 +470,50 @@
       renderActive();
       save();
     });
+  }
+
+  // 只保留能存进 localStorage 的紧凑音频摘要（挂在 route.audio 上）
+  function compactAudioSummary(analysis, fileName) {
+    if (!analysis) return null;
+    const f = analysis.features;
+    return {
+      fileName: fileName || '',
+      durationSec: f.durationSec,
+      bpm: f.bpm,
+      keyLabel: f.key.label,
+      chordProgression: (f.chordProgression || []).slice(0, 8),
+      techniques: (analysis.techniques || []).map(function (t) {
+        return { id: t.id, name: t.name, confidence: t.confidence };
+      }),
+      candidates: (analysis.expression && analysis.expression.candidates || []).slice(),
+      axes: Object.assign({}, analysis.expression && analysis.expression.axes || {}),
+      creationMethod: analysis.creationMethod || [],
+      segments: analysis.segments || []
+    };
+  }
+
+  // 统一路线构造：音频来源路线带实测技法/候选/摘要，文字来源走原有分类
+  function buildPlannerRoute(selectedIntents) {
+    const p = state.planner;
+    const selected = Array.isArray(selectedIntents) && selectedIntents.length
+      ? selectedIntents
+      : (p.selectedIntents && p.selectedIntents.length ? p.selectedIntents : p.audioSelectedIntents);
+    if (p.routeSource === 'audio' && p.audioAnalysis) {
+      return DEMO.buildRoute({
+        id: p.route ? p.route.id : undefined,
+        createdAt: p.route ? p.route.createdAt : undefined,
+        mode: 'audio',
+        text: p.text.trim(),
+        level: p.level,
+        target: p.target,
+        selectedIntents: selected,
+        audioCandidates: p.audioAnalysis.expression.candidates,
+        audioTechniques: p.audioAnalysis.techniques.map(function (t) { return t.id; }),
+        audioKeywords: p.audioAnalysis.techniques.slice(0, 4).map(function (t) { return t.name; }),
+        audioSummary: compactAudioSummary(p.audioAnalysis, p.recordingName || p.fileName)
+      });
+    }
+    return DEMO.buildRoute(Object.assign({}, p, { selectedIntents: selected }));
   }
 
   function loadSampleAudio() {
@@ -477,7 +532,8 @@
     });
   }
 
-  function renderAudioAnalysisBlock(result, onUseCandidate) {
+  function renderAudioAnalysisBlock(result, options) {
+    const opts = options || {};
     const block = el('div', 'audio-report');
     const head = el('div', 'demo-section-head');
     const title = el('div');
@@ -550,13 +606,15 @@
     const exprSection = el('div', 'audio-section');
     exprSection.appendChild(el('h4', '', '表达了什么片段（多候选，不是定论）'));
     const candRow = el('div', 'candidate-row');
+    const selectedKeys = opts.selectedKeys || [];
     result.expression.candidates.forEach(function (cand) {
-      if (onUseCandidate) {
-        const btn = el('button', 'candidate-chip');
+      if (opts.onToggle) {
+        const selected = selectedKeys.indexOf(cand.key) !== -1;
+        const btn = el('button', 'candidate-chip' + (selected ? ' selected' : ''));
         btn.type = 'button';
         btn.appendChild(el('span', '', cand.label));
         btn.appendChild(el('b', '', cand.score + '%'));
-        btn.addEventListener('click', function () { onUseCandidate(cand); });
+        btn.addEventListener('click', function () { opts.onToggle(cand); });
         candRow.appendChild(btn);
       } else {
         const tag = el('span', 'candidate-chip');
@@ -605,8 +663,8 @@
     });
     block.appendChild(limitList);
 
-    const hint = onUseCandidate
-      ? '以上结果只读，不会自动改路线。点击上面某个候选感受，可以填进上方文本框再点“分析我的意图”。'
+    const hint = opts.onToggle
+      ? '点击上面的候选感受可多选；然后点底部“用音频分析生成路线”。分析结果只读，不会自动改你的文本路线。'
       : '以上结果只读，不会自动改路线；它是对这段音频特征的可解释说明，不是确定感受。';
     block.appendChild(el('p', 'demo-fine', hint));
     return block;
@@ -617,14 +675,19 @@
     const card = el('div', 'demo-card planner-form');
 
     const textField = el('label', 'field');
-    textField.appendChild(el('span', '', p.mode === 'make' ? '你想要的音乐是什么样？' : p.mode === 'express' ? '你想表达什么？' : '你的灵感是什么？'));
+    const audioSource = p.routeSource === 'audio' && p.audioAnalysis;
+    textField.appendChild(el('span', '', audioSource
+      ? '补充一句你想表达什么（可选）'
+      : (p.mode === 'make' ? '你想要的音乐是什么样？' : p.mode === 'express' ? '你想表达什么？' : '你的灵感是什么？')));
     const textarea = document.createElement('textarea');
     textarea.value = p.text;
-    textarea.placeholder = p.mode === 'make'
-      ? '例如：我想要一种温柔但有前进感的电子氛围，慢一点。'
-      : p.mode === 'express'
-        ? '例如：我想对一个人说对不起，但不想太直接。'
-        : '例如：我有一段 10 秒的哼唱 / 一张雨天的照片 / 一句“我还在”。';
+    textarea.placeholder = audioSource
+      ? '音频分析已经给出候选；也可以补充一句话，帮助细化课程。'
+      : (p.mode === 'make'
+        ? '例如：我想要一种温柔但有前进感的电子氛围，慢一点。'
+        : p.mode === 'express'
+          ? '例如：我想对一个人说对不起，但不想太直接。'
+          : '例如：我有一段 10 秒的哼唱 / 一张雨天的照片 / 一句“我还在”。');
     textarea.addEventListener('input', function () {
       p.text = textarea.value;
       save();
@@ -691,6 +754,8 @@
         p.audioAnalysis = null;
         p.audioAnalyzing = false;
         p.audioError = '';
+        p.audioSelectedIntents = [];
+        if (p.routeSource === 'audio') p.routeSource = 'text';
         renderActive();
         save();
       });
@@ -710,12 +775,22 @@
     card.appendChild(upload);
 
     if (p.audioAnalysis) {
-      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, function (cand) {
-        textarea.value = cand.label;
-        p.text = cand.label;
-        save();
-        textarea.focus();
-        toast('已把候选“' + cand.label + '”填入文本框，可再修改后点“分析我的意图”');
+      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
+        selectedKeys: p.audioSelectedIntents,
+        onToggle: function (cand) {
+          const index = p.audioSelectedIntents.indexOf(cand.key);
+          if (index !== -1) {
+            if (p.audioSelectedIntents.length === 1) {
+              toast('至少保留一个音频候选感受；也可以移除音频改用文字');
+              return;
+            }
+            p.audioSelectedIntents.splice(index, 1);
+          } else {
+            p.audioSelectedIntents.push(cand.key);
+          }
+          renderActive();
+          save();
+        }
       }));
     }
 
@@ -723,7 +798,7 @@
     const back = el('button', 'ghost small', '上一步');
     back.type = 'button';
     back.addEventListener('click', function () { p.step = 1; renderActive(); save(); });
-    const analyze = el('button', 'primary', '分析我的意图');
+    const analyze = el('button', p.audioAnalysis ? 'ghost small' : 'primary', '分析我的意图');
     analyze.type = 'button';
     analyze.addEventListener('click', function () {
       if (p.text.trim().length < 4) {
@@ -732,6 +807,7 @@
         return;
       }
       p.text = textarea.value.trim();
+      p.routeSource = 'text';
       p.route = DEMO.buildRoute(p);
       p.selectedIntents = [p.route.intentKey];
       p.route.progress = { completed: [], active: null };
@@ -739,7 +815,26 @@
       renderActive();
       save();
     });
-    footer.append(back, analyze);
+    footer.appendChild(back);
+    footer.appendChild(analyze);
+    if (p.audioAnalysis) {
+      const audioRouteBtn = el('button', 'primary', '用音频分析生成路线');
+      audioRouteBtn.type = 'button';
+      audioRouteBtn.addEventListener('click', function () {
+        if (!p.audioSelectedIntents.length) {
+          toast('先点选至少一个音频候选感受');
+          return;
+        }
+        p.routeSource = 'audio';
+        p.selectedIntents = p.audioSelectedIntents.slice();
+        p.route = buildPlannerRoute(p.selectedIntents);
+        p.route.progress = { completed: [], active: null };
+        p.step = 3;
+        renderActive();
+        save();
+      });
+      footer.appendChild(audioRouteBtn);
+    }
     card.appendChild(footer);
     shell.appendChild(card);
   }
@@ -808,7 +903,7 @@
         } else {
           p.selectedIntents.push(cand.key);
         }
-        p.route = DEMO.buildRoute(Object.assign({}, p, { selectedIntents: p.selectedIntents }));
+        p.route = buildPlannerRoute(p.selectedIntents);
         p.route.progress = { completed: [], active: null };
         renderActive();
         save();
@@ -854,20 +949,34 @@
     grade.appendChild(el('p', '', '不按固定风格选课，按你想表达的东西反推技法。'));
     card.appendChild(grade);
 
+    const audioTechs = route.audio && Array.isArray(route.audio.techniques) ? route.audio.techniques : [];
     const techBlock = el('div', 'analysis-block');
-    techBlock.appendChild(el('h4', '', '感受 → 技法'));
+    techBlock.appendChild(el('h4', '', audioTechs.length ? '音频实测技法 → 路线课程' : '感受 → 技法'));
     const techList = el('div', 'tech-list');
-    uniqueTechniques(route).slice(0, 6).forEach(function (tech) {
-      const row = el('div', 'tech-row');
-      row.appendChild(el('h5', '', tech.name));
-      row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
-      techList.appendChild(row);
-    });
-    techBlock.appendChild(techList);
+    if (audioTechs.length) {
+      audioTechs.slice(0, 5).forEach(function (item) {
+        const def = DEMO.TECHNIQUES[item.id];
+        if (!def) return;
+        const row = el('div', 'tech-row');
+        row.appendChild(el('h5', '', def.name + ' · ' + Math.round(item.confidence * 100) + '%'));
+        row.appendChild(el('p', '', def.why + ' · ' + def.use));
+        techList.appendChild(row);
+      });
+      techBlock.appendChild(techList);
+      techBlock.appendChild(el('p', 'demo-fine', '路线课程还会覆盖：' + uniqueTechniques(route).slice(0, 5).map(function (t) { return t.name; }).join('、')));
+    } else {
+      uniqueTechniques(route).slice(0, 6).forEach(function (tech) {
+        const row = el('div', 'tech-row');
+        row.appendChild(el('h5', '', tech.name));
+        row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
+        techList.appendChild(row);
+      });
+      techBlock.appendChild(techList);
+    }
     card.appendChild(techBlock);
 
     if (p.audioAnalysis) {
-      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, null));
+      card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, { selectedKeys: p.audioSelectedIntents }));
     }
 
     const footer = el('div', 'planner-footer');
@@ -877,7 +986,7 @@
     const next = el('button', 'primary', '生成学习路线');
     next.type = 'button';
     next.addEventListener('click', function () {
-      p.route = DEMO.buildRoute(Object.assign({}, p, { selectedIntents: p.selectedIntents }));
+      p.route = buildPlannerRoute(p.selectedIntents);
       p.route.progress = { completed: [], active: null };
       p.step = 4;
       renderActive();
@@ -918,6 +1027,17 @@
     meta.appendChild(el('span', '', route.target));
     meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
     card.appendChild(meta);
+
+    if (route.audio) {
+      const audioParts = [];
+      if (route.audio.fileName) audioParts.push('来源 ' + route.audio.fileName);
+      if (route.audio.keyLabel) audioParts.push(route.audio.keyLabel);
+      if (route.audio.bpm) audioParts.push('约 ' + route.audio.bpm + ' BPM');
+      if (route.audio.chordProgression && route.audio.chordProgression.length) {
+        audioParts.push('和弦 ' + route.audio.chordProgression.join(' → '));
+      }
+      card.appendChild(el('p', 'demo-fine', '音频实测：' + audioParts.join(' · ')));
+    }
 
     const list = el('div', 'route-lessons');
     route.lessons.forEach(function (lesson) {
