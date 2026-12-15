@@ -187,6 +187,70 @@
     return !!this.looping;
   };
 
+  // 节拍器：独立于播放的节拍提示（强拍 1200Hz / 弱拍 800Hz），可随时开关
+  JourneyAudio.prototype.startMetronome = function (bpm, options) {
+    this.stopMetronome();
+    this.ensure();
+    const tempo = Math.max(30, Math.min(240, bpm || 72));
+    const opts = options || {};
+    const beatsPerBar = Math.max(1, Math.min(8, Math.round(opts.beatsPerBar || 4)));
+    const beatSec = 60 / tempo;
+    const state = {
+      bpm: tempo,
+      beatsPerBar: beatsPerBar,
+      beatIndex: 0,
+      nextTime: this.ctx.currentTime + 0.08,
+      timer: null,
+      active: true,
+      nodes: []
+    };
+    const scheduleClick = (time, accent) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = accent ? 1200 : 800;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(accent ? 0.08 : 0.045, time + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.08);
+      state.nodes.push(osc);
+      osc.onended = () => {
+        const index = state.nodes.indexOf(osc);
+        if (index !== -1) state.nodes.splice(index, 1);
+      };
+    };
+    const tick = () => {
+      if (!state.active) return;
+      while (state.nextTime < this.ctx.currentTime + 0.15) {
+        scheduleClick(state.nextTime, state.beatIndex % beatsPerBar === 0);
+        state.nextTime += beatSec;
+        state.beatIndex += 1;
+      }
+      state.timer = setTimeout(tick, 40);
+    };
+    this.metronome = state;
+    tick();
+  };
+
+  JourneyAudio.prototype.stopMetronome = function () {
+    const state = this.metronome;
+    if (!state) return;
+    state.active = false;
+    if (state.timer) clearTimeout(state.timer);
+    (state.nodes || []).forEach((osc) => {
+      try { osc.stop(); } catch (err) { /* 已结束 */ }
+    });
+    state.nodes = [];
+    this.metronome = null;
+  };
+
+  JourneyAudio.prototype.isMetronomeOn = function () {
+    return !!(this.metronome && this.metronome.active);
+  };
+
   JourneyAudio.prototype.stop = function () {
     this.looping = false;
     if (this.loopTimer) {

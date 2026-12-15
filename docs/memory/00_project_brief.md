@@ -632,3 +632,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 工程条新增“导入 JSON”按钮与隐藏 file input，导入后替换当前工程内容并保留版本历史，停止当前播放并刷新工程条；非法 JSON/缺 tracks 给出明确错误提示。
 - 新增示例 `samples/demo-project.json`（D 大调 8 小节，88 BPM，含时值）。
 - 测试：需求 Demo 65 项通过（新增导出→导入回环、脏数据规范化、非法输入报错）；无头 Firefox 验证导入后 7 旋律音、88 BPM、D 大调、0 调外音、时值提示正确。
+
+### 2026-12-15 追加：节拍器
+
+- `JourneyAudio` 新增 `startMetronome(bpm, options)` / `stopMetronome()` / `isMetronomeOn()`：Web Audio 合成 click（强拍 1200Hz / 弱拍 800Hz，方波短包络），40ms 轮询提前 150ms 排程，stop 清理定时器与未结束振荡器；独立于 `playLoop`，切换视图时 `showView` 会调用 `stopMetronome`。
+- 工程条新增“节拍器”开关按钮（按工程 BPM 启动/停止），点“停止”同时关闭节拍器并复位按钮文案。
+- 无头 Firefox 验证：节拍器开 → 按钮“停止节拍器”、toast“节拍器开：99 BPM”；关 → 按钮“节拍器”、toast“节拍器已关闭”；无 JS 报错。

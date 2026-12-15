@@ -207,6 +207,7 @@
     });
     if (view !== 'learn') adjustState = null;
     audio.stop();
+    audio.stopMetronome();
     renderActive();
     save();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1812,7 +1813,23 @@
     stop.type = 'button';
     stop.addEventListener('click', function () {
       audio.stop();
+      audio.stopMetronome();
       loopPlay.textContent = '循环播放';
+      metro.textContent = '节拍器';
+    });
+    const metro = el('button', 'ghost small', '节拍器');
+    metro.type = 'button';
+    metro.title = '按当前工程 BPM 播放节拍提示（强拍 / 弱拍）';
+    metro.addEventListener('click', function () {
+      if (audio.isMetronomeOn()) {
+        audio.stopMetronome();
+        metro.textContent = '节拍器';
+        toast('节拍器已关闭');
+        return;
+      }
+      audio.startMetronome(project.tempo);
+      metro.textContent = '停止节拍器';
+      toast('节拍器开：' + project.tempo + ' BPM');
     });
     const check = el('button', 'ghost small', '检查工程');
     check.type = 'button';
@@ -1963,7 +1980,7 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, loopPlay, stop, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json);
+    actions.append(play, loopPlay, stop, metro, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
