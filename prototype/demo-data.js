@@ -1025,9 +1025,20 @@
     'F#': 'F#2', G: 'G2', Ab: 'Ab2', A: 'A2', Bb: 'Bb2', B: 'B2'
   };
 
+  function chordRootName(label) {
+    const text = String(label || '').trim();
+    const match = /^([A-G](?:#|b)?)/.exec(text);
+    return match ? match[1] : text;
+  }
+
   function bassForChord(label) {
-    const text = String(label || '');
-    const root = text.length > 1 && text.slice(-1) === 'm' ? text.slice(0, -1) : text;
+    const text = String(label || '').trim();
+    const slash = text.indexOf('/');
+    if (slash !== -1) {
+      const slashBass = text.slice(slash + 1).trim();
+      if (AUDIO_BASS_BY_ROOT[slashBass]) return AUDIO_BASS_BY_ROOT[slashBass];
+    }
+    const root = chordRootName(text);
     return AUDIO_BASS_BY_ROOT[root] || 'A2';
   }
 
@@ -1668,8 +1679,9 @@
   }
 
   function isMinorChordName(name) {
-    const text = String(name || '');
-    return text.length > 1 && text.slice(-1) === 'm';
+    const text = String(name || '').trim();
+    // Am / Am7 / Am7b5 等；排除 Cmaj7 这类以 ma 开头的和弦
+    return /^[A-G](?:#|b)?m(?!aj)/.test(text);
   }
 
   // 把旋律里的调外音移动到最近的调内音（用户点击才执行，可撤销/覆盖前保存版本）
@@ -1884,8 +1896,13 @@
   }
 
   function chordRootPitchClass(label) {
-    const text = String(label || '');
-    const root = text.length > 1 && text.slice(-1) === 'm' ? text.slice(0, -1) : text;
+    const text = String(label || '').trim();
+    const slash = text.indexOf('/');
+    if (slash !== -1) {
+      const slashBass = text.slice(slash + 1).trim();
+      if (KEY_ROOTS[slashBass] !== undefined) return KEY_ROOTS[slashBass];
+    }
+    const root = chordRootName(text);
     return KEY_ROOTS[root] !== undefined ? KEY_ROOTS[root] : null;
   }
 

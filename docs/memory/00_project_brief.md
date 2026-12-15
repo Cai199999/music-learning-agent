@@ -924,3 +924,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `projectSectionConfig(project, sectionIndex)`（只取该乐段小节并把旋律小节号重映射到 0、切片 chords/bass/drums、附带 instruments/section 信息；越界返回 null）与 `duplicateProjectSection(project, index)`（复制源乐段和弦/贝斯/鼓组/旋律并追加到工程末尾，总小节数不超 16；超出返回原因且不修改；返回 addedBars/copiedNotes/addedSection）。
 - 工程条“乐段与配器”每段新增按钮：试听（`audio.playLoop(sectionCfg)`，事件 `section_auditioned`）、循环（`audio.playLooping`，事件 `section_looped`）、复制（事件 `section_duplicated`）；新增事件标签与项目分类。
 - 测试：`demo-test.js` 新增 `projectSectionConfig` 与 `duplicateProjectSection` 2 项（共 84 项，总单测 215 项）；E2E 新增乐段按钮存在性 + 复制 12→16 小节校验（全部通过）。
+
+### 2026-12-15 七和弦与斜杠转位和弦
+
+- `logic.js`：`CHORDS` 扩展 12 根音 × maj7/m7/属七（12 音程 `[0,4,7,11] / [0,3,7,10] / [0,4,7,10]`，quality 仍归 major/minor 家族），并加入常用转位斜杠和弦 `C/E,C/G,F/A,F/C,G/B,G/D,Am/C,Am/E,Dm/F,Em/G`（保留本体音程 + `slashBass`）；MIDI 导入和弦轨允许 3 或 4 音分组（支持七和弦四音轨识别）。
+- `demo-data.js`：新增 `chordRootName`；`bassForChord` 与 `chordRootPitchClass` 支持斜杠转位低音（`C/E → E3`，检查器按转位低音比对）；`isMinorChordName` 支持 `Am7` 并排除 `Cmaj7`；七和弦/转位参与工程播放、MIDI 导出导入与检查。
+- 测试：`demo-test.js` 新增 3 项（共 87 项，总单测 218 项）；验证七和弦音程、斜杠低音与检查器、MIDI 四音和弦轨回环。

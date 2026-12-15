@@ -1581,4 +1581,62 @@ test('duplicateProjectSection 追加乐段内容并遵守 4–16 小节上限', 
   assert.strictEqual(DEMO.duplicateProjectSection(project, 99).changed, false);
 });
 
+
+console.log('\n[18] 七和弦与斜杠转位');
+
+test('logic.CHORDS 提供 12 根音七和弦与常用转位，音程与根音正确', function () {
+  assert.deepStrictEqual(L.CHORDS['Cmaj7'].intervals, [0, 4, 7, 11]);
+  assert.deepStrictEqual(L.CHORDS['Am7'].intervals, [0, 3, 7, 10]);
+  assert.deepStrictEqual(L.CHORDS['G7'].intervals, [0, 4, 7, 10]);
+  assert.strictEqual(L.CHORDS['Cmaj7'].quality, 'major');
+  assert.strictEqual(L.CHORDS['Am7'].quality, 'minor');
+  assert.deepStrictEqual(L.CHORDS['F#m7'].intervals, [0, 3, 7, 10]);
+  assert.ok(L.CHORDS['Bbmaj7'] && L.CHORDS['B7']);
+  assert.strictEqual(L.CHORDS['C/E'].root, L.CHORDS.C.root);
+  assert.deepStrictEqual(L.CHORDS['C/E'].intervals, [0, 4, 7]);
+  assert.strictEqual(L.CHORDS['C/E'].slashBass, 'E');
+  assert.strictEqual(L.CHORDS['Em/G'].slashBass, 'G');
+});
+
+test('bassForChord 支持七和弦与斜杠转位，贝斯冲突检查识别转位低音', function () {
+  assert.strictEqual(DEMO.bassForChord('Cmaj7'), 'C3');
+  assert.strictEqual(DEMO.bassForChord('Am7'), 'A2');
+  assert.strictEqual(DEMO.bassForChord('C/E'), 'E3');
+  assert.strictEqual(DEMO.bassForChord('C/G'), 'G2');
+  assert.strictEqual(DEMO.bassForChord('Am/E'), 'E3');
+  const clean = {
+    source: 'audio',
+    key: 'C major',
+    tempo: 100,
+    bars: 8,
+    tracks: {
+      chords: ['C/E', 'C/G', 'C/E', 'C/G', 'C/E', 'C/G', 'C/E', 'C/G'],
+      bass: ['E3', 'G2', 'E3', 'G2', 'E3', 'G2', 'E3', 'G2'],
+      melody: [{ bar: 0, step: 0, pitch: 64 }, { bar: 2, step: 0, pitch: 67 }, { bar: 4, step: 0, pitch: 69 }]
+    },
+    effects: {}
+  };
+  const report = DEMO.analyzeProject(clean);
+  assert.ok(report.message.indexOf('贝斯与和弦根音不一致') === -1, report.message);
+  const project = DEMO.createProject(null);
+  const res = DEMO.setProjectChord(project, 0, 'C/E');
+  assert.strictEqual(res.bass, 'E3');
+  assert.strictEqual(project.tracks.bass[0], 'E3');
+});
+
+test('七和弦/转位参与 MIDI 导出与四音和弦轨导入识别', function () {
+  const project = {
+    tempo: 100,
+    melody: [{ bar: 0, step: 0, pitch: 72 }, { bar: 1, step: 0, pitch: 71 }],
+    chords: ['Cmaj7', 'Am7', 'Fmaj7', 'G7'],
+    bass: ['C3', 'A2', 'F2', 'G2']
+  };
+  const parsed = L.parseMidi(L.buildMidi(project));
+  // 2 个旋律音 + 4 小节 × 4 个七和弦音 + 4 个贝斯音
+  assert.strictEqual(parsed.noteCount, 2 + 16 + 4);
+  const extracted = L.extractProjectFromMidi(parsed);
+  assert.deepStrictEqual((extracted.chords || []).slice(0, 4), ['Cmaj7', 'Am7', 'Fmaj7', 'G7']);
+  assert.strictEqual(extracted.chordBars, 4);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

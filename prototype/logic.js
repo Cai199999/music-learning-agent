@@ -96,6 +96,51 @@
     }
   });
 
+  // 七和弦：12 个根音 × maj7 / m7 / 属七；quality 仍归入 major/minor 家族，兼容既有检查逻辑
+  const SEVENTH_CHORD_DEFS = [
+    { suffix: 'maj7', intervals: [0, 4, 7, 11], quality: 'major' },
+    { suffix: 'm7', intervals: [0, 3, 7, 10], quality: 'minor' },
+    { suffix: '7', intervals: [0, 4, 7, 10], quality: 'major' }
+  ];
+  [
+    ['C', 0], ['C#', 1], ['D', 2], ['Eb', 3], ['E', 4], ['F', 5],
+    ['F#', 6], ['G', 7], ['Ab', 8], ['A', 9], ['Bb', 10], ['B', 11]
+  ].forEach(function (pair) {
+    const rootName = pair[0];
+    const pc = pair[1];
+    SEVENTH_CHORD_DEFS.forEach(function (def) {
+      const label = rootName + def.suffix;
+      if (!CHORDS[label]) {
+        CHORDS[label] = {
+          label: label,
+          root: 48 + pc,
+          intervals: def.intervals.slice(),
+          quality: def.quality,
+          seventh: true
+        };
+      }
+    });
+  });
+
+  // 常用转位（斜杠和弦）：和弦本体与三和弦一致，贝斯/低音走斜杠后的音
+  [
+    ['C/E', 'C', 'E'], ['C/G', 'C', 'G'],
+    ['F/A', 'F', 'A'], ['F/C', 'F', 'C'],
+    ['G/B', 'G', 'B'], ['G/D', 'G', 'D'],
+    ['Am/C', 'Am', 'C'], ['Am/E', 'Am', 'E'],
+    ['Dm/F', 'Dm', 'F'], ['Em/G', 'Em', 'G']
+  ].forEach(function (item) {
+    const base = CHORDS[item[1]];
+    if (!base || CHORDS[item[0]]) return;
+    CHORDS[item[0]] = {
+      label: item[0],
+      root: base.root,
+      intervals: base.intervals.slice(),
+      quality: base.quality,
+      slashBass: item[2]
+    };
+  });
+
   // 贝斯音高（用八度写清楚，避免“根音”含糊）
   const BASS_NOTES = {
     A2: 45,
@@ -1345,11 +1390,11 @@
         const hits = {};
         bars.forEach(function (barKey) {
           const group = grouped[barKey];
-          if (group.length !== 3) return;
+          if (group.length !== 3 && group.length !== 4) return;
           const pcs = group.map(function (n) { return ((n.midi % 12) + 12) % 12; })
             .sort(function (a, b) { return a - b; });
           const unique = pcs.filter(function (v, i) { return i === 0 || v !== pcs[i - 1]; });
-          if (unique.length !== 3) return;
+          if (unique.length !== 3 && unique.length !== 4) return;
           const label = chordSig[unique.join(',')];
           if (label) hits[barKey] = label;
         });
