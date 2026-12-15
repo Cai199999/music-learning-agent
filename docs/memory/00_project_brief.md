@@ -936,3 +936,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` `INSTRUMENT_OPTIONS` 扩充：主旋律新增 electricPiano / distortionGuitar / strings；和弦新增 electricPiano / organ / strings；贝斯新增 pickedBass；`DRUM_PATTERNS` 新增 `syncopated`（切分律动，底鼓 0/3/6、军鼓 2/5、踩镲八分）。
 - `journey-audio.js` `INSTRUMENT_PRESETS` 同步新增 5 个音色预设（电钢琴、失真吉他、弦乐、风琴、拨弦贝斯），鼓组 pattern map 加入 syncopated；`logic.js` DRUM_MIDI_PATTERNS 同步加入 syncopated。
 - 测试：`demo-test.js` 新增扩展音色/切分鼓组配置测试（共 88 项，总单测 219 项）；`test-logic.js` 鼓组 MIDI 断言扩到 syncopated（13 个 channel-9 音符）；mock AudioContext 验证 Cmaj7/C/E + 新音色 + syncopated/fill 排程正常；E2E 通过。
+
+### 2026-12-15 乐段重排与用户测试/后端契约同步
+
+- `demo-data.js` 新增 `reorderProjectSections(project, fromIndex, toIndex)` 与 `moveProjectSection(project, index, delta)`：按乐段切分旋律/和弦/贝斯/鼓组并随乐段整体搬移，重建数组与 startBar（支持不同长度乐段互换），越界不变；工程条每段新增“上移/下移”按钮（首/尾禁用），事件复用 `project_section_changed`（action=move）。
+- 测试：`demo-test.js` 新增乐段重排 1 项（共 89 项，总单测 220 项）；E2E 乐段按钮断言加入上移/下移并通过。
+- 文档同步：`docs/research/user-test-v0.md` 补充新功能可选观察项与“4–16 小节（默认 8）”口径；`docs/theory/03_backend_contract_draft.md` 补充工程 JSON 扩展字段（bars/sections/instruments/tracks.drums、新事件）字段说明。

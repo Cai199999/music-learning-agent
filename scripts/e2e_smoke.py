@@ -319,7 +319,7 @@ return {
   hasEvent: !!ev
 };
 """)
-        if not (all(b in duplicated["buttons"] for b in ["试听", "循环", "复制"])
+        if not (all(b in duplicated["buttons"] for b in ["试听", "循环", "复制", "上移", "下移"])
                 and duplicated["bars"] == 16 and duplicated["chords"] == 16
                 and duplicated["lastSection"]["name"].endswith("副本")
                 and duplicated["lastSection"]["startBar"] == 12

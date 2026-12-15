@@ -2395,6 +2395,38 @@
       });
       row.appendChild(barsInput);
       row.appendChild(el('span', 'project-section-unit', '小节'));
+      const moveUp = el('button', 'ghost small', '上移');
+      moveUp.type = 'button';
+      moveUp.disabled = index === 0;
+      moveUp.title = '把该乐段及其中内容上移一位';
+      moveUp.addEventListener('click', function () {
+        const res = DEMO.moveProjectSection(project, index, -1);
+        if (!res.changed) return;
+        logEvent('project_section_changed', {
+          input: { action: 'move', index: index, direction: -1 },
+          output: { changed: true, sections: sectionSnapshot() }
+        });
+        save();
+        renderActive();
+        toast('已上移乐段：' + project.sections[index - 1].name);
+      });
+      row.appendChild(moveUp);
+      const moveDown = el('button', 'ghost small', '下移');
+      moveDown.type = 'button';
+      moveDown.disabled = index === project.sections.length - 1;
+      moveDown.title = '把该乐段及其中内容下移一位';
+      moveDown.addEventListener('click', function () {
+        const res = DEMO.moveProjectSection(project, index, 1);
+        if (!res.changed) return;
+        logEvent('project_section_changed', {
+          input: { action: 'move', index: index, direction: 1 },
+          output: { changed: true, sections: sectionSnapshot() }
+        });
+        save();
+        renderActive();
+        toast('已下移乐段：' + project.sections[index + 1].name);
+      });
+      row.appendChild(moveDown);
       const auditionSec = el('button', 'ghost small', '试听');
       auditionSec.type = 'button';
       auditionSec.title = '试听该乐段（' + sec.bars + ' 小节）';

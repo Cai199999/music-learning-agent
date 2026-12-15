@@ -155,3 +155,22 @@
 - 多端冲突交互：以版本为主还是实时合并？
 - 展示作品是否公开、是否需要审核/举报？
 - 标准化评估工具（Gold-MSI/Mini-PROMS 等）是否采购授权，或继续自建原型指标？
+
+
+## 9. 工程 JSON 扩展字段（2026-12-15 前端已落地，契约同步）
+
+后端 `projects.tracks` 仍以 JSON 存储，但需接受/校验以下新增字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `bars` | int 4–16（默认 8） | 工程总小节数；扩展循环已有和弦/贝斯/鼓组，缩小时截断并丢弃超界旋律音 |
+| `sections` | array<{id,name,startBar,bars}> | 自定义乐段，连续覆盖 `0..bars`；支持改名/调长度/增删/复制/上下移动 |
+| `instruments` | `{melody,chords,bass}` | 合成音色 id：melody ∈ piano/electricPiano/guitar/distortionGuitar/synth/strings；chords ∈ piano/electricPiano/guitar/pad/organ/strings；bass ∈ bass/synthBass/pickedBass |
+| `tracks.drums` | array<patternId> 长度 = bars | 每小节鼓组：none/basic/halfTime/fourOnFloor/fill/syncopated |
+| `tracks.melody[]` | `{bar,step,pitch,len?}` | 沿用原格式；bars 缩小时丢弃 `bar >= bars` 的音符 |
+| `tracks.chords[]` | 和弦名 | 支持三和弦、`maj7/m7/7` 七和弦与常用斜杠转位（如 `C/E`、`C/G`、`Am/E`） |
+| `tracks.bass[]` | 贝斯音名 | 斜杠和弦的贝斯跟随斜杠低音（如 C/E → E3） |
+
+新增事件（`events.name`，均归类 project）：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`。事件 `input/output` 仅存摘要，不存音频。
+
+版本对比：`compareProjects` 增加总小节数 / 乐段 / 乐器音色差异摘要；`applyProjectSnapshot` 需同时恢复 `bars/sections/instruments/tracks.drums`（已有旧快照缺字段时按默认补齐）。

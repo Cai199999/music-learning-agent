@@ -1672,4 +1672,72 @@ test('扩展乐器音色与切分鼓组可选并可写入工程配置', function
   assert.ok(loop.drums.every(function (p) { return p === 'syncopated'; }));
 });
 
+
+console.log('\n[20] 乐段重排（上移 / 下移）');
+
+test('moveProjectSection 连同旋律/和弦/贝斯/鼓组一起交换相邻乐段', function () {
+  const project = DEMO.createProject(null);
+  DEMO.setProjectSectionName(project, 0, '主歌');
+  DEMO.setProjectSectionName(project, 1, '副歌');
+  project.tracks.chords = ['C', 'C', 'Am', 'Am', 'F', 'G', 'G', 'G'];
+  project.tracks.bass = ['C3', 'C3', 'A2', 'A2', 'F2', 'G2', 'G2', 'G2'];
+  project.tracks.drums = ['basic', 'basic', 'none', 'none', 'fill', 'fill', 'fill', 'fill'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 2, step: 2, pitch: 64 },
+    { bar: 4, step: 0, pitch: 67 },
+    { bar: 6, step: 4, pitch: 69, len: 4 }
+  ];
+  const moved = DEMO.moveProjectSection(project, 1, -1);
+  assert.strictEqual(moved.changed, true);
+  assert.deepStrictEqual(project.sections.map(function (s) { return [s.name, s.startBar, s.bars]; }), [
+    ['副歌', 0, 4],
+    ['主歌', 4, 4]
+  ]);
+  assert.deepStrictEqual(project.tracks.chords, ['F', 'G', 'G', 'G', 'C', 'C', 'Am', 'Am']);
+  assert.deepStrictEqual(project.tracks.bass, ['F2', 'G2', 'G2', 'G2', 'C3', 'C3', 'A2', 'A2']);
+  assert.deepStrictEqual(project.tracks.drums, ['fill', 'fill', 'fill', 'fill', 'basic', 'basic', 'none', 'none']);
+  assert.deepStrictEqual(project.tracks.melody, [
+    { bar: 0, step: 0, pitch: 67 },
+    { bar: 2, step: 4, pitch: 69, len: 4 },
+    { bar: 4, step: 0, pitch: 60, len: 2 },
+    { bar: 6, step: 2, pitch: 64 }
+  ]);
+  // 再下移回来
+  DEMO.moveProjectSection(project, 0, 1);
+  assert.deepStrictEqual(project.sections.map(function (s) { return s.name; }), ['主歌', '副歌']);
+  assert.deepStrictEqual(project.tracks.chords, ['C', 'C', 'Am', 'Am', 'F', 'G', 'G', 'G']);
+  assert.strictEqual(project.tracks.melody[0].bar, 0);
+  // 越界/无效不修改
+  const before = JSON.stringify(project);
+  assert.strictEqual(DEMO.moveProjectSection(project, 0, -1).changed, false);
+  assert.strictEqual(DEMO.moveProjectSection(project, 1, 1).changed, false);
+  assert.strictEqual(DEMO.moveProjectSection(project, 9, 1).changed, false);
+  assert.strictEqual(JSON.stringify(project), before);
+  // 不同长度乐段交换：3 段 2/3/3 小节
+  const p2 = DEMO.createProject(null);
+  DEMO.setProjectBars(p2, 8);
+  p2.sections = [
+    { id: 's1', name: 'A', startBar: 0, bars: 2 },
+    { id: 's2', name: 'B', startBar: 2, bars: 3 },
+    { id: 's3', name: 'C', startBar: 5, bars: 3 }
+  ];
+  p2.tracks.chords = ['A1', 'A2', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3'];
+  p2.tracks.bass = ['A2', 'A2', 'B2', 'B2', 'B2', 'C3', 'C3', 'C3'];
+  p2.tracks.drums = ['none', 'none', 'basic', 'basic', 'basic', 'fill', 'fill', 'fill'];
+  p2.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 2, step: 0, pitch: 62 },
+    { bar: 5, step: 0, pitch: 64 }
+  ];
+  DEMO.reorderProjectSections(p2, 0, 2);
+  assert.deepStrictEqual(p2.sections.map(function (s) { return [s.name, s.startBar, s.bars]; }), [
+    ['B', 0, 3], ['C', 3, 3], ['A', 6, 2]
+  ]);
+  assert.deepStrictEqual(p2.tracks.chords, ['B1', 'B2', 'B3', 'C1', 'C2', 'C3', 'A1', 'A2']);
+  assert.deepStrictEqual(p2.tracks.melody.map(function (n) { return [n.bar, n.pitch]; }), [
+    [0, 62], [3, 64], [6, 60]
+  ]);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

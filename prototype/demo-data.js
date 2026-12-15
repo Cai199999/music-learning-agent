@@ -1356,6 +1356,79 @@
     };
   }
 
+  // 调整乐段顺序：把 fromIndex 的乐段移动到 toIndex，连同该段的旋律/和弦/贝斯/鼓组一起移动
+  function reorderProjectSections(project, fromIndex, toIndex) {
+    ensureProjectDesign(project);
+    const sections = project.sections;
+    const from = Math.round(Number(fromIndex));
+    const to = Math.round(Number(toIndex));
+    if (!isFinite(from) || !isFinite(to) || from < 0 || from >= sections.length || to < 0 || to >= sections.length || from === to) {
+      return { changed: false, sections: sections };
+    }
+    const segments = sections.map(function (sec) {
+      const segment = {
+        section: sec,
+        chords: [],
+        bass: [],
+        drums: [],
+        melody: []
+      };
+      for (let offset = 0; offset < sec.bars; offset += 1) {
+        const bar = sec.startBar + offset;
+        segment.chords.push(project.tracks.chords[bar] !== undefined ? project.tracks.chords[bar] : null);
+        segment.bass.push(project.tracks.bass[bar] !== undefined ? project.tracks.bass[bar] : null);
+        segment.drums.push(project.tracks.drums[bar] !== undefined ? project.tracks.drums[bar] : 'none');
+      }
+      (project.tracks.melody || []).forEach(function (n) {
+        if (n.bar >= sec.startBar && n.bar < sec.startBar + sec.bars) {
+          const item = { bar: n.bar - sec.startBar, step: n.step, pitch: n.pitch };
+          if ((n.len || 1) > 1) item.len = Math.max(1, Math.min(8, Math.round(n.len)));
+          segment.melody.push(item);
+        }
+      });
+      return segment;
+    });
+    const moved = segments.splice(from, 1)[0];
+    segments.splice(to, 0, moved);
+    const nextSections = [];
+    const nextChords = [];
+    const nextBass = [];
+    const nextDrums = [];
+    const nextMelody = [];
+    let cursor = 0;
+    segments.forEach(function (segment) {
+      segment.section.startBar = cursor;
+      nextSections.push(segment.section);
+      nextChords.push.apply(nextChords, segment.chords);
+      nextBass.push.apply(nextBass, segment.bass);
+      nextDrums.push.apply(nextDrums, segment.drums);
+      segment.melody.forEach(function (note) {
+        const item = { bar: cursor + note.bar, step: note.step, pitch: note.pitch };
+        if ((note.len || 1) > 1) item.len = note.len;
+        nextMelody.push(item);
+      });
+      cursor += segment.section.bars;
+    });
+    nextMelody.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+    project.sections = nextSections;
+    project.tracks.chords = nextChords;
+    project.tracks.bass = nextBass;
+    project.tracks.drums = nextDrums;
+    project.tracks.melody = nextMelody;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return { changed: true, from: from, to: to, sections: project.sections };
+  }
+
+  function moveProjectSection(project, index, delta) {
+    const idx = Math.round(Number(index));
+    const step = Math.round(Number(delta));
+    if (!isFinite(idx) || !isFinite(step) || !step) return { changed: false };
+    return reorderProjectSections(project, idx, idx + step);
+  }
+
   function removeProjectSection(project, index) {
     ensureProjectDesign(project);
     const sections = project.sections;
@@ -2326,6 +2399,8 @@
     addProjectSection: addProjectSection,
     removeProjectSection: removeProjectSection,
     duplicateProjectSection: duplicateProjectSection,
+    reorderProjectSections: reorderProjectSections,
+    moveProjectSection: moveProjectSection,
     setProjectInstrument: setProjectInstrument,
     setProjectDrumsAll: setProjectDrumsAll,
     setProjectDrumBar: setProjectDrumBar,
