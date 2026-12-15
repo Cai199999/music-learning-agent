@@ -576,3 +576,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习面板工程条新增“导入 MIDI”：选择 `.mid` 替换旋律轨，保留和弦/贝斯；若 MIDI 带速度则同步工程 BPM；自动保存并刷新红点/检查/编辑器；解析失败给出明确 toast。
 - 新增示例 `samples/demo-melody.mid`（C4 D4 E4 G4 E4 C4，90 BPM）与生成脚本 `make-demo-midi.js`。
 - 测试：工作室逻辑 23 项通过（新增导出→解析回环、running status、截断去重、通道选择、非法数据）；无头 Firefox 验证导入后 6 音、90 BPM、和弦保留、编辑器同步显示。
+
+### 2026-12-15 追加：工程和弦 / 贝斯编辑
+
+- `demo-data.js` 新增 `setProjectChord(project, bar, chord)`（改和弦并自动把贝斯设为根音，越界小节夹取）与 `setProjectBass(project, bar, bass)`（单独改贝斯），并导出 `bassForChord`。
+- 学习面板编辑器下方加入“第 N 小节和弦 / 贝斯”下拉框（选项来自 `MusicLogic.CHORDS` / `BASS_NOTES`），切换小节标签时显示对应小节值；改动即时保存并同步工程条上和弦/贝斯显示与播放。
+- 测试：需求 Demo 50 项通过（新增和弦跟随贝斯、越界夹取、贝斯独立修改、空值不改变）；无头 Firefox 验证第 1 小节 F/F2 → 改 C 后贝斯 C3 → 单改贝斯 E3 → 第 2 小节仍 G/G2。

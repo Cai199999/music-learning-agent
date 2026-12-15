@@ -1133,6 +1133,32 @@
     return { removed: before - project.tracks.melody.length, count: project.tracks.melody.length };
   }
 
+  // 修改某一小节的和弦：贝斯自动跟随和弦根音
+  function setProjectChord(project, barIndex, chordName) {
+    const bar = Math.max(0, Math.min((project.bars || 8) - 1, Math.round(barIndex || 0)));
+    const chord = String(chordName || '').trim();
+    if (!chord) {
+      return { bar: bar, chord: project.tracks.chords[bar] || '', bass: project.tracks.bass[bar] || '', changed: false };
+    }
+    const bass = bassForChord(chord);
+    project.tracks.chords[bar] = chord;
+    project.tracks.bass[bar] = bass;
+    project.updatedAt = new Date().toISOString();
+    return { bar: bar, chord: chord, bass: bass, changed: true };
+  }
+
+  // 单独修改某一小节的贝斯音
+  function setProjectBass(project, barIndex, bassName) {
+    const bar = Math.max(0, Math.min((project.bars || 8) - 1, Math.round(barIndex || 0)));
+    const bass = String(bassName || '').trim();
+    if (!bass) {
+      return { bar: bar, bass: project.tracks.bass[bar] || '', changed: false };
+    }
+    project.tracks.bass[bar] = bass;
+    project.updatedAt = new Date().toISOString();
+    return { bar: bar, bass: bass, changed: true };
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1211,6 +1237,9 @@
     scaleDisplayLabel: scaleDisplayLabel,
     snapProjectToScale: snapProjectToScale,
     toggleProjectNote: toggleProjectNote,
-    clearProjectBar: clearProjectBar
+    clearProjectBar: clearProjectBar,
+    bassForChord: bassForChord,
+    setProjectChord: setProjectChord,
+    setProjectBass: setProjectBass
   };
 })(window);

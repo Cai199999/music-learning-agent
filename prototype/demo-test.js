@@ -650,4 +650,48 @@ test('clearProjectBar 只清空目标小节，写错音后检查会报调外音'
   assert.ok(project.tracks.melody.every(function (n) { return n.bar === 1; }));
 });
 
+console.log('\n[11] 工程和弦 / 贝斯编辑');
+
+test('修改和弦时贝斯自动跟随根音、越界小节夹取', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const first = DEMO.setProjectChord(project, 0, 'C');
+  assert.strictEqual(first.changed, true);
+  assert.strictEqual(first.bar, 0);
+  assert.strictEqual(project.tracks.chords[0], 'C');
+  assert.strictEqual(project.tracks.bass[0], 'C3');
+  const flat = DEMO.setProjectChord(project, 3, 'Bbm');
+  assert.strictEqual(flat.chord, 'Bbm');
+  assert.strictEqual(flat.bass, 'Bb2');
+  assert.strictEqual(project.tracks.chords[3], 'Bbm');
+  assert.strictEqual(project.tracks.bass[3], 'Bb2');
+  const clamped = DEMO.setProjectChord(project, 99, 'Eb');
+  assert.strictEqual(clamped.bar, 7);
+  assert.strictEqual(project.tracks.chords[7], 'Eb');
+  assert.strictEqual(project.tracks.bass[7], 'Eb3');
+  const noop = DEMO.setProjectChord(project, 0, '   ');
+  assert.strictEqual(noop.changed, false);
+  assert.strictEqual(project.tracks.chords[0], 'C');
+});
+
+test('单独修改贝斯不影响和弦，空值不改变', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const chordBefore = project.tracks.chords[1];
+  const result = DEMO.setProjectBass(project, 1, 'E3');
+  assert.strictEqual(result.changed, true);
+  assert.strictEqual(result.bass, 'E3');
+  assert.strictEqual(project.tracks.bass[1], 'E3');
+  assert.strictEqual(project.tracks.chords[1], chordBefore);
+  const clamped = DEMO.setProjectBass(project, -5, 'A2');
+  assert.strictEqual(clamped.bar, 0);
+  assert.strictEqual(project.tracks.bass[0], 'A2');
+  const noop = DEMO.setProjectBass(project, 1, '');
+  assert.strictEqual(noop.changed, false);
+  assert.strictEqual(project.tracks.bass[1], 'E3');
+  assert.strictEqual(DEMO.bassForChord('F#m'), 'F#2');
+  assert.strictEqual(DEMO.bassForChord('Ab'), 'Ab2');
+  assert.strictEqual(DEMO.bassForChord('未知和弦'), 'A2');
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

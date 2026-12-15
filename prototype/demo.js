@@ -1564,6 +1564,67 @@
     shell.appendChild(grid);
     wrap.appendChild(shell);
 
+    // 当前小节的和弦 / 贝斯编辑
+    const harmony = el('div', 'bar-harmony');
+    const chordNames = window.MusicLogic && window.MusicLogic.CHORDS
+      ? Object.keys(window.MusicLogic.CHORDS)
+      : ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'E', 'A'];
+    const commonChords = ['Am', 'F', 'C', 'G', 'Dm', 'Em', 'E', 'A'];
+    const orderedChords = commonChords.filter(function (name) { return chordNames.indexOf(name) !== -1; })
+      .concat(chordNames.filter(function (name) { return commonChords.indexOf(name) === -1; }).sort());
+    const currentChord = project.tracks.chords[bar] || orderedChords[0] || 'Am';
+    if (orderedChords.indexOf(currentChord) === -1) orderedChords.unshift(currentChord);
+
+    const chordField = el('label', 'field');
+    chordField.appendChild(el('span', '', '第 ' + (bar + 1) + ' 小节和弦'));
+    const chordSelect = document.createElement('select');
+    orderedChords.forEach(function (name) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      chordSelect.appendChild(option);
+    });
+    chordSelect.value = currentChord;
+    chordSelect.addEventListener('change', function () {
+      const result = DEMO.setProjectChord(project, bar, chordSelect.value);
+      save();
+      renderActive();
+      toast('第 ' + (bar + 1) + ' 小节和弦改为 ' + result.chord + '，贝斯跟随 ' + result.bass);
+    });
+    chordField.appendChild(chordSelect);
+    harmony.appendChild(chordField);
+
+    const bassNames = window.MusicLogic && window.MusicLogic.BASS_NOTES
+      ? Object.keys(window.MusicLogic.BASS_NOTES)
+      : ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'];
+    const orderedBass = ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'].filter(function (name) {
+      return bassNames.indexOf(name) !== -1;
+    }).concat(bassNames.filter(function (name) {
+      return ['A2', 'B2', 'C3', 'D3', 'E3', 'F2', 'G2'].indexOf(name) === -1;
+    }).sort());
+    const currentBass = project.tracks.bass[bar] || orderedBass[0] || 'A2';
+    if (orderedBass.indexOf(currentBass) === -1) orderedBass.unshift(currentBass);
+
+    const bassField = el('label', 'field');
+    bassField.appendChild(el('span', '', '第 ' + (bar + 1) + ' 小节贝斯'));
+    const bassSelect = document.createElement('select');
+    orderedBass.forEach(function (name) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      bassSelect.appendChild(option);
+    });
+    bassSelect.value = currentBass;
+    bassSelect.addEventListener('change', function () {
+      const result = DEMO.setProjectBass(project, bar, bassSelect.value);
+      save();
+      renderActive();
+      toast('第 ' + (bar + 1) + ' 小节贝斯改为 ' + result.bass);
+    });
+    bassField.appendChild(bassSelect);
+    harmony.appendChild(bassField);
+    wrap.appendChild(harmony);
+
     const actions = el('div', 'bar-actions');
     const clearBar = el('button', 'ghost small', '清空本小节');
     clearBar.type = 'button';
@@ -1585,7 +1646,7 @@
     });
     actions.append(clearBar, close);
     wrap.appendChild(actions);
-    wrap.appendChild(el('p', 'demo-fine', '点格子写入 / 删除音符；红格是相对当前调性的调外音。改完自动保存，可随时点“播放工程”听。'));
+    wrap.appendChild(el('p', 'demo-fine', '点格子写入 / 删除音符；红格是相对当前调性的调外音。下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
     return wrap;
   }
 
