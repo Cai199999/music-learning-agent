@@ -350,6 +350,34 @@ check('旋律 MIDI 导出：format 0、速度、音符数、结束标记正确',
   assert.ok(parsed.totalTicks > 0);
 });
 
+// ---------------- 测试 5：借用和弦 / 调外和弦检测 ----------------
+const borrowedBuf = makeBuffer(16);
+const borrowedChords = [
+  [130.81, 164.81, 196.0],   // C
+  [174.61, 220.0, 261.63],   // F
+  [130.81, 164.81, 196.0],   // C
+  [196.0, 246.94, 293.66],   // G
+  [130.81, 164.81, 196.0],   // C
+  [174.61, 220.0, 261.63],   // F
+  [207.65, 261.63, 311.13],  // Ab（C 大调外，借用和弦）
+  [130.81, 164.81, 196.0]    // C
+];
+borrowedChords.forEach(function (chord, index) {
+  chord.forEach(function (freq) {
+    addTone(borrowedBuf, index * 2, 1.95, freq, 0.14, { attack: 0.015, release: 0.06 });
+  });
+});
+const borrowedResult = AA.analyzePcm(borrowedBuf, SR);
+
+check('借用和弦检测：C 大调中加入 Ab 三和弦会标出 borrowedChord', function () {
+  assert.strictEqual(borrowedResult.features.key.label, 'C 大调');
+  assert.ok(hasTechnique(borrowedResult, 'borrowedChord'), '应检测 borrowedChord，实际: ' + techniqueIds(borrowedResult) + ' chords=' + borrowedResult.features.chordProgression.join(','));
+  const tech = borrowedResult.techniques.filter(function (t) { return t.id === 'borrowedChord'; })[0];
+  assert.ok(tech.evidence.indexOf('Ab') !== -1, tech.evidence);
+  assert.ok(borrowedResult.similarTechniques.some(function (s) { return s.name === '借用和弦 / 调式交替' || s.id === 'borrowedChord'; }) ||
+    borrowedResult.techniques.some(function (t) { return t.id === 'borrowedChord'; }));
+});
+
 check('空音频抛出明确错误', function () {
   assert.throws(function () { AA.analyzePcm(new Float32Array(0), SR); }, /没有可分析的音频数据/);
   assert.throws(function () { AA.extractMelody(new Float32Array(0), SR); }, /没有可分析的音频数据/);

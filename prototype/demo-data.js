@@ -66,6 +66,13 @@
       use: '前半安静/偏高，后半丰满/偏低（或反过来），用音区与能量拉开反差。',
       ref: 'summer-end'
     },
+    borrowedChord: {
+      id: 'borrowedChord',
+      name: '借用和弦 / 调式交替',
+      why: '给熟悉的和声加一次转弯',
+      use: '在副歌前把常规和弦换成同主音小调借来的和弦，例如 C 大调里的 Ab → Eb（♭VI → ♭III）。',
+      ref: 'summer-end'
+    },
     openEnd: {
       id: 'openEnd',
       name: '开放结尾',
@@ -553,6 +560,16 @@
       techniques: ['verseRestraint', 'lift', 'outroSpace', 'space'],
       ref: 'summer-end',
       why: '夏天结束不是一直伤感，是主歌克制、副歌抬升、尾奏留白。'
+    },
+    borrowed: {
+      id: 'borrowed',
+      title: '借用和弦：给 8 小节加一次转弯',
+      duration: '7 分钟',
+      outcome: '在副歌前放一个借用和弦（如 ♭VI → ♭III）',
+      type: 'choice',
+      techniques: ['borrowedChord', 'warm', 'openEnd'],
+      ref: 'summer-end',
+      why: '大调也可以借同主音小调的和弦。副歌前放 ♭VI → ♭III，像推开门看见另一种颜色；但用一次就够。'
     }
   };
 
@@ -605,6 +622,7 @@
     lift: 'structure',
     layer: 'structure',
     contrast: 'summer',
+    borrowedChord: 'borrowed',
     openEnd: 'structure',
     dissonance: 'structure',
     warm: 'mix',
@@ -653,6 +671,7 @@
     lift: { brightness: 0.8, energy: 0.7 },
     layer: { density: 0.7, energy: 0.4 },
     contrast: { density: 0.4, tension: 0.15 },
+    borrowedChord: { warmth: 0.2, tension: 0.35, brightness: -0.2 },
     openEnd: { tension: 0.4 },
     sync: { tension: 0.8, energy: 0.5 },
     fixedPattern: { tension: 0.7, density: 0.4 },
@@ -690,9 +709,54 @@
     return out;
   }
 
+  // 常见和弦进行模板（用于 8 小节工程快速套用；旋律保持不变）
+  const PROGRESSION_TEMPLATES = {
+    '4536251': {
+      label: '4536251（4-5-3-6-2-5-1）',
+      chords: ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C']
+    },
+    '1645': {
+      label: '1-6-4-5',
+      chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G']
+    },
+    canon: {
+      label: '卡农进行',
+      chords: ['C', 'G', 'Am', 'Em', 'F', 'C', 'F', 'G']
+    },
+    '6415': {
+      label: '6-4-1-5',
+      chords: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G']
+    },
+    '251': {
+      label: '2-5-1 进行',
+      chords: ['Dm', 'G', 'C', 'C', 'Dm', 'G', 'C', 'C']
+    },
+    'borrowed-cmajor': {
+      label: 'C 大调副歌前借用 ♭VI→♭III',
+      chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'Ab', 'Eb']
+    }
+  };
+
+  function applyProgressionTemplate(project, templateId) {
+    const template = PROGRESSION_TEMPLATES[templateId];
+    if (!template || !project || !project.tracks) {
+      return { changed: false, template: null };
+    }
+    project.tracks.chords = template.chords.slice();
+    project.tracks.bass = template.chords.map(bassForChord);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      template: { id: templateId, label: template.label, chords: template.chords.slice() },
+      chords: project.tracks.chords.slice(),
+      bass: project.tracks.bass.slice()
+    };
+  }
+
   function buildRoute(input) {
     const safe = input || {};
     const audioMode = safe.mode === 'audio';
+    const caseMode = safe.mode === 'case';
     const audioCandidates = Array.isArray(safe.audioCandidates)
       ? safe.audioCandidates.filter(function (c) { return c && INTENTS[c.key]; }).slice(0, 3).map(function (c) {
         return { key: c.key, label: INTENTS[c.key].label, score: c.score };
@@ -701,8 +765,12 @@
     const audioTechniques = Array.isArray(safe.audioTechniques)
       ? safe.audioTechniques.filter(function (id) { return TECHNIQUES[id]; })
       : [];
+    const extraTechniques = Array.isArray(safe.extraTechniques)
+      ? safe.extraTechniques.filter(function (id) { return TECHNIQUES[id]; })
+      : [];
     const audioKeywords = Array.isArray(safe.audioKeywords) ? safe.audioKeywords.slice(0, 6) : [];
     const text = String(safe.text || '').trim();
+    const caseMeta = caseMode && safe.caseMeta ? safe.caseMeta : null;
     const classified = audioMode
       ? {
         intent: INTENTS[(audioCandidates[0] && audioCandidates[0].key) || 'generic'] || INTENTS.generic,
@@ -715,8 +783,8 @@
       ? safe.selectedIntents
       : [classified.intent.key];
     const selectedIntents = selectedKeys.map(function (key) { return INTENTS[key]; }).filter(Boolean);
-    // 音频实测技法放在前面：路线优先覆盖“这段音频真的用到了什么”
-    const mergedTechniques = unique(audioTechniques.concat(selectedIntents.reduce(function (list, intent) {
+    // 案例/音频实测技法放在前面：路线优先覆盖“案例或音频真的用到了什么”
+    const mergedTechniques = unique(extraTechniques.concat(audioTechniques).concat(selectedIntents.reduce(function (list, intent) {
       return list.concat(intent.techniques);
     }, [])));
     const mergedLabel = selectedIntents.map(function (intent) { return intent.label; }).join(' + ');
@@ -743,17 +811,20 @@
       };
     });
 
-    const modeLabel = safe.mode === 'audio' ? '一段真实音频'
-      : safe.mode === 'make' ? '我想做一种音乐'
-        : safe.mode === 'express' ? '我想表达一件事'
-          : '我有一个灵感';
+    const modeLabel = safe.mode === 'case' ? '真实歌曲案例'
+      : safe.mode === 'audio' ? '一段真实音频'
+        : safe.mode === 'make' ? '我想做一种音乐'
+          : safe.mode === 'express' ? '我想表达一件事'
+            : '我有一个灵感';
 
     const short = text.length > 14 ? text.slice(0, 14) + '…' : text;
-    const title = audioMode
-      ? '从音频出发：' + (selectedIntents[0] ? selectedIntents[0].label : '一段音频')
-      : text
-        ? (safe.mode === 'make' ? '做一首「' + short + '」' : '表达「' + short + '」')
-        : '我的第一首表达';
+    const title = caseMode && caseMeta && caseMeta.title
+      ? '案例：' + caseMeta.title
+      : audioMode
+        ? '从音频出发：' + (selectedIntents[0] ? selectedIntents[0].label : '一段音频')
+        : text
+          ? (safe.mode === 'make' ? '做一首「' + short + '」' : '表达「' + short + '」')
+          : '我的第一首表达';
 
     const audioSummary = audioMode && safe.audioSummary ? safe.audioSummary : null;
     let axes = axesForTechniques(mergedTechniques);
@@ -765,6 +836,12 @@
         axes[key] = typeof value === 'number' ? Math.max(-1, Math.min(1, value)) : 0;
       });
     }
+    const caseTechniqueNames = caseMode && caseMeta && Array.isArray(caseMeta.techniques)
+      ? caseMeta.techniques.map(function (id) { return TECHNIQUES[id] ? TECHNIQUES[id].name : id; })
+      : [];
+    const keywords = caseMode && caseMeta && Array.isArray(caseMeta.keyPoints) && caseMeta.keyPoints.length
+      ? caseMeta.keyPoints.slice(0, 6)
+      : classified.keywords;
 
     return {
       id: safe.id || 'route-' + Date.now(),
@@ -779,14 +856,18 @@
         ? ((classified.candidates[0] && classified.candidates[0].label) || mergedLabel)
         : classified.intent.label,
       axes: axes,
-      keywords: classified.keywords,
+      keywords: keywords,
       sourceText: text,
       audio: audioSummary,
-      summary: audioMode
-        ? '根据这段音频的实测特征，可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
-          '。你确认的是：' + mergedLabel + '。技法来自音频特征映射，感觉仍由你确认。'
-        : '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
-          '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
+      case: caseMeta ? JSON.parse(JSON.stringify(caseMeta)) : null,
+      summary: caseMode && caseMeta
+        ? '真实歌曲案例「' + caseMeta.title + '」：' + caseMeta.expression + '。平台拆解为 ' +
+          caseTechniqueNames.slice(0, 5).join('、') + '，你可以把它当作一次对照练习；感受仍由你确认。'
+        : audioMode
+          ? '根据这段音频的实测特征，可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
+            '。你确认的是：' + mergedLabel + '。技法来自音频特征映射，感觉仍由你确认。'
+          : '我猜你可能在表达：' + classified.candidates.map(function (c) { return c.label; }).join(' / ') +
+            '。你确认的是：' + mergedLabel + '。仍然从感受反推技法，不按固定风格选课。',
       level: safe.level || '完全零基础',
       target: safe.target || '8 小节草稿',
       lessons: lessons,
@@ -816,7 +897,9 @@
         ? route.audio.techniques.map(function (t) { return t.id; })
         : undefined,
       audioKeywords: route.audio ? route.keywords : undefined,
-      audioSummary: route.audio || undefined
+      audioSummary: route.audio || undefined,
+      extraTechniques: route.case && Array.isArray(route.case.techniques) ? route.case.techniques : undefined,
+      caseMeta: route.case || undefined
     });
     const validIds = next.lessons.map(function (lesson) { return lesson.id; });
     const oldProgress = route.progress || { completed: [], active: null };
@@ -1548,6 +1631,8 @@
     adjustRoute: adjustRoute,
     lessonIdsForIntent: lessonIdsForIntent,
     TECHNIQUE_LESSONS: TECHNIQUE_LESSONS,
+    PROGRESSION_TEMPLATES: PROGRESSION_TEMPLATES,
+    applyProgressionTemplate: applyProgressionTemplate,
     axesForTechniques: axesForTechniques,
     AXIS_KEYS: AXIS_KEYS,
     createProject: createProject,

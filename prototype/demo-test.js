@@ -8,6 +8,7 @@ const assert = require('assert');
 global.window = {};
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
+const SONG_CASES = require('./song-cases-data.js');
 const L = require('./logic.js');
 
 let passed = 0;
@@ -1070,6 +1071,96 @@ test('完成前检查：未写够 3 个音不拦，干净工程不拦，有提�
   const report = DEMO.projectCompletionWarning(warned);
   assert.ok(report && report.level === 'warn');
   assert.ok(report.message.indexOf('贝斯与和弦根音不一致') !== -1, report.message);
+});
+
+console.log('\n[18] 真实歌曲案例库 / 借用和弦 / 常见进行');
+
+test('4 个真实歌曲案例字段完整，引用的感受与技法都存在', function () {
+  assert.strictEqual(SONG_CASES.length, 4);
+  const ids = SONG_CASES.map(function (c) { return c.id; });
+  assert.deepStrictEqual(ids, ['sunny-day', 'sea-sky', 'love-song', 'intro-4536251']);
+  SONG_CASES.forEach(function (caseData) {
+    assert.ok(caseData.title && caseData.source && caseData.expression);
+    assert.ok(caseData.inputText && caseData.inputText.length >= 4);
+    assert.ok(caseData.practiceGoal && caseData.keyPoints.length >= 2);
+    assert.ok(caseData.intents.length >= 1);
+    caseData.intents.forEach(function (key) { assert.ok(DEMO.INTENTS[key], '未知 intent: ' + key); });
+    caseData.techniques.forEach(function (tid) { assert.ok(DEMO.TECHNIQUES[tid], '未知技法: ' + tid); });
+  });
+});
+
+test('案例模式生成路线：包含案例信息、正确技法与课程（Love Song 含借用和弦课）', function () {
+  const love = SONG_CASES.filter(function (c) { return c.id === 'love-song'; })[0];
+  const route = DEMO.buildRoute({
+    mode: 'case',
+    text: love.inputText,
+    selectedIntents: love.intents,
+    extraTechniques: love.techniques,
+    caseMeta: love
+  });
+  assert.strictEqual(route.mode, 'case');
+  assert.strictEqual(route.modeLabel, '真实歌曲案例');
+  assert.ok(route.title.indexOf('Love Song') !== -1, route.title);
+  assert.strictEqual(route.case.id, 'love-song');
+  assert.ok(route.summary.indexOf('Love Song') !== -1, route.summary);
+  assert.ok(route.keywords.indexOf('C 大调') !== -1);
+  assert.ok(route.lessons.some(function (l) { return l.id === 'borrowed'; }), route.lessons.map(function (l) { return l.id; }).join(','));
+  assert.ok(DEMO.LESSONS.borrowed && DEMO.TECHNIQUE_LESSONS.borrowedChord === 'borrowed');
+  assert.ok(DEMO.TECHNIQUES.borrowedChord.name.indexOf('借用和弦') !== -1);
+
+  const sunny = SONG_CASES.filter(function (c) { return c.id === 'sunny-day'; })[0];
+  const sunnyRoute = DEMO.buildRoute({
+    mode: 'case',
+    text: sunny.inputText,
+    selectedIntents: sunny.intents,
+    extraTechniques: sunny.techniques,
+    caseMeta: sunny
+  });
+  const sunnyLessons = sunnyRoute.lessons.map(function (l) { return l.id; });
+  assert.ok(sunnyLessons.indexOf('motif') !== -1, sunnyLessons.join(','));
+  assert.ok(sunnyLessons.indexOf('summer') !== -1, sunnyLessons.join(','));
+});
+
+test('调整感受时保留案例信息与案例技法', function () {
+  const love = SONG_CASES.filter(function (c) { return c.id === 'love-song'; })[0];
+  const route = DEMO.buildRoute({
+    mode: 'case',
+    text: love.inputText,
+    selectedIntents: love.intents,
+    extraTechniques: love.techniques,
+    caseMeta: love
+  });
+  route.progress = { completed: [], active: null };
+  const adjusted = DEMO.adjustRoute(route, { selectedIntents: ['warm', 'summerEnd'] });
+  assert.strictEqual(adjusted.mode, 'case');
+  assert.strictEqual(adjusted.case.id, 'love-song');
+  assert.ok(adjusted.lessons.some(function (l) { return l.id === 'borrowed'; }));
+});
+
+test('常见进行模板可替换全曲和弦/贝斯并保留旋律', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 1, step: 2, pitch: 64 }
+  ];
+  const originalMelody = JSON.parse(JSON.stringify(project.tracks.melody));
+  const result = DEMO.applyProgressionTemplate(project, '1645');
+  assert.strictEqual(result.changed, true);
+  assert.deepStrictEqual(project.tracks.chords, ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G']);
+  assert.deepStrictEqual(project.tracks.bass, ['C3', 'A2', 'F2', 'G2', 'C3', 'A2', 'F2', 'G2']);
+  assert.deepStrictEqual(project.tracks.melody, originalMelody);
+
+  DEMO.applyProgressionTemplate(project, 'borrowed-cmajor');
+  assert.deepStrictEqual(project.tracks.chords.slice(-2), ['Ab', 'Eb']);
+  assert.deepStrictEqual(project.tracks.bass.slice(-2), ['Ab2', 'Eb3']);
+  DEMO.applyProgressionTemplate(project, '4536251');
+  assert.deepStrictEqual(project.tracks.chords, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C']);
+
+  const bad = DEMO.applyProgressionTemplate(project, 'not-a-template');
+  assert.strictEqual(bad.changed, false);
+  assert.deepStrictEqual(project.tracks.chords, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C']);
+  assert.ok(Object.keys(DEMO.PROGRESSION_TEMPLATES).length >= 5);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

@@ -667,3 +667,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - Phase 3（P2 后端 MVP）：账号/进度/工程版本/事件/评估持久化与最小 API，前提为 Phase 1 通过且契约冻结
   - Phase 4（P3 研究验证）：2–4 周复测、CAT 盲评一致性、准实验、授权标准量表、纵向与规模化
 - 明确能证明/不能证明边界、事件与评估数据结构草案、风险表与下一个 Sprint 清单。
+
+### 2026-12-15 Phase 1 进展：真实歌曲案例库 / borrowedChord / 常见进行模板
+
+- 新增 `prototype/song-cases-data.js`（4 个案例：晴天、海阔天空、Love Song、4536251 二段式前奏），规划入口下方新增案例库卡片，点击“用这个案例试一下”生成 `mode:'case'` 路线；分析页显示案例来源、讲解要点、8 小节练习目标与案例技法；`adjustRoute` 保留 `route.case` 与案例技法。
+- 新增技法 `borrowedChord` 与课程 `borrowed`（借用和弦：给 8 小节加一次转弯），映射 `TECHNIQUE_LESSONS.borrowedChord = 'borrowed'`；音频分析在调性可信时检测调外三和弦并输出 `borrowedChord` + 证据（C 大调加入 Ab 测试通过）。
+- 新增 `DEMO.PROGRESSION_TEMPLATES` 与 `applyProgressionTemplate`：4536251、1645、卡农、6415、2-5-1、borrowed-cmajor；编辑器新增“套用常见进行”下拉，替换和弦/贝斯并保留旋律。
+- 测试：Demo 71 项、音频分析 15 项、工作室 30 项、课程播放器 19 项全部通过；无头 Firefox 验证案例库 4 卡片、Love Song 生成路线含借用和弦课、套用 borrowed-cmajor 后和弦 C→Am→F→G→C→Am→Ab→Eb、贝斯同步、旋律保留。

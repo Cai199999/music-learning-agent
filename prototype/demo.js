@@ -113,6 +113,7 @@
         audioError: '',
         audioSelectedIntents: [],
         routeSource: 'text',
+        caseId: '',
         route: null,
         selectedIntents: []
       },
@@ -406,6 +407,7 @@
       button.addEventListener('click', function () {
         p.mode = mode.id;
         p.routeSource = 'text';
+        p.caseId = '';
         p.step = 2;
         renderActive();
         save();
@@ -413,7 +415,87 @@
       grid.appendChild(button);
     });
     card.appendChild(grid);
+
+    // 真实歌曲案例库（只含文字拆解 + 平台映射，不内置原曲音频）
+    const cases = window.SONG_CASES || [];
+    if (cases.length) {
+      const library = el('div', 'case-library');
+      library.appendChild(el('h3', '', '真实歌曲案例'));
+      library.appendChild(el('p', 'demo-muted', '来自真实歌曲 / 编曲拆解（B 站公开讲解整理，不含原曲音频）。点一个案例，直接看它如何映射到平台路线。'));
+      const caseGrid = el('div', 'case-grid');
+      cases.forEach(function (caseData) {
+        const item = el('div', 'case-card');
+        item.appendChild(el('span', 'eyebrow', caseData.source));
+        item.appendChild(el('h4', '', caseData.title));
+        item.appendChild(el('p', 'case-expression', caseData.expression));
+        const techRow = el('div', 'keyword-row');
+        caseData.techniques.slice(0, 4).forEach(function (tid) {
+          const tech = DEMO.TECHNIQUES[tid];
+          techRow.appendChild(el('span', 'keyword', tech ? tech.name : tid));
+        });
+        if (caseData.techniques.length > 4) techRow.appendChild(el('span', 'keyword', '+' + (caseData.techniques.length - 4)));
+        item.appendChild(techRow);
+        item.appendChild(el('p', 'demo-fine', '8 小节练习：' + caseData.practiceGoal));
+        const useBtn = el('button', 'primary small', '用这个案例试一下');
+        useBtn.type = 'button';
+        useBtn.addEventListener('click', function () { applySongCase(caseData); });
+        item.appendChild(useBtn);
+        caseGrid.appendChild(item);
+      });
+      library.appendChild(caseGrid);
+      card.appendChild(library);
+    }
     shell.appendChild(card);
+  }
+
+  function findSongCase(caseId) {
+    return (window.SONG_CASES || []).filter(function (c) { return c.id === caseId; })[0] || null;
+  }
+
+  function buildCaseRoute(caseData, selectedIntents) {
+    const p = state.planner;
+    return DEMO.buildRoute({
+      mode: 'case',
+      text: caseData.inputText,
+      level: p.level || '完全零基础',
+      target: p.target || '8 小节草稿',
+      selectedIntents: Array.isArray(selectedIntents) && selectedIntents.length
+        ? selectedIntents
+        : caseData.intents,
+      extraTechniques: caseData.techniques,
+      caseMeta: {
+        id: caseData.id,
+        title: caseData.title,
+        source: caseData.source,
+        sourceUrl: caseData.sourceUrl,
+        expression: caseData.expression,
+        keyPoints: caseData.keyPoints,
+        techniques: caseData.techniques,
+        practiceGoal: caseData.practiceGoal,
+        productionNote: caseData.productionNote,
+        progressionTemplate: caseData.progressionTemplate || null,
+        sampleAudio: caseData.sampleAudio || null
+      }
+    });
+  }
+
+  function applySongCase(caseData) {
+    const p = state.planner;
+    p.mode = 'case';
+    p.routeSource = 'case';
+    p.caseId = caseData.id;
+    p.text = caseData.inputText;
+    p.level = p.level || '完全零基础';
+    p.target = '8 小节草稿';
+    p.selectedIntents = caseData.intents.slice();
+    p.route = buildCaseRoute(caseData, p.selectedIntents);
+    p.route.progress = { completed: [], active: null };
+    p.step = 3;
+    audio.stop();
+    audio.stopMetronome();
+    renderActive();
+    save();
+    toast('已载入真实歌曲案例：' + caseData.title);
   }
 
   // ============================================================
@@ -531,12 +613,23 @@
     };
   }
 
-  // 统一路线构造：音频来源路线带实测技法/候选/摘要，文字来源走原有分类
+  // 统一路线构造：音频来源路线带实测技法/候选/摘要，案例路线带案例拆解，文字来源走原有分类
   function buildPlannerRoute(selectedIntents) {
     const p = state.planner;
     const selected = Array.isArray(selectedIntents) && selectedIntents.length
       ? selectedIntents
       : (p.selectedIntents && p.selectedIntents.length ? p.selectedIntents : p.audioSelectedIntents);
+    if (p.routeSource === 'case' && p.caseId) {
+      const caseData = findSongCase(p.caseId);
+      if (caseData) {
+        const route = buildCaseRoute(caseData, selected);
+        if (p.route) {
+          route.id = p.route.id;
+          route.createdAt = p.route.createdAt;
+        }
+        return route;
+      }
+    }
     if (p.routeSource === 'audio' && p.audioAnalysis) {
       return DEMO.buildRoute({
         id: p.route ? p.route.id : undefined,
@@ -883,6 +976,7 @@
       }
       p.text = textarea.value.trim();
       p.routeSource = 'text';
+      p.caseId = '';
       p.route = DEMO.buildRoute(p);
       p.selectedIntents = [p.route.intentKey];
       p.route.progress = { completed: [], active: null };
@@ -946,6 +1040,15 @@
     head.appendChild(title);
     head.appendChild(el('span', 'demo-muted', route.modeLabel));
     card.appendChild(head);
+
+    if (route.case) {
+      const caseBox = el('div', 'analysis-block case-banner');
+      caseBox.appendChild(el('h4', '', '真实歌曲案例：' + route.case.title + '（' + route.case.source + '）'));
+      caseBox.appendChild(el('p', '', '核心表达：' + route.case.expression + ' · 讲解要点：' + (route.case.keyPoints || []).join(' / ')));
+      caseBox.appendChild(el('p', 'demo-fine', '8 小节练习：' + route.case.practiceGoal +
+        (route.case.progressionTemplate ? '（进入课程后可在编辑器“套用常见进行”里选对应模板）' : '')));
+      card.appendChild(caseBox);
+    }
 
     const grid = el('div', 'analysis-grid');
     const read = el('div', 'analysis-block');
@@ -1025,8 +1128,13 @@
     card.appendChild(grade);
 
     const audioTechs = route.audio && Array.isArray(route.audio.techniques) ? route.audio.techniques : [];
+    const caseTechs = route.case && Array.isArray(route.case.techniques)
+      ? route.case.techniques.map(function (id) { return DEMO.TECHNIQUES[id]; }).filter(Boolean)
+      : [];
     const techBlock = el('div', 'analysis-block');
-    techBlock.appendChild(el('h4', '', audioTechs.length ? '音频实测技法 → 路线课程' : '感受 → 技法'));
+    techBlock.appendChild(el('h4', '', audioTechs.length
+      ? '音频实测技法 → 路线课程'
+      : caseTechs.length ? '真实歌曲案例 → 技法 → 路线课程' : '感受 → 技法'));
     const techList = el('div', 'tech-list');
     if (audioTechs.length) {
       audioTechs.slice(0, 5).forEach(function (item) {
@@ -1035,6 +1143,15 @@
         const row = el('div', 'tech-row');
         row.appendChild(el('h5', '', def.name + ' · ' + Math.round(item.confidence * 100) + '%'));
         row.appendChild(el('p', '', def.why + ' · ' + def.use));
+        techList.appendChild(row);
+      });
+      techBlock.appendChild(techList);
+      techBlock.appendChild(el('p', 'demo-fine', '路线课程还会覆盖：' + uniqueTechniques(route).slice(0, 5).map(function (t) { return t.name; }).join('、')));
+    } else if (caseTechs.length) {
+      caseTechs.slice(0, 6).forEach(function (tech) {
+        const row = el('div', 'tech-row');
+        row.appendChild(el('h5', '', tech.name));
+        row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
         techList.appendChild(row);
       });
       techBlock.appendChild(techList);
@@ -1092,6 +1209,8 @@
       p.step = 1;
       p.mode = null;
       p.text = '';
+      p.caseId = '';
+      p.routeSource = 'text';
       p.route = null;
       renderActive();
       save();
@@ -1119,6 +1238,10 @@
         card.appendChild(el('p', 'demo-fine', '开始课程后，8 小节工程会预填实测和弦、速度与提取到的 ' +
           route.audio.melody.noteCount + ' 个旋律音（可自由修改或清空）。'));
       }
+    }
+    if (route.case) {
+      card.appendChild(el('p', 'demo-fine', '真实歌曲案例：' + route.case.title + ' · ' + route.case.source +
+        ' · 核心表达：' + route.case.expression + ' · 8 小节练习：' + route.case.practiceGoal));
     }
 
     const list = el('div', 'route-lessons');
@@ -1672,6 +1795,34 @@
     lenField.appendChild(lenSelect);
     harmony.appendChild(lenField);
     wrap.appendChild(harmony);
+
+    const progressionField = el('label', 'field bar-progression');
+    progressionField.appendChild(el('span', '', '套用常见进行（替换全曲和弦 / 贝斯，保留旋律）'));
+    const progressionSelect = document.createElement('select');
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '';
+    emptyOption.textContent = '选择常见进行…';
+    progressionSelect.appendChild(emptyOption);
+    Object.keys(DEMO.PROGRESSION_TEMPLATES || {}).forEach(function (id) {
+      const tpl = DEMO.PROGRESSION_TEMPLATES[id];
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = tpl.label + '：' + tpl.chords.join(' → ');
+      progressionSelect.appendChild(option);
+    });
+    progressionSelect.value = '';
+    progressionSelect.addEventListener('change', function () {
+      const templateId = progressionSelect.value;
+      if (!templateId) return;
+      const result = DEMO.applyProgressionTemplate(project, templateId);
+      if (!result.changed) return;
+      audio.stop();
+      save();
+      renderActive();
+      toast('已套用 ' + result.template.label + '，旋律保持不变');
+    });
+    progressionField.appendChild(progressionSelect);
+    wrap.appendChild(progressionField);
 
     const actions = el('div', 'bar-actions');
     const audition = el('button', 'primary small', '试听本小节');
@@ -2391,6 +2542,13 @@
         { id: 'AABA', label: 'A A B A', desc: '动机—重复—对比—回来', feedback: '最容易听懂的结构；8 小节先这样。' },
         { id: 'ABAC', label: 'A B A C', desc: '更开放', feedback: '更开放，但需要更强的动机，不然会散。' },
         { id: 'AAAA', label: 'A A A A', desc: '静态', feedback: '静态适合冥想；至少在第 5 小节加一个音色变化。' }
+      ];
+    }
+    if (lessonId === 'borrowed') {
+      return [
+        { id: 'bvi-biii', label: '副歌前放 ♭VI → ♭III（如 Ab → Eb）', desc: '借用同主音小调和弦制造转折', feedback: '好：在 C 大调里 Ab→Eb 来自 C 小调，像推开门看见另一种颜色。用一次就够。' },
+        { id: 'iv6', label: '用 iv 小六（如 Fm）', desc: '把四级换成小四级', feedback: 'iv 小六更柔、更苦，适合副歌前收一下；它同样来自同主音小调借用。' },
+        { id: 'none', label: '这次不借用', desc: '保持调内进行', feedback: '保持调内也可以；先听熟调内进行，再试借用和弦，差异会更明显。' }
       ];
     }
     return [

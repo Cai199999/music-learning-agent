@@ -35,6 +35,7 @@
     lift: '上行旋律',
     layer: '逐层加入',
     contrast: '二段式反差',
+    borrowedChord: '借用和弦 / 调式交替',
     openEnd: '开放结尾',
     sync: '切分 / 错位',
     fixedPattern: '固定音型',
@@ -61,6 +62,7 @@
     lift: ['layer', 'openEnd', 'stepwise'],
     layer: ['lift', 'verseRestraint', 'openEnd'],
     contrast: ['layer', 'verseRestraint', 'descending', 'lift'],
+    borrowedChord: ['contrast', 'minorColor', 'dissonance', 'openEnd'],
     openEnd: ['endingSpace', 'lift', 'outroSpace'],
     sync: ['shortMotif', 'fixedPattern', 'pause'],
     fixedPattern: ['repeat', 'lowPulse', 'sync'],
@@ -86,6 +88,7 @@
     lift: '把副歌旋律整体升高 3 度。',
     layer: '主歌少、副歌逐层加。',
     contrast: '前半安静偏高、后半丰满偏低（或反过来），用音区与能量拉开反差。',
+    borrowedChord: '在副歌前把常规和弦换成同主音小调借来的和弦，例如 C 大调里的 Ab → Eb（♭VI → ♭III）。',
     openEnd: '最后停在 IV 或 V，不解决。',
     sync: '把第 2、4 拍往后挪半拍。',
     fixedPattern: '同一音型重复，不变化。',
@@ -671,6 +674,25 @@
         confidence: round(clamp01(confidence), 2),
         evidence: evidence
       });
+    }
+
+    // 借用和弦 / 调式交替：和弦轨中出现调外音级的三和弦
+    if (validChords.length >= 2 && key.confidence >= 0.2) {
+      const scaleSteps = key.mode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+      const scalePcs = scaleSteps.map(function (step) { return (key.tonic + step) % 12; });
+      const borrowed = validChords.filter(function (chord) {
+        if (chord.root === null || !chord.quality) return false;
+        const intervals = chord.quality === 'minor' ? [0, 3, 7] : [0, 4, 7];
+        return intervals.some(function (interval) {
+          return scalePcs.indexOf((chord.root + interval) % 12) === -1;
+        });
+      });
+      if (borrowed.length) {
+        const ratio = borrowed.length / validChords.length;
+        const examples = borrowed.slice(0, 3).map(function (c) { return c.label; }).join('、');
+        addTechnique('borrowedChord', 0.45 + clamp01(ratio * 0.5),
+          '检测到 ' + borrowed.length + ' 个调外/借用和弦（' + examples + '），相对 ' + key.label + ' 可能为借用和弦或调式交替');
+      }
     }
 
     // 小调 / 多利亚（噪声片段调性不可靠时不误判）
