@@ -4,7 +4,7 @@
   "private": true,
   "description": "音乐表达教学平台原型（纯静态 + 浏览器本地音频分析/评估）",
   "scripts": {
-    "test": "node prototype/test-logic.js && node prototype/journey-test.js && node prototype/demo-test.js && node prototype/audio-analysis-test.js && node prototype/assessment-test.js",
+    "test": "node prototype/test-logic.js && node prototype/journey-test.js && node prototype/demo-test.js && node prototype/audio-analysis-test.js && node prototype/assessment-test.js && node prototype/llm-contract-test.js",
     "eval:audio": "node prototype/eval-audio.js",
     "eval:intent": "node prototype/eval-intent.js",
     "sample:audio": "node prototype/samples/make-demo-4536251.js && node prototype/samples/make-demo-melody.js",

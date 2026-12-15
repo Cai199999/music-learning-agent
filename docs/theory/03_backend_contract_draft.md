@@ -1,0 +1,157 @@
+# 最小后端契约与数据模型草案（Phase 3 预热，尚未实现）
+
+> 日期：2026-12-15
+> 状态：草案（用于冻结契约与评审，不代表已开始后端开发）
+> 触发条件：Phase 1 用户测试 v0 通过；Phase 2 评估集/内容 v1 起步完成后再启动。
+> 相关代码：`prototype/llm-contract.js`、`prototype/demo.js`（事件日志 v2）、`prototype/demo-data.js`、`prototype/assessment.js`。
+
+## 0. 设计原则
+
+1. **AI 只读**：服务端可以做 LLM/音频分析，但响应只能是候选/证据/建议；任何写音符、写工程、生成音频字段一律由 `LLMContract` 拒绝（见 `prototype/llm-contract.js`）。
+2. **用户确认才落库**：路线确认、版本保存、展示作品、调外音吸附等变更都走用户显式请求。
+3. **事件可追溯**：客户端事件 v2（`seq/sessionId/view/routeId/lessonId/projectId/input/output`）直接映射后端事件表，客户端 `event.id` 幂等。
+4. **内容先静态、后 CMS**：课程/技法/案例 v1 仍以仓库内版本化 JSON 提供；数据库只存用户数据。避免过早建 CMS。
+5. **隐私最小化**：默认只存事件摘要与作品；原始音频默认不上传；若启用云端音频分析，需单独同意、保留期与删除能力。
+6. **资源隔离**：按 `~/Workspace/RESOURCES.md` 登记独立 MySQL 库、Redis 前缀、MinIO bucket 与端口；不修改共享中间件。
+
+## 1. 核心实体（最小表草案）
+
+> 通用字段：`id`、`created_at`、`updated_at`；用户数据全部带 `user_id` 做对象级权限。
+
+| 表 | 关键字段 | 说明 |
+|---|---|---|
+| `users` | id, status, display_name?, created_at | 游客升级/正式账号 |
+| `auth_sessions` | id, user_id, token_hash, expires_at, revoked_at | 会话/JWT |
+| `routes` | id, user_id, mode(express/make/inspiration/audio/case), title, intent_label, intent_key, selected_intents JSON, candidates JSON, axes JSON, keywords JSON, source_text, audio_summary JSON?, case_summary JSON?, level, target, summary, created_at | 与当前 `route` 对齐；`audio/case` 只存摘要，不存原始音频 |
+| `route_lesson_progress` | route_id, lesson_id, status(active/completed), completed_at | 路线课程进度 |
+| `projects` | id, user_id, route_id?, title, bars=8, tempo, key, source, schema_version, revision, tracks JSON, effects JSON, updated_at | 工程当前状态；`revision` 做乐观锁 |
+| `project_versions` | id, project_id, user_id, note, snapshot JSON, created_at | 版本快照（全量 JSON，便于恢复/对比） |
+| `project_showcases` | id, user_id, project_id, project_title, version_id?, version_note, creation_note, snapshot JSON, created_at | 展示作品冻结快照 |
+| `works` | id, user_id, route_id?, route_title, lesson_id, lesson_title, practice JSON, created_at | 草稿（当前 `state.works`） |
+| `feedback` | id, user_id, route_id?, lesson_id, lesson_title, level, message, created_at | AI 教练/检查反馈 |
+| `events` | event_id (client id, unique), user_id?, session_id, seq, name, ts, received_at, view, route_id?, lesson_id?, project_id?, input JSON?, output JSON?, payload JSON? | 过程日志 v2；客户端批量上报、幂等 |
+| `assessment_self_reports` | id, user_id, responses JSON, dims JSON, overall, lowest_dim, suggestion, created_at | 起点/复测自评 |
+| `assessment_rubrics` | id, user_id, project_id, version_id?, scores JSON, average, note, created_at | CAT 式作品自评 |
+| `assessment_hum_tests` | id, user_id, matched, expected_count, note_match_rate, mean_abs_cents, score, extracted JSON?, created_at | 哼唱小测结果（不默认存原始录音） |
+| `assessment_tap_tests` | id, user_id, bpm, beats, taps, mean_offset_ms, mean_abs_offset_ms, std_ms, cv, score, offsets_ms JSON, created_at | 8 拍拍击结果 |
+| `audio_assets`（可选） | id, user_id, object_key, mime, size_bytes, duration_sec, sha256, consent_id, expires_at | 仅在用户同意上传音频分析时启用 |
+| `consents`（可选） | id, user_id, scope, policy_version, granted_at, revoked_at | 录音/上传/未成年人等同意 |
+
+内容（课程/技法/片段/案例/评估题目）v1 不放数据库，随前端版本发布（静态 JSON），避免 CMS 与双份真相。
+
+## 2. 最小 API 草案
+
+### 2.1 认证与会话
+- `POST /v1/auth/guest` → 创建匿名用户 + 会话（可选绑定设备本地 sessionId）
+- `POST /v1/auth/login` → 账号登录
+- `GET /v1/me`
+- `DELETE /v1/me/data` → 删除/导出个人数据
+- 游客数据迁移：登录时 `POST /v1/auth/merge-guest`（携带 guest token）
+
+### 2.2 路线与分析
+- `POST /v1/routes/preview`
+  - 输入：`{ mode, text, level, target, selectedIntents?, audioSummary?, caseId? }`
+  - 输出：与 `DEMO.buildRoute` 对齐的只读预览（不落库）；若启用 LLM，内部调用 `LLMContract.validateIntentResponse`，失败回退规则分类
+- `POST /v1/routes` → 用户确认后保存路线（写入 `routes` + 初始 lesson progress）
+- `PATCH /v1/routes/:id` → 调整感受（对应 `DEMO.adjustRoute`，保留进度）
+- `GET /v1/routes/:id`
+- `POST /v1/audio/analyze`（可选，feature flag）
+  - 输入：上传音频或对象存储 key + 同意记录；输出任务 id；`GET /v1/audio/analyze/:jobId` 返回与 `audio-analysis.js` 结构一致的结果
+  - 默认方案仍为浏览器本地分析，不上传音频
+
+### 2.3 学习进度与工程
+- `PATCH /v1/progress/lessons/:lessonId` → `{ routeId?, status: active|completed }`
+- `GET/POST /v1/projects`
+- `GET/PATCH /v1/projects/:id`（PATCH 携带 `revision`，冲突返回 409 + 最新 revision）
+- `POST /v1/projects/:id/versions` → 保存版本（只增不改）
+- `POST /v1/projects/:id/restore` → `{ versionId }`
+- `POST /v1/projects/:id/checks`（如检查规则放服务端/LLM 化）
+  - 输出只读：`{ level, message, issues, microTheories }`；**不返回工程修改**
+- `POST /v1/projects/import/midi`、`POST /v1/projects/import/json`（或客户端解析后提交规范化 JSON → 服务端校验 schema）
+- 导出 MIDI/JSON 可继续客户端生成
+
+### 2.4 事件（过程日志）
+- `POST /v1/events/batch`
+  - 请求：`{ schemaVersion: 2, sessionId, events: [...] }`，单批 ≤100 条
+  - 幂等：按 `events.event_id` 唯一键 upsert/ignore；响应返回已接收 id 列表
+  - 失败策略：客户端保留未上报事件，下次重试；不得因上报失败阻断主流程
+- `GET /v1/events?from&to&name&routeId&projectId&limit&cursor`
+- `GET /v1/events/export` → 导出当前用户事件 JSON（脱敏、可删除）
+
+### 2.5 形成性评估与展示
+- `POST /v1/assessments/self-reports`
+- `POST /v1/assessments/rubrics`
+- `POST /v1/assessments/hum-tests`
+- `POST /v1/assessments/tap-tests`
+- `GET /v1/assessments/summary` → 最新雷达分、历史趋势、下一步建议
+- `POST /v1/showcases`、`GET /v1/showcases/:id`（默认私有；分享需显式开关）
+
+## 3. 事件契约映射（当前 v2 → 后端表）
+
+当前客户端事件（`logEvent`，见 `prototype/demo.js`）示例：
+
+```json
+{
+  "id": "evt-...",
+  "seq": 12,
+  "sessionId": "sess-...",
+  "name": "project_checked",
+  "ts": "2026-12-15T...",
+  "view": "learn",
+  "routeId": "route-...",
+  "lessonId": "motif",
+  "projectId": "project-...",
+  "input": { "tempo": 100, "key": "C major", "melodyCount": 17, "chords": [], "bass": [] },
+  "output": { "level": "warn", "message": "...", "issues": ["wideRange"] }
+}
+```
+
+后端只追加 `user_id`、`received_at`；`input/output` 以 JSON 列存储；按 `event_id` 幂等。`events` 用于漏斗/过程指标（首次落笔、完成时间、修改轮次、检查后修改率、留存等），不存音频原文。
+
+## 4. 只读 AI 契约（LLM）
+
+当前已实现且通过测试：`prototype/llm-contract.js` + `llm-contract-test.js`
+
+- `buildIntentPrompt(input, { intents, techniques })`：生成只读系统提示 + JSON schema（多候选、6 表达轴、总结、技法 id）。
+- `validateIntentResponse(raw, options)`：
+  - 支持 code fence 包裹 JSON；
+  - 强制 2–4 个候选并归一化分数合计 100；
+  - 未知 intent 拒绝；技法过滤到允许集合；轴夹取 [-1,1]；
+  - 任何 `writeMidi/writeNotes/apply/renderAudio/audio/midi/melody/notes/projectPatch` 等字段直接拒绝。
+- `toRouteInput(value, baseInput)`：转为 `DEMO.buildRoute` 输入，不包含任何工程写入字段。
+- 回退：任何校验失败 → 调用现有规则分类（`DEMO.classify` / `buildRoute`）。
+- 服务端实现 LLM 时必须在返回前走同一校验逻辑；不能用提示词代替验证。
+
+## 5. 同步、冲突与迁移
+
+- 本地优先：原型阶段 localStorage 是主存储；接入后端后采用“本地草稿 + 后台同步”。
+- 工程冲突：`projects.revision` 乐观锁；PATCH 冲突返回 409（最新工程 + 本地差异），由用户选择保留本地/远端或另存版本。
+- 版本/展示快照不可变，冲突风险低。
+- 游客升级：本地状态（routes/projects/versions/events/assessment/showcase）按 `localId` 迁移；重复导入需幂等。
+- 当前 localStorage schema 需带 `schemaVersion` 字段，迁移逻辑在客户端执行；后端拒绝不兼容字段并返回明确错误。
+
+## 6. 隐私、安全与合规
+
+- 认证：JWT/会话 token，对象级权限（用户只能访问自己的 route/project/version/event/assessment）。
+- 数据最小化：事件只存行为摘要；音频默认本地，若上传音频/录音需单独同意与保留期。
+- 删除与导出：提供账号数据导出和删除；展示作品分享需显式开启。
+- 未成年人：默认不面向未成年人开放上传/分享；如开放需监护同意。
+- 服务端限流/幂等：事件批量、音频分析任务、LLM 路线预览都要限流与重试控制。
+- 资源登记：Phase 3 启动前按 `~/Workspace/RESOURCES.md` 登记独立 MySQL 库/账号、Redis 前缀、MinIO bucket、端口；不重启/清理共享中间件。
+
+## 7. Phase 3 最小落地顺序
+
+1. 认证最小闭环（guest + 账号 + merge guest）
+2. 事件批量上报（幂等）+ 过程看板查询
+3. 路线 / 课程进度 / 工程 / 工程版本 / 反馈持久化 + 乐观锁
+4. 评估结果（自评/CAT/哼唱/拍击）与展示作品持久化
+5. 可选：LLM 路线预览（走 `LLMContract` + 规则回退）、可选音频上传分析任务
+6. 暂不做：支付、社区、机构 CMS、微服务拆分、实时协作
+
+## 8. 待决策问题（Phase 2/3 评审）
+
+- 课程内容长期放仓库 JSON 还是数据库 CMS？谁审核发布？
+- 音频本地分析是否永远保留为默认（隐私优先），还是提供云端模型开关？
+- 多端冲突交互：以版本为主还是实时合并？
+- 展示作品是否公开、是否需要审核/举报？
+- 标准化评估工具（Gold-MSI/Mini-PROMS 等）是否采购授权，或继续自建原型指标？

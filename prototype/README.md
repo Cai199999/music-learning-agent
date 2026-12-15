@@ -405,6 +405,15 @@ node prototype/audio-analysis-test.js
 
 15 项通过：安静小调片段（小调/逐层/下行/柔和/二段式反差）、噪声短促片段（失真/短促动机/固定音型）、4536251 和弦进行（C 大调、`F G Em Am Dm G C`）、48kHz 重采样一致性、只读不改 PCM、单音旋律 6 音提取、噪声不误报、48kHz 旋律一致性、MIDI 导出（format 0 / 速度 / 音符数 / 结束标记）、借用和弦检测（C 大调中加入 Ab）、空音频报错。
 
+## LLM 只读契约（Phase 2 准备）
+
+`llm-contract.js` 定义未来接 LLM 时的结构化只读契约：
+
+- `buildIntentPrompt(input, { intents, techniques })`：系统约束（只读、多候选、JSON）+ 允许集合 + schema
+- `validateIntentResponse(raw, options)`：支持 code fence JSON；强制 2–4 候选并归一化 100；校验 intent / 轴夹取 [-1,1] / 技法过滤；发现 `writeMidi / writeNotes / apply / renderAudio / audio / midi / notes / projectPatch` 等写入字段直接拒绝
+- `toRouteInput(value, baseInput)`：生成 `DEMO.buildRoute` 输入，不含工程写入字段
+- 校验失败由调用方回退规则分类；`llm-contract-test.js` 7 项测试通过
+
 ## 课程内容 v1
 
 核心课程（系统 6 节 + 技法/案例课）补充了结构化学习内容：
@@ -435,6 +444,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `song-cases-data.js` | 4 个真实歌曲 / 编曲案例数据（文字拆解与平台映射，不含原曲音频） |
 | `assessment.js` | 形成性评估纯逻辑：自评、CAT 作品评分、哼唱匹配、拍击评分、雷达分、4EX 阶段推断 |
 | `assessment-test.js` | 形成性评估逻辑测试（7 项） |
+| `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `eval-audio.js` | 音频分析评估基线脚本（WAV 标注对比 → `docs/eval/audio-baseline.json`） |
 | `eval-intent.js` / `eval-intent-data.js` | 文本意图规则分类评估基线脚本与 46 条数据集 |
 | `package.json` | npm 脚本：`test` / `eval:audio` / `eval:intent` / `e2e` / `sample:audio` / `sample:midi`（无额外依赖） |

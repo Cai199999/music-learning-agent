@@ -746,3 +746,13 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习面板新增“本课 N 步”卡片、完成标准高亮、示例片段下方“聆听任务”提示；新增相应 CSS。
 - `eval-audio.js` 支持加载外部标注：默认读取 `prototype/samples/eval-cases.json`（或 `--cases <file>`），与 6 个内置合成案例合并评估；新增模板 `prototype/samples/eval-cases.example.json` 与 `docs/eval/README.md` 使用说明（授权/公共领域 16-bit PCM WAV）。
 - 测试：Demo 74 项通过（新增课程内容字段与路线继承测试）；全部 145 项通过；E2E smoke 继续通过。
+
+
+### 2026-12-15 Phase 2 进展：LLM 只读契约与后端契约草案
+
+- 新增 `prototype/llm-contract.js` + `llm-contract-test.js`（7 项）：
+  - `buildIntentPrompt`：只读系统提示 + 允许 intent/technique + 6 轴响应 schema；
+  - `validateIntentResponse`：code fence 解析、2–4 候选归一化 100、未知 intent 拒绝、轴夹取 [-1,1]、技法过滤；任何写音符/工程/音频字段（writeMidi/writeNotes/apply/renderAudio/audio/midi/melody/notes/projectPatch）直接拒绝；
+  - `toRouteInput`：转成 `DEMO.buildRoute` 只读输入。
+- 新增 `docs/theory/03_backend_contract_draft.md`：最小实体表（users/routes/project/version/events/feedback/assessments/showcases/可选 audio_assets）、API 草案（auth/routes/progress/projects/events batch/assessments/showcases）、事件 v2 后端映射、乐观锁与游客迁移、隐私合规、Phase 3 最小落地顺序与待决策问题。
+- `package.json` test 脚本加入 llm-contract-test；README/prototype README/演进计划同步。
