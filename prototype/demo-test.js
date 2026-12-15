@@ -599,4 +599,55 @@ test('降号音名的小和弦不会被误判为大和弦', function () {
   assert.strictEqual(report.level, 'good');
 });
 
+console.log('\n[10] 工程旋律编辑器操作');
+
+test('toggleProjectNote 加入/删除音符并保持排序', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  const before = project.tracks.melody.length;
+  const added = DEMO.toggleProjectNote(project, { bar: 2, step: 5, pitch: 64 });
+  assert.strictEqual(added.added, true);
+  assert.strictEqual(added.count, before + 1);
+  assert.ok(project.tracks.melody.some(function (n) { return n.bar === 2 && n.step === 5 && n.pitch === 64; }));
+  for (let i = 1; i < project.tracks.melody.length; i += 1) {
+    const prev = project.tracks.melody[i - 1];
+    const cur = project.tracks.melody[i];
+    assert.ok(prev.bar < cur.bar || (prev.bar === cur.bar && (prev.step < cur.step || (prev.step === cur.step && prev.pitch <= cur.pitch))));
+  }
+  const removed = DEMO.toggleProjectNote(project, { bar: 2, step: 5, pitch: 64 });
+  assert.strictEqual(removed.added, false);
+  assert.strictEqual(removed.count, before);
+  assert.ok(!project.tracks.melody.some(function (n) { return n.bar === 2 && n.step === 5 && n.pitch === 64; }));
+});
+
+test('toggleProjectNote 夹取越界的小节/格/音高', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.melody = [];
+  const high = DEMO.toggleProjectNote(project, { bar: 99, step: -5, pitch: 200 });
+  assert.deepStrictEqual(high.note, { bar: 7, step: 0, pitch: 84 });
+  const low = DEMO.toggleProjectNote(project, { bar: -1, step: 99, pitch: 10 });
+  assert.deepStrictEqual(low.note, { bar: 0, step: 7, pitch: 36 });
+  assert.strictEqual(project.tracks.melody.length, 2);
+});
+
+test('clearProjectBar 只清空目标小节，写错音后检查会报调外音', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 2, pitch: 62 },
+    { bar: 1, step: 0, pitch: 64 }
+  ];
+  // 写入一个 C 大调外的 C#4
+  DEMO.toggleProjectNote(project, { bar: 1, step: 2, pitch: 61 });
+  const report = DEMO.analyzeProject(project);
+  assert.ok(report.message.indexOf('1 个调外音') !== -1, report.message);
+  assert.ok(report.message.indexOf('C#4') !== -1, report.message);
+  const cleared = DEMO.clearProjectBar(project, 0);
+  assert.strictEqual(cleared.removed, 2);
+  assert.strictEqual(cleared.count, 2);
+  assert.ok(project.tracks.melody.every(function (n) { return n.bar === 1; }));
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

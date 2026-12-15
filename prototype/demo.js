@@ -57,6 +57,8 @@
   let recorder = null;
   // 音频分析任务序号：新上传/移除/重置时递增，避免旧任务结果覆盖新状态
   let audioJobId = 0;
+  // 8 小节工程旋律编辑器状态（只存在内存，不持久化）
+  let projectEditor = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
 
@@ -1501,9 +1503,96 @@
     return box;
   }
 
+  function renderProjectEditor(project, editorState) {
+    const bar = Math.max(0, Math.min(project.bars - 1, editorState.bar || 0));
+    const wrap = el('div', 'bar-editor');
+    const head = el('div', 'bar-editor-head');
+    head.appendChild(el('h4', '', '编辑旋律：第 ' + (bar + 1) + ' 小节'));
+    const tabs = el('div', 'bar-tabs');
+    for (let b = 0; b < project.bars; b += 1) {
+      const tab = el('button', 'bar-tab' + (b === bar ? ' active' : ''), String(b + 1));
+      tab.type = 'button';
+      tab.title = '编辑第 ' + (b + 1) + ' 小节';
+      tab.addEventListener('click', function () {
+        editorState.bar = b;
+        renderActive();
+      });
+      tabs.appendChild(tab);
+    }
+    head.appendChild(tabs);
+    wrap.appendChild(head);
+
+    // 音高范围：覆盖现有旋律并至少包含 C4–C5，留 2 个半音边距
+    const pitches = project.tracks.melody.map(function (n) { return n.pitch; });
+    const minPitch = pitches.length ? Math.min.apply(null, pitches) : 60;
+    const maxPitch = pitches.length ? Math.max.apply(null, pitches) : 72;
+    const low = Math.max(36, Math.min(60, minPitch) - 2);
+    const high = Math.min(84, Math.max(72, maxPitch) + 2);
+
+    const grid = el('div', 'bar-roll-grid');
+    grid.appendChild(el('span', 'bar-row-label', '音高'));
+    for (let step = 0; step < 8; step += 1) {
+      grid.appendChild(el('span', 'bar-step-head' + (step % 2 === 0 ? ' beat-start' : ''), String(step + 1)));
+    }
+    for (let pitch = high; pitch >= low; pitch -= 1) {
+      const inScale = DEMO.isPitchInScale(pitch, project.key);
+      grid.appendChild(el('span', 'bar-row-label' + (inScale ? '' : ' off-key'), DEMO.noteNameFromMidi(pitch)));
+      for (let step = 0; step < 8; step += 1) {
+        const has = project.tracks.melody.some(function (n) {
+          return n.bar === bar && n.step === step && n.pitch === pitch;
+        });
+        const cell = el('button', 'bar-cell' +
+          (step % 2 === 0 ? ' beat-start' : '') +
+          (has ? ' on' : '') +
+          (has && !inScale ? ' off-key' : ''));
+        cell.type = 'button';
+        const noteName = DEMO.noteNameFromMidi(pitch);
+        cell.title = '第 ' + (bar + 1) + ' 小节 · 格 ' + (step + 1) + ' · ' + noteName + (inScale ? '' : '（调外音）');
+        cell.setAttribute('aria-label', cell.title);
+        cell.addEventListener('click', function () {
+          const result = DEMO.toggleProjectNote(project, { bar: bar, step: step, pitch: pitch });
+          save();
+          renderActive();
+          toast(result.added
+            ? '已写入 ' + noteName + '（第 ' + (bar + 1) + ' 小节 格 ' + (step + 1) + '）'
+            : '已删除 ' + noteName);
+        });
+        grid.appendChild(cell);
+      }
+    }
+    const shell = el('div', 'bar-roll-shell');
+    shell.appendChild(grid);
+    wrap.appendChild(shell);
+
+    const actions = el('div', 'bar-actions');
+    const clearBar = el('button', 'ghost small', '清空本小节');
+    clearBar.type = 'button';
+    clearBar.addEventListener('click', function () {
+      const result = DEMO.clearProjectBar(project, bar);
+      if (!result.removed) {
+        toast('本小节本来就没有旋律音');
+        return;
+      }
+      save();
+      renderActive();
+      toast('已清空第 ' + (bar + 1) + ' 小节（' + result.removed + ' 个音）');
+    });
+    const close = el('button', 'ghost small', '收起编辑');
+    close.type = 'button';
+    close.addEventListener('click', function () {
+      projectEditor = null;
+      renderActive();
+    });
+    actions.append(clearBar, close);
+    wrap.appendChild(actions);
+    wrap.appendChild(el('p', 'demo-fine', '点格子写入 / 删除音符；红格是相对当前调性的调外音。改完自动保存，可随时点“播放工程”听。'));
+    return wrap;
+  }
+
   function renderProjectStrip(lesson, context) {
     const project = getProject();
     const strip = el('div', 'project-strip');
+    const editing = projectEditor && projectEditor.projectId === project.id ? projectEditor : null;
 
     const head = el('div', 'project-head');
     const title = el('div');
@@ -1593,10 +1682,20 @@
     const json = el('button', 'ghost small', '导出 JSON');
     json.type = 'button';
     json.addEventListener('click', function () { exportProjectJson(project); });
+    const edit = el('button', (editing ? 'primary' : 'ghost') + ' small', editing ? '收起编辑' : '编辑旋律');
+    edit.type = 'button';
+    edit.addEventListener('click', function () {
+      if (editing) {
+        projectEditor = null;
+      } else {
+        projectEditor = { projectId: project.id, bar: 0 };
+      }
+      renderActive();
+    });
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, stop, check, saveVer, midi, json);
+    actions.append(play, stop, check, edit, saveVer, midi, json);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -1613,6 +1712,7 @@
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
       : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
+    if (editing) strip.appendChild(renderProjectEditor(project, editing));
     return strip;
   }
 
@@ -1652,6 +1752,7 @@
     if (!window.confirm('清空当前 8 小节工程？')) return;
     const key = state.activeRouteId || 'system';
     const context = activeContext();
+    projectEditor = null;
     state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
     save();
     renderActive();

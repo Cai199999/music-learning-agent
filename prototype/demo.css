@@ -1519,3 +1519,136 @@
   line-height: 1.7;
   word-break: break-word;
 }
+
+/* ============================================================
+   8 小节工程 · 单小节旋律编辑器（轻量钢琴卷帘）
+   ============================================================ */
+.bar-editor {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.bar-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bar-editor-head h4 {
+  margin: 0;
+  font-size: 11px;
+}
+
+.bar-tabs {
+  display: flex;
+  gap: 3px;
+}
+
+.bar-tab {
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.bar-tab:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.bar-tab.active {
+  border-color: rgba(245, 179, 92, 0.55);
+  color: #1b1408;
+  background: var(--amber);
+  font-weight: 800;
+}
+
+.bar-roll-shell {
+  max-height: 330px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0b1222;
+}
+
+.bar-roll-grid {
+  display: grid;
+  grid-template-columns: 40px repeat(8, 30px);
+  grid-auto-rows: 20px;
+  gap: 1px;
+  width: max-content;
+}
+
+.bar-row-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 5px;
+  color: var(--dim);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.bar-row-label.off-key {
+  color: #e06c75;
+}
+
+.bar-step-head {
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  font-size: 8px;
+}
+
+.bar-step-head.beat-start {
+  color: var(--muted);
+}
+
+.bar-cell {
+  width: 30px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(160, 185, 230, 0.1);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bar-cell.beat-start {
+  border-left-color: rgba(160, 185, 230, 0.28);
+}
+
+.bar-cell:hover {
+  background: rgba(245, 179, 92, 0.18);
+}
+
+.bar-cell.on {
+  border-radius: 3px;
+  background: linear-gradient(145deg, #ffd79b, var(--amber));
+  box-shadow: 0 0 8px rgba(245, 179, 92, 0.35);
+}
+
+.bar-cell.on.off-key {
+  background: linear-gradient(145deg, #ff9aa2, #e06c75);
+  box-shadow: 0 0 8px rgba(224, 108, 117, 0.4);
+}
+
+.bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  margin-bottom: 4px;
+}

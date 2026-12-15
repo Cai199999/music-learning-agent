@@ -1098,6 +1098,41 @@
     return { project: project, changed: changed, moved: moved };
   }
 
+  // 工程旋律编辑：点击网格加入/删除一个音（数值夹取到 8 小节 / 8 格 / 36–84 音域）
+  function toggleProjectNote(project, input) {
+    const safe = input || {};
+    const bar = Math.max(0, Math.min((project.bars || 8) - 1, Math.round(safe.bar || 0)));
+    const step = Math.max(0, Math.min(7, Math.round(safe.step || 0)));
+    const pitch = Math.max(36, Math.min(84, Math.round(safe.pitch)));
+    const melody = project.tracks.melody;
+    const index = melody.findIndex(function (n) {
+      return n.bar === bar && n.step === step && n.pitch === pitch;
+    });
+    let added;
+    if (index !== -1) {
+      melody.splice(index, 1);
+      added = false;
+    } else {
+      melody.push({ bar: bar, step: step, pitch: pitch });
+      added = true;
+    }
+    melody.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+    project.updatedAt = new Date().toISOString();
+    return { added: added, note: { bar: bar, step: step, pitch: pitch }, count: melody.length };
+  }
+
+  // 清空某一小节的旋律音
+  function clearProjectBar(project, barIndex) {
+    const before = project.tracks.melody.length;
+    project.tracks.melody = project.tracks.melody.filter(function (n) {
+      return n.bar !== barIndex;
+    });
+    project.updatedAt = new Date().toISOString();
+    return { removed: before - project.tracks.melody.length, count: project.tracks.melody.length };
+  }
+
   function analyzeProject(project) {
     const melody = project.tracks.melody;
     const messages = [];
@@ -1174,6 +1209,8 @@
     nearestScalePitch: nearestScalePitch,
     noteNameFromMidi: noteNameFromMidi,
     scaleDisplayLabel: scaleDisplayLabel,
-    snapProjectToScale: snapProjectToScale
+    snapProjectToScale: snapProjectToScale,
+    toggleProjectNote: toggleProjectNote,
+    clearProjectBar: clearProjectBar
   };
 })(window);
