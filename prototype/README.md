@@ -396,7 +396,7 @@ node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 ```
 
-当前结果：项目完整性检查 + 资产一致性 4 项 + 工作室 31 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 167 项）。四个入口都是纯静态页面，不需要安装依赖。
+当前结果：项目完整性检查 + 资产一致性 5 项 + 工作室 32 项、课程播放器 19 项、需求 Demo 75 项、真实音频分析 15 项、形成性评估 10 项、事件模型 3 项、LLM 契约 7 项、LLM 客户端 7 项通过（共 168 项）。四个入口都是纯静态页面，不需要安装依赖。
 
 ## 真实音频分析测试
 
@@ -408,13 +408,13 @@ node prototype/audio-analysis-test.js
 
 ## 自建教学音频资产库（路线 1）
 
-`prototype/assets/` 下已生成首批 21 个原创合成教学片段（`license: original-synthetic-cc0`，无第三方录音）：
+`prototype/assets/` 下已生成首批 23 个原创合成教学片段（`license: original-synthetic-cc0`，无第三方录音）：
 
 - **Layer A（11 个，0.5–3 秒）**：单音 C4/A4、大三度/小三度/纯五度音程、C 大调/A 自然小调音阶、C 大三/A 小三分解和弦、八分/四分节奏型
-- **Layer B（10 个，5–20 秒，4–8 小节可循环）**：C 大调 100 BPM、A 小调 90 BPM、G 大调 6-4-1-5 120 BPM、C 大调 8 小节 1645 120 BPM、C 大调借用和弦 Ab/Eb 100 BPM；以及 5 个多速度变体（C 大调 70/120 BPM、A 小调 70 BPM、G 大调 90 BPM、C 大调 1645 110 BPM）
+- **Layer B（12 个，5–20 秒，4–8 小节可循环）**：C 大调 100 BPM、A 小调 90 BPM、G 大调 6-4-1-5 120 BPM、C 大调 8 小节 1645 120 BPM、C 大调借用和弦 Ab/Eb 100 BPM；5 个多速度变体（C 大调 70/120 BPM、A 小调 70 BPM、G 大调 90 BPM、C 大调 1645 110 BPM）；以及 3/4 华尔兹动机与 6/8 复拍子动机
 - 每个资产含：`audio/<id>.wav`（16-bit mono 16kHz，按采样点对齐小节与循环点）、`midi/<id>.mid`（format 0）、manifest 元数据（bpm/调性/音阶/拍号/小节/音级序列/难度/乐器/循环点/license）
 - 生成与测试：`node scripts/build-teaching-assets.js`（`npm run sample:assets`）、`node scripts/test-teaching-assets.js`（4 项一致性测试）
-- **已接入前端**：学习中心“教学片段库”卡片按 Layer B（可循环动机/乐句）与 Layer A（折叠原子片段）展示 21 个资产，支持播放/停止，播放写入过程事件 `teaching_asset_played`；学习面板每节课示例片段下方增加“播放资产库聆听片段”按钮与对应资产说明
+- **已接入前端**：学习中心“教学片段库”卡片按 Layer B（可循环动机/乐句）与 Layer A（折叠原子片段）展示 23 个资产，支持播放/停止，播放写入过程事件 `teaching_asset_played`；学习面板每节课示例片段下方增加“播放资产库聆听片段”按钮与对应资产说明
 - 素材路线评估与 CC0/CC-BY 使用规则见 `docs/assets/README.md`
 
 ## LLM 只读契约（Phase 2 准备）

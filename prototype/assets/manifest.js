@@ -2,7 +2,7 @@
 (function (root) {
   var manifest = {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:31:54.722Z",
+  "generatedAt": "2026-12-15T07:37:52.916Z",
   "title": "自建教学音频片段库（路线 1：MIDI + 程序合成）",
   "licenseNote": "所有音频与 MIDI 均由本脚本程序合成，不含第三方录音/采样；标记 original-synthetic-cc0。",
   "sampleRate": 16000,
@@ -13,8 +13,8 @@
       "count": 11
     },
     "B": {
-      "description": "旋律动机/乐句：4–8 小节可循环，5–20 秒",
-      "count": 10
+      "description": "旋律动机/乐句：4–8 小节可循环，5–20 秒，含 4/4、3/4 与 6/8 拍",
+      "count": 12
     },
     "C": {
       "description": "风格示范短曲：20–60 秒，后续手工/授权制作，未包含在本批次",
@@ -31,6 +31,7 @@
       "durationSec": 1,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -61,7 +62,7 @@
       "audio": "audio/single-c4.wav",
       "midi": "midi/single-c4.mid",
       "audioBytes": 32044,
-      "midiBytes": 42,
+      "midiBytes": 50,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -78,6 +79,7 @@
       "durationSec": 1,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "A 小调",
       "scale": "A minor",
@@ -108,7 +110,7 @@
       "audio": "audio/single-a4.wav",
       "midi": "midi/single-a4.mid",
       "audioBytes": 32044,
-      "midiBytes": 42,
+      "midiBytes": 50,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -125,6 +127,7 @@
       "durationSec": 1,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -166,7 +169,7 @@
       "audio": "audio/interval-major-third.wav",
       "midi": "midi/interval-major-third.mid",
       "audioBytes": 32044,
-      "midiBytes": 51,
+      "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -183,6 +186,7 @@
       "durationSec": 1,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -224,7 +228,7 @@
       "audio": "audio/interval-minor-third.wav",
       "midi": "midi/interval-minor-third.mid",
       "audioBytes": 32044,
-      "midiBytes": 51,
+      "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -241,6 +245,7 @@
       "durationSec": 1,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -282,7 +287,7 @@
       "audio": "audio/interval-perfect-fifth.wav",
       "midi": "midi/interval-perfect-fifth.mid",
       "audioBytes": 32044,
-      "midiBytes": 51,
+      "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -299,6 +304,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -399,7 +405,7 @@
       "audio": "audio/scale-c-major-up.wav",
       "midi": "midi/scale-c-major-up.mid",
       "audioBytes": 64044,
-      "midiBytes": 105,
+      "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -416,6 +422,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "A 小调",
       "scale": "A minor",
@@ -516,7 +523,7 @@
       "audio": "audio/scale-a-natural-minor-up.wav",
       "midi": "midi/scale-a-natural-minor-up.mid",
       "audioBytes": 64044,
-      "midiBytes": 105,
+      "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -533,6 +540,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -593,7 +601,7 @@
       "audio": "audio/arpeggio-c-major-triad.wav",
       "midi": "midi/arpeggio-c-major-triad.mid",
       "audioBytes": 64044,
-      "midiBytes": 69,
+      "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -610,6 +618,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "A 小调",
       "scale": "A minor",
@@ -670,7 +679,7 @@
       "audio": "audio/arpeggio-a-minor-triad.wav",
       "midi": "midi/arpeggio-a-minor-triad.mid",
       "audioBytes": 64044,
-      "midiBytes": 69,
+      "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -687,6 +696,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -788,7 +798,7 @@
       "audio": "audio/rhythm-eighths-c4.wav",
       "midi": "midi/rhythm-eighths-c4.mid",
       "audioBytes": 64044,
-      "midiBytes": 105,
+      "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -805,6 +815,7 @@
       "durationSec": 2,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 1,
       "key": "C 大调",
       "scale": "C major",
@@ -866,7 +877,7 @@
       "audio": "audio/rhythm-quarters-c4.wav",
       "midi": "midi/rhythm-quarters-c4.mid",
       "audioBytes": 64044,
-      "midiBytes": 69,
+      "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -883,6 +894,7 @@
       "durationSec": 9.6,
       "bpm": 100,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "C 大调",
       "scale": "C major",
@@ -1038,7 +1050,7 @@
       "audio": "audio/motif-c-major-100bpm-4bars.wav",
       "midi": "midi/motif-c-major-100bpm-4bars.mid",
       "audioBytes": 307244,
-      "midiBytes": 287,
+      "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1057,6 +1069,7 @@
       "durationSec": 10.667,
       "bpm": 90,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "A 小调",
       "scale": "A minor",
@@ -1194,7 +1207,7 @@
       "audio": "audio/motif-a-minor-90bpm-4bars.wav",
       "midi": "midi/motif-a-minor-90bpm-4bars.mid",
       "audioBytes": 341378,
-      "midiBytes": 269,
+      "midiBytes": 277,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1213,6 +1226,7 @@
       "durationSec": 8,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "G 大调",
       "scale": "G major",
@@ -1359,7 +1373,7 @@
       "audio": "audio/motif-g-major-120bpm-4bars.wav",
       "midi": "midi/motif-g-major-120bpm-4bars.mid",
       "audioBytes": 256044,
-      "midiBytes": 278,
+      "midiBytes": 286,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1378,6 +1392,7 @@
       "durationSec": 16,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 8,
       "key": "C 大调",
       "scale": "C major",
@@ -1640,7 +1655,7 @@
       "audio": "audio/phrase-c-major-1645-120bpm-8bars.wav",
       "midi": "midi/phrase-c-major-1645-120bpm-8bars.mid",
       "audioBytes": 512044,
-      "midiBytes": 514,
+      "midiBytes": 522,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1660,6 +1675,7 @@
       "durationSec": 9.6,
       "bpm": 100,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "C 大调",
       "scale": "C major",
@@ -1788,7 +1804,7 @@
       "audio": "audio/motif-borrowed-cmajor-100bpm-4bars.wav",
       "midi": "midi/motif-borrowed-cmajor-100bpm-4bars.mid",
       "audioBytes": 307244,
-      "midiBytes": 260,
+      "midiBytes": 268,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1796,6 +1812,322 @@
         "loop",
         "c-major",
         "borrowed-chord"
+      ]
+    },
+    {
+      "id": "motif-c-major-waltz-3-4-90bpm-4bars",
+      "layer": "B",
+      "title": "C 大调 3/4 华尔兹动机（C–Am–F–G，90 BPM）",
+      "category": "motif",
+      "description": "3/4 拍 4 小节循环乐句：每小节 3 拍（6 个八分格），适合感知三拍子律动与强-弱-弱。",
+      "durationSec": 8,
+      "bpm": 90,
+      "meter": "3/4",
+      "stepsPerBar": 6,
+      "bars": 4,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.667,
+          "durSec": 0.667,
+          "midi": 76,
+          "name": "E5",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.333,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 2,
+          "durSec": 0.667,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 2.667,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 3.333,
+          "durSec": 0.667,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 4,
+          "durSec": 0.667,
+          "midi": 77,
+          "name": "F5",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 4.667,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 5.333,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6.667,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 7.333,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 3,
+          "step": 4,
+          "len": 2
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 8,
+        "startSample": 0,
+        "endSample": 128000,
+        "loopable": true
+      },
+      "audio": "audio/motif-c-major-waltz-3-4-90bpm-4bars.wav",
+      "midi": "midi/motif-c-major-waltz-3-4-90bpm-4bars.mid",
+      "audioBytes": 256044,
+      "midiBytes": 277,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "c-major",
+        "waltz",
+        "3-4"
+      ]
+    },
+    {
+      "id": "motif-a-minor-6-8-100bpm-4bars",
+      "layer": "B",
+      "title": "A 小调 6/8 动机（Am–F–C–G，100 BPM）",
+      "category": "motif",
+      "description": "6/8 拍 4 小节循环乐句：每小节 6 个八分音符（2+2+2 分组），适合感知复拍子摇摆与两拍大律动。",
+      "durationSec": 7.2,
+      "bpm": 100,
+      "meter": "6/8",
+      "stepsPerBar": 6,
+      "bars": 4,
+      "key": "A 小调",
+      "scale": "A minor",
+      "chords": [
+        "Am",
+        "F",
+        "C",
+        "G"
+      ],
+      "bass": [
+        "A2",
+        "F2",
+        "C3",
+        "G2"
+      ],
+      "difficulty": "零基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.6,
+          "midi": 69,
+          "name": "A4",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.6,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.2,
+          "durSec": 0.6,
+          "midi": 76,
+          "name": "E5",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 1.8,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 2.4,
+          "durSec": 0.6,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 3,
+          "durSec": 0.6,
+          "midi": 65,
+          "name": "F4",
+          "bar": 1,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 3.6,
+          "durSec": 0.6,
+          "midi": 64,
+          "name": "E4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 4.2,
+          "durSec": 0.6,
+          "midi": 67,
+          "name": "G4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 4.8,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 5.4,
+          "durSec": 0.6,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.6,
+          "midi": 69,
+          "name": "A4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.6,
+          "durSec": 0.6,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 4,
+          "len": 2
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 7.2,
+        "startSample": 0,
+        "endSample": 115200,
+        "loopable": true
+      },
+      "audio": "audio/motif-a-minor-6-8-100bpm-4bars.wav",
+      "midi": "midi/motif-a-minor-6-8-100bpm-4bars.mid",
+      "audioBytes": 230444,
+      "midiBytes": 277,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "tags": [
+        "motif",
+        "loop",
+        "a-minor",
+        "6-8",
+        "compound"
       ]
     },
     {
@@ -1807,6 +2139,7 @@
       "durationSec": 13.714,
       "bpm": 70,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "C 大调",
       "scale": "C major",
@@ -1962,7 +2295,7 @@
       "audio": "audio/motif-c-major-70bpm-4bars.wav",
       "midi": "midi/motif-c-major-70bpm-4bars.mid",
       "audioBytes": 438902,
-      "midiBytes": 287,
+      "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -1982,6 +2315,7 @@
       "durationSec": 8,
       "bpm": 120,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "C 大调",
       "scale": "C major",
@@ -2137,7 +2471,7 @@
       "audio": "audio/motif-c-major-120bpm-4bars.wav",
       "midi": "midi/motif-c-major-120bpm-4bars.mid",
       "audioBytes": 256044,
-      "midiBytes": 287,
+      "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -2157,6 +2491,7 @@
       "durationSec": 13.714,
       "bpm": 70,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "A 小调",
       "scale": "A minor",
@@ -2294,7 +2629,7 @@
       "audio": "audio/motif-a-minor-70bpm-4bars.wav",
       "midi": "midi/motif-a-minor-70bpm-4bars.mid",
       "audioBytes": 438902,
-      "midiBytes": 269,
+      "midiBytes": 277,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -2314,6 +2649,7 @@
       "durationSec": 10.667,
       "bpm": 90,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 4,
       "key": "G 大调",
       "scale": "G major",
@@ -2460,7 +2796,7 @@
       "audio": "audio/motif-g-major-90bpm-4bars.wav",
       "midi": "midi/motif-g-major-90bpm-4bars.mid",
       "audioBytes": 341378,
-      "midiBytes": 278,
+      "midiBytes": 286,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [
@@ -2480,6 +2816,7 @@
       "durationSec": 17.455,
       "bpm": 110,
       "meter": "4/4",
+      "stepsPerBar": 8,
       "bars": 8,
       "key": "C 大调",
       "scale": "C major",
@@ -2742,7 +3079,7 @@
       "audio": "audio/phrase-c-major-1645-110bpm-8bars.wav",
       "midi": "midi/phrase-c-major-1645-110bpm-8bars.mid",
       "audioBytes": 558590,
-      "midiBytes": 514,
+      "midiBytes": 522,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
       "tags": [

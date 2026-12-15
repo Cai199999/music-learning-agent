@@ -568,6 +568,7 @@
           const meta = [];
           meta.push(asset.durationSec + ' 秒');
           if (asset.bpm) meta.push(asset.bpm + ' BPM');
+          if (asset.meter) meta.push(asset.meter + ' 拍');
           if (asset.key) meta.push(asset.key);
           meta.push(asset.notes.length + ' 音');
           item.appendChild(el('p', 'asset-meta', meta.join(' · ')));

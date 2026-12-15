@@ -527,6 +527,56 @@ test('MIDI 导出/导入保留旋律时值（len 格）', function () {
   ]);
 });
 
+test('MIDI 拍号支持：3/4 与 6/8 导出/导入保留拍号、网格与时长', function () {
+  const waltz = L.buildMidi({
+    tempo: 90,
+    meter: '3/4',
+    melody: [
+      { bar: 0, step: 0, pitch: 72, len: 2 },
+      { bar: 1, step: 5, pitch: 76, len: 1 }
+    ],
+    chords: ['C', 'G'],
+    bass: ['C3', 'G2']
+  });
+  const parsedWaltz = L.parseMidi(waltz);
+  assert.strictEqual(parsedWaltz.meter, '3/4');
+  assert.strictEqual(parsedWaltz.stepsPerBar, 6);
+  assert.deepStrictEqual(parsedWaltz.timeSignature, { numerator: 3, denominator: 4 });
+  assert.strictEqual(parsedWaltz.tempo, 90);
+  assert.strictEqual(parsedWaltz.noteCount, 2 + 2 * 3 + 2);
+  const byPitch = {};
+  parsedWaltz.notes.forEach(function (n) { byPitch[n.midi] = n; });
+  assert.strictEqual(byPitch[72].startTick, 0);
+  assert.strictEqual(byPitch[72].durTicks, 480); // 2 个八分格
+  assert.strictEqual(byPitch[76].startTick, (1 * 6 + 5) * 240); // 第 2 小节第 6 格
+  // 3/4 每小节 3 拍 = 1440 ticks
+  assert.strictEqual(byPitch[72].endTick, 480);
+  assert.strictEqual(byPitch[43].startTick, 1440); // G 和弦根音与低音在第 2 小节起点
+
+  const sixEight = L.buildMidi({
+    tempo: 100,
+    meter: '6/8',
+    melody: [
+      { bar: 0, step: 0, pitch: 69, len: 2 },
+      { bar: 1, step: 4, pitch: 76, len: 2 }
+    ],
+    chords: [],
+    bass: []
+  });
+  const parsedSix = L.parseMidi(sixEight);
+  assert.strictEqual(parsedSix.meter, '6/8');
+  assert.strictEqual(parsedSix.stepsPerBar, 6);
+  assert.deepStrictEqual(parsedSix.timeSignature, { numerator: 6, denominator: 8 });
+  const sixByPitch = {};
+  parsedSix.notes.forEach(function (n) { sixByPitch[n.midi] = n; });
+  assert.strictEqual(sixByPitch[69].startTick, 0);
+  assert.strictEqual(sixByPitch[76].startTick, (1 * 6 + 4) * 240);
+  assert.strictEqual(sixByPitch[76].durTicks, 480);
+  // 非法拍号回退 4/4
+  assert.strictEqual(L.parseMeter('abc').label, '4/4');
+  assert.strictEqual(L.parseMeter('3/4').stepsPerBar, 6);
+});
+
 test('MIDI 解析健壮性：随机/截断字节不会崩溃或泄露非预期错误', function () {
   let state = 12345;
   function nextByte() {

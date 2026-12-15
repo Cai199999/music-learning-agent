@@ -816,3 +816,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `assessment.js` 的 `buildRadarScores` 融合听辨小测：音程类样本 ≥2 题时按 `accuracy × 5` 与自评“音高”取均值；三和弦/音阶类样本各 ≥2 题时取均值融入“和声”，并设置 `sources.earTest = true`；样本不足不融合，保持雷达可解释性。
 - 新增评估测试 1 项（总评估 10 项、全套 167 项）；E2E smoke 资产卡片断言更新为 ≥21。
 - 说明：3/4 拍与 6/8 拍资产需先扩展工程节拍网格与 MIDI 导出逻辑，留作后续。
+
+### 2026-12-15 3/4 与 6/8 拍教学资产 + MIDI 拍号支持
+
+- `logic.js` 新增 `METERS` / `parseMeter`，`buildMidi` 写入拍号元事件（FF 58）并按 `beats × 4 / beatUnit` 计算小节 tick；`parseMidi` 解析拍号并返回 `meter`、`stepsPerBar`、`timeSignature`；`extractProjectFromMidi` 按解析出的拍号计算小节边界。
+- 教学资产库扩至 23 个（Layer A 11 + Layer B 12）：新增 `motif-c-major-waltz-3-4-90bpm-4bars`（3/4）与 `motif-a-minor-6-8-100bpm-4bars`（6/8），每小节 6 个八分格，BPM 以四分音符计；前端资产卡显示拍号。
+- 测试：`test-logic.js` 新增拍号导出/解析回环测试（32 项）；`test-teaching-assets.js` 新增拍号资产与 MIDI 元数据一致性检查（5 项）；总单测 168 项 + 资产 5 项，E2E 资产卡断言更新为 ≥23。

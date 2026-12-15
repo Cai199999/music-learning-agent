@@ -142,6 +142,7 @@ function atomicAsset(id, meta, notes, totalSteps) {
     durationSec: Math.round((samples / SR) * 1000) / 1000,
     bpm: A_BPM,
     meter: '4/4',
+    stepsPerBar: 8,
     bars: Math.ceil(totalSteps / 8),
     key: meta.key || 'C 大调',
     scale: meta.scale || 'C major',
@@ -175,15 +176,17 @@ function atomicAsset(id, meta, notes, totalSteps) {
 
 // ---------------- Layer B：4–8 小节可循环动机/乐句 ----------------
 function layeredAsset(id, meta) {
-  const stepSec = 30 / meta.bpm; // 八分音符
-  const barDur = stepSec * 8;
+  const meterInfo = L.parseMeter(meta.meter || '4/4');
+  const stepsPerBar = meterInfo.stepsPerBar;
+  const stepSec = 30 / meta.bpm; // 八分音符（BPM 以四分音符计）
+  const barDur = stepSec * stepsPerBar;
   const totalSamples = Math.round(meta.bars * barDur * SR);
   const durationSec = totalSamples / SR;
   const buf = new Float32Array(totalSamples);
 
   // 旋律（triangle）与和弦/贝斯（soft/sine）
   meta.melody.forEach(function (n) {
-    const startSec = (n.bar * 8 + n.step) * stepSec;
+    const startSec = (n.bar * stepsPerBar + n.step) * stepSec;
     const durSec = Math.max(stepSec * 0.92, (n.len || 1) * stepSec * 0.95);
     if (startSec >= durationSec) return;
     addSynthNote(buf, startSec, Math.min(durSec, durationSec - startSec), n.pitch, 0.3, meta.melodyTimbre || 'triangle');
@@ -206,6 +209,8 @@ function layeredAsset(id, meta) {
   const wavBytes = writeWav(path.join(OUT_DIR, audioRel), buf);
   const midiBytes = writeMidi(path.join(OUT_DIR, midiRel), {
     tempo: meta.bpm,
+    meter: meta.meter || '4/4',
+    stepsPerBar: stepsPerBar,
     scale: meta.scale,
     melody: meta.melody.map(function (n) {
       const note = { bar: n.bar, step: n.step, pitch: n.pitch };
@@ -223,7 +228,8 @@ function layeredAsset(id, meta) {
     description: meta.description,
     durationSec: Math.round(durationSec * 1000) / 1000,
     bpm: meta.bpm,
-    meter: '4/4',
+    meter: meterInfo.label,
+    stepsPerBar: stepsPerBar,
     bars: meta.bars,
     key: meta.key,
     scale: meta.scale,
@@ -233,7 +239,7 @@ function layeredAsset(id, meta) {
     instrument: meta.instrument || 'synth+chord-pad',
     notes: meta.melody.map(function (n) {
       return {
-        startSec: Math.round((n.bar * 8 + n.step) * stepSec * 1000) / 1000,
+        startSec: Math.round((n.bar * stepsPerBar + n.step) * stepSec * 1000) / 1000,
         durSec: Math.round((n.len || 1) * stepSec * 1000) / 1000,
         midi: n.pitch,
         name: noteName(n.pitch),
@@ -441,6 +447,45 @@ function buildAssets() {
     tags: ['motif', 'loop', 'c-major', 'borrowed-chord']
   }));
 
+  // 非 4/4 拍号：3/4 华尔兹与 6/8 摇篮/民谣感动机（每小节 6 个八分格）
+  assets.push(layeredAsset('motif-c-major-waltz-3-4-90bpm-4bars', {
+    title: 'C 大调 3/4 华尔兹动机（C–Am–F–G，90 BPM）',
+    description: '3/4 拍 4 小节循环乐句：每小节 3 拍（6 个八分格），适合感知三拍子律动与强-弱-弱。',
+    bpm: 90, bars: 4, meter: '3/4', key: 'C 大调', scale: 'C major',
+    chords: ['C', 'Am', 'F', 'G'],
+    bass: ['C3', 'A2', 'F2', 'G2'],
+    melody: [
+      { bar: 0, step: 0, pitch: 72, len: 2 }, { bar: 0, step: 2, pitch: 76, len: 2 },
+      { bar: 0, step: 4, pitch: 74, len: 2 },
+      { bar: 1, step: 0, pitch: 69, len: 2 }, { bar: 1, step: 2, pitch: 72, len: 2 },
+      { bar: 1, step: 4, pitch: 76, len: 2 },
+      { bar: 2, step: 0, pitch: 77, len: 2 }, { bar: 2, step: 2, pitch: 74, len: 2 },
+      { bar: 2, step: 4, pitch: 72, len: 2 },
+      { bar: 3, step: 0, pitch: 71, len: 2 }, { bar: 3, step: 2, pitch: 74, len: 2 },
+      { bar: 3, step: 4, pitch: 72, len: 2 }
+    ],
+    tags: ['motif', 'loop', 'c-major', 'waltz', '3-4']
+  }));
+
+  assets.push(layeredAsset('motif-a-minor-6-8-100bpm-4bars', {
+    title: 'A 小调 6/8 动机（Am–F–C–G，100 BPM）',
+    description: '6/8 拍 4 小节循环乐句：每小节 6 个八分音符（2+2+2 分组），适合感知复拍子摇摆与两拍大律动。',
+    bpm: 100, bars: 4, meter: '6/8', key: 'A 小调', scale: 'A minor',
+    chords: ['Am', 'F', 'C', 'G'],
+    bass: ['A2', 'F2', 'C3', 'G2'],
+    melody: [
+      { bar: 0, step: 0, pitch: 69, len: 2 }, { bar: 0, step: 2, pitch: 72, len: 2 },
+      { bar: 0, step: 4, pitch: 76, len: 2 },
+      { bar: 1, step: 0, pitch: 72, len: 2 }, { bar: 1, step: 2, pitch: 69, len: 2 },
+      { bar: 1, step: 4, pitch: 65, len: 2 },
+      { bar: 2, step: 0, pitch: 64, len: 2 }, { bar: 2, step: 2, pitch: 67, len: 2 },
+      { bar: 2, step: 4, pitch: 72, len: 2 },
+      { bar: 3, step: 0, pitch: 71, len: 2 }, { bar: 3, step: 2, pitch: 69, len: 2 },
+      { bar: 3, step: 4, pitch: 67, len: 2 }
+    ],
+    tags: ['motif', 'loop', 'a-minor', '6-8', 'compound']
+  }));
+
   // 多速度变体（同旋律，不同 BPM，便于速度/节拍比较与听辨）
   function tempoVariant(sourceId, id, bpm, title) {
     const base = assets.filter(function (a) { return a.id === sourceId; })[0];
@@ -479,7 +524,7 @@ const manifest = {
   format: 'wav-16bit-mono',
   layers: {
     A: { description: '教学原子片段：单音/音程/音阶/分解和弦/节奏型，0.5–3 秒', count: assets.filter(function (a) { return a.layer === 'A'; }).length },
-    B: { description: '旋律动机/乐句：4–8 小节可循环，5–20 秒', count: assets.filter(function (a) { return a.layer === 'B'; }).length },
+    B: { description: '旋律动机/乐句：4–8 小节可循环，5–20 秒，含 4/4、3/4 与 6/8 拍', count: assets.filter(function (a) { return a.layer === 'B'; }).length },
     C: { description: '风格示范短曲：20–60 秒，后续手工/授权制作，未包含在本批次', count: 0 }
   },
   assets: assets

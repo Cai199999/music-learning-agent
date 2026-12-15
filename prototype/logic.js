@@ -121,6 +121,42 @@
   const STEPS_PER_BAR = 8; // 八分音符网格，够表达“慢”和“留白”
   const TOTAL_STEPS = TOTAL_BARS * STEPS_PER_BAR;
 
+  // 拍号 → 每小节拍数、拍单位、八分音符网格数（供 MIDI 导出/导入与教学资产使用）
+  // 工程主网格仍以 4/4 的 8 格为准；3/4 与 6/8 各为 6 个八分格，用于教学片段与 MIDI 回环。
+  const METERS = {
+    '4/4': { label: '4/4', beats: 4, beatUnit: 4, stepsPerBar: 8 },
+    '3/4': { label: '3/4', beats: 3, beatUnit: 4, stepsPerBar: 6 },
+    '6/8': { label: '6/8', beats: 6, beatUnit: 8, stepsPerBar: 6 }
+  };
+
+  function parseMeter(input) {
+    if (input && typeof input === 'object' && input.beats && input.beatUnit) {
+      const label = input.label || (input.beats + '/' + input.beatUnit);
+      return {
+        label: label,
+        beats: Number(input.beats),
+        beatUnit: Number(input.beatUnit),
+        stepsPerBar: Math.max(1, Math.round(Number(input.stepsPerBar) || (Number(input.beats) * 8 / Number(input.beatUnit))))
+      };
+    }
+    const text = String(input || '4/4').trim();
+    if (METERS[text]) return Object.assign({}, METERS[text]);
+    const match = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
+    if (match) {
+      const beats = Number(match[1]);
+      const beatUnit = Number(match[2]);
+      if (beats > 0 && beatUnit > 0 && (beatUnit & (beatUnit - 1)) === 0) {
+        return {
+          label: beats + '/' + beatUnit,
+          beats: beats,
+          beatUnit: beatUnit,
+          stepsPerBar: Math.max(1, Math.round(beats * 8 / beatUnit))
+        };
+      }
+    }
+    return Object.assign({}, METERS['4/4']);
+  }
+
   // ============================================================
   // 2. 工具函数
   // ============================================================
@@ -811,21 +847,25 @@
     const safe = project || createDefaultProject();
     const division = 480;
     const ticksPerStep = division / 2; // 八分音符
-    const ticksPerBar = division * 4;
+    const meter = parseMeter(safe.meter);
+    const stepsPerBar = Math.max(1, Math.round(safe.stepsPerBar || meter.stepsPerBar));
+    const ticksPerBar = Math.round(division * meter.beats * 4 / meter.beatUnit);
     const events = [];
 
     function addEvent(tick, order, bytes) {
       events.push({ tick: tick, order: order, bytes: bytes });
     }
 
-    // Tempo meta
+    // Tempo meta 与拍号 meta（默认 4/4；3/4、6/8 写入对应拍号）
     const usPerQuarter = Math.round(60000000 / clamp(safe.tempo || 72, 30, 240));
     addEvent(0, 0, [0xff, 0x51, 0x03, (usPerQuarter >> 16) & 0xff, (usPerQuarter >> 8) & 0xff, usPerQuarter & 0xff]);
+    const beatPow = Math.round(Math.log(meter.beatUnit) / Math.log(2));
+    addEvent(0, 0, [0xff, 0x58, 0x04, meter.beats, beatPow, 24, 8]);
 
     // 旋律（len = 时值格数，1 格 = 八分音符，缺省 1）
     (safe.melody || []).forEach(function (n) {
-      const len = Math.max(1, Math.min(8, Math.round(n.len || 1)));
-      const tick = (n.bar * STEPS_PER_BAR + n.step) * ticksPerStep;
+      const len = Math.max(1, Math.min(stepsPerBar, Math.round(n.len || 1)));
+      const tick = (n.bar * stepsPerBar + n.step) * ticksPerStep;
       addEvent(tick, 1, [0x90, n.pitch, 96]);
       addEvent(tick + ticksPerStep * len, 0, [0x80, n.pitch, 0]);
     });
@@ -941,6 +981,7 @@
     const notes = [];
     const active = {};
     let tempoMicros = null;
+    let timeSignatureMeta = null;
     let pos = 8 + headerLen;
     let trackIndex = 0;
     const totalTracks = Math.max(trackCount, 1);
@@ -982,6 +1023,13 @@
           if (metaType === 0x51 && metaLen.value === 3 && p + 2 < end) {
             const us = (bytes[p] << 16) | (bytes[p + 1] << 8) | bytes[p + 2];
             if (us > 0) tempoMicros = us;
+          }
+          if (metaType === 0x58 && metaLen.value === 4 && p + 3 < end) {
+            const numerator = bytes[p];
+            const denominator = Math.pow(2, bytes[p + 1]);
+            if (numerator > 0 && denominator > 0) {
+              timeSignatureMeta = { numerator: numerator, denominator: denominator };
+            }
           }
           p += metaLen.value;
           if (metaType === 0x2f) break;
@@ -1035,12 +1083,19 @@
       return a.startTick - b.startTick || a.midi - b.midi;
     });
     const tempo = tempoMicros ? Math.round(60000000 / tempoMicros) : 100;
+    const meterLabel = timeSignatureMeta
+      ? (timeSignatureMeta.numerator + '/' + timeSignatureMeta.denominator)
+      : '4/4';
+    const meter = parseMeter(meterLabel);
     return {
       format: format,
       trackCount: trackCount,
       division: division,
       tempo: tempo,
       tempoMicros: tempoMicros,
+      meter: meter.label,
+      stepsPerBar: meter.stepsPerBar,
+      timeSignature: timeSignatureMeta,
       notes: notes,
       noteCount: notes.length,
       durationTicks: notes.reduce(function (max, n) { return Math.max(max, n.endTick); }, 0)
@@ -1207,7 +1262,8 @@
     const notes = Array.isArray(safe.notes) ? safe.notes : [];
     const melody = midiToProjectNotes(safe, options);
     const melodyChannel = melody.usedChannel;
-    const barTicks = division * 4;
+    const meter = parseMeter(safe.meter);
+    const barTicks = Math.round(division * meter.beats * 4 / meter.beatUnit);
     const tolerance = Math.max(10, division / 8);
 
     const byChannel = {};
@@ -1343,6 +1399,8 @@
     detectKeyFromMidi: detectKeyFromMidi,
     TOTAL_BARS: TOTAL_BARS,
     STEPS_PER_BAR: STEPS_PER_BAR,
+    METERS: METERS,
+    parseMeter: parseMeter,
     COURSE_EXAMPLE: COURSE_EXAMPLE,
     createDefaultProject: createDefaultProject,
     normalizeIntent: normalizeIntent,

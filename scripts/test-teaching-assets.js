@@ -97,13 +97,36 @@ check('Layer B 可循环动机/乐句：4–8 小节、5–20 秒、和弦/贝�
     assert.ok(asset.durationSec >= 5 && asset.durationSec <= 20, asset.id + ' duration=' + asset.durationSec);
     assert.ok(Array.isArray(asset.chords) && asset.chords.length === asset.bars, asset.id);
     assert.ok(Array.isArray(asset.bass) && asset.bass.length === asset.bars, asset.id);
-    const barDur = (60 / asset.bpm) * 4;
+    const meter = L.parseMeter(asset.meter || '4/4');
+    const stepsPerBar = meter.stepsPerBar;
+    assert.strictEqual(asset.stepsPerBar, stepsPerBar, asset.id + ' stepsPerBar 与拍号不一致');
+    const barDur = (60 / asset.bpm) * meter.beats * 4 / meter.beatUnit;
     assert.ok(Math.abs(barDur * asset.bars - asset.durationSec) < 0.01, asset.id + ' 循环长度未对齐小节');
     asset.notes.forEach(function (note) {
       assert.ok(note.bar >= 0 && note.bar < asset.bars, asset.id);
-      assert.ok(note.step >= 0 && note.step < 8, asset.id);
-      const expectedStart = (note.bar * 8 + note.step) * (30 / asset.bpm);
+      assert.ok(note.step >= 0 && note.step < stepsPerBar, asset.id);
+      const expectedStart = (note.bar * stepsPerBar + note.step) * (30 / asset.bpm);
       assert.ok(Math.abs(note.startSec - expectedStart) < 0.01, asset.id + ' startSec 与网格不一致');
+    });
+  });
+});
+
+check('拍号支持：3/4 与 6/8 资产具备正确网格、时长与 MIDI 拍号元数据', function () {
+  ['3/4', '6/8'].forEach(function (meterLabel) {
+    const list = manifest.assets.filter(function (a) { return a.meter === meterLabel; });
+    assert.ok(list.length >= 1, '缺少 ' + meterLabel + ' 资产');
+    list.forEach(function (asset) {
+      const meter = L.parseMeter(meterLabel);
+      assert.strictEqual(asset.stepsPerBar, meter.stepsPerBar, asset.id);
+      assert.ok(asset.notes.every(function (n) { return n.step >= 0 && n.step < meter.stepsPerBar; }), asset.id);
+      const parsed = L.parseMidi(fs.readFileSync(path.join(ASSET_DIR, asset.midi)));
+      assert.strictEqual(parsed.meter, meterLabel, asset.id + ' MIDI 拍号不一致');
+      assert.strictEqual(parsed.stepsPerBar, meter.stepsPerBar, asset.id + ' MIDI 网格不一致');
+      assert.strictEqual(parsed.timeSignature.numerator, meter.beats, asset.id);
+      assert.strictEqual(parsed.timeSignature.denominator, meter.beatUnit, asset.id);
+      assert.strictEqual(parsed.tempo, asset.bpm, asset.id);
+      // 旋律 + 每小节 3 个和弦音 + 1 个贝斯音
+      assert.strictEqual(parsed.noteCount, asset.notes.length + asset.chords.length * 3 + asset.bass.length, asset.id);
     });
   });
 });
