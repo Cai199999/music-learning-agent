@@ -1001,6 +1001,28 @@
     };
   }
 
+  // 单小节试听配置：把指定小节单独取出，旋律小节号重映射到 0，时值不超过小节末尾
+  function projectBarConfig(project, barIndex) {
+    const bar = Math.max(0, Math.min((project.bars || 8) - 1, Math.round(barIndex || 0)));
+    const base = projectToLoopConfig(project);
+    const melody = (project.tracks.melody || []).filter(function (n) {
+      return n.bar === bar;
+    }).map(function (n) {
+      const step = Math.max(0, Math.min(7, Math.round(n.step || 0)));
+      const len = Math.max(1, Math.min(8, Math.round(n.len || 1)));
+      const clampedLen = Math.min(len, Math.max(1, 8 - step));
+      const item = { bar: 0, step: step, pitch: n.pitch };
+      if (clampedLen > 1) item.len = clampedLen;
+      return item;
+    });
+    return Object.assign({}, base, {
+      bars: 1,
+      melody: melody,
+      chords: [((project.tracks.chords || [])[bar]) || null],
+      bass: [((project.tracks.bass || [])[bar]) || null]
+    });
+  }
+
   function projectToMidiProject(project) {
     return {
       tempo: project.tempo,
@@ -1423,6 +1445,7 @@
     applyMotif: applyMotif,
     applyParams: applyParams,
     projectToLoopConfig: projectToLoopConfig,
+    projectBarConfig: projectBarConfig,
     projectToMidiProject: projectToMidiProject,
     analyzeProject: analyzeProject,
     scalePitchClasses: scalePitchClasses,

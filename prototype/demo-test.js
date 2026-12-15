@@ -932,4 +932,47 @@ test('旋律音区过低或音域跨度过大会被指出', function () {
   assert.ok(wideReport.message.indexOf('音域跨度 28 个半音') !== -1, wideReport.message);
 });
 
+console.log('\n[15] 单小节试听配置');
+
+test('projectBarConfig 只取目标小节、重映射到第 0 小节并夹取越过小节末尾的时值', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.chords = ['C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F'];
+  project.tracks.bass = ['C3', 'G2', 'A2', 'F2', 'C3', 'G2', 'A2', 'F2'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60, len: 2 },
+    { bar: 1, step: 2, pitch: 64, len: 4 },
+    { bar: 1, step: 6, pitch: 67, len: 4 }, // 只剩 2 格空间
+    { bar: 2, step: 0, pitch: 69 }
+  ];
+  const config = DEMO.projectBarConfig(project, 1);
+  assert.strictEqual(config.bars, 1);
+  assert.deepStrictEqual(config.chords, ['G']);
+  assert.deepStrictEqual(config.bass, ['G2']);
+  assert.deepStrictEqual(config.melody, [
+    { bar: 0, step: 2, pitch: 64, len: 4 },
+    { bar: 0, step: 6, pitch: 67, len: 2 }
+  ]);
+  assert.strictEqual(config.space, project.effects.space);
+  assert.strictEqual(config.bassLevel, project.effects.bassLevel);
+  assert.strictEqual(config.pulse, project.effects.pulse);
+});
+
+test('projectBarConfig 越界小节夹取到首尾小节', function () {
+  const route = buildAudioRoute();
+  const project = DEMO.createProject(route);
+  project.tracks.chords = ['C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 7, step: 4, pitch: 72, len: 1 }
+  ];
+  const first = DEMO.projectBarConfig(project, -5);
+  assert.strictEqual(first.bars, 1);
+  assert.deepStrictEqual(first.chords, ['C']);
+  assert.deepStrictEqual(first.melody, [{ bar: 0, step: 0, pitch: 60 }]);
+  const last = DEMO.projectBarConfig(project, 99);
+  assert.deepStrictEqual(last.chords, ['F']);
+  assert.deepStrictEqual(last.melody, [{ bar: 0, step: 4, pitch: 72 }]);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

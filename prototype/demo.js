@@ -1660,6 +1660,15 @@
     wrap.appendChild(harmony);
 
     const actions = el('div', 'bar-actions');
+    const audition = el('button', 'primary small', '试听本小节');
+    audition.type = 'button';
+    audition.addEventListener('click', function () {
+      audio.playLoop(DEMO.projectBarConfig(project, bar));
+      toast('试听第 ' + (bar + 1) + ' 小节（只播放本小节）');
+    });
+    const stopBar = el('button', 'ghost small', '停止');
+    stopBar.type = 'button';
+    stopBar.addEventListener('click', function () { audio.stop(); });
     const clearBar = el('button', 'ghost small', '清空本小节');
     clearBar.type = 'button';
     clearBar.addEventListener('click', function () {
@@ -1678,7 +1687,7 @@
       projectEditor = null;
       renderActive();
     });
-    actions.append(clearBar, close);
+    actions.append(audition, stopBar, clearBar, close);
     wrap.appendChild(actions);
     wrap.appendChild(el('p', 'demo-fine', '点空格按“新音符时值”写入，点已有音符删除（想改时值：先选时值，删掉再写一次）；红格是相对当前调性的调外音；下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
     return wrap;
