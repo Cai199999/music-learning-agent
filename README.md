@@ -25,6 +25,7 @@
 - [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单
 - [歌曲制作五阶段演进计划](docs/theory/05_song_production_evolution_plan.md) — 词曲→编曲→录音→混音→母带：8 小节学习闭环、现状差距与 Phase A/B/C 路线
 - [平台定位 v1.0](docs/theory/06_platform_positioning_v1.md) — 第一版正式定位：音乐灵感捕获器 + 多邻国式学习平台（2026-12-16）
+- [系统学习推进计划](docs/theory/09_systematic_learning_plan.md) — 五阶段技能树、掌握度证据、复习与阶段测评、8 小节到完整作品路线
 - [技法学习调度 Agent](docs/theory/08_skill_agent_orchestration.md) — 只读工具调度 Agent：查询其他音乐相似技法 + 组装具体学习计划（LLM 规划/回答 + 规则回退）
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
@@ -44,6 +45,7 @@ node prototype/assessment-test.js
 node prototype/llm-contract-test.js
 node prototype/llm-client-test.js
 node prototype/audio-model-client-test.js
+node prototype/learning-model-test.js
 node prototype/agent-tools-test.js
 node prototype/agent-contract-test.js
 node prototype/agent-orchestrator-test.js
@@ -58,6 +60,8 @@ python3 scripts/test_audio_model_worker.py
 **AI 辅助扒谱 E2E**：`python3 scripts/e2e_transcription.py --server-cmd`（或 `npm run e2e:transcription`）— 示例音频分析 → 默认引导模式（先听原声/写判断/揭示候选/逐小节确认修改跳过）→ 快速草稿模式 → 手动速度覆盖 → 仅采用已确认小节到工程并保留版本快照。**路线规划录音 E2E**：`python3 scripts/e2e_planner_recording.py`（`npm run e2e:recording`，用 Mock MediaRecorder 验证授权门控→录音→分析→辅助草稿链路，真实麦克风需用户浏览器授权）。开放版权实测见 [docs/research/open-license-transcription-test.md](docs/research/open-license-transcription-test.md)。
 
 **技法调度 Agent E2E**：`python3 scripts/e2e_skill_agent.py`（或 `npm run e2e:agent`）— 规则只读调度路径三轮：① 相似技法/其他音乐案例/学习计划 4 工具；② 借用和弦命中《Love Song》+ 学习计划；③ 灵感→相关风格参考乐段→5 步扒谱学习计划→一键载入参考乐段→自动分析→进入引导扒谱草稿；并校验事件日志与 0 JS 错误。LLM 路径由 `agent-*-test.js` mock 覆盖，本机真实 DeepSeek 调用实测 `source=llm`、`answerSource=llm` 且调用 `get_technique_learning_plan` 生成 8 条练习步骤。
+
+**学习路径掌握度 E2E**：`python3 scripts/e2e_learning_path.py`（或 `npm run e2e:learning`）— 校验五阶段 15 技能面板、下一步推荐真实跳转到对应系统课程、返回学习中心无 JS 错误。
 
 **灵感来源完整作品测试**：`python3 scripts/e2e_dream_butterfly_work.py`（或 `npm run e2e:dream-butterfly`）— 以“灵感来自方大同《梦蝴蝶》”（仅文字灵感，不上传版权音频/歌词）为输入，走通路线分析 → Agent 检索 CC0 参考乐段与 5 步扒谱学习计划 → 载入参考乐段 → 引导扒谱采用 → 词曲/编曲/录音/混音/母带 → 成品 WAV/DAW 交接包 → 导出校验；测试记录见 [docs/research/dream-butterfly-work-test.md](docs/research/dream-butterfly-work-test.md)。
 
@@ -80,6 +84,7 @@ python3 scripts/test_audio_model_worker.py
 - **轻量母带与响度反馈（Phase C）**：`mastering-model.js` 提供母带参数模型（总线 EQ/压缩/限制器/目标 LUFS）与近似 BS.1770 响度估算（K-weighting + 400ms/100ms 分块 + -70 LUFS/-10 LU 门限，教学近似非认证响度计）；工程条新增“母带”面板：开关、EQ、压缩、限制器、目标响度、总输出增益（`mix.master.gain`）、参考音频本地分析、外部成品音频本地分析与响度/频段对比；响度检查与成品 WAV 使用相同离线渲染参数（尾音 + 峰值保护），偏差时提示可手动调整的总输出增益（不自动应用）；母带参数进入播放、离线渲染、版本对比、JSON 导入导出与本地数据导出；工程条可编辑速度 BPM 与调性。
 - **成品 WAV 与 DAW 交接包（Phase C）**：支持导出含母带总线与音频轨的成品 WAV 并附响度报告；`daw-package.js` 生成 DAW 工程说明 JSON（速度/调性/拍号/小节结构/和弦贝斯鼓组/歌词/配器开关/混音与母带参数/音频轨与软音源轨元数据/分轨清单），并把 MIDI + 分轨 WAV + 说明 JSON 打包为单个无压缩 ZIP（纯 JS 实现，无第三方依赖）一次性下载；支持导回外部成品音频做本地分析与响度对比（音频不上传）。
 - **AI 辅助扒谱（Phase 1 本地 DSP 草稿 + 可选本机复音模型旋律 + 引导式人机交互）**：`transcription-model.js` 把本地音频分析（BPM/调性/三和弦/实验性单音旋律；若本机 Basic Pitch ONNX 服务可用，则用其复音音符顶线作为旋律来源）按小节/八分格量化成 8 小节可编辑草稿（和弦按小节重叠度归属并折算覆盖置信度，单音旋律每格只保留最高置信音高）；在地铁/路线规划页音频分析结果下方点击“生成 8 小节扒谱草稿”：默认**引导练习模式**（先循环听原音当前小节、写下自己的判断、再揭示 AI 候选，逐小节确认/修改/跳过，只采用用户确认的小节；引导模式下上方分析报告的速度/调性/和弦/旋律/节拍线索也会折叠隐藏，切到快速草稿才展开；不自动替用户下结论或写工程），另有可选的**快速草稿模式**（一次查看全部候选、试听并整首采用，适合复习/赶时间，采用前自动保留“采用扒谱草稿前”版本快照）；未检测到稳定速度时诚实回退默认 72 BPM 并提示数拍，可手动输入 BPM“按此速度重新生成”；只给草稿与置信度，不自动改音符/不生成音频；`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override` / `transcription_hint_revealed` / `transcription_bar_auditioned` / `transcription_bar_confirmed` / `transcription_applied` 事件可追溯。
+- **系统学习路径与掌握度**：`learning-model.js` 定义五阶段 15 个技能节点与 35 个检查项（先修关系、证据来自课程完成/工程作品/过程事件），学习中心“五阶段能力路径”面板展示总掌握度、下一步推荐、待加强列表与逐阶段技能卡；下一步动作可真实打开课程/8 小节实验室/路线规划并记录 `learning_next_action_opened`；推进计划见 [系统学习推进计划](docs/theory/09_systematic_learning_plan.md)。
 - **技法学习调度 Agent（只读工具调度）+ 灵感驱动扒谱学习计划**：`agent-contract.js` + `agent-tools.js` + `agent-orchestrator.js` 把平台技法库、课程步骤、教学资产、歌曲案例与当前音频/路线上下文封装为 7 个只读工具（当前上下文 / 相似技法 / 其他音乐案例 / 课程搜索 / 具体学习计划 / 灵感参考乐段检索 / 灵感扒谱学习计划）；根据用户灵感/风格查询相关平台原创合成 CC0 教学乐段与歌曲案例示例，生成“听辨 → 引导模式逐小节扒谱 → 确认证据与不确定 → 技法迁移到 8 小节 → 对照验收”的扒谱学习计划，并可在路线分析页与学习面板直接查看、试听参考乐段或一键载入开始引导扒谱；路线规划第 3 步可直接提问“有哪些相似技法？其他音乐怎么用？我该怎么练？”；有 LLM 时由 LLM 只读规划工具调用并汇总回答（`AgentContract` 校验工具白名单、拒绝写工程/生成音频字段、检查必需工具），无 LLM/校验失败自动回退本地规则调度与确定性回答；结果展示相似技法、其他音乐案例、具体步骤/聆听提示/验收标准/教学片段试听及完整调度轨迹；事件 `agent_run_started` / `agent_tool_called` / `agent_run_completed` / `agent_run_failed` 可追溯；详见 [技法学习调度 Agent](docs/theory/08_skill_agent_orchestration.md)。
 - **版权/授权确认与可选训练用途同意**：`consent-model.js` 定义两个独立 scope：`audio_rights`（上传/录音前必须勾选“拥有权利或已获合法授权、仅用于个人学习分析、不公开传播未授权内容”，未勾选会阻止分析并记录 `consent_blocked`）与 `training_use`（可选、默认关闭：允许将去标识化的扒谱结果——调性/BPM/和弦/旋律/置信度，不含原始音频/歌词/个人信息——用于改进模型训练，可随时在扒谱面板或个人中心撤回）；所有同意带 `policyVersion`/`grantedAt`/`revokedAt` 并写 `consent_changed` 事件；详见 [训练数据使用与授权治理](docs/theory/07_training_data_governance.md)。
 - 全过程本地追踪：主要行为按 `seq/sessionId/时间/视图/routeId/lessonId/projectId/input/output` 记录，可在个人中心筛选、展开明细并导出 `process-events.json`；另有形成性评估、4EX 阶段、真实歌曲案例与借用和弦课程。

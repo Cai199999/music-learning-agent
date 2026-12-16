@@ -1,0 +1,198 @@
+/*
+ * 系统学习路径与掌握度模型测试（无依赖）
+ * 用法：node prototype/learning-model-test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const LM = require('./learning-model.js');
+
+let passed = 0;
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('✓ ' + name);
+  } catch (err) {
+    console.error('✗ ' + name);
+    console.error(err.stack || err.message);
+    process.exitCode = 1;
+  }
+}
+
+function emptyState() {
+  return {
+    events: [],
+    routes: [],
+    projects: {},
+    system: { completed: [], active: null }
+  };
+}
+
+function projectWith(overrides) {
+  return Object.assign({
+    id: 'p1',
+    bars: 8,
+    tracks: { melody: [], chords: [], bass: [] },
+    lyrics: { lines: [] },
+    synthTracks: [],
+    audioTracks: []
+  }, overrides || {});
+}
+
+function buildMasteredState() {
+  const state = emptyState();
+  const lessons = {};
+  const events = {};
+  const project = projectWith();
+  LM.SKILLS.forEach(function (skill) {
+    skill.checks.forEach(function (c) {
+      if (c.type === 'lessonAny') {
+        (c.lessons || []).forEach(function (id) { lessons[id] = true; });
+      } else if (c.type === 'event') {
+        events[c.event] = true;
+      } else if (c.type === 'eventAny') {
+        if (c.events && c.events[0]) events[c.events[0]] = true;
+      } else if (c.type === 'projectCheck') {
+        if (c.check === 'melodyAtLeast4') {
+          project.tracks.melody = [{ bar: 0, step: 0, pitch: 60 }, { bar: 1, step: 0, pitch: 62 }, { bar: 2, step: 0, pitch: 64 }, { bar: 3, step: 0, pitch: 67 }];
+        } else if (c.check === 'hasLyrics') {
+          project.lyrics.lines = [{ id: 'l1', text: '测试歌词', startBar: 0, bars: 4 }];
+        } else if (c.check === 'hasSynthTrack') {
+          project.synthTracks = [{ id: 'synth-1', name: '弦乐铺底' }];
+        } else if (c.check === 'hasAudioTrack') {
+          project.audioTracks = [{ id: 'audio-1', name: '录音 1' }];
+        }
+      }
+    });
+  });
+  state.system.completed = Object.keys(lessons);
+  state.events = Object.keys(events).map(function (name, i) { return { name: name, seq: i + 1, sessionId: 's' }; });
+  state.projects = { p1: project };
+  return state;
+}
+
+check('空状态：15 个技能、五阶段结构完整，默认先修锁定与下一步推荐正确', function () {
+  assert.strictEqual(LM.STAGES.length, 5);
+  assert.strictEqual(LM.SKILLS.length, 15);
+  const profile = LM.buildLearningProfile(emptyState());
+  assert.strictEqual(profile.schemaVersion, 1);
+  assert.strictEqual(profile.stages.length, 5);
+  assert.strictEqual(profile.summary.totalSkills, 15);
+  assert.strictEqual(profile.summary.mastered, 0);
+  assert.strictEqual(profile.summary.percent, 0);
+  const first = profile.skills.filter(function (s) { return s.id === 'inspiration_route'; })[0];
+  assert.strictEqual(first.level, 'not_started');
+  assert.strictEqual(first.prerequisitesMet, true);
+  const dependent = profile.skills.filter(function (s) { return s.id === 'melody_motif'; })[0];
+  assert.strictEqual(dependent.level, 'locked');
+  assert.strictEqual(dependent.prerequisitesMet, false);
+  assert.strictEqual(profile.nextSkill.id, 'inspiration_route');
+  assert.strictEqual(profile.nextAction.skillId, 'inspiration_route');
+  assert.strictEqual(profile.nextAction.lessonId, 'intent-map');
+  assert.ok(profile.milestones.length === 5);
+  assert.strictEqual(profile.summary.allMastered, false);
+});
+
+check('课程别名：完成系统课 emotion-map 计入 intent-map 课程证据', function () {
+  const state = emptyState();
+  state.system.completed = ['emotion-map'];
+  const evidence = LM.collectEvidence(state);
+  assert.strictEqual(evidence.completedLessons['intent-map'], true);
+  assert.strictEqual(LM.evaluateCheck({ type: 'lessonAny', lessons: ['intent-map'] }, evidence), true);
+  const profile = LM.buildLearningProfile(state);
+  const first = profile.skills.filter(function (s) { return s.id === 'inspiration_route'; })[0];
+  assert.strictEqual(first.doneCount, 1);
+  assert.strictEqual(first.level, 'practicing');
+});
+
+check('技能掌握：灵感转译达成后进入下一技能推荐（旋律与动机）', function () {
+  const state = emptyState();
+  state.system.completed = ['emotion-map'];
+  state.events = [
+    { name: 'route_generated', seq: 1, sessionId: 's' },
+    { name: 'analysis_finished', seq: 2, sessionId: 's' }
+  ];
+  const profile = LM.buildLearningProfile(state);
+  const first = profile.skills.filter(function (s) { return s.id === 'inspiration_route'; })[0];
+  assert.strictEqual(first.level, 'mastered');
+  assert.strictEqual(first.progress, 100);
+  assert.strictEqual(profile.summary.mastered, 1);
+  assert.ok(profile.milestones[0].mastered === 1 && profile.milestones[0].achieved === false);
+  assert.strictEqual(profile.nextSkill.id, 'melody_motif');
+  assert.strictEqual(profile.nextAction.lessonId, 'motif');
+  assert.ok(profile.nextAction.label.length > 0);
+});
+
+check('项目/事件混合证据：歌词与可唱性、录音轨、混音与母带技能按真实状态计算', function () {
+  const state = emptyState();
+  state.projects = {
+    p1: projectWith({
+      tracks: { melody: [{}, {}, {}, {}], chords: [], bass: [] },
+      lyrics: { lines: [{ id: 'l1', text: '歌词', startBar: 0, bars: 4 }] },
+      audioTracks: [{ id: 'audio-1' }],
+      synthTracks: [{ id: 'synth-1' }]
+    })
+  };
+  state.events = [
+    { name: 'lyric_check_run' }, { name: 'vocal_check_run' },
+    { name: 'audio_track_recorded' }, { name: 'audio_track_edited' }, { name: 'timeline_playhead_moved' },
+    { name: 'track_mix_changed' }, { name: 'mix_diagnosis_run' }, { name: 'project_wav_exported' },
+    { name: 'mastering_changed' }, { name: 'loudness_checked' }, { name: 'project_final_wav_exported' }, { name: 'daw_package_exported' },
+    { name: 'version_saved' }
+  ];
+  state.system.completed = ['lyrics-hook', 'mix', 'feedback'];
+  const profile = LM.buildLearningProfile(state);
+  const byId = {};
+  profile.skills.forEach(function (s) { byId[s.id] = s; });
+  assert.strictEqual(byId.lyrics_vocal.level, 'mastered');
+  assert.strictEqual(byId.audio_capture.level, 'mastered');
+  assert.strictEqual(byId.timeline_edit.level, 'mastered');
+  assert.strictEqual(byId.mix_balance.level, 'mastered');
+  assert.strictEqual(byId.mix_diagnosis.level, 'mastered');
+  assert.strictEqual(byId.mastering_loudness.level, 'mastered');
+  assert.strictEqual(byId.final_export.level, 'mastered');
+  assert.strictEqual(byId.version_review.level, 'mastered');
+  // 未完成先修不影响已收集证据的技能本身达标，但会体现在先修/锁定状态
+  assert.strictEqual(byId.audio_capture.prerequisitesMet, false);
+  assert.strictEqual(byId.audio_capture.level, 'mastered');
+});
+
+check('待加强列表：只列练习中技能，并给出下一项未完成检查', function () {
+  const state = emptyState();
+  state.projects = { p1: projectWith({ lyrics: { lines: [{ id: 'l1', text: '词' }] } }) };
+  state.events = [{ name: 'lyric_check_run' }];
+  const profile = LM.buildLearningProfile(state);
+  const weak = profile.weakSkills.filter(function (w) { return w.id === 'lyrics_vocal'; })[0];
+  assert.ok(weak);
+  assert.strictEqual(weak.doneCount, 2);
+  assert.strictEqual(weak.totalChecks, 3);
+  assert.ok(weak.nextCheck.indexOf('可唱性') !== -1); // 未完成的是 vocal_check_run
+  assert.ok(weak.action && weak.action.skillId === 'lyrics_vocal');
+});
+
+check('全技能达成：所有阶段里程碑通过且不修改输入 state', function () {
+  const state = buildMasteredState();
+  const before = JSON.stringify(state);
+  const profile = LM.buildLearningProfile(state);
+  assert.strictEqual(profile.summary.mastered, 15);
+  assert.strictEqual(profile.summary.percent, 100);
+  assert.strictEqual(profile.summary.allMastered, true);
+  assert.strictEqual(profile.nextSkill, null);
+  assert.strictEqual(profile.nextAction, null);
+  assert.strictEqual(profile.weakSkills.length, 0);
+  assert.ok(profile.milestones.every(function (m) { return m.achieved; }));
+  assert.strictEqual(JSON.stringify(state), before);
+});
+
+check('异常输入容错：null/空对象/缺字段不抛异常', function () {
+  const a = LM.buildLearningProfile(null);
+  const b = LM.buildLearningProfile({});
+  assert.strictEqual(a.summary.totalSkills, 15);
+  assert.strictEqual(b.summary.totalSkills, 15);
+  assert.strictEqual(a.nextSkill.id, 'inspiration_route');
+  assert.strictEqual(LM.buildLearningProfile({ projects: { p: null }, events: [null, { name: 1 }] }).summary.mastered, 0);
+});
+
+console.log('\n共 ' + passed + ' 项通过');
+if (process.exitCode) process.exit(process.exitCode);

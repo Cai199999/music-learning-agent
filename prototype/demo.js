@@ -29,6 +29,7 @@
   const MASTERING_MODEL = window.MasteringModel;
   const DAW_PACKAGE = window.DawPackage;
   const TRANSCRIPTION_MODEL = window.TranscriptionModel || null;
+  const LEARNING_MODEL = window.LearningModel || null;
   const CONSENT_MODEL = window.ConsentModel || null;
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
@@ -726,6 +727,202 @@
   // 学习中心
   // ============================================================
 
+  function openLearningLesson(lessonId) {
+    if (!lessonId) return false;
+    const template = DEMO.LESSONS ? DEMO.LESSONS[lessonId] : null;
+    const sysLesson = SYSTEM_LESSONS.filter(function (l) {
+      return l.id === lessonId || (template && l.title === template.title);
+    })[0];
+    if (sysLesson) {
+      openSystemLesson(sysLesson.id);
+      return true;
+    }
+    function findInRoute(route) {
+      if (!route || !Array.isArray(route.lessons)) return null;
+      return route.lessons.filter(function (l) {
+        return l.id === lessonId || (template && l.title === template.title);
+      })[0] || null;
+    }
+    const routes = Array.isArray(state.routes) ? state.routes : [];
+    for (let i = 0; i < routes.length; i += 1) {
+      const lesson = findInRoute(routes[i]);
+      if (!lesson) continue;
+      if (!routes[i].progress) routes[i].progress = { completed: [], active: null };
+      state.activeRouteId = routes[i].id;
+      state.activeLessonId = lesson.id;
+      routes[i].progress.active = lesson.id;
+      state.practice = freshPractice(lesson);
+      logEvent('lesson_opened', {
+        input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+        output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
+      });
+      save();
+      showView('learn');
+      return true;
+    }
+    if (state.planner && state.planner.route) {
+      const lesson = findInRoute(state.planner.route);
+      if (lesson) {
+        const route = state.planner.route;
+        if (!route.progress) route.progress = { completed: [], active: null };
+        route.progress.active = lesson.id;
+        saveRoute(route);
+        state.activeRouteId = route.id;
+        state.activeLessonId = lesson.id;
+        state.practice = freshPractice(lesson);
+        logEvent('lesson_opened', {
+          input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+          output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
+        });
+        save();
+        showView('learn');
+        return true;
+      }
+    }
+    toast('这节课还没有出现在当前路线里：可先在 AI 路线规划选择对应感受再生成路线');
+    return false;
+  }
+
+  function handleLearningAction(action, skillId) {
+    if (!action) return;
+    const targetLesson = action.lessonId || action.suggestedLessonId || '';
+    logEvent('learning_next_action_opened', {
+      input: {
+        skillId: skillId || action.skillId || '',
+        view: action.view || '',
+        lessonId: targetLesson,
+        selector: action.selector || ''
+      },
+      output: { label: action.label || '' }
+    });
+    if (action.view === 'lesson') {
+      if (targetLesson) openLearningLesson(targetLesson);
+      return;
+    }
+    if (action.view === 'planner') {
+      showView('planner');
+      state.planner.step = state.planner.route ? 3 : 1;
+      renderActive();
+      save();
+      if (action.selector) {
+        setTimeout(function () {
+          const target = document.querySelector(action.selector);
+          if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+      return;
+    }
+    if (!state.activeLessonId) {
+      state.activeRouteId = null;
+      state.activeLessonId = SYSTEM_IDS[0];
+      state.system.active = SYSTEM_IDS[0];
+      state.practice = freshPractice(SYSTEM_LESSONS[0]);
+    }
+    showView('learn');
+    if (action.selector) {
+      setTimeout(function () {
+        const target = document.querySelector(action.selector);
+        if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  }
+
+  function renderLearningPathPanel() {
+    if (!LEARNING_MODEL) return el('section', 'demo-card learning-path');
+    const profile = LEARNING_MODEL.buildLearningProfile(state);
+    const card = el('section', 'demo-card learning-path');
+    card.setAttribute('data-mastery-percent', String(profile.summary.percent));
+    const head = el('div', 'demo-section-head');
+    const title = el('div');
+    title.appendChild(el('span', 'eyebrow', '系统学习 · 掌握度'));
+    title.appendChild(el('h2', '', '五阶段能力路径'));
+    head.appendChild(title);
+    head.appendChild(el('span', 'demo-muted', '已达标 ' + profile.summary.mastered + ' / ' + profile.summary.totalSkills +
+      ' 技能 · 检查项 ' + profile.summary.completedChecks + ' / ' + profile.summary.totalChecks));
+    card.appendChild(head);
+    card.appendChild(el('p', 'demo-muted', '掌握度来自真实学习证据：课程完成、8 小节工程作品与过程事件，不是自评分数。每个技能列出可核验的检查项与下一步动作。'));
+    const progress = el('div', 'demo-progress learning-progress');
+    const bar = el('div', 'bar');
+    const fill = el('span');
+    fill.style.width = profile.summary.percent + '%';
+    bar.appendChild(fill);
+    progress.append(bar, el('span', '', profile.summary.mastered + ' / ' + profile.summary.totalSkills + ' 技能达标'));
+    card.appendChild(progress);
+
+    if (profile.summary.allMastered) {
+      card.appendChild(el('p', 'learning-all-done', '五阶段 15 项技能已全部达标：继续用 8 小节实验室做完整作品，并尝试把同一动机写成 30 秒副歌与完整歌曲。'));
+    } else if (profile.nextAction) {
+      const next = el('div', 'learning-next-card');
+      const stageLabel = (profile.stages.filter(function (st) { return st.id === profile.nextSkill.stage; })[0] || {}).label || '';
+      next.appendChild(el('h4', '', '下一步推荐：' + profile.nextSkill.title + (stageLabel ? '（' + stageLabel + '）' : '')));
+      next.appendChild(el('p', '', profile.nextAction.label));
+      const btn = el('button', 'primary small learning-next-action', '去完成这一步');
+      btn.type = 'button';
+      btn.addEventListener('click', function () { handleLearningAction(profile.nextAction, profile.nextSkill.id); });
+      next.appendChild(btn);
+      card.appendChild(next);
+    }
+
+    if (profile.weakSkills.length) {
+      const weakBox = el('div', 'learning-weak-box');
+      weakBox.appendChild(el('h4', '', '待加强（已开始但未达标）'));
+      const list = el('div', 'learning-weak-list');
+      profile.weakSkills.forEach(function (weak) {
+        const item = el('div', 'learning-weak-item');
+        item.setAttribute('data-skill-id', weak.id);
+        item.appendChild(el('span', '', weak.title + ' · ' + weak.doneCount + '/' + weak.totalChecks + ' 检查项'));
+        item.appendChild(el('span', 'demo-fine', '下一项：' + weak.nextCheck));
+        if (weak.action) {
+          const btn = el('button', 'ghost small learning-weak-action', weak.action.label || '继续练习');
+          btn.type = 'button';
+          btn.addEventListener('click', function () { handleLearningAction(weak.action, weak.id); });
+          item.appendChild(btn);
+        }
+        list.appendChild(item);
+      });
+      weakBox.appendChild(list);
+      card.appendChild(weakBox);
+    }
+
+    const grid = el('div', 'learning-stage-grid');
+    profile.stages.forEach(function (stage) {
+      const stageCard = el('div', 'learning-stage-card' + (stage.achieved ? ' achieved' : ''));
+      stageCard.setAttribute('data-stage', stage.id);
+      const stageHead = el('div', 'learning-stage-head');
+      stageHead.appendChild(el('h4', '', stage.label + (stage.achieved ? ' ✓' : '')));
+      stageHead.appendChild(el('span', 'demo-muted', stage.mastered + ' / ' + stage.total));
+      stageCard.appendChild(stageHead);
+      stageCard.appendChild(el('p', 'demo-fine', stage.description));
+      stage.skills.forEach(function (skill) {
+        const det = document.createElement('details');
+        det.className = 'learning-skill ' + skill.level;
+        det.setAttribute('data-skill-id', skill.id);
+        if (skill.id === (profile.nextSkill && profile.nextSkill.id) || skill.level === 'practicing') det.open = true;
+        const sum = document.createElement('summary');
+        sum.appendChild(el('span', 'learning-skill-title', skill.title));
+        sum.appendChild(el('span', 'learning-skill-level', skill.levelLabel + ' · ' + skill.doneCount + '/' + skill.totalChecks));
+        det.appendChild(sum);
+        det.appendChild(el('p', 'demo-fine', skill.objective));
+        const checks = document.createElement('ul');
+        checks.className = 'learning-checks';
+        skill.checks.forEach(function (check) {
+          checks.appendChild(el('li', check.done ? 'done' : 'pending', (check.done ? '✓ ' : '○ ') + check.label));
+        });
+        det.appendChild(checks);
+        if (skill.nextAction) {
+          const btn = el('button', 'ghost small learning-skill-action', skill.nextAction.label || '继续练习');
+          btn.type = 'button';
+          btn.addEventListener('click', function () { handleLearningAction(skill.nextAction, skill.id); });
+          det.appendChild(btn);
+        }
+        stageCard.appendChild(det);
+      });
+      grid.appendChild(stageCard);
+    });
+    card.appendChild(grid);
+    return card;
+  }
+
   function renderCenter() {
     const root = els.views.center;
     clear(root);
@@ -813,6 +1010,7 @@
     });
     starter.appendChild(starterGrid);
     root.appendChild(starter);
+    if (LEARNING_MODEL) root.appendChild(renderLearningPathPanel());
 
     const system = el('section', 'demo-card');
     const systemHead = el('div', 'demo-section-head');

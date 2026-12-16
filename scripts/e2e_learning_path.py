@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""
+系统学习路径与掌握度面板 E2E（真实 UI）：
+
+- 学习中心展示 5 阶段 / 15 技能 / 检查项进度 / 下一步推荐
+- 点击下一步推荐可打开对应系统课程（课程别名映射）并记录 learning_next_action_opened 事件
+- 面板检查项与技能展开内容渲染正常、无 JS 错误
+
+用法：python3 scripts/e2e_learning_path.py [--base-url http://127.0.0.1:5183]
+"""
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from e2e_smoke import create_session, free_port, http_ok, wd  # noqa: E402
+
+
+def run(base_url):
+    port = free_port()
+    proc, wd_base = create_session("geckodriver", port)
+    try:
+        def sync(script):
+            res = wd(wd_base, "POST", "/execute/sync", {"script": script, "args": []})
+            value = res.get("value")
+            if isinstance(value, dict) and value.get("__error"):
+                raise AssertionError(value["__error"])
+            return value
+
+        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?llm=off"})
+        time.sleep(0.8)
+        sync("localStorage.clear(); location.reload();")
+        time.sleep(1.3)
+        sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
+        time.sleep(0.3)
+
+        initial = sync("""
+const panel = document.querySelector('.learning-path');
+return {
+  exists: !!panel,
+  masteryPercent: panel ? Number(panel.getAttribute('data-mastery-percent')) : -1,
+  stages: document.querySelectorAll('.learning-path .learning-stage-card').length,
+  skills: document.querySelectorAll('.learning-path .learning-skill').length,
+  nextText: (panel && panel.querySelector('.learning-next-card')) ? panel.querySelector('.learning-next-card').textContent : '',
+  hasNextBtn: !!document.querySelector('.learning-next-action'),
+  pendingChecks: document.querySelectorAll('.learning-path .learning-checks li.pending').length,
+  doneChecks: document.querySelectorAll('.learning-path .learning-checks li.done').length,
+  levelLabels: Array.from(document.querySelectorAll('.learning-path .learning-skill-level')).map(x => x.textContent),
+  errors: window.__errors || []
+};
+""")
+        if not (initial["exists"] and initial["masteryPercent"] == 0 and initial["stages"] == 5
+                and initial["skills"] == 15 and initial["hasNextBtn"]
+                and "灵感转译" in initial["nextText"]
+                and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
+                and any("待先修" in x for x in initial["levelLabels"])
+                and not initial["errors"]):
+            raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
+
+        # 点击下一步推荐 → 打开对应系统课程（intent-map 模板映射到 emotion-map 系统课）
+        sync("document.querySelector('.learning-next-action').click(); return true;")
+        time.sleep(0.6)
+        after = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'learning_next_action_opened').slice(-1)[0] || null;
+return {
+  view: st.view,
+  activeLessonId: st.activeLessonId,
+  activeRouteId: st.activeRouteId,
+  lessonTitle: (document.querySelector('#view-learn h2') || {}).textContent || '',
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  errors: window.__errors || []
+};
+""")
+        if not (after["view"] == "learn" and after["activeLessonId"] == "emotion-map"
+                and after["activeRouteId"] is None
+                and "把感受翻译成" in after["lessonTitle"]
+                and after["event"] and after["event"]["input"].get("skillId") == "inspiration_route"
+                and after["event"]["input"].get("lessonId") == "intent-map"
+                and not after["errors"]):
+            raise AssertionError("学习路径下一步跳转异常: %r" % (after,))
+
+        # 回到学习中心：面板仍在；通过真实 UI 完成本课不应破坏面板
+        sync("document.querySelector('.demo-nav-btn[data-view=\"center\"]').click(); return true;")
+        time.sleep(0.4)
+        back = sync("""
+return {
+  view: (JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}').state || JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}')).view,
+  panel: !!document.querySelector('.learning-path'),
+  skills: document.querySelectorAll('.learning-path .learning-skill').length,
+  nextBtn: !!document.querySelector('.learning-next-action'),
+  errors: window.__errors || []
+};
+""")
+        if not (back["view"] == "center" and back["panel"] and back["skills"] == 15 and back["nextBtn"] and not back["errors"]):
+            raise AssertionError("返回学习中心后学习路径面板异常: %r" % (back,))
+
+        print("PASS: learning path E2E")
+        print(json.dumps({
+            "initial": {
+                "stages": initial["stages"],
+                "skills": initial["skills"],
+                "pendingChecks": initial["pendingChecks"],
+                "masteryPercent": initial["masteryPercent"]
+            },
+            "nextAction": initial["nextText"].strip()[:120],
+            "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"]},
+            "backToCenter": back["panel"],
+            "errors": after["errors"] + back["errors"]
+        }, ensure_ascii=False, indent=2))
+        return 0
+    except Exception as err:
+        print("FAIL:", err)
+        return 1
+    finally:
+        try:
+            wd(wd_base, "DELETE", "")
+        except Exception:
+            pass
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", default="http://127.0.0.1:5183")
+    args = parser.parse_args()
+    base_url = args.base_url.rstrip("/")
+    if not http_ok(base_url + "/demo.html"):
+        print("FAIL: 无法访问 %s/demo.html，请先启动本地服务" % base_url)
+        return 1
+    return run(base_url)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

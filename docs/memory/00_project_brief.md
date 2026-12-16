@@ -1200,3 +1200,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 完整链路实测通过：路线命中 `warm`（温柔 / 怀念）；Agent 规则调度调用上下文/参考乐段/扒谱计划工具，匹配 CC0 参考乐段 `C 大调 4 小节动机（C–Am–F–G，100 BPM）` 并生成 5 步计划；载入参考乐段后 100 BPM（模型节拍）、Basic Pitch 30 复音音符、DSP 13 单音旋律；引导确认 2 小节 + 自定义 1 小节后采用（`selectedBars=[0,1,2]`，版本快照）；五阶段实测：词曲（补 8 旋律音共 20、2 句歌词 18 音节、对位/可唱性检查）、编曲（电钢/pickedBass/halfTime + 2 软音源轨）、录音（Mock 6.6 秒 WAV → audio-1，IndexedDB persisted=true）、混音（8 通道行、6 参数变更、诊断 `峰值 -2.54 dBFS · RMS -15.68 dBFS`）、母带（首检 -12.49 LUFS 偏响 → 手动增益 0.67 → -15.23 LUFS 接近 -16；成品 WAV 5,156,040 字节 / 29.229 秒）、导出（DAW ZIP 36,104,962 字节 / 9 条目 / 7 分轨均非静音）、个人中心 65 事件 / 35 种事件名全部可追溯、0 JS 错误。
 - 测试观察：DSP 对 C 大调参考动机输出 A 小调（相对大小调歧义，置信度 0.41）；4 小节参考乐段生成 8 小节草稿时后 4 小节为低置信推断；歌词对位 18 音节/20 音提示 1 条需注意；报告记录为后续改进点。
 
+### 2026-12-16 系统学习推进计划 Phase 0：五阶段技能树与掌握度面板
+
+- 新增 `docs/theory/09_systematic_learning_plan.md`：从“能走通流程”到“系统学会创作”的分阶段推进计划（Phase 0 技能树与掌握度基础 → Phase 1 每课听-仿-创-验与补齐课程 → Phase 2 复习/薄弱项/阶段测评 → Phase 3 内容库扩充 → Phase 4 8 小节到 30 秒副歌/3 分钟完整歌 → Phase 5 真实用户学习验证），每阶段含量化验收标准。
+- 新增 `prototype/learning-model.js`（纯逻辑）：五阶段（词曲/编曲/录音/混音/母带）× 3 = 15 个技能节点、35 个检查项、先修关系；证据从现有 `system.completed`/`routes[].progress.completed`（含 `emotion-map→intent-map`、`space→space-descending` 别名）、工程作品状态与事件日志收集；输出每项状态（未开始/待先修/练习中/已达标）、检查项完成度、下一步动作/建议课程或实验区、待加强列表（最多 3 项）、阶段里程碑与总掌握度；不修改 state。
+- 学习中心新增“系统学习 · 掌握度 / 五阶段能力路径”面板：总进度条、检查项 x/35、下一步推荐卡（按钮真实跳转课程/8 小节实验室/路线规划）、待加强列表、五阶段技能卡（可展开查看目标与检查项，未完成动作按钮）；新增事件 `learning_next_action_opened`（lesson 分类）；`learning-model.js` 接入 `demo.html` 脚本顺序、`check_project.js`、`npm test`。
+- 测试：`learning-model-test.js` 7 项（空状态/课程别名/技能推进/项目与事件证据/待加强/全达标与不修改 state/异常输入）；新增 `scripts/e2e_learning_path.py`（`npm run e2e:learning`）真实 UI 校验 5 阶段/15 技能/35 待完成检查项、下一步打开系统课 `emotion-map`（对应 `intent-map`）并记录事件、返回学习中心无 JS 错误；README 同步。
+
