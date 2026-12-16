@@ -1166,6 +1166,7 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - 引导模式一次只展示一个小节：循环试听原音频当前小节（按估算 BPM 计算时间段，使用原上传/录音 blob URL；记录 `transcription_bar_auditioned`）；用户先写“我的判断”（可选）；点击“看 AI 提示”才揭示当前小节 AI 候选和弦/置信度/覆盖/旋律线索（记录 `transcription_hint_revealed`）；每节可选“确认采用 AI 候选 / 按我改的和弦采用 / 跳过 / 重新听辨”（记录 `transcription_bar_confirmed`）；进度条显示各小节状态；只有确认/修改的小节进入采用（按钮显示已确认数量，未确认禁用；采用前仍保存“采用扒谱草稿前”快照）。
   - `adoptTranscriptionDraft` 支持 `selectedBars` + `chordOverrides`，事件 `transcription_applied` 记录 mode/selectedBars/confirmedBars/customBars/skippedBars；快速模式保留原有一次查看全部结果/整首采用流程。
   - 速度手动覆盖行抽成 `appendTempoOverrideRow` 供两种模式复用；切换/离开视图/新分析/采用时停止引导原声音频循环；上传移除时清空引导状态。
+  - 引导模式同时折叠/隐藏上方分析报告中的答案线索：指标行的估算速度/调性/和弦估计显示“引导练习：先自己听辨”，单音旋律与复音音符/节拍线索折叠进 `analysis-answer-details`（默认收起，可展开但提示先自己听）；切到快速草稿时恢复完整分析报告，避免一边“先听再揭示”一边在报告里泄露全部答案。
 - `transcription-model.js` / `demo-data.js`：`buildProjectPatch` 支持 `chordOverrides`（仅对选中且提供覆盖的小节生效，贝斯跟随自定义和弦；未选小节保留工程原值）。
 - 事件模型新增 `transcription_hint_revealed` / `transcription_bar_auditioned` / `transcription_bar_confirmed`（analysis）并接入测试。
 - 录音验证：新增 `scripts/e2e_planner_recording.py`（`npm run e2e:recording`）：用 Mock MediaRecorder/getUserMedia 注入示例 WAV，验证未授权勾选时录音被阻止并记 `consent_blocked`、授权后 `开始录音→停止录音` 生成“录音 …”名称与 blob、自动本地 DSP + Basic Pitch + 节拍分析并生成引导草稿；真实麦克风仍需浏览器授权（无头测试不覆盖真实硬件）。

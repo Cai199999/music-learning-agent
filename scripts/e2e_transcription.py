@@ -232,6 +232,7 @@ return {
   hasGuessInput: !!document.querySelector('.guided-chord-guess'),
   hasRevealBtn: !!document.querySelector('.guided-reveal-btn'),
   hasLoopBtn: !!document.querySelector('.guided-loop-btn'),
+  concealNote: !!document.querySelector('.audio-conceal-note'),
   panelText: (document.querySelector('.transcription-panel') || {}).textContent || ''
 };
 """)
@@ -247,6 +248,7 @@ return {
         if not (draft_state["modeGuidedSelected"] and draft_state["barsRendered"] == 0
                 and draft_state["hasGuidedCard"] and draft_state["hasGuessInput"]
                 and draft_state["hasRevealBtn"] and draft_state["hasLoopBtn"]
+                and draft_state["concealNote"]
                 and "AI 辅助扒谱" in draft_state["panelText"]
                 and "AI 候选和弦：" not in draft_state["panelText"]
                 and "低置信度小节：" not in draft_state["panelText"]
@@ -280,6 +282,7 @@ const p = st.planner || {};
 const d = p.transcriptionDraft || null;
 return {
   modeQuickSelected: !!document.querySelector('.transcription-mode-quick.selected'),
+  concealNote: !!document.querySelector('.audio-conceal-note'),
   barsRendered: document.querySelectorAll('.transcription-bar').length,
   hasAudition: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '试听扒谱草稿'),
   hasAdopt: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '采用到 8 小节工程'),
@@ -288,6 +291,7 @@ return {
 };
 """)
         if not (quick_state["modeQuickSelected"] and quick_state["barsRendered"] == 8
+                and not quick_state["concealNote"]
                 and quick_state["hasAudition"] and quick_state["hasAdopt"]
                 and quick_state["summary"] in quick_state["panelText"]):
             raise AssertionError("快速草稿模式异常: %r" % (quick_state,))

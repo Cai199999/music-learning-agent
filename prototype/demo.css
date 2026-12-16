@@ -3345,3 +3345,9 @@
 }
 .guided-candidate-line { margin: 0; font-size: 13px; }
 .guided-summary { margin-top: 8px; }
+.analysis-answer-details {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+}
+.analysis-answer-details summary { cursor: pointer; }
