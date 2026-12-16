@@ -241,6 +241,17 @@
     return safe;
   }
 
+  function setProjectMasterGain(project, gain) {
+    if (!project) return { changed: false, reason: '工程不存在', before: null, after: null };
+    ensureProjectMix(project);
+    const before = normalizeMaster(project.mix.master).gain;
+    const after = round2(clampNumber(gain, 0, 1.5, 1));
+    const changed = before !== after;
+    project.mix.master = Object.assign({}, project.mix.master, { gain: after });
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, before: before, after: after };
+  }
+
   function setProjectTrackMix(project, track, patch) {
     if (!project) return { changed: false, reason: '工程不存在', track: track, before: null, after: null, mix: null };
     ensureProjectMix(project);
@@ -368,6 +379,9 @@
     Object.keys(cur.tracks).forEach(function (id) { ids[id] = true; });
     Object.keys(prev.tracks).forEach(function (id) { ids[id] = true; });
     const changes = [];
+    if (cur.master.gain !== prev.master.gain) {
+      changes.push({ track: 'master', field: 'master.gain', from: prev.master.gain, to: cur.master.gain });
+    }
     Object.keys(ids).forEach(function (track) {
       const c = cur.tracks[track] || defaultTrackMix(track);
       const o = prev.tracks[track] || defaultTrackMix(track);
@@ -406,6 +420,9 @@
       }
     });
     const parts = changes.map(function (change) {
+      if (change.field === 'master.gain') {
+        return '总输出增益 ' + formatGainLabel(change.from) + ' → ' + formatGainLabel(change.to);
+      }
       const label = mixTrackLabel(change.track, labels);
       if (change.field === 'gain') {
         return label + ' 音量 ' + formatGainLabel(change.from) + ' → ' + formatGainLabel(change.to);
@@ -509,6 +526,7 @@
     isTrackAudible: isTrackAudible,
     getTrackMix: getTrackMix,
     setProjectTrackMix: setProjectTrackMix,
+    setProjectMasterGain: setProjectMasterGain,
     setProjectSectionTrack: setProjectSectionTrack,
     buildBarTracks: buildBarTracks,
     diffMix: diffMix,

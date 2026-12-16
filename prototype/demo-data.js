@@ -1384,6 +1384,37 @@
     };
   }
 
+  function setProjectMasterGain(project, gain) {
+    if (!project) return { changed: false };
+    ensureProjectDesign(project);
+    if (!root.MixModel) return { changed: false, reason: '配器模型未加载' };
+    return root.MixModel.setProjectMasterGain(project, gain);
+  }
+
+  function setProjectTempo(project, bpm) {
+    if (!project) return { changed: false };
+    ensureProjectDesign(project);
+    const raw = Number(bpm);
+    if (!isFinite(raw)) return { changed: false, tempo: project.tempo };
+    const before = project.tempo;
+    const next = Math.max(30, Math.min(240, Math.round(raw)));
+    const changed = before !== next;
+    project.tempo = next;
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, before: before, after: next, tempo: next };
+  }
+
+  function setProjectKey(project, keyName) {
+    if (!project) return { changed: false };
+    ensureProjectDesign(project);
+    const before = project.key;
+    const next = normalizeProjectKey(keyName);
+    const changed = before !== next;
+    project.key = next;
+    if (changed) project.updatedAt = new Date().toISOString();
+    return { changed: changed, before: before, after: next, key: next };
+  }
+
   function setProjectMastering(project, patch) {
     if (!project) return { changed: false, reason: '工程不存在' };
     ensureProjectDesign(project);
@@ -2736,6 +2767,9 @@
     updateProjectSynthTrack: updateProjectSynthTrack,
     removeProjectSynthTrack: removeProjectSynthTrack,
     synthLayersForRange: synthLayersForRange,
+    setProjectMasterGain: setProjectMasterGain,
+    setProjectTempo: setProjectTempo,
+    setProjectKey: setProjectKey,
     setProjectMastering: setProjectMastering,
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,

@@ -2115,4 +2115,35 @@ test('软音源轨进入版本对比/快照恢复/JSON 导入/MIDI 导出', func
   assert.strictEqual(countWith - countWithout, 6);
 });
 
+test('工程速度/调性/总输出增益可修改并进入对比与事件数据', function () {
+  const project = DEMO.createProject(null);
+  const tempoRes = DEMO.setProjectTempo(project, 96);
+  assert.strictEqual(tempoRes.changed, true);
+  assert.strictEqual(tempoRes.before, 70);
+  assert.strictEqual(tempoRes.after, 96);
+  assert.strictEqual(project.tempo, 96);
+  assert.strictEqual(DEMO.setProjectTempo(project, 999).after, 240);
+  assert.strictEqual(DEMO.setProjectTempo(project, 'bad').changed, false);
+
+  const keyRes = DEMO.setProjectKey(project, 'C major');
+  assert.strictEqual(keyRes.changed, true);
+  assert.strictEqual(project.key, 'C major');
+  assert.strictEqual(DEMO.setProjectKey(project, 'Eb major').key, 'D# major');
+  assert.strictEqual(DEMO.setProjectKey(project, 'nonsense').changed, true);
+  assert.strictEqual(project.key, 'A minor');
+
+  const gainRes = DEMO.setProjectMasterGain(project, 1.25);
+  assert.strictEqual(gainRes.changed, true);
+  assert.strictEqual(project.mix.master.gain, 1.25);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.mix.master.gain, 1.25);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  DEMO.setProjectMasterGain(project, 0.9);
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.ok(diff.mix.changed);
+  assert.ok(diff.summary.indexOf('总输出增益 125% → 90%') !== -1);
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.strictEqual(project.mix.master.gain, 1.25);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

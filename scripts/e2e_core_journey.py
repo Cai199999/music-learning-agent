@@ -229,6 +229,36 @@ return {
         results["project_init"] = project_init
         print("  ✓ 进入第一课并创建 8 小节工程")
 
+        # 2.1 工程基础参数可直接编辑：速度 BPM + 调性
+        basic_edit = sync("""
+function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
+const keySel = document.querySelector('select[aria-label="工程调性"]');
+if (!keySel) throw new Error('找不到工程调性选择');
+keySel.value = 'C major';
+fire(keySel, 'change');
+const tempoInput = document.querySelector('input[aria-label="工程速度 BPM"]');
+if (!tempoInput) throw new Error('找不到工程速度输入');
+tempoInput.value = '72';
+fire(tempoInput, 'change');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const projects = st.projects || {};
+const keys = Object.keys(projects);
+const project = keys.length ? projects[keys[0]] : null;
+const evs = st.events || [];
+return {
+  key: project ? project.key : '',
+  tempo: project ? project.tempo : 0,
+  keyEvent: evs.some(e => e.name === 'project_key_changed'),
+  tempoEvent: evs.some(e => e.name === 'project_tempo_changed')
+};
+""")
+        if not (basic_edit["key"] == "C major" and basic_edit["tempo"] == 72
+                and basic_edit["keyEvent"] and basic_edit["tempoEvent"]):
+            raise AssertionError("工程速度/调性编辑异常: %r" % (basic_edit,))
+        results["basic_edit"] = basic_edit
+        print("  ✓ 工程基础参数：可编辑速度 BPM 与调性")
+
         # ------------------------------------------------------------
         # 3. 词曲：写音符、套用进行、歌词与可唱性检查
         # ------------------------------------------------------------
@@ -713,7 +743,7 @@ return true;
 const exported = lastEvent('user_data_exported');
 const keyEvents = [
   'planner_text_committed', 'route_generated', 'route_confirmed', 'lesson_opened',
-  'project_created', 'note_added', 'progression_applied', 'lyrics_edited',
+  'project_created', 'project_key_changed', 'project_tempo_changed', 'note_added', 'progression_applied', 'lyrics_edited',
   'lyric_check_run', 'vocal_check_run', 'project_drums_changed',
   'section_instruments_changed', 'track_mix_changed', 'audio_track_imported',
   'audio_track_edited', 'timeline_playhead_moved', 'synth_track_added', 'synth_track_edited', 'mix_diagnosis_run', 'mastering_changed',

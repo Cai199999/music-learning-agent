@@ -53,6 +53,38 @@ return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { 
     raise AssertionError("%s 在 %s 秒内未出现（%r）" % (name, timeout, last))
 
 
+def event_count(sync, name):
+    return sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return (st.events || []).filter(e => e.name === %s).length;
+""" % json.dumps(name))
+
+
+def wait_new_event(sync, name, min_count, timeout, fail_name=None):
+    fail_name = fail_name or (name + "_failed")
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const list = evs.filter(e => e.name === %s);
+const failList = evs.filter(e => e.name === %s);
+const ok = list.length >= %d ? list[list.length - 1] : null;
+const fail = failList.length ? failList[failList.length - 1] : null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null };
+""" % (json.dumps(name), json.dumps(fail_name), min_count))
+        if state["fail"]:
+            raise AssertionError("%s 失败: %r" % (name, state["fail"]))
+        if state["ok"]:
+            return state["ok"]
+        last = state
+        time.sleep(0.4)
+    raise AssertionError("%s 新事件在 %s 秒内未出现（%r）" % (name, timeout, last))
+
+
 def run(base_url):
     port = free_port()
     proc, wd_base = create_session("geckodriver", port)
@@ -420,11 +452,49 @@ const project = keys.length ? st.projects[keys[0]] : null;
 return { mastering: project.mastering };
 """)
         click_text("检查响度与母带", ".project-mastering button")
-        loudness = wait_event(sync, "loudness_checked", 60)
+        loudness1 = wait_event(sync, "loudness_checked", 60)
+        first_target = loudness1["output"]["target"]
+        gain_tuning = None
+        loudness = loudness1
+        if first_target and first_target.get("status") in ("quiet", "loud") and isinstance(first_target.get("deltaLu"), (int, float)):
+            # 按平台给出的方向性提示，手动调整“总输出增益”再复查（不自动应用）
+            gain_tuning = sync("""
+function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
+const raw0 = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st0 = raw0 && raw0.state ? raw0.state : raw0;
+const keys0 = Object.keys(st0.projects || {});
+const project0 = keys0.length ? st0.projects[keys0[0]] : null;
+const currentGain = project0 && project0.mix && project0.mix.master ? project0.mix.master.gain : 1;
+const delta = %s;
+const suggested = Math.max(0, Math.min(1.5, Math.round(currentGain * Math.pow(10, -delta / 20) * 100) / 100));
+const slider = document.querySelector('input[aria-label="总输出增益"]');
+if (!slider) throw new Error('找不到总输出增益滑杆');
+slider.value = String(suggested);
+fire(slider, 'input');
+fire(slider, 'change');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const evs = st.events || [];
+return { beforeGain: currentGain, suggestedGain: suggested, afterGain: project.mix.master.gain,
+  masteringEvents: evs.filter(e => e.name === 'mastering_changed').length };
+""" % json.dumps(first_target["deltaLu"]))
+            before_count = event_count(sync, "loudness_checked")
+            click_text("检查响度与母带", ".project-mastering button")
+            loudness = wait_new_event(sync, "loudness_checked", before_count + 1, 60)
         click_text("导出成品 WAV", ".project-mastering button")
         final_wav = wait_event(sync, "project_final_wav_exported", 60)
         result["mastering"] = {
             "masteringParams": mastering["mastering"],
+            "loudnessCheckFirst": {
+                "input": loudness1["input"],
+                "summary": loudness1["output"]["summary"],
+                "metrics": loudness1["output"]["metrics"],
+                "target": loudness1["output"]["target"],
+                "issues": loudness1["output"]["issues"]
+            },
+            "gainTuning": gain_tuning,
             "loudnessCheck": {
                 "input": loudness["input"],
                 "summary": loudness["output"]["summary"],

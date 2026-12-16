@@ -1069,3 +1069,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 测试中发现并修复：① Love Song 案例补 `key:'C major'` 并让 `createProject` 案例工程采用案例调性（原先默认 A minor）；② `renderProjectStems` 使用含全部动态通道的默认 mix 构建 `barTracks`，修复软音源轨分轨静音（峰值 0）问题，6 条分轨现在均有音频。
 - 实测结果：和弦 `C Am F G C Am Ab Eb`、贝斯 `C3 A2 F2 G2 C3 A2 Ab2 Eb3`、29 个旋律音、2 句歌词 18 音节、2 条软音源轨（弦乐仅 B 段）、混音诊断 `低频 52%` 提示、响度 `-17.85 LUFS`（目标 -16，偏轻 1.85 LU）、成品 WAV 5,298,220 字节/30.035s、DAW 交接 6 分轨均有峰值、67–68 条事件可追溯、页面 0 JS 错误。
 - 证据：`docs/research/love-song-case-work-result.json`、`docs/research/love-song-case-work-test.md`（含未解决提示与待改进点，不隐瞒）；`npm test`、两套 E2E 与 Love Song 测试全部通过。
+
+
+### 2026-12-16 补齐工程速度/调性与母带总输出增益，响度检查与成品同口径
+
+- `mix-model.js` 新增 `setProjectMasterGain` 并把 `master.gain` 纳入 `diffMix`；`demo-data.js` 新增 `setProjectTempo` / `setProjectKey` / `setProjectMasterGain` 包装；新增事件 `project_tempo_changed` / `project_key_changed` 并接入事件分类与测试。
+- `demo.js`：工程条“乐段与配器”新增可编辑速度 BPM（30–240）与调性（大小调/多利亚）；母带面板新增“总输出增益”滑杆（0–150%）；响度检查改用与成品 WAV 相同的离线渲染参数（尾音 1.8s + 峰值保护 + includeChannels），在报告中给出可手动调整的总输出增益提示（不自动应用）。
+- 重新运行 Love Song 实战测试：第一次响度 `-17.85 LUFS`（偏轻 1.85 LU）→ 按提示手动把总输出增益调到 125% → 复检 `-16.09 LUFS`（目标 -16，差 -0.09 LU，status=ok），成品 WAV 均为 `-16.09 LUFS`、峰值 `-4.32 dBFS`，6 条分轨均有峰值；70 条事件可追溯、0 JS 错误。更新 `docs/research/love-song-case-work-result.json` 与 `love-song-case-work-test.md`。
+- 测试：`npm test`（单测 100 项 demo-data 等 + 全套）、`e2e_core_journey.py`（新增速度/调性编辑校验）、`e2e_love_song_work.py`、`e2e_smoke.py` 全部通过。

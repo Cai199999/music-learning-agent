@@ -4115,6 +4115,69 @@
         };
       });
     }
+    const basicFields = el('div', 'project-basic-fields');
+    const tempoField = el('label', 'field');
+    tempoField.appendChild(el('span', '', '速度 BPM（30–240）'));
+    const tempoInput = document.createElement('input');
+    tempoInput.type = 'number';
+    tempoInput.className = 'project-tempo-input';
+    tempoInput.min = '30';
+    tempoInput.max = '240';
+    tempoInput.value = String(project.tempo);
+    tempoInput.setAttribute('aria-label', '工程速度 BPM');
+    tempoInput.addEventListener('change', function () {
+      const res = DEMO.setProjectTempo(project, tempoInput.value);
+      logEvent('project_tempo_changed', {
+        input: { projectId: project.id, from: res.before, value: Number(tempoInput.value) },
+        output: { changed: res.changed, before: res.before, after: res.after }
+      });
+      save();
+      renderActive();
+      if (res.changed) toast('工程速度：' + res.after + ' BPM');
+    });
+    tempoField.appendChild(tempoInput);
+    basicFields.appendChild(tempoField);
+
+    const keyField = el('label', 'field');
+    keyField.appendChild(el('span', '', '调性'));
+    const keySelect = document.createElement('select');
+    keySelect.className = 'project-key-select';
+    keySelect.setAttribute('aria-label', '工程调性');
+    const keyRoots = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const rootLabels = { 'C#': 'C# / Db', 'D#': 'D# / Eb', 'F#': 'F# / Gb', 'G#': 'G# / Ab', 'A#': 'A# / Bb' };
+    const modeLabels = { major: '大调', minor: '小调', dorian: '多利亚' };
+    let keyFound = false;
+    ['major', 'minor', 'dorian'].forEach(function (mode) {
+      keyRoots.forEach(function (root) {
+        const opt = document.createElement('option');
+        const value = root + ' ' + mode;
+        opt.value = value;
+        opt.textContent = (rootLabels[root] || root) + ' ' + modeLabels[mode];
+        if (value === project.key) keyFound = true;
+        keySelect.appendChild(opt);
+      });
+    });
+    if (!keyFound && project.key) {
+      const custom = document.createElement('option');
+      custom.value = project.key;
+      custom.textContent = project.key;
+      keySelect.appendChild(custom);
+    }
+    keySelect.value = project.key;
+    keySelect.addEventListener('change', function () {
+      const res = DEMO.setProjectKey(project, keySelect.value);
+      logEvent('project_key_changed', {
+        input: { projectId: project.id, from: res.before, value: keySelect.value },
+        output: { changed: res.changed, before: res.before, after: res.after }
+      });
+      save();
+      renderActive();
+      if (res.changed) toast('工程调性：' + DEMO.scaleDisplayLabel(res.after));
+    });
+    keyField.appendChild(keySelect);
+    basicFields.appendChild(keyField);
+    arrange.appendChild(basicFields);
+
     const barsField = el('label', 'field project-bars-field');
     barsField.appendChild(el('span', '', '工程总小节数（' + DEMO.MIN_PROJECT_BARS + '–' + DEMO.MAX_PROJECT_BARS + '）'));
     const totalBarsInput = document.createElement('input');
@@ -5066,10 +5129,12 @@
     let renderedClipCount = 0;
     attachAudioBuffers(baseConfig).then(function (prepared) {
       renderedClipCount = (prepared.audioClips || []).length;
-      return OFFLINE_RENDER.renderPcm(prepared, {
+      // 与“导出成品 WAV”使用同一离线渲染参数（尾音/峰值保护），保证检查与成品口径一致
+      return OFFLINE_RENDER.renderWav(prepared, {
         sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
-        tailSec: 0.5,
-        channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+        tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
+        channels: OFFLINE_RENDER.DEFAULT_CHANNELS,
+        includeChannels: true
       });
     }).then(function (rendered) {
       const metrics = MASTERING_MODEL.measureLoudness(rendered.channels, rendered.meta.sampleRate);
@@ -5094,7 +5159,15 @@
           target: report.target,
           reference: report.reference,
           issues: report.issues,
-          audioClipsRendered: renderedClipCount
+          audioClipsRendered: renderedClipCount,
+          renderParity: {
+            durationSec: rendered.meta.durationSec,
+            musicSec: rendered.meta.musicSec,
+            tailSec: rendered.meta.tailSec,
+            peakBefore: rendered.meta.peakBefore,
+            peakAfter: rendered.meta.peakAfter,
+            peakGuardApplied: rendered.meta.peakGuardApplied
+          }
         }
       });
       if (lesson) addFeedback(lesson, report.ok ? 'good' : 'warn', '响度检查：' + report.summary + (report.issues.length ? '；' + report.issues[0].message : ''));
@@ -5400,6 +5473,23 @@
         commitMastering({ targetLufs: value }, 'targetLufs', value, '目标响度：' + value + ' LUFS');
       }
     });
+    const masterGainValue = project.mix && project.mix.master ? project.mix.master.gain : 1;
+    appendRangeControl(row, {
+      label: '总输出增益', ariaLabel: '总输出增益',
+      min: 0, max: 1.5, step: 0.05,
+      value: masterGainValue,
+      format: function (v) { return Math.round(v * 100) + '%'; },
+      onChange: function (value) {
+        const res = DEMO.setProjectMasterGain(project, value);
+        logEvent('mastering_changed', {
+          input: { projectId: project.id, field: 'master.gain', value: value },
+          output: { changed: res.changed, before: res.before, after: res.after }
+        });
+        save();
+        renderActive();
+        if (res.changed) toast('总输出增益：' + Math.round(res.after * 100) + '%');
+      }
+    });
     appendToggleControl(row, {
       label: '限制器', ariaLabel: '限制器开关', checked: current.limiter.enabled,
       title: '母带总线限制器（防止峰值越界）',
@@ -5522,6 +5612,12 @@
       box.appendChild(el('strong', '', '母带/响度报告：'));
       box.appendChild(document.createTextNode(report.summary));
       box.appendChild(el('div', 'demo-fine', report.target.message));
+      if (report.target && typeof report.target.deltaLu === 'number' && report.target.status !== 'ok') {
+        const curGain = project.mix && project.mix.master ? project.mix.master.gain : 1;
+        const suggested = Math.max(0, Math.min(1.5, Math.round(curGain * Math.pow(10, -report.target.deltaLu / 20) * 100) / 100));
+        box.appendChild(el('div', 'demo-fine',
+          '手动调整提示：可把“总输出增益”调到约 ' + Math.round(suggested * 100) + '% 再重新检查（平台不会自动改参数）。'));
+      }
       if (report.reference && report.reference.available) {
         box.appendChild(el('div', 'demo-fine', report.reference.message));
       }

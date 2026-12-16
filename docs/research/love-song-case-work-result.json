@@ -22,7 +22,7 @@
       "progressionTemplate": "borrowed-cmajor"
     },
     "caseOpenedEvent": {
-      "routeId": "route-1797392917317",
+      "routeId": "route-1797395059810",
       "modeLabel": "真实歌曲案例",
       "lessons": [
         "intent-map",
@@ -35,7 +35,7 @@
     }
   },
   "project_initial": {
-    "projectId": "project-1797392918045",
+    "projectId": "project-1797395060537",
     "title": "案例：方大同《Love Song》",
     "bars": 8,
     "tempo": 68,
@@ -268,7 +268,7 @@
         "instrument": "electricPiano",
         "pattern": "arp",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T03:48:40.059Z"
+        "createdAt": "2026-12-16T04:24:22.693Z"
       },
       {
         "id": "synth-2",
@@ -276,7 +276,7 @@
         "instrument": "strings",
         "pattern": "sustain",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T03:48:40.065Z"
+        "createdAt": "2026-12-16T04:24:22.700Z"
       }
     ],
     "synthEvents": 2,
@@ -401,7 +401,7 @@
     "trackMixChangedEvents": 6,
     "mixerRows": 7,
     "diagnosisInput": {
-      "projectId": "project-1797392918045",
+      "projectId": "project-1797395060537",
       "bars": 8,
       "tempo": 68,
       "audioTrackCount": 0,
@@ -631,9 +631,9 @@
       },
       "targetLufs": -16
     },
-    "loudnessCheck": {
+    "loudnessCheckFirst": {
       "input": {
-        "projectId": "project-1797392918045",
+        "projectId": "project-1797395060537",
         "bars": 8,
         "tempo": 68,
         "mastering": {
@@ -663,12 +663,12 @@
       "metrics": {
         "integratedLufs": -17.85,
         "peakDb": -5.55,
-        "rmsDb": -19.84,
+        "rmsDb": -20.04,
         "momentaryMaxLufs": -14.9,
-        "loudnessRangeApproxLu": 30.79,
+        "loudnessRangeApproxLu": 52.31,
         "clippingFrames": 0,
-        "durationSec": 28.74,
-        "blockCount": 284,
+        "durationSec": 30.04,
+        "blockCount": 297,
         "gatedBlockCount": 273,
         "targetToleranceLu": 1,
         "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
@@ -688,6 +688,62 @@
         }
       ]
     },
+    "gainTuning": {
+      "beforeGain": 1,
+      "suggestedGain": 1.24,
+      "afterGain": 1.25,
+      "masteringEvents": 4
+    },
+    "loudnessCheck": {
+      "input": {
+        "projectId": "project-1797395060537",
+        "bars": 8,
+        "tempo": 68,
+        "mastering": {
+          "enabled": true,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 2
+          },
+          "limiter": {
+            "enabled": true,
+            "threshold": -1.5,
+            "release": 0.1
+          },
+          "targetLufs": -16
+        },
+        "audioTrackCount": 0,
+        "audioClipCount": 0,
+        "reference": null
+      },
+      "summary": "综合响度 -16.09 LUFS · 峰值 -4.32 dBFS · 目标 -16 LUFS（接近目标）",
+      "metrics": {
+        "integratedLufs": -16.09,
+        "peakDb": -4.32,
+        "rmsDb": -18.27,
+        "momentaryMaxLufs": -13.32,
+        "loudnessRangeApproxLu": 55.79,
+        "clippingFrames": 0,
+        "durationSec": 30.04,
+        "blockCount": 297,
+        "gatedBlockCount": 273,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "target": {
+        "status": "ok",
+        "deltaLu": -0.09,
+        "targetLufs": -16,
+        "message": "响度接近目标 -16 LUFS（差 -0.09 LU）。"
+      },
+      "issues": []
+    },
     "finalWav": {
       "fileName": "案例：方大同《Love-Song》-68bpm-final-master.wav",
       "bytes": 5298220,
@@ -697,16 +753,16 @@
       "sampleRate": 44100,
       "channels": 2,
       "frames": 1324544,
-      "peakBefore": 0.5277,
-      "peakAfter": 0.5277,
+      "peakBefore": 0.6084,
+      "peakAfter": 0.6084,
       "peakGuardApplied": false,
       "audioClipsRendered": 0,
       "loudness": {
-        "integratedLufs": -17.85,
-        "peakDb": -5.55,
-        "rmsDb": -20.04,
-        "momentaryMaxLufs": -14.9,
-        "loudnessRangeApproxLu": 52.31,
+        "integratedLufs": -16.09,
+        "peakDb": -4.32,
+        "rmsDb": -18.27,
+        "momentaryMaxLufs": -13.32,
+        "loudnessRangeApproxLu": 55.79,
         "clippingFrames": 0,
         "durationSec": 30.04,
         "blockCount": 297,
@@ -715,15 +771,15 @@
         "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
       },
       "masteringReport": {
-        "ok": false,
-        "level": "warn",
-        "warnCount": 1,
-        "summary": "综合响度 -17.85 LUFS · 峰值 -5.55 dBFS · 目标 -16 LUFS（偏轻）",
+        "ok": true,
+        "level": "ok",
+        "warnCount": 0,
+        "summary": "综合响度 -16.09 LUFS · 峰值 -4.32 dBFS · 目标 -16 LUFS（接近目标）",
         "target": {
-          "status": "quiet",
-          "deltaLu": -1.85,
+          "status": "ok",
+          "deltaLu": -0.09,
           "targetLufs": -16,
-          "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
+          "message": "响度接近目标 -16 LUFS（差 -0.09 LU）。"
         },
         "reference": {
           "available": false,
@@ -731,14 +787,7 @@
           "within": null,
           "message": "还没有参考音频或被分析音频的响度读数。"
         },
-        "issues": [
-          {
-            "level": "warn",
-            "code": "too_quiet",
-            "value": -1.85,
-            "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
-          }
-        ]
+        "issues": []
       }
     }
   },
@@ -764,7 +813,7 @@
       "midiFileName": "案例：方大同《Love-Song》.mid",
       "midiBytes": 1553,
       "notesFileName": "案例：方大同《Love-Song》-daw-handoff.json",
-      "notesBytes": 8539,
+      "notesBytes": 8542,
       "stems": [
         {
           "trackId": "melody",
@@ -772,8 +821,8 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-melody-主旋律.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.1138,
-          "peakAfter": 0.1138
+          "peakBefore": 0.1423,
+          "peakAfter": 0.1423
         },
         {
           "trackId": "chords",
@@ -781,8 +830,8 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-chords-和弦.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.0921,
-          "peakAfter": 0.0921
+          "peakBefore": 0.1152,
+          "peakAfter": 0.1152
         },
         {
           "trackId": "bass",
@@ -790,8 +839,8 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-bass-贝斯.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.12,
-          "peakAfter": 0.12
+          "peakBefore": 0.15,
+          "peakAfter": 0.15
         },
         {
           "trackId": "drums",
@@ -799,8 +848,8 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-drums-鼓组.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.3885,
-          "peakAfter": 0.3885
+          "peakBefore": 0.4506,
+          "peakAfter": 0.4506
         },
         {
           "trackId": "synth-1",
@@ -808,8 +857,8 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-synth-1-电钢分解.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.0431,
-          "peakAfter": 0.0431
+          "peakBefore": 0.0538,
+          "peakAfter": 0.0538
         },
         {
           "trackId": "synth-2",
@@ -817,14 +866,14 @@
           "fileName": "案例：方大同《Love-Song》-68bpm-stem-synth-2-弦乐铺底.wav",
           "bytes": 5298220,
           "durationSec": 30.035,
-          "peakBefore": 0.1111,
-          "peakAfter": 0.1111
+          "peakBefore": 0.1388,
+          "peakAfter": 0.1388
         }
       ]
     }
   },
   "final_project": {
-    "id": "project-1797392918045",
+    "id": "project-1797395060537",
     "title": "案例：方大同《Love Song》",
     "bars": 8,
     "tempo": 68,
@@ -888,7 +937,7 @@
         "instrument": "electricPiano",
         "pattern": "arp",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T03:48:40.059Z"
+        "createdAt": "2026-12-16T04:24:22.693Z"
       },
       {
         "id": "synth-2",
@@ -896,7 +945,7 @@
         "instrument": "strings",
         "pattern": "sustain",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T03:48:40.065Z"
+        "createdAt": "2026-12-16T04:24:22.700Z"
       }
     ],
     "mastering": {
@@ -946,7 +995,7 @@
     ]
   },
   "traceability": {
-    "eventCount": 68,
+    "eventCount": 70,
     "eventNames": [
       "session_started",
       "view_changed",
@@ -980,7 +1029,7 @@
       },
       "output": {
         "fileName": "music-learning-data-local.json",
-        "events": 67,
+        "events": 69,
         "routes": 1,
         "projects": 1,
         "works": 0,

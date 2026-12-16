@@ -68,6 +68,22 @@ check('默认 mix 与 normalize 范围夹取（含 EQ/压缩/发送）', functio
   assert.deepStrictEqual(normalized.tracks.drums, M.defaultTrackMix('drums'));
 });
 
+check('setProjectMasterGain 修改总输出增益并进入 diffMix 摘要', function () {
+  const project = createProject();
+  const res = M.setProjectMasterGain(project, 1.25);
+  assert.strictEqual(res.changed, true);
+  assert.strictEqual(res.before, 1);
+  assert.strictEqual(res.after, 1.25);
+  assert.strictEqual(project.mix.master.gain, 1.25);
+  assert.strictEqual(M.setProjectMasterGain(project, 1.25).changed, false);
+  assert.strictEqual(M.setProjectMasterGain(project, 99).after, 1.5);
+  assert.strictEqual(M.setProjectMasterGain(project, -1).after, 0);
+  M.setProjectMasterGain(project, 1.2);
+  const diff = M.diffMix(project.mix, M.createDefaultMix());
+  assert.ok(diff.changes.some(function (c) { return c.field === 'master.gain' && c.from === 1 && c.to === 1.2; }));
+  assert.ok(diff.summary.indexOf('总输出增益 100% → 120%') !== -1);
+});
+
 check('setProjectTrackMix 修改音量/声像/静音/独奏/EQ/压缩/发送并记录前后值', function () {
   const project = createProject();
   const res = M.setProjectTrackMix(project, 'drums', { gain: 0.7, pan: 0.25 });
