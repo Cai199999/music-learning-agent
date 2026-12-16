@@ -46,6 +46,8 @@ node prototype/event-model-test.js
 
 也可以使用 `npm test`（先跑 `npm run check` 项目完整性检查）、`npm run eval:audio`、`npm run eval:intent`、`npm run eval:intent:llm`（需自备 API Key）、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。
 
+**v1.0 定位核心旅程 E2E**：`python3 scripts/e2e_core_journey.py --server-cmd`（或 `npm run e2e:journey`）— 从“灵感捕获/文字入口”开始，走通学习路线 → 8 小节实验室（词曲/编曲/录音音频轨/混音诊断/母带响度）→ 成品 WAV 与 DAW 交接包 → 数据导出与事件可追溯校验。
+
 ## 边界
 
 - 所有音乐决定由用户做；AI 只给只读建议。

@@ -1641,6 +1641,10 @@
         state.activeRouteId = route.id;
         state.activeLessonId = lesson.id;
         state.practice = freshPractice(lesson);
+        logEvent('lesson_opened', {
+          input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+          output: { order: lesson.order, type: lesson.type, techniques: lesson.techniques.map(function (t) { return t.id; }) }
+        });
         showView('learn');
       });
       list.appendChild(item);
@@ -1662,6 +1666,11 @@
       state.activeRouteId = route.id;
       state.activeLessonId = route.lessons[0].id;
       state.practice = freshPractice(route.lessons[0]);
+      const firstLesson = route.lessons[0];
+      logEvent('lesson_opened', {
+        input: { lessonId: firstLesson.id, title: firstLesson.title, contextType: 'route' },
+        output: { order: firstLesson.order, type: firstLesson.type, techniques: firstLesson.techniques.map(function (t) { return t.id; }) }
+      });
       showView('learn');
     });
     footer.append(saveBtn, start);

@@ -12,6 +12,7 @@
     "e2e": "python3 scripts/e2e_smoke.py",
     "eval:intent:llm": "node prototype/eval-intent.js --llm",
     "check": "node scripts/check_project.js",
-    "sample:assets": "node scripts/build-teaching-assets.js"
+    "sample:assets": "node scripts/build-teaching-assets.js",
+    "e2e:journey": "python3 scripts/e2e_core_journey.py"
   }
 }
