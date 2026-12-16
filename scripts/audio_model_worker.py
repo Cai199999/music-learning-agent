@@ -432,12 +432,8 @@ def _track_beats(onset_env, bpm, frame_rate):
             txwt = -tightness * (np.log(diffs / period) ** 2)
             scores = cum[timerange] + txwt
             j = int(np.argmax(scores))
-            best_prev = float(scores[j])
-            if best_prev > 0.0:
-                cum[i] = local[i] + best_prev
-                back[i] = int(timerange[j])
-            else:
-                cum[i] = local[i]
+            cum[i] = local[i] + float(scores[j])
+            back[i] = int(timerange[j])
         else:
             cum[i] = local[i]
     tail = min(T, max(1, int(round(period * 2.0))))

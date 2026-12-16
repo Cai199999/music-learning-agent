@@ -253,10 +253,10 @@ class AudioModelProxyTest(unittest.TestCase):
             fake = Path(tmp) / "fake_worker.py"
             fake.write_text(
                 "import json, sys\n"
-                "raw = sys.stdin.buffer.read()\n"
                 "if '--health' in sys.argv:\n"
                 "    print(json.dumps({'ok': True, 'available': True, 'engine': 'fake-onnx', 'model': 'fake-model', 'onnxruntime': '0.0', 'reason': ''}))\n"
                 "else:\n"
+                "    raw = sys.stdin.buffer.read()\n"
                 "    if not raw.startswith(b'RIFF'):\n"
                 "        print(json.dumps({'ok': False, 'error': 'bad wav'})); sys.exit(1)\n"
                 "    print(json.dumps({'ok': True, 'engine': 'fake-onnx', 'model': 'fake-model', 'durationSec': 1.5, 'notes': [\n"

@@ -140,10 +140,12 @@ check('planner：音频模型分析中状态与手动速度覆盖字段默认存
   assert.strictEqual(def.planner.audioModelAnalyzing, false);
   assert.strictEqual(def.planner.transcriptionTempoOverride, null);
   const restored = SM.normalizeState({
-    planner: { audioModelAnalyzing: true, transcriptionTempoOverride: 88 }
+    planner: { audioModelAnalyzing: true, transcriptionTempoOverride: 88, transcriptionDraft: { summary: 'old' } }
   });
   assert.strictEqual(restored.planner.audioModelAnalyzing, false);
-  assert.strictEqual(restored.planner.transcriptionTempoOverride, 88);
+  // 音频分析结果刷新后清空，依赖它的扒谱草稿与手动速度覆盖也清空
+  assert.strictEqual(restored.planner.transcriptionTempoOverride, null);
+  assert.strictEqual(restored.planner.transcriptionDraft, null);
 });
 
 check('consents：默认关闭，旧数据迁移保留并规范化 policyVersion', function () {

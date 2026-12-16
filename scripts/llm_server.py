@@ -125,14 +125,18 @@ def run_audio_worker(config, extra_args, input_bytes=None, timeout_sec=10.0):
     if extra_args:
         cmd.extend(extra_args)
     try:
-        proc = subprocess.run(
-            cmd,
-            input=input_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=timeout_sec,
-            check=False,
-        )
+        run_kwargs = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.DEVNULL,
+            "timeout": timeout_sec,
+            "check": False,
+        }
+        if input_bytes is not None:
+            run_kwargs["input"] = input_bytes
+        else:
+            # 健康检查不传音频时关闭子进程 stdin，避免 worker 或测试替身读 stdin 阻塞
+            run_kwargs["stdin"] = subprocess.DEVNULL
+        proc = subprocess.run(cmd, **run_kwargs)
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "audio model timeout", "status": 504}
     except Exception as err:

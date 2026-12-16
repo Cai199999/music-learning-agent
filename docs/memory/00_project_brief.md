@@ -1149,3 +1149,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 验证：worker 合成 120 BPM 强拍 click 识别 120 BPM/强拍间隔 ≈2s；标注合成样本 `demo-4536251`(标注 99→99.5)、`eval-g-major-6415`(120→120)、`eval-dminor-slow`(90→90)、`eval-borrowed-cmajor`(100→99.5)、`eval-fmajor-251`(96→96)、`eval-cmajor-251`(84→83.5) 误差均 ≤0.5；开放版权圣咏 `drese-midi.ogg` 估出 74 BPM（置信度 0.295、39 拍、10 强拍、强拍置信度 0.27），因低于阈值仍提示手动确认；草稿自动采用 74 BPM（`provider=model_beat`，29 旋律音，7 个低置信度小节），手动 60 BPM 仍为 33 旋律音/5 个低置信度小节。
 - 测试：`test_audio_model_worker.py` 5 项（含 click track 与标注样本节拍）、`audio-model-client-test.js` 6 项、`transcription-model-test.js` 11 项、`test_llm_server.py` 同步 beatTracking 过滤断言；`e2e_transcription.py` 在模型可用时断言 beatTracking/事件/草稿 provider；报告 `docs/research/open-license-transcription-test.md` 与 README/03/07 同步。
 
+### 2026-12-16 测试排查与修复（节拍 DP 起始边界 / 刷新后草稿残留）
+
+- 全量回归（`npm test`、`npm run check`、5 个 E2E、`eval:audio`、`eval:intent`）均通过；回归中额外定位并修复两处问题：
+  - **节拍 DP 起始边界**：`_track_beats` 仅在 `best_prev > 0` 时连接前一拍，导致合成 click track 开头 0s 拍点被丢弃（15 拍/3 强拍）；改为标准的最大化递推（允许负过渡分），实测 click track 恢复 16 拍/4 强拍（含 0s 强拍），6 个标注样本 BPM 结果不变；补充静音/纯正弦不误报节拍测试。
+  - **刷新后扒谱草稿残留**：`state-model.js` 刷新时清空不可恢复的 `audioAnalysis`，但 `transcriptionDraft` 与 `transcriptionTempoOverride` 仍留在 localStorage；现一并清空并补状态测试。
+  - **健康检查子进程 stdin 阻塞（偶发）**：`llm_server.py` 调用音频 worker `--health` 时 `input=None` 会继承服务进程 stdin；在 `npm test` 管道 stdin 未 EOF 时 worker 读取 stdin 阻塞，导致 `/api/audio/health` 10 秒超时，测试偶发失败。现健康检查显式 `stdin=subprocess.DEVNULL`，并在真实 worker 与测试替身中避免 `--health` 前读取 stdin；连续 5 次服务代理测试与全量回归稳定通过。
+- `test_audio_model_worker.py` 增至 6 项、`state-model-test.js` 同步；E2E 与报告同步。
+

@@ -110,7 +110,7 @@
 - **契约**：`/api/audio/analyze` 响应新增 `beatTracking{engine,readOnly,bpm,confidence,beats,downbeats,beatCount,downbeatCount,timeSignature,downbeatConfidence,reason}`；服务端过滤越界/超量拍点，`audio-model-client.js` 校验 `bpm 30–300`、置信度 0–1、拍点数组范围并拒绝非法值。
 - **扒谱衔接**：`transcription-model.js` 的 `bpm` 新增 `provider ∈ dsp|model_beat|manual|default`：手动覆盖优先；DSP 与模型节拍都在时取置信度更高者；DSP 无 BPM 时采用模型节拍（本例 74 BPM）；草稿记录 `beatTracking` 摘要；模型节拍置信度 < 0.35 时给出“节拍跟踪置信度较低”提示；`audio-beat-info` 在分析报告显示 BPM/拍点/强拍与引擎。
 - **可追溯**：`audio_model_analyzed` 与 `analysis_finished` 事件只记录节拍摘要（BPM/置信度/拍点数/强拍数/拍号/强拍置信度），不存音频；`audio-report.js` 紧凑摘要保留前 128 拍/64 强拍，导出报告保留完整拍点。
-- **验证**：worker 合成 120 BPM 强拍 click track 识别 120 BPM 且强拍间隔约 2 秒；6 个标注合成样本 BPM 误差 ≤0.5（其中标注 99 的 `demo-4536251.wav` 为 99.5，仍在 ±4 容差内）；自由速度圣咏低置信度如实提示，不伪装成确定结果。
+- **验证**：worker 合成 120 BPM 强拍 click track 识别 120 BPM、16 个拍点（含开头 0s）与 4 个强拍；修复 DP 起始边界 `best_prev > 0` 导致开头拍点丢失的问题；6 个标注合成样本 BPM 误差 ≤0.5（其中标注 99 的 `demo-4536251.wav` 为 99.5，仍在 ±4 容差内）；自由速度圣咏低置信度如实提示，不伪装成确定结果。
 
 ## 5. 当前扒谱能学习什么
 

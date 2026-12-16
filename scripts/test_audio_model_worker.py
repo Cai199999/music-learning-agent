@@ -127,9 +127,10 @@ class AudioModelWorkerTest(unittest.TestCase):
         bt = worker.analyze_beats(buf, sr, None)
         self.assertAlmostEqual(bt["bpm"], 120.0, delta=2.0)
         self.assertGreater(bt["confidence"], 0.3)
-        self.assertGreaterEqual(bt["beatCount"], 13)
+        self.assertGreaterEqual(bt["beatCount"], 15)
+        self.assertLess(bt["beats"][0], 0.1)  # 应覆盖开头 0s 的拍点
         self.assertEqual(bt["timeSignature"], "4/4")
-        self.assertGreaterEqual(bt["downbeatCount"], 2)
+        self.assertGreaterEqual(bt["downbeatCount"], 3)
         # 强拍间隔应为 4 拍 ≈ 2 秒
         if len(bt["downbeats"]) >= 2:
             self.assertAlmostEqual(bt["downbeats"][1] - bt["downbeats"][0], 2.0, delta=0.15)
@@ -142,6 +143,22 @@ class AudioModelWorkerTest(unittest.TestCase):
         self.assertAlmostEqual(bt2["bpm"], 99.0, delta=4.0)
         self.assertGreater(bt2["beatCount"], 20)
         self.assertGreater(bt2["downbeatCount"], 4)
+
+    def test_beat_tracker_silence_and_sine_no_false_tempo(self):
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT / "scripts"))
+        import audio_model_worker as worker
+        import numpy as np
+        sr = 22050
+        silent = worker.analyze_beats(np.zeros(sr * 2, dtype=np.float32), sr, None)
+        self.assertIsNone(silent["bpm"])
+        self.assertEqual(silent["beats"], [])
+        self.assertIn(silent["reason"], ("no_onset", "no_stable_tempo"))
+        t = np.arange(sr * 2) / sr
+        sine = (0.5 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+        bt = worker.analyze_beats(sine, sr, None)
+        self.assertIsNone(bt["bpm"])
+        self.assertEqual(bt["beats"], [])
 
     def test_invalid_wav_rejected(self):
         code, payload = self.run_worker(b"not a wav")

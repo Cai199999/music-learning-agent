@@ -72,6 +72,7 @@
         audioError: '',
         transcriptionTempoOverride: null,
         audioSelectedIntents: [],
+        transcriptionDraft: null,
         routeSource: 'text',
         caseId: '',
         route: null,
@@ -98,6 +99,9 @@
     merged.planner.audioModelAnalyzing = false;
     merged.planner.audioError = '';
     merged.planner.audioSelectedIntents = [];
+    // 音频分析结果刷新后不可恢复，依赖它的扒谱草稿与手动速度覆盖也一并清空
+    merged.planner.transcriptionDraft = null;
+    merged.planner.transcriptionTempoOverride = null;
     if (merged.planner.route && merged.planner.route.mode === 'audio') {
       // 路线结果本身可以保留，但刷新后音频文件不在内存里
       merged.planner.routeSource = 'text';
