@@ -2753,3 +2753,10 @@
   border-radius: 8px;
   background: rgba(120, 169, 255, 0.06);
 }
+
+.planner-head-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}

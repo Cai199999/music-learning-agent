@@ -141,6 +141,26 @@ return {
         # 1. 灵感捕获器：文字入口 → 分析意图 → 生成学习路线
         # ------------------------------------------------------------
         click_text("AI 路线规划", ".demo-nav-btn")
+        time.sleep(0.2)
+        has_quick = sync("""
+return Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));
+""")
+        if not has_quick:
+            raise AssertionError("路线规划第 1 步缺少“没灵感？用示例音频体验”快捷按钮")
+        # 从第 2 步返回首页，再点“捕获灵感”应总是回到第 1 步入口页（不残留上次步骤）
+        click_text("我想表达一件事", ".mode-card")
+        time.sleep(0.2)
+        click_text("学习中心", ".demo-nav-btn")
+        time.sleep(0.2)
+        click_text("捕获灵感 / 生成学习路线", ".demo-actions button")
+        time.sleep(0.2)
+        reset_ok = sync("""
+const hasQuick = Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));
+const hasModeCards = document.querySelectorAll('#view-planner .mode-card').length >= 3;
+return !!(hasQuick && hasModeCards);
+""")
+        if not reset_ok:
+            raise AssertionError("点击“捕获灵感”未回到第 1 步入口页")
         click_text("我想表达一件事", ".mode-card")
         time.sleep(0.3)
         capture = sync("""

@@ -350,6 +350,14 @@
   // 视图
   // ============================================================
 
+  // v1.0：从首页/引导卡进入“捕获灵感”时，总是回到路线规划第 1 步（选择入口）并显示示例入口
+  function openPlannerStart() {
+    if (!state.planner || typeof state.planner !== 'object') state.planner = {};
+    state.planner.step = 1;
+    showView('planner');
+    save();
+  }
+
   function showView(view) {
     const previousView = state.view;
     if (view === 'learn' && !state.activeLessonId) {
@@ -404,7 +412,7 @@
     const actions = el('div', 'demo-actions');
     const plan = el('button', 'primary', '① 捕获灵感 / 生成学习路线');
     plan.type = 'button';
-    plan.addEventListener('click', function () { showView('planner'); });
+    plan.addEventListener('click', function () { openPlannerStart(); });
     const start = el('button', 'ghost', '② 直接走系统路线');
     start.type = 'button';
     start.addEventListener('click', function () {
@@ -452,11 +460,11 @@
     [
       {
         n: '1', title: '捕获灵感', desc: '写一句话/一个画面，或上传音频、载入示例音频、选真实歌曲案例；AI 只给候选与方向。',
-        btn: '① 去捕获灵感', run: function () { showView('planner'); }
+        btn: '① 去捕获灵感', run: function () { openPlannerStart(); }
       },
       {
         n: '2', title: '生成学习路线', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习路线（也可以直接走系统路线）。',
-        btn: '② 打开 AI 路线规划', run: function () { showView('planner'); }
+        btn: '② 打开 AI 路线规划', run: function () { openPlannerStart(); }
       },
       {
         n: '3', title: '进入 8 小节实验室', desc: '每课 5–10 分钟：听示例 → 在工程里动手（词曲/编曲/录音音频轨/混音/母带从上到下）→ 完成本课。',
@@ -728,10 +736,22 @@
     title.appendChild(el('h2', '', '从你想表达的东西出发'));
     title.appendChild(el('p', 'demo-muted', '在这里捕获一次灵感并生成路线；下一步会进入 8 小节实验室。AI 只给候选与路线，不生成音频。'));
     head.appendChild(title);
+    const headActions = el('div', 'planner-head-actions');
+    if (p.step > 1) {
+      const restart = el('button', 'ghost small', '重新选择灵感入口');
+      restart.type = 'button';
+      restart.addEventListener('click', function () {
+        p.step = 1;
+        renderActive();
+        save();
+      });
+      headActions.appendChild(restart);
+    }
     const back = el('button', 'ghost small', '回学习中心');
     back.type = 'button';
     back.addEventListener('click', function () { showView('center'); });
-    head.appendChild(back);
+    headActions.appendChild(back);
+    head.appendChild(headActions);
     shell.appendChild(head);
 
     const steps = el('div', 'planner-steps');
@@ -1293,7 +1313,7 @@
     fileLabel.appendChild(fileInput);
     uploadActions.appendChild(fileLabel);
 
-    const sampleBtn = el('button', 'ghost small', '载入示例片段并分析');
+    const sampleBtn = el('button', 'ghost small', '没灵感？载入示例片段并分析');
     sampleBtn.type = 'button';
     sampleBtn.addEventListener('click', function () { loadSampleAudio(); });
     uploadActions.appendChild(sampleBtn);
@@ -6203,7 +6223,13 @@
 
   function bind() {
     Array.from(els.nav.children).forEach(function (button) {
-      button.addEventListener('click', function () { showView(button.dataset.view); });
+      button.addEventListener('click', function () {
+        if (button.dataset.view === 'planner' && (!state.planner || !state.planner.route)) {
+          openPlannerStart();
+          return;
+        }
+        showView(button.dataset.view);
+      });
     });
     els.reset.addEventListener('click', function () {
       if (!window.confirm('重置 Demo？所有路线、作品、反馈都会清空。')) return;
