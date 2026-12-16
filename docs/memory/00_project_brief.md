@@ -1051,3 +1051,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - `demo.js`：移除独立的“软音源轨”面板调用，把软音源添加区与已有软音源轨直接渲染在 `renderAudioTracksPanel` 的时间轴音频轨泳道下方（`.project-synth-tracks.synth-inline-section`）；每条软音源轨也有自己的 `.synth-track-timeline` 泳道，按音型把生成音符画成时间轴小块，并共用同一条标尺/竖线播放头；添加区仍含 5 个一键组合与自定义音色/音型/八度。
 - `demo.css`：软音源泳道/音符块样式与内联布局；E2E 增加断言：软音源轨位于 `.synth-inline-section` 内且有 `.synth-track-timeline` 泳道；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+### 2026-12-16 音轨组件合并：音频轨与软音源轨共用同一个轨道组件/时间轴
+
+- 用户要求“不要做两个组件”：移除独立软音源面板与 `renderSoftSynthPanel`，在 `renderAudioTracksPanel` 内用同一个 `.audio-track-row` 轨道组件（controls + 共用标尺/竖线的 `.audio-track-timeline` 泳道）依次渲染音频轨与软音源轨；软音源轨以生成音符块画在同一条时间轴上，时间轴下方统一提供 `renderAddTrackControls`（内置软音源一键组合 + 自定义）。
+- 说明：当前前端不是 React，而是原生 HTML/CSS/JS（UMD 纯逻辑模块 + 单一 `demo.js` 视图层，零构建）；本轮以合并组件/复用现有层次解决重复问题，不引入 React/构建链。
+- 测试：核心 E2E 更新为校验软音源轨在 `.project-audio-tracks` 同一轨道列表中、无独立 `.project-synth-tracks` 面板；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。

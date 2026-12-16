@@ -3359,7 +3359,7 @@
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
     wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存 · 时间轴编辑）'));
-    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出；在上方乐段行还能按乐段开启/关闭该音频轨，并可在调音台里混音；需要“添加音轨”时在下方直接选择内置软音源轨（不导入音频）。'));
+    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出；在上方乐段行还能按乐段开启/关闭该音频轨，并可在调音台里混音；所有音频轨与软音源轨都在同一条时间轴/竖线上，按添加顺序上下排列；需要“添加音轨”时在时间轴下方直接选择内置软音源轨（不导入音频）。'));
 
     const actions = el('div', 'project-audio-actions');
     const recording = !!(projectRecorder && projectRecorder.state === 'recording');
@@ -3469,9 +3469,9 @@
     addLaneBtn.type = 'button';
     addLaneBtn.title = '添加内置软音源轨（钢琴/电钢/弦乐/合成/贝斯等）；需要导入音频文件请点上方“导入音频文件”';
     addLaneBtn.addEventListener('click', function () {
-      const target = document.querySelector('.project-synth-tracks');
+      const target = document.querySelector('.soft-synth-add-block');
       if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast('在下方选择内置软音源与音型添加音轨；导入音频请用上方“导入音频文件”');
+      toast('在时间轴下方选择内置软音源与音型添加音轨；导入音频请用上方“导入音频文件”');
     });
     const readout = el('span', 'timeline-time-readout', '');
     toolbar.append(playHeadBtn, stopHeadBtn, homeBtn, addLaneBtn, readout);
@@ -3738,8 +3738,11 @@
       attachAudioClipDrag(clip, handleL, handleR, project, track, barSec, stepSec, totalSec);
       wrap.appendChild(row);
     });
-    // 内置软音源轨直接排在时间轴音频轨下方，共用同一条竖线播放头与标尺，不再新开独立面板
-    wrap.appendChild(renderSoftSynthPanel(project, lesson));
+    // 同一条时间轴里继续渲染软音源轨（与音频轨同一个轨道组件/泳道，不新开面板）
+    (project.synthTracks || []).forEach(function (synthTrack, index) {
+      wrap.appendChild(renderSynthTrackRow(project, synthTrack, index));
+    });
+    wrap.appendChild(renderAddTrackControls(project));
     updateTimelinePlayheadDom(project);
     return wrap;
   }
@@ -3772,233 +3775,219 @@
     return res;
   }
 
-  // 内置软音源轨区（跟在时间轴音频轨下方，同一区域/同一竖线，不新开面板）
-  function renderSoftSynthPanel(project, lesson) {
-    const wrap = el('div', 'project-synth-tracks synth-inline-section');
+  // 统一轨道组件 - 软音源轨行：与音频轨同一 DOM 结构（controls + 共用标尺/竖线的 .audio-track-timeline 泳道）
+  function renderSynthTrackRow(project, track, index) {
+    const row = el('div', 'synth-track-row audio-track-row');
+    row.setAttribute('data-track-id', track.id);
+    const controls = el('div', 'audio-track-controls');
+    row.appendChild(controls);
+
+    function logEdit(field, value, res) {
+      logEvent('synth_track_edited', {
+        input: { trackId: track.id, field: field, value: value },
+        output: { changed: res.changed, before: res.before, after: res.after, synthTrackCount: project.synthTracks.length }
+      });
+      save();
+      renderActive();
+      if (res.changed) toast('已更新软音源轨：' + track.name);
+    }
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'soft-synth-name';
+    nameInput.value = track.name;
+    nameInput.maxLength = SOFT_SYNTH_MODEL.MAX_NAME_LENGTH;
+    nameInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨名称');
+    nameInput.addEventListener('change', function () {
+      const res = DEMO.updateProjectSynthTrack(project, track.id, { name: nameInput.value });
+      logEdit('name', nameInput.value, res);
+    });
+    controls.appendChild(nameInput);
+
+    const instSelect = document.createElement('select');
+    instSelect.className = 'soft-synth-instrument';
+    instSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨音色');
+    SOFT_SYNTH_MODEL.INSTRUMENTS.forEach(function (item) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      instSelect.appendChild(opt);
+    });
+    instSelect.value = track.instrument;
+    instSelect.addEventListener('change', function () {
+      const res = DEMO.updateProjectSynthTrack(project, track.id, { instrument: instSelect.value });
+      logEdit('instrument', instSelect.value, res);
+    });
+    controls.appendChild(instSelect);
+
+    const patSelect = document.createElement('select');
+    patSelect.className = 'soft-synth-pattern';
+    patSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨音型');
+    SOFT_SYNTH_MODEL.PATTERNS.forEach(function (item) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      patSelect.appendChild(opt);
+    });
+    patSelect.value = track.pattern;
+    patSelect.addEventListener('change', function () {
+      const res = DEMO.updateProjectSynthTrack(project, track.id, { pattern: patSelect.value });
+      logEdit('pattern', patSelect.value, res);
+    });
+    controls.appendChild(patSelect);
+
+    const octSelect = document.createElement('select');
+    octSelect.className = 'soft-synth-octave';
+    octSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨八度');
+    for (let oct = SOFT_SYNTH_MODEL.OCTAVE_MIN; oct <= SOFT_SYNTH_MODEL.OCTAVE_MAX; oct += 1) {
+      const opt = document.createElement('option');
+      opt.value = String(oct);
+      opt.textContent = oct === 0 ? '原八度' : ((oct > 0 ? '+' : '') + oct + ' 八度');
+      octSelect.appendChild(opt);
+    }
+    octSelect.value = String(track.octaveOffset);
+    octSelect.addEventListener('change', function () {
+      const res = DEMO.updateProjectSynthTrack(project, track.id, { octaveOffset: Number(octSelect.value) || 0 });
+      logEdit('octaveOffset', Number(octSelect.value) || 0, res);
+    });
+    controls.appendChild(octSelect);
+
+    controls.appendChild(el('span', 'audio-track-meta',
+      '软音源 · ' + SOFT_SYNTH_MODEL.instrumentLabel(track.instrument) + ' · ' +
+      SOFT_SYNTH_MODEL.patternLabel(track.pattern) + ' · 跟随和弦自动伴奏'));
+
+    const removeBtn = el('button', 'ghost small', '删除');
+    removeBtn.type = 'button';
+    removeBtn.addEventListener('click', function () {
+      const removed = DEMO.removeProjectSynthTrack(project, track.id);
+      if (!removed.changed) return;
+      logEvent('synth_track_removed', {
+        input: { trackId: track.id, name: track.name, instrument: track.instrument, pattern: track.pattern },
+        output: { synthTrackCount: project.synthTracks.length, mixChannels: Object.keys(project.mix.tracks) }
+      });
+      save();
+      renderActive();
+      toast('已删除软音源轨：' + track.name);
+    });
+    controls.appendChild(removeBtn);
+
+    const totalSteps = project.bars * 8;
+    const lane = el('div', 'audio-track-timeline synth-track-timeline');
+    for (let b = 0; b < project.bars; b += 1) {
+      const mark = el('span', 'audio-track-bar-mark', String(b + 1));
+      mark.style.left = ((b / project.bars) * 100) + '%';
+      mark.style.width = (100 / project.bars) + '%';
+      mark.title = '第 ' + (b + 1) + ' 小节';
+      lane.appendChild(mark);
+    }
+    const chordMap = (window.MusicLogic && window.MusicLogic.CHORDS) || {};
+    const events = SOFT_SYNTH_MODEL.buildSynthEvents(track, project, chordMap);
+    events.forEach(function (ev) {
+      const leftPct = Math.max(0, Math.min(100, ((ev.bar * 8 + ev.step) / totalSteps) * 100));
+      const widthPct = Math.max(0.7, Math.min(100 - leftPct, ((ev.len || 1) / totalSteps) * 100));
+      const block = el('span', 'synth-note-block pattern-' + track.pattern);
+      block.style.left = leftPct + '%';
+      block.style.width = widthPct + '%';
+      block.title = '第 ' + (ev.bar + 1) + ' 小节 · ' + DEMO.noteNameFromMidi(ev.pitch) +
+        ' · ' + SOFT_SYNTH_MODEL.instrumentLabel(track.instrument) + ' · ' + SOFT_SYNTH_MODEL.patternLabel(track.pattern);
+      lane.appendChild(block);
+    });
+    const lanePlayhead = el('span', 'timeline-playhead lane-playhead');
+    lane.appendChild(lanePlayhead);
+    row.appendChild(lane);
+    return row;
+  }
+
+  // 统一添加音轨区（时间轴下方；软音源为默认内置，不弹导入窗口）
+  function renderAddTrackControls(project) {
     const list = project.synthTracks || [];
     const atMax = list.length >= SOFT_SYNTH_MODEL.MAX_SYNTH_TRACKS;
-
-    if (list.length) {
-      const head = el('div', 'soft-synth-inline-head');
-      head.appendChild(el('span', 'eyebrow', '软音源轨（在时间轴下方）'));
-      head.appendChild(el('span', 'demo-fine', '内置 ' + SOFT_SYNTH_MODEL.INSTRUMENTS.length + ' 种音色 · ' +
-        SOFT_SYNTH_MODEL.PATTERNS.length + ' 种音型，跟随和弦自动伴奏；在上方乐段行与调音台里同样可控。'));
-      wrap.appendChild(head);
+    if (atMax) {
+      return el('p', 'demo-fine', '已达到 ' + SOFT_SYNTH_MODEL.MAX_SYNTH_TRACKS + ' 条软音源轨上限，删除不需要的轨道后可继续添加。');
     }
+    const addBox = el('div', 'soft-synth-add-block');
+    addBox.appendChild(el('div', 'soft-synth-add-title', '＋ 添加音轨（内置软音源，不需要导入音频）'));
+    addBox.appendChild(el('p', 'demo-fine', '一键添加常用组合，或自定义音色/音型/八度；添加后会直接插入到上方时间轴轨道中，共用同一条竖线播放头。'));
 
-    const barSec = AUDIO_TRACK_MODEL.barSeconds(project.tempo);
-    const totalSteps = project.bars * 8;
-
-    list.forEach(function (track, index) {
-      const row = el('div', 'synth-track-row audio-track-row');
-      row.setAttribute('data-track-id', track.id);
-      const controls = el('div', 'audio-track-controls');
-      row.appendChild(controls);
-
-      function logEdit(field, value, res) {
-        logEvent('synth_track_edited', {
-          input: { trackId: track.id, field: field, value: value },
-          output: { changed: res.changed, before: res.before, after: res.after, synthTrackCount: project.synthTracks.length }
-        });
-        save();
-        renderActive();
-        if (res.changed) toast('已更新软音源轨：' + track.name);
-      }
-
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.className = 'soft-synth-name';
-      nameInput.value = track.name;
-      nameInput.maxLength = SOFT_SYNTH_MODEL.MAX_NAME_LENGTH;
-      nameInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨名称');
-      nameInput.addEventListener('change', function () {
-        const res = DEMO.updateProjectSynthTrack(project, track.id, { name: nameInput.value });
-        logEdit('name', nameInput.value, res);
-      });
-      controls.appendChild(nameInput);
-
-      const instSelect = document.createElement('select');
-      instSelect.className = 'soft-synth-instrument';
-      instSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨音色');
-      SOFT_SYNTH_MODEL.INSTRUMENTS.forEach(function (item) {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        instSelect.appendChild(opt);
-      });
-      instSelect.value = track.instrument;
-      instSelect.addEventListener('change', function () {
-        const res = DEMO.updateProjectSynthTrack(project, track.id, { instrument: instSelect.value });
-        logEdit('instrument', instSelect.value, res);
-      });
-      controls.appendChild(instSelect);
-
-      const patSelect = document.createElement('select');
-      patSelect.className = 'soft-synth-pattern';
-      patSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨音型');
-      SOFT_SYNTH_MODEL.PATTERNS.forEach(function (item) {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        patSelect.appendChild(opt);
-      });
-      patSelect.value = track.pattern;
-      patSelect.addEventListener('change', function () {
-        const res = DEMO.updateProjectSynthTrack(project, track.id, { pattern: patSelect.value });
-        logEdit('pattern', patSelect.value, res);
-      });
-      controls.appendChild(patSelect);
-
-      const octSelect = document.createElement('select');
-      octSelect.className = 'soft-synth-octave';
-      octSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条软音源轨八度');
-      for (let oct = SOFT_SYNTH_MODEL.OCTAVE_MIN; oct <= SOFT_SYNTH_MODEL.OCTAVE_MAX; oct += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(oct);
-        opt.textContent = oct === 0 ? '原八度' : ((oct > 0 ? '+' : '') + oct + ' 八度');
-        octSelect.appendChild(opt);
-      }
-      octSelect.value = String(track.octaveOffset);
-      octSelect.addEventListener('change', function () {
-        const res = DEMO.updateProjectSynthTrack(project, track.id, { octaveOffset: Number(octSelect.value) || 0 });
-        logEdit('octaveOffset', Number(octSelect.value) || 0, res);
-      });
-      controls.appendChild(octSelect);
-
-      controls.appendChild(el('span', 'audio-track-meta',
-        '软音源 · ' + SOFT_SYNTH_MODEL.instrumentLabel(track.instrument) + ' · ' +
-        SOFT_SYNTH_MODEL.patternLabel(track.pattern) + ' · 跟随和弦自动伴奏'));
-
-      const removeBtn = el('button', 'ghost small', '删除');
-      removeBtn.type = 'button';
-      removeBtn.addEventListener('click', function () {
-        const removed = DEMO.removeProjectSynthTrack(project, track.id);
-        if (!removed.changed) return;
-        logEvent('synth_track_removed', {
-          input: { trackId: track.id, name: track.name, instrument: track.instrument, pattern: track.pattern },
-          output: { synthTrackCount: project.synthTracks.length, mixChannels: Object.keys(project.mix.tracks) }
-        });
-        save();
-        renderActive();
-        toast('已删除软音源轨：' + track.name);
-      });
-      controls.appendChild(removeBtn);
-
-      // 与音频轨共用同一条标尺/竖线：把生成的音符画成时间轴上的小块
-      const lane = el('div', 'audio-track-timeline synth-track-timeline');
-      for (let b = 0; b < project.bars; b += 1) {
-        const mark = el('span', 'audio-track-bar-mark', String(b + 1));
-        mark.style.left = ((b / project.bars) * 100) + '%';
-        mark.style.width = (100 / project.bars) + '%';
-        mark.title = '第 ' + (b + 1) + ' 小节';
-        lane.appendChild(mark);
-      }
-      const chordMap = (window.MusicLogic && window.MusicLogic.CHORDS) || {};
-      const events = SOFT_SYNTH_MODEL.buildSynthEvents(track, project, chordMap);
-      events.forEach(function (ev) {
-        const leftPct = Math.max(0, Math.min(100, ((ev.bar * 8 + ev.step) / totalSteps) * 100));
-        const widthPct = Math.max(0.7, Math.min(100 - leftPct, ((ev.len || 1) / totalSteps) * 100));
-        const block = el('span', 'synth-note-block pattern-' + track.pattern);
-        block.style.left = leftPct + '%';
-        block.style.width = widthPct + '%';
-        block.title = '第 ' + (ev.bar + 1) + ' 小节 · ' + DEMO.noteNameFromMidi(ev.pitch) +
-          ' · ' + SOFT_SYNTH_MODEL.instrumentLabel(track.instrument) + ' · ' + SOFT_SYNTH_MODEL.patternLabel(track.pattern);
-        lane.appendChild(block);
-      });
-      const lanePlayhead = el('span', 'timeline-playhead lane-playhead');
-      lane.appendChild(lanePlayhead);
-      row.appendChild(lane);
-      wrap.appendChild(row);
-    });
-
-    if (!atMax) {
-      const addBox = el('div', 'soft-synth-add-block');
-      addBox.appendChild(el('div', 'soft-synth-add-title', list.length ? '＋ 继续添加音轨（内置软音源）' : '＋ 添加音轨（内置软音源，不需要导入音频）'));
-      addBox.appendChild(el('p', 'demo-fine', '一键添加常用组合，或自定义音色/音型/八度；添加后会直接出现在上方时间轴下方，共用同一条竖线播放头。'));
-
-      const presetsRow = el('div', 'soft-synth-presets');
-      presetsRow.appendChild(el('span', 'demo-fine', '一键添加：'));
-      SOFT_SYNTH_MODEL.PRESETS.forEach(function (preset) {
-        const btn = el('button', 'ghost small', '＋ ' + preset.name);
-        btn.type = 'button';
-        btn.title = '一键添加软音源轨：' + SOFT_SYNTH_MODEL.instrumentLabel(preset.instrument) + ' · ' + SOFT_SYNTH_MODEL.patternLabel(preset.pattern);
-        btn.addEventListener('click', function () {
-          addSynthTrackWithLog(project, {
-            name: preset.name,
-            instrument: preset.instrument,
-            pattern: preset.pattern,
-            octaveOffset: preset.octaveOffset
-          });
-        });
-        presetsRow.appendChild(btn);
-      });
-      addBox.appendChild(presetsRow);
-
-      const custom = el('div', 'soft-synth-add-row');
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.className = 'soft-synth-name';
-      nameInput.placeholder = '名称（可选）';
-      nameInput.maxLength = SOFT_SYNTH_MODEL.MAX_NAME_LENGTH;
-      nameInput.setAttribute('aria-label', '新软音源轨名称');
-      custom.appendChild(nameInput);
-
-      const instrumentSelect = document.createElement('select');
-      instrumentSelect.className = 'soft-synth-instrument';
-      instrumentSelect.setAttribute('aria-label', '新软音源轨音色');
-      SOFT_SYNTH_MODEL.INSTRUMENTS.forEach(function (item) {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        instrumentSelect.appendChild(opt);
-      });
-      instrumentSelect.value = 'piano';
-      custom.appendChild(instrumentSelect);
-
-      const patternSelect = document.createElement('select');
-      patternSelect.className = 'soft-synth-pattern';
-      patternSelect.setAttribute('aria-label', '新软音源轨音型');
-      SOFT_SYNTH_MODEL.PATTERNS.forEach(function (item) {
-        const opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        patternSelect.appendChild(opt);
-      });
-      patternSelect.value = 'block';
-      custom.appendChild(patternSelect);
-
-      const octaveSelect = document.createElement('select');
-      octaveSelect.className = 'soft-synth-octave';
-      octaveSelect.setAttribute('aria-label', '新软音源轨八度');
-      for (let oct = SOFT_SYNTH_MODEL.OCTAVE_MIN; oct <= SOFT_SYNTH_MODEL.OCTAVE_MAX; oct += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(oct);
-        opt.textContent = oct === 0 ? '原八度' : ((oct > 0 ? '+' : '') + oct + ' 八度');
-        octaveSelect.appendChild(opt);
-      }
-      octaveSelect.value = '0';
-      custom.appendChild(octaveSelect);
-
-      const addBtn = el('button', 'primary small', '添加软音源轨');
-      addBtn.type = 'button';
-      addBtn.addEventListener('click', function () {
-        const instrument = instrumentSelect.value;
-        const pattern = patternSelect.value;
-        const fallbackName = SOFT_SYNTH_MODEL.instrumentLabel(instrument) + '·' + SOFT_SYNTH_MODEL.patternLabel(pattern);
+    const presetsRow = el('div', 'soft-synth-presets');
+    presetsRow.appendChild(el('span', 'demo-fine', '一键添加：'));
+    SOFT_SYNTH_MODEL.PRESETS.forEach(function (preset) {
+      const btn = el('button', 'ghost small', '＋ ' + preset.name);
+      btn.type = 'button';
+      btn.title = '一键添加软音源轨：' + SOFT_SYNTH_MODEL.instrumentLabel(preset.instrument) + ' · ' + SOFT_SYNTH_MODEL.patternLabel(preset.pattern);
+      btn.addEventListener('click', function () {
         addSynthTrackWithLog(project, {
-          name: nameInput.value.trim() || fallbackName,
-          instrument: instrument,
-          pattern: pattern,
-          octaveOffset: Number(octaveSelect.value) || 0
+          name: preset.name,
+          instrument: preset.instrument,
+          pattern: preset.pattern,
+          octaveOffset: preset.octaveOffset
         });
       });
-      custom.appendChild(addBtn);
-      addBox.appendChild(custom);
-      wrap.appendChild(addBox);
-    } else {
-      wrap.appendChild(el('p', 'demo-fine', '已达到 ' + SOFT_SYNTH_MODEL.MAX_SYNTH_TRACKS + ' 条软音源轨上限，删除不需要的轨道后可继续添加。'));
+      presetsRow.appendChild(btn);
+    });
+    addBox.appendChild(presetsRow);
+
+    const custom = el('div', 'soft-synth-add-row');
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'soft-synth-name';
+    nameInput.placeholder = '名称（可选）';
+    nameInput.maxLength = SOFT_SYNTH_MODEL.MAX_NAME_LENGTH;
+    nameInput.setAttribute('aria-label', '新软音源轨名称');
+    custom.appendChild(nameInput);
+
+    const instrumentSelect = document.createElement('select');
+    instrumentSelect.className = 'soft-synth-instrument';
+    instrumentSelect.setAttribute('aria-label', '新软音源轨音色');
+    SOFT_SYNTH_MODEL.INSTRUMENTS.forEach(function (item) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      instrumentSelect.appendChild(opt);
+    });
+    instrumentSelect.value = 'piano';
+    custom.appendChild(instrumentSelect);
+
+    const patternSelect = document.createElement('select');
+    patternSelect.className = 'soft-synth-pattern';
+    patternSelect.setAttribute('aria-label', '新软音源轨音型');
+    SOFT_SYNTH_MODEL.PATTERNS.forEach(function (item) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = item.label;
+      patternSelect.appendChild(opt);
+    });
+    patternSelect.value = 'block';
+    custom.appendChild(patternSelect);
+
+    const octaveSelect = document.createElement('select');
+    octaveSelect.className = 'soft-synth-octave';
+    octaveSelect.setAttribute('aria-label', '新软音源轨八度');
+    for (let oct = SOFT_SYNTH_MODEL.OCTAVE_MIN; oct <= SOFT_SYNTH_MODEL.OCTAVE_MAX; oct += 1) {
+      const opt = document.createElement('option');
+      opt.value = String(oct);
+      opt.textContent = oct === 0 ? '原八度' : ((oct > 0 ? '+' : '') + oct + ' 八度');
+      octaveSelect.appendChild(opt);
     }
-    return wrap;
+    octaveSelect.value = '0';
+    custom.appendChild(octaveSelect);
+
+    const addBtn = el('button', 'primary small', '添加软音源轨');
+    addBtn.type = 'button';
+    addBtn.addEventListener('click', function () {
+      const instrument = instrumentSelect.value;
+      const pattern = patternSelect.value;
+      const fallbackName = SOFT_SYNTH_MODEL.instrumentLabel(instrument) + '·' + SOFT_SYNTH_MODEL.patternLabel(pattern);
+      addSynthTrackWithLog(project, {
+        name: nameInput.value.trim() || fallbackName,
+        instrument: instrument,
+        pattern: pattern,
+        octaveOffset: Number(octaveSelect.value) || 0
+      });
+    });
+    custom.appendChild(addBtn);
+    addBox.appendChild(custom);
+    return addBox;
   }
 
   function appendAudioNumber(parent, options) {

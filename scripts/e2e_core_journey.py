@@ -506,9 +506,11 @@ function fresh() {
   const evs = st.events || [];
   return { project: keys.length ? projects[keys[0]] : null, evs, has: name => evs.some(e => e.name === name) };
 }
-const panel = document.querySelector('.project-synth-tracks');
-if (!panel) throw new Error('缺少软音源轨面板');
-const quick = Array.from(panel.querySelectorAll('button')).find(b => b.textContent.trim() === '＋ 弦乐铺底');
+const panel = document.querySelector('.project-audio-tracks');
+if (!panel) throw new Error('缺少轨道/时间轴面板');
+const addBlock = panel.querySelector('.soft-synth-add-block');
+if (!addBlock) throw new Error('时间轴下方缺少添加音轨区');
+const quick = Array.from(addBlock.querySelectorAll('button')).find(b => b.textContent.trim() === '＋ 弦乐铺底');
 if (!quick) throw new Error('缺少“＋ 弦乐铺底”一键软音源按钮');
 quick.click();
 let f = fresh();
@@ -523,7 +525,9 @@ const addedInfo = {
   addedEvent: f.has('synth_track_added'),
   hasRow: !!document.querySelector('.synth-track-row[data-track-id="synth-1"]'),
   hasInlineLane: !!document.querySelector('.synth-track-row[data-track-id="synth-1"] .synth-track-timeline'),
-  sharesAudioPanel: !!document.querySelector('.project-synth-tracks.synth-inline-section')
+  inlineInAudioPanel: !!document.querySelector('.project-audio-tracks .synth-track-row[data-track-id="synth-1"]'),
+  noSeparateSynthPanel: !document.querySelector('.project-synth-tracks'),
+  sameTrackList: document.querySelectorAll('.project-audio-tracks > .audio-track-row').length >= 2
 };
 const patSel = document.querySelector('select[aria-label="第 1 条软音源轨音型"]');
 if (!patSel) throw new Error('找不到软音源轨音型选择');
@@ -544,7 +548,8 @@ return Object.assign(addedInfo, {
                 and synth_stage["instrument"] == "strings" and synth_stage["pattern"] == "sustain"
                 and synth_stage["mixChannel"] and synth_stage["sectionToggle"]
                 and synth_stage["addedEvent"] and synth_stage["hasRow"]
-                and synth_stage["hasInlineLane"] and synth_stage["sharesAudioPanel"]
+                and synth_stage["hasInlineLane"] and synth_stage["inlineInAudioPanel"]
+                and synth_stage["noSeparateSynthPanel"] and synth_stage["sameTrackList"]
                 and synth_stage["patternAfter"] == "arp" and synth_stage["instrumentAfter"] == "synth"
                 and synth_stage["editedEvents"] >= 2):
             raise AssertionError("内置软音源轨添加/编辑异常: %r" % (synth_stage,))
