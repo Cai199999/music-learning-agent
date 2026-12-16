@@ -3182,7 +3182,7 @@
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
     wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存 · 时间轴编辑）'));
-    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出，并可在调音台里混音。'));
+    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出；在上方乐段行还能按乐段开启/关闭该音频轨，并可在调音台里混音。'));
 
     const actions = el('div', 'project-audio-actions');
     const recording = !!(projectRecorder && projectRecorder.state === 'recording');
@@ -3802,13 +3802,15 @@
         row.appendChild(removeSec);
       }
       const trackToggles = el('div', 'project-section-tracks');
-      MIX_MODEL.TRACKS.forEach(function (track) {
+      const sectionTrackIds = MIX_MODEL.TRACKS.concat((project.audioTracks || []).map(function (t) { return t.id; }));
+      sectionTrackIds.forEach(function (track) {
+        const trackLabel = mixTrackLabelForProject(project, track);
         const label = el('label', 'project-section-track-toggle');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.checked = !sec.tracks || sec.tracks[track] !== false;
-        checkbox.title = '该乐段是否启用' + MIX_MODEL.TRACK_LABELS[track] + '（8 小节配器层次）';
-        checkbox.setAttribute('aria-label', sec.name + ' 启用' + MIX_MODEL.TRACK_LABELS[track]);
+        checkbox.title = '该乐段是否启用' + trackLabel + '（8 小节配器层次）';
+        checkbox.setAttribute('aria-label', sec.name + ' 启用' + trackLabel);
         checkbox.addEventListener('change', function () {
           const res = DEMO.setProjectSectionTrack(project, index, track, checkbox.checked);
           logEvent('section_instruments_changed', {
@@ -3823,10 +3825,10 @@
           });
           save();
           renderActive();
-          toast((checkbox.checked ? '已开启' : '已关闭') + '「' + sec.name + '」' + MIX_MODEL.TRACK_LABELS[track]);
+          toast((checkbox.checked ? '已开启' : '已关闭') + '「' + sec.name + '」' + trackLabel);
         });
         label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(MIX_MODEL.TRACK_LABELS[track]));
+        label.appendChild(document.createTextNode(trackLabel));
         trackToggles.appendChild(label);
       });
       row.appendChild(trackToggles);

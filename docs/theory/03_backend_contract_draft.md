@@ -164,7 +164,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `bars` | int 4–16（默认 8） | 工程总小节数；扩展循环已有和弦/贝斯/鼓组，缩小时截断并丢弃超界旋律音 |
-| `sections` | array<{id,name,startBar,bars,tracks}> | 自定义乐段，连续覆盖 `0..bars`；支持改名/调长度/增删/复制/上下移动；`tracks` 为 `{melody,chords,bass,drums}` 布尔开关（乐段级配器，默认全 true） |
+| `sections` | array<{id,name,startBar,bars,tracks}> | 自定义乐段，连续覆盖 `0..bars`；支持改名/调长度/增删/复制/上下移动；`tracks` 为 `{melody,chords,bass,drums,<audioTrackId>...}` 布尔开关（乐段级配器/音频轨启用，默认全 true；音频轨开关按小节切片进 `audioClips`） |
 | `instruments` | `{melody,chords,bass}` | 合成音色 id：melody ∈ piano/electricPiano/guitar/distortionGuitar/synth/strings；chords ∈ piano/electricPiano/guitar/pad/organ/strings；bass ∈ bass/synthBass/pickedBass |
 | `lyrics` | `{lines: array<{id,text,startBar,bars}>}` | 歌词轨：句文本（≤80 字）、起始小节、持续小节；仅存文本与对齐，不自动生成/改写 |
 | `mix` | `{tracks: {<trackId>: {gain,pan,mute,solo,eq:{low,mid,high},comp:{enabled,threshold,ratio},reverbSend,delaySend}}, master:{gain}}` | 轨道混音参数（Phase A/B）：基础四轨 + 动态音频轨 id；gain 0–1.5、pan -1–1、eq -12..12 dB（默认 0）、comp threshold -60..0 dB / ratio 1–20（默认关闭）、reverbSend/delaySend 0–1；Solo 时其它轨自动静音（`buildBarTracks` 合并乐段开关与 Mute/Solo） |
@@ -176,7 +176,7 @@
 | `tracks.bass[]` | 贝斯音名 | 斜杠和弦的贝斯跟随斜杠低音（如 C/E → E3） |
 
 新增事件（`events.name`）：
-- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`
+- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`（乐段级音频轨启用复用 `section_instruments_changed`，`input.track` 为音频轨 id）
 - `check`：`lyric_check_run`、`vocal_check_run`、`mix_diagnosis_run`、`mix_diagnosis_failed`、`loudness_checked`、`loudness_check_failed`、`external_audio_analyzed`、`external_audio_analysis_failed`
 - `io`：`project_wav_exported`、`project_wav_export_failed`、`project_stems_exported`、`project_stems_export_failed`、`project_final_wav_exported`、`project_final_wav_failed`、`reference_audio_loaded`、`reference_audio_load_failed`、`daw_package_exported`、`daw_package_failed`
 

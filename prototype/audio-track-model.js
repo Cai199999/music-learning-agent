@@ -234,23 +234,58 @@
       const overlapStart = Math.max(clipStart, rangeStartSec);
       const overlapEnd = Math.min(clipEnd, rangeEndSec);
       if (overlapEnd - overlapStart < MIN_CLIP_SEC) return;
-      const durationSec = round3(overlapEnd - overlapStart);
-      const clippedStart = overlapStart > clipStart + 1e-6;
-      const clippedEnd = overlapEnd < clipEnd - 1e-6;
-      const fadeInSec = clippedStart ? 0 : round3(clampNumber(track.fadeInSec, 0, durationSec / 2, 0));
-      const fadeOutSec = clippedEnd ? 0 : round3(clampNumber(track.fadeOutSec, 0, durationSec / 2, 0));
-      clips.push({
-        trackId: track.id,
-        name: track.name,
-        kind: track.kind,
-        blobKey: track.blobKey,
-        startBar: track.startBar,
-        startStep: track.startStep,
-        startSec: round3(overlapStart - rangeStartSec),
-        sourceOffsetSec: round3(track.offsetSec + (overlapStart - clipStart)),
-        durationSec: durationSec,
-        fadeInSec: fadeInSec,
-        fadeOutSec: fadeOutSec
+
+      // 支持按小节/乐段启用开关（如副歌才打开某条音频轨）：把交集按小节切成连续可用段
+      const segments = [];
+      if (typeof opts.isBarTrackEnabled === 'function') {
+        let cursor = overlapStart;
+        let current = null;
+        let guard = 0;
+        while (cursor < overlapEnd - 1e-6 && guard < 1024) {
+          guard += 1;
+          const bar = Math.floor((cursor + 1e-6) / barSec);
+          const barEnd = Math.min(overlapEnd, (bar + 1) * barSec);
+          if (barEnd <= cursor + 1e-6) {
+            cursor = Math.min(overlapEnd, (bar + 1) * barSec);
+            continue;
+          }
+          if (opts.isBarTrackEnabled(bar, track.id)) {
+            if (current) {
+              current.end = barEnd;
+            } else {
+              current = { start: cursor, end: barEnd };
+            }
+          } else if (current) {
+            segments.push(current);
+            current = null;
+          }
+          cursor = barEnd;
+        }
+        if (current) segments.push(current);
+      } else {
+        segments.push({ start: overlapStart, end: overlapEnd });
+      }
+
+      segments.forEach(function (segment) {
+        if (segment.end - segment.start < MIN_CLIP_SEC) return;
+        const durationSec = round3(segment.end - segment.start);
+        const clippedStart = segment.start > clipStart + 1e-6;
+        const clippedEnd = segment.end < clipEnd - 1e-6;
+        const fadeInSec = clippedStart ? 0 : round3(clampNumber(track.fadeInSec, 0, durationSec / 2, 0));
+        const fadeOutSec = clippedEnd ? 0 : round3(clampNumber(track.fadeOutSec, 0, durationSec / 2, 0));
+        clips.push({
+          trackId: track.id,
+          name: track.name,
+          kind: track.kind,
+          blobKey: track.blobKey,
+          startBar: track.startBar,
+          startStep: track.startStep,
+          startSec: round3(segment.start - rangeStartSec),
+          sourceOffsetSec: round3(track.offsetSec + (segment.start - clipStart)),
+          durationSec: durationSec,
+          fadeInSec: fadeInSec,
+          fadeOutSec: fadeOutSec
+        });
       });
     });
     clips.sort(function (a, b) { return a.startSec - b.startSec || a.trackId.localeCompare(b.trackId); });

@@ -1257,6 +1257,10 @@
       rangeBars: rangeBars,
       isTrackAudible: function (id) {
         return root.MixModel ? root.MixModel.isTrackAudible(project.mix, id) : true;
+      },
+      isBarTrackEnabled: function (bar, trackId) {
+        const sec = sectionAtBar(project, bar);
+        return !sec || !sec.tracks || sec.tracks[trackId] !== false;
       }
     });
   }
@@ -2083,8 +2087,12 @@
       });
     }
     const sectionsChanged = JSON.stringify(sectionLayout(curSections)) !== JSON.stringify(sectionLayout(oldSections));
+    const audioTrackLabels = {};
+    (cur.audioTracks || []).concat(old.audioTracks || []).forEach(function (track) {
+      if (track && track.id && track.name) audioTrackLabels[track.id] = track.name;
+    });
     const sectionTrackDiff = root.MixModel
-      ? root.MixModel.diffSectionTracks(curSections, oldSections)
+      ? root.MixModel.diffSectionTracks(curSections, oldSections, audioTrackLabels)
       : { changed: false, changes: [], summary: '' };
     const curInstruments = normalizeInstruments(cur.instruments);
     const oldInstruments = normalizeInstruments(old.instruments);

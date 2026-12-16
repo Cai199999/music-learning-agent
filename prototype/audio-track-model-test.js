@@ -163,6 +163,31 @@ check('clipsForConfig 按全曲/乐段/单小节切片并重算相对起点与�
   assert.strictEqual(clips.length, 0);
 });
 
+check('clipsForConfig 支持按乐段/小节启用开关，自动切成连续片段', function () {
+  // 120 BPM：1 小节 2 秒；片段从第 0 小节开始，持续 6 秒（覆盖 3 小节）
+  const list = ATM.addAudioTrack([], {
+    id: 'audio-1', name: '副歌人声', blobKey: 'blob-c',
+    sourceDurationSec: 6, offsetSec: 0, durationSec: 6,
+    startBar: 0, startStep: 0, fadeInSec: 0.2, fadeOutSec: 0.3
+  }, 8).audioTracks;
+  // 关闭第 2 小节（bar=1），其余开启
+  const clips = ATM.clipsForConfig(list, {
+    tempo: 120, rangeStartBar: 0, rangeBars: 8,
+    isBarTrackEnabled: function (bar) { return bar !== 1; }
+  });
+  assert.strictEqual(clips.length, 2);
+  assert.strictEqual(clips[0].startSec, 0);
+  assert.strictEqual(clips[0].durationSec, 2);
+  assert.strictEqual(clips[0].sourceOffsetSec, 0);
+  assert.strictEqual(clips[0].fadeInSec, 0.2);
+  assert.strictEqual(clips[0].fadeOutSec, 0);
+  assert.strictEqual(clips[1].startSec, 4);
+  assert.strictEqual(clips[1].durationSec, 2);
+  assert.strictEqual(clips[1].sourceOffsetSec, 4);
+  assert.strictEqual(clips[1].fadeInSec, 0);
+  assert.strictEqual(clips[1].fadeOutSec, 0.3);
+});
+
 check('barSeconds / trackSpanBars / formatSeconds / kindLabel', function () {
   assert.strictEqual(ATM.barSeconds(120), 2);
   assert.strictEqual(ATM.barSeconds(72), 3.3333333333333335);

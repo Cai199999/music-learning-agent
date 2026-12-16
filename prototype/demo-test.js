@@ -1987,4 +1987,32 @@ test('工程默认母带参数，setProjectMastering 进入播放配置/版本�
   assert.strictEqual(imported.mastering.eq.low, 0);
 });
 
+test('音频轨支持乐段级开关并在试听/播放/对比配置中生效', function () {
+  const project = DEMO.createProject(null);
+  project.tempo = 120; // 1 小节 2 秒
+  const added = DEMO.addProjectAudioTrack(project, {
+    name: '人声', blobKey: 'blob-sec', sourceDurationSec: 10, durationSec: 10, startBar: 0
+  });
+  const id = added.track.id;
+  assert.strictEqual(project.sections[0].tracks[id], true);
+  const off = DEMO.setProjectSectionTrack(project, 0, id, false);
+  assert.strictEqual(off.changed, true);
+  assert.strictEqual(project.sections[0].tracks[id], false);
+  const loop = DEMO.projectToLoopConfig(project);
+  // 第 1 乐段（4 小节）关闭 → 只剩第 2 乐段 2 小节，相对起点 8 秒（4 小节 * 2 秒）
+  assert.strictEqual(loop.audioClips.length, 1);
+  assert.strictEqual(loop.audioClips[0].startSec, 8);
+  assert.strictEqual(loop.audioClips[0].durationSec, 2);
+  const bar0 = DEMO.projectBarConfig(project, 0);
+  assert.strictEqual(bar0.audioClips.length, 0);
+  const bar4 = DEMO.projectBarConfig(project, 4);
+  assert.strictEqual(bar4.audioClips.length, 1);
+
+  const snapshot = JSON.parse(JSON.stringify(project));
+  DEMO.setProjectSectionTrack(project, 0, id, true);
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.sections.tracks.changed, true);
+  assert.ok(diff.summary.indexOf('「A 段」人声 开启') !== -1);
+});
+
 console.log('\n通过 ' + passed + ' 项测试。\n');

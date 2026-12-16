@@ -1022,3 +1022,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 音频轨面板：新增 8 小节时间轴与波形 canvas（`getAudioTrackWaveform` 缓存峰值 / `drawAudioClipWaveform` 按裁剪区间绘制）、拖动片段移动位置与左右手柄裁剪（`attachAudioClipDrag`，吸附 1/8 格）、`格(1–8)` 输入与 `◀ 1 拍 / 1 拍 ▶` 微调、复制音轨（共享 blobKey）、替换音频源（`replaceAudioTrackSource`，保留位置/淡入淡出，按引用计数清理旧 Blob）、删除引用计数保护（`isBlobKeyReferenced` 检查当前工程/版本/展示作品快照）。
 - 事件：新增 `audio_track_duplicated` / `audio_track_replaced` / `audio_track_replace_failed` 并接入分类与测试。
 - 测试：模型测试更新到 8 条上限与 `startStep` 切片；核心 E2E 增加拍内对齐/左右移 1 拍/复制删除副本/替换音频源断言，全部通过；同步 README、契约文档与演进计划。
+
+
+### 2026-12-16 轻量原则 + 音频轨乐段级启用开关
+
+- 用户明确方向：音频能力做轻量内置，不做插件加载/插件市场/第三方效果器体系；已写入 `CLAUDE.md` 项目约定。
+- `mix-model.js`：`normalizeSectionTracks` 支持基础四轨 + 动态音频轨 id（按当前 `audioTracks` 严格同步并清理孤立键），`setProjectSectionTrack` 放开音频轨 id，`diffSectionTracks` 纳入音频轨并支持标签；`ensureProjectMix` 为乐段补齐音频轨开关，删除音频轨时自动清理。
+- `audio-track-model.js`：`clipsForConfig` 新增 `isBarTrackEnabled(bar, trackId)`，按小节/乐段开关把音频片段切成连续可播段并重算相对起点/源偏移/淡入淡出；`demo-data.js` 在播放/乐段/单小节/导出配置中传入乐段开关；`demo.js` 乐段行复选框扩展到音频轨（如在副歌才打开某条人声）。
+- 测试：新增 `audio-track-model` 乐段开关切片、`mix-model` 音频轨乐段开关、`demo-data` 乐段开关播放/对比集成测试；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。

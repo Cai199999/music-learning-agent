@@ -169,12 +169,25 @@
     return out;
   }
 
-  function normalizeSectionTracks(tracks) {
+  function normalizeSectionTracks(tracks, extraTrackIds) {
     const source = tracks && typeof tracks === 'object' ? tracks : {};
     const out = {};
     TRACKS.forEach(function (track) {
       out[track] = source[track] === undefined ? true : !!source[track];
     });
+    // 传入 extraTrackIds 时严格按基础轨+当前音频轨生成（用于清理已删除音频轨的残留）；
+    // 未传入时保留乐段 tracks 中已有的额外键（供版本对比/旧快照比较）
+    if (Array.isArray(extraTrackIds)) {
+      extraTrackIds.forEach(function (id) {
+        if (!id || out[id] !== undefined) return;
+        out[id] = source[id] === undefined ? true : !!source[id];
+      });
+    } else {
+      Object.keys(source).forEach(function (id) {
+        if (out[id] !== undefined) return;
+        out[id] = source[id] === undefined ? true : !!source[id];
+      });
+    }
     return out;
   }
 
@@ -188,7 +201,7 @@
     if (Array.isArray(project.sections)) {
       project.sections.forEach(function (section) {
         if (!section || typeof section !== 'object') return;
-        section.tracks = normalizeSectionTracks(section.tracks);
+        section.tracks = normalizeSectionTracks(section.tracks, audioIds);
       });
     }
     return project;
@@ -259,10 +272,11 @@
   }
 
   function setProjectSectionTrack(project, sectionIndex, track, enabled) {
-    if (!project || !isBaseTrack(track)) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectMix(project);
+    if (!isBaseTrack(track) && !project.mix.tracks[track]) {
       return { changed: false, reason: '未知轨道' };
     }
-    ensureProjectMix(project);
     const idx = Math.round(Number(sectionIndex));
     if (!isFinite(idx) || idx < 0 || idx >= project.sections.length) {
       return { changed: false, reason: '乐段不存在' };
@@ -430,7 +444,7 @@
     };
   }
 
-  function diffSectionTracks(currentSections, oldSections) {
+  function diffSectionTracks(currentSections, oldSections, labels) {
     const cur = Array.isArray(currentSections) ? currentSections : [];
     const prev = Array.isArray(oldSections) ? oldSections : [];
     const count = Math.max(cur.length, prev.length);
@@ -441,21 +455,26 @@
       if (!c || !o) continue;
       const ct = normalizeSectionTracks(c.tracks);
       const ot = normalizeSectionTracks(o.tracks);
-      TRACKS.forEach(function (track) {
-        if (ct[track] !== ot[track]) {
+      const keys = [];
+      Object.keys(ct).forEach(function (key) { if (keys.indexOf(key) === -1) keys.push(key); });
+      Object.keys(ot).forEach(function (key) { if (keys.indexOf(key) === -1) keys.push(key); });
+      keys.forEach(function (track) {
+        const fromVal = ot[track] !== false;
+        const toVal = ct[track] !== false;
+        if (fromVal !== toVal) {
           changes.push({
             sectionIndex: i,
             sectionId: c.id || o.id || null,
             sectionName: c.name || o.name || ('乐段 ' + (i + 1)),
             track: track,
-            from: ot[track],
-            to: ct[track]
+            from: fromVal,
+            to: toVal
           });
         }
       });
     }
     const parts = changes.map(function (change) {
-      const label = TRACK_LABELS[change.track] || change.track;
+      const label = mixTrackLabel(change.track, labels);
       return '「' + change.sectionName + '」' + label + (change.to ? ' 开启' : ' 关闭');
     });
     return {

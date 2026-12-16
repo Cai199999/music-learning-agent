@@ -116,7 +116,7 @@ check('乐段级乐器开关 + Mute/Solo 合并为逐小节轨道表', function 
   assert.strictEqual(M.isTrackAudible(project.mix, 'drums'), false);
 });
 
-check('动态音频轨通道：注册、Solo 联动、删除后清理与逐小节开关', function () {
+check('动态音频轨通道：注册、乐段开关、Solo 联动、删除后清理与逐小节开关', function () {
   const project = createProject();
   project.audioTracks = [
     { id: 'audio-1', name: '人声 1' },
@@ -125,6 +125,14 @@ check('动态音频轨通道：注册、Solo 联动、删除后清理与逐小�
   M.ensureProjectMix(project);
   assert.ok(project.mix.tracks['audio-1']);
   assert.ok(project.mix.tracks['audio-2']);
+  assert.strictEqual(project.sections[0].tracks['audio-1'], true);
+  assert.strictEqual(project.sections[1].tracks['audio-2'], true);
+  assert.strictEqual(M.setProjectSectionTrack(project, 0, 'audio-1', false).changed, true);
+  let audioRows = M.buildBarTracks(project.sections, project.mix, 8, ['audio-1', 'audio-2']);
+  assert.strictEqual(audioRows[0]['audio-1'], false);
+  assert.strictEqual(audioRows[3]['audio-1'], false);
+  assert.strictEqual(audioRows[4]['audio-1'], true);
+  assert.strictEqual(M.setProjectSectionTrack(project, 0, 'audio-1', true).changed, true);
   assert.strictEqual(project.mix.tracks['audio-1'].reverbSend, M.DEFAULT_AUDIO_REVERB_SEND);
   assert.deepStrictEqual(M.allTrackIds(project.mix), ['melody', 'chords', 'bass', 'drums', 'audio-1', 'audio-2']);
   let rows = M.buildBarTracks(project.sections, project.mix, 8, ['audio-1', 'audio-2']);
