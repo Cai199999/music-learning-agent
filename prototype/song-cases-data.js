@@ -61,6 +61,54 @@
       productionNote: '前半分解和弦、高音区、安静；后半柱式与力度加大、弦乐加入；接主歌前加转场。',
       progressionTemplate: '4536251',
       sampleAudio: 'samples/demo-4536251.wav'
+    },
+    {
+      id: 'study-dorian-motif',
+      title: '平台学习案例：D 多利亚动机',
+      source: '平台原创合成教学案例（非真实歌曲）',
+      sourceUrl: '',
+      kind: 'platform_study',
+      expression: '安静、略带希望、带一点复古色彩',
+      inputText: '想做一段安静、略带希望的多利亚色彩 4–8 小节动机',
+      intents: ['warm', 'hope'],
+      techniques: ['minorColor', 'motif', 'space', 'softTimbre'],
+      keyPoints: ['D 多利亚（D 小调带自然 6 级 B）', '4 小节循环 Dm–G–Dm–C，90 BPM', '留白与下行句尾'],
+      key: 'D dorian',
+      practiceGoal: '在 8 小节实验室写一个 3 音动机并在第 3 小节重复，尝试用多利亚色彩与前 4 小节留白。',
+      productionNote: '使用柔和音色、少量音符；把 4 小节循环扩展成 8 小节时，后 4 小节只加一层或抬高音区。',
+      sampleAudio: 'assets/audio/motif-d-dorian-90bpm-4bars.wav'
+    },
+    {
+      id: 'study-f-major-251',
+      title: '平台学习案例：F 大调 2-5-1 乐句',
+      source: '平台原创合成教学案例（非真实歌曲）',
+      sourceUrl: '',
+      kind: 'platform_study',
+      expression: '温暖、明亮、有解决感',
+      inputText: '想写一段温暖明亮、最后有解决感的 8 小节乐句',
+      intents: ['hope', 'summerEnd'],
+      techniques: ['stepwise', 'warm', 'openEnd', 'motif'],
+      keyPoints: ['F 大调 2-5-1：Gm–C–F–Dm 两遍', '末尾停留在 F 形成解决', '旋律以级进为主'],
+      key: 'F major',
+      practiceGoal: '在工程里套用/写出 2-5-1 进行，前 4 小节建立动机，第 7–8 小节回到 F 收束。',
+      productionNote: '用电钢分解 + 弦乐铺底；低音跟随根音 G2→C3→F2，末尾保持 F 解决。',
+      sampleAudio: 'assets/audio/phrase-f-major-251-96bpm-8bars.wav'
+    },
+    {
+      id: 'study-verse-chorus-contrast',
+      title: '平台学习案例：主歌—副歌对比',
+      source: '平台原创合成教学案例（非真实歌曲）',
+      sourceUrl: '',
+      kind: 'platform_study',
+      expression: '克制 → 抬升、层次推进',
+      inputText: '想做前 4 小节克制、后 4 小节抬升的 8 小节结构',
+      intents: ['hope', 'warm'],
+      techniques: ['contrast', 'layer', 'lift', 'verseRestraint'],
+      keyPoints: ['前 4 小节低落、音符稀疏', '第 5 小节起提高音区并加密旋律', 'A/B 段配器形成层次对比'],
+      key: 'C major',
+      practiceGoal: '前 4 小节只留旋律骨架与低频，第 5–8 小节提高音区并加入弦乐铺底，做出可听见的抬升。',
+      productionNote: '用乐段配器开关让弦乐只在 B 段进入；旋律后 4 小节提高音区并增加音符密度。',
+      sampleAudio: 'assets/audio/phrase-c-major-verse-chorus-100bpm-8bars.wav'
     }
   ];
 

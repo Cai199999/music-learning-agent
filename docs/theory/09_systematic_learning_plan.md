@@ -1,7 +1,7 @@
 # 从“能走通流程”到“系统学会创作”：推进计划
 
 日期：2026-12-16
-状态：Phase 0/1/2 已完成；Phase 3 首步已落地（教学资产 31 个 + 风格/技能元数据 + 每技能≥2 素材），继续推进中
+状态：Phase 0/1/2 已完成；Phase 3 已完成（教学资产 31 个 + 风格/技能元数据 + 每技能≥2 素材 + 30 道五阶段测验题 + 3 个平台学习案例）；下一步 Phase 4
 关联：`prototype/learning-model.js`、`prototype/demo.js`、`docs/theory/05_song_production_evolution_plan.md`、`docs/theory/06_platform_positioning_v1.md`、`docs/theory/08_skill_agent_orchestration.md`
 
 ## 1. 现状判断
@@ -82,12 +82,15 @@
 - 通过后才建议进入下一阶段（不强制锁死，但给出清晰先修提示）
 - 验收标准：复习队列可重复验证、阶段测评有明确通过与未通过原因
 
-### Phase 3：内容库扩充（分难度 / 风格 / 授权清晰）（首步已落地）
+### Phase 3：内容库扩充（分难度 / 风格 / 授权清晰）（已完成）
 
 本轮首步已完成：
 - 教学资产从 23 扩充到 31 个（Layer A 14 + Layer B 17），新增：`interval-major-second`、`scale-g-major-up`、`rhythm-syncopation-c4`、`motif-d-dorian-90bpm-4bars`（多利亚风格）、`phrase-f-major-251-96bpm-8bars`（F 大调 2-5-1）、`phrase-c-major-verse-chorus-100bpm-8bars`（主歌-副歌对比）、`reference-dynamic-soft-90bpm-4bars` / `reference-dynamic-loud-90bpm-4bars`（动态/响度对比参考，非成品母带）
 - 每个资产新增 `style`（core/syncopated/dorian/gospel-folk/pop-ballad/reference）与 `skillIds` 元数据；15 个技能每个至少 2 个练习素材（由教学资产测试强制校验）
-- 仍待继续：更多分风格资产与歌曲文字案例、继续扩充随堂测验题库
+- 本轮继续完成：
+  - 随堂测验题库从 10 题扩到 **30 题**：15 个技能每个至少 2 道题（覆盖灵感、和声、歌词、节奏、版本复盘等之前缺失技能）
+  - 歌曲/学习案例库从 4 个扩到 **7 个**：新增 3 个平台原创合成学习案例（明确标注 `kind: platform_study`、非真实歌曲、不内置原曲音频）——D 多利亚动机、F 大调 2-5-1 乐句、主歌—副歌对比，并关联对应新教学资产示例音频
+  - 学习中心案例库标题同步为“歌曲 / 平台学习案例”，区分真实歌曲拆解与平台学习案例
 
 - 教学资产从 23 个扩展（已完成首步到 31 个），继续向各阶段均衡：听辨（音程/和弦/节奏型）、旋律、和声进行、编曲层次、混音对比、母带参考
 - 扩大歌曲文字案例库并覆盖更多常用技法与表达

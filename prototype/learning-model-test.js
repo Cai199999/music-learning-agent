@@ -366,7 +366,11 @@ check('复习队列读取复习记录：未到 nextDueAt 不进到期队列，�
 });
 
 check('随堂测验：5 阶段各出 1 题、不泄露答案、答错进入错题优先与统计', function () {
-  assert.strictEqual(LM.QUIZ_QUESTIONS.length, 10);
+  assert.strictEqual(LM.QUIZ_QUESTIONS.length, 30);
+  LM.SKILLS.forEach(function (skill) {
+    const qs = LM.QUIZ_QUESTIONS.filter(function (q) { return q.skillId === skill.id; });
+    assert.ok(qs.length >= 2, skill.id + ' 随堂测验题不足 2 道（实际 ' + qs.length + '）');
+  });
   const state = emptyState();
   const set = LM.buildQuizSet(state);
   assert.strictEqual(set.length, 5);

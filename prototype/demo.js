@@ -1554,7 +1554,7 @@
       renderActive();
       loadSampleAudio();
     });
-    const quickCase = el('span', 'demo-fine', '或者直接点下方任意一个真实歌曲案例。');
+    const quickCase = el('span', 'demo-fine', '或者直接点下方任意一个真实歌曲/平台学习案例。');
     quickRow.append(quickSample, quickCase);
     card.appendChild(quickRow);
     const grid = el('div', 'mode-grid');
@@ -1584,8 +1584,8 @@
     const cases = window.SONG_CASES || [];
     if (cases.length) {
       const library = el('div', 'case-library');
-      library.appendChild(el('h3', '', '真实歌曲案例'));
-      library.appendChild(el('p', 'demo-muted', '来自真实歌曲 / 编曲拆解（B 站公开讲解整理，不含原曲音频）。点一个案例，直接看它如何映射到平台路线。'));
+      library.appendChild(el('h3', '', '歌曲 / 平台学习案例'));
+      library.appendChild(el('p', 'demo-muted', '真实歌曲拆解（B 站公开讲解整理）与平台原创合成学习案例（非真实歌曲）；均只含文字拆解与映射，不内置原曲音频。'));
       const caseGrid = el('div', 'case-grid');
       cases.forEach(function (caseData) {
         const item = el('div', 'case-card');

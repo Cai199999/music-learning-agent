@@ -1241,3 +1241,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `agent-tools.js` 参考乐段检索纳入 `style` 搜索与 `style/skillIds` 输出，便于 Agent 按风格/技能检索新素材。
 - 测试：`scripts/test-teaching-assets.js` 新增元数据与技能覆盖检查（15 技能 × ≥2 素材、≥30 资产、含 dorian/reference 风格）；全部既有资产测试、`npm test`、`npm run check`、9 个 E2E 通过；README/09 计划同步。
 
+### 2026-12-16 系统学习 Phase 3 完成：题库扩到 30 题、案例扩到 7 个
+
+- `learning-model.js`：`QUIZ_QUESTIONS` 从 10 题扩到 30 题，15 个技能每个至少 2 题（新增灵感转译/和弦骨架/歌词可唱性/节奏律动/版本复盘等此前缺失技能题目）；`learning-model-test.js` 断言 30 题与每技能 ≥2 题。
+- `song-cases-data.js`：新增 3 个明确标注 `kind: 'platform_study'`、source='平台原创合成教学案例（非真实歌曲）' 的学习案例：`study-dorian-motif`（D 多利亚动机，关联 `motif-d-dorian-90bpm-4bars`）、`study-f-major-251`（F 大调 2-5-1，关联 `phrase-f-major-251-96bpm-8bars`）、`study-verse-chorus-contrast`（主歌—副歌对比，关联 `phrase-c-major-verse-chorus-100bpm-8bars`），均含 practiceGoal/productionNote/sampleAudio；`demo.js` 案例库标题改为“歌曲 / 平台学习案例”并说明真实歌曲拆解 vs 平台学习案例；`demo-test.js` 更新为 7 个案例并校验 3 个 platform_study。
+- 文档：`docs/theory/03_backend_contract_draft.md` 题库数量、README、`docs/theory/09_systematic_learning_plan.md`（Phase 3 标记完成，下一步 Phase 4）。
+- 测试：`npm test`、`npm run check`、9 个 E2E 通过。
+

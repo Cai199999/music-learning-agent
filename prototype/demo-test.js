@@ -1083,10 +1083,11 @@ test('完成前检查：未写够 3 个音不拦，干净工程不拦，有提�
 
 console.log('\n[18] 真实歌曲案例库 / 借用和弦 / 常见进行');
 
-test('4 个真实歌曲案例字段完整，引用的感受与技法都存在', function () {
-  assert.strictEqual(SONG_CASES.length, 4);
+test('歌曲/学习案例字段完整，引用的感受与技法都存在', function () {
+  assert.strictEqual(SONG_CASES.length, 7);
+  assert.strictEqual(SONG_CASES.filter(function (c) { return c.kind === 'platform_study'; }).length, 3);
   const ids = SONG_CASES.map(function (c) { return c.id; });
-  assert.deepStrictEqual(ids, ['sunny-day', 'sea-sky', 'love-song', 'intro-4536251']);
+  assert.deepStrictEqual(ids, ['sunny-day', 'sea-sky', 'love-song', 'intro-4536251', 'study-dorian-motif', 'study-f-major-251', 'study-verse-chorus-contrast']);
   SONG_CASES.forEach(function (caseData) {
     assert.ok(caseData.title && caseData.source && caseData.expression);
     assert.ok(caseData.inputText && caseData.inputText.length >= 4);

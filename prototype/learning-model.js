@@ -549,6 +549,186 @@
       options: ['只有一张封面图', 'MIDI + 逐轨分轨 WAV + 工程说明 JSON', '只有原曲 MP3', '只有歌词文本'],
       answerIndex: 1,
       explanation: '交接包用于把平台草稿带到 DAW 继续精修：MIDI、分轨 WAV 与说明 JSON 一起打包。'
+    },
+    {
+      id: 'q-song-3',
+      stage: 'songwriting',
+      skillId: 'melody_motif',
+      question: '在 8 小节里重复一个 3–4 音动机，主要帮助听众什么？',
+      options: ['让和声更复杂', '记住这段音乐并感到结构成立', '让低频消失', '自动提高响度'],
+      answerIndex: 1,
+      explanation: '短动机通过重复变成可记忆的核心；8 小节先做到“能记住”比堆音符更重要。'
+    },
+    {
+      id: 'q-song-4',
+      stage: 'songwriting',
+      skillId: 'listening_transcription',
+      question: '扒谱草稿里标为低置信度的小节，正确做法是？',
+      options: ['直接采用不用听', '以原声听辨为准，确认/修改后再采用', '让 AI 自动改工程', '全部删掉'],
+      answerIndex: 1,
+      explanation: '低置信度表示证据不足：先循环听原声并自己判断，只采用你确认/修改的小节。'
+    },
+    {
+      id: 'q-song-5',
+      stage: 'songwriting',
+      skillId: 'inspiration_route',
+      question: '捕获一句灵感后，平台的第一步应该是什么？',
+      options: ['直接生成完整伴奏', '把感受转成技法与学习路线候选，由你确认方向', '自动改你的工程', '上传任意版权歌曲'],
+      answerIndex: 1,
+      explanation: '平台先做灵感转译：给候选路线与技法，方向仍由你确认。'
+    },
+    {
+      id: 'q-song-6',
+      stage: 'songwriting',
+      skillId: 'inspiration_route',
+      question: '在路线规划页上传或录制参考音频前，必须先做什么？',
+      options: ['勾选确认拥有版权或已获合法授权，仅用于学习分析', '把音频公开发布', '关闭浏览器权限', '无需任何确认'],
+      answerIndex: 0,
+      explanation: '上传/录音前需要 audio_rights 授权确认，未勾选会被阻止并记录 consent_blocked。'
+    },
+    {
+      id: 'q-song-7',
+      stage: 'songwriting',
+      skillId: 'harmony_skeleton',
+      question: '“4-5-3-6-2-5-1”在平台里属于什么？',
+      options: ['一种鼓组节奏', '一种常见和弦进行模板', '一种音频压缩格式', '一种歌词押韵方式'],
+      answerIndex: 1,
+      explanation: '4536251 是平台“套用常见进行”的和弦模板，可替换全曲和弦/贝斯并保留旋律。'
+    },
+    {
+      id: 'q-song-8',
+      stage: 'songwriting',
+      skillId: 'harmony_skeleton',
+      question: 'C 大调里的 Ab → Eb（♭VI → ♭III）通常来自哪里？',
+      options: ['C 大调自然音阶内部', '同主音小调（C 小调）的借用和弦', '随机生成的噪声', 'F 大调的音阶'],
+      answerIndex: 1,
+      explanation: 'Ab 与 Eb 来自同主音小调（C 小调），属于调式交替/借用和弦，用来制造一次“转弯”。'
+    },
+    {
+      id: 'q-song-9',
+      stage: 'songwriting',
+      skillId: 'lyrics_vocal',
+      question: '“词曲对位检查”主要帮助你看什么？',
+      options: ['音节数与旋律音数量、句尾落点是否匹配', '自动生成歌词', '提高母带响度', '选择鼓组音色'],
+      answerIndex: 0,
+      explanation: '对位检查展示每句歌词的音节数、对应旋律音数与句尾位置，提示但不自动改词改旋律。'
+    },
+    {
+      id: 'q-song-10',
+      stage: 'songwriting',
+      skillId: 'lyrics_vocal',
+      question: '“人声可唱性检查”主要关注哪些方面？',
+      options: ['音域、大跳与换气点', '文件压缩率', '和弦数量', '母带目标 LUFS'],
+      answerIndex: 0,
+      explanation: '可唱性检查提示音域是否舒适、是否有大跳与换气问题，并给手动删音留休止的候选项。'
+    },
+    {
+      id: 'q-arr-3',
+      stage: 'arrangement',
+      skillId: 'song_sections',
+      question: '把 8 小节分成 A/B 两个乐段的主要目的是？',
+      options: ['让播放速度翻倍', '制造进入/对比/回来的结构感', '让所有轨道静音', '替代录音步骤'],
+      answerIndex: 1,
+      explanation: 'A/B 乐段帮助同一段 8 小节形成对比与层次，而不是从头到尾一模一样。'
+    },
+    {
+      id: 'q-arr-4',
+      stage: 'arrangement',
+      skillId: 'arrangement_layers',
+      question: '平台里的“软音源轨”主要用来做什么？',
+      options: ['跟随和弦进行生成内置伴奏声部', '保存用户上传的音频文件', '自动替用户混音', '替代音频导出'],
+      answerIndex: 0,
+      explanation: '内置轻量软音源轨（电钢分解/弦乐铺底等）跟随当前和弦进行生成伴奏，可调音色/音型/八度并参与混音。'
+    },
+    {
+      id: 'q-arr-5',
+      stage: 'arrangement',
+      skillId: 'rhythm_groove',
+      question: '3/4 拍与 6/8 拍的主要区别是？',
+      options: ['两者完全相同', '3/4 是强-弱-弱三拍；6/8 常按 3+3 分成两大拍', '6/8 没有强拍', '3/4 不能写华尔兹'],
+      answerIndex: 1,
+      explanation: '3/4 按三拍数（强-弱-弱），6/8 每小节 6 个八分音符常按 3+3 分成两个附点大拍。'
+    },
+    {
+      id: 'q-arr-6',
+      stage: 'arrangement',
+      skillId: 'rhythm_groove',
+      question: '节拍器在练习中最主要的作用是？',
+      options: ['代替鼓组音色', '校准拍点、练习稳定节奏', '自动提高音量', '改变调性'],
+      answerIndex: 1,
+      explanation: '节拍器提供稳定拍点参照，帮助你检查进拍、节奏误差与律动。'
+    },
+    {
+      id: 'q-rec-3',
+      stage: 'recording',
+      skillId: 'audio_capture',
+      question: '在平台里录制/导入的音频轨默认保存在哪里？',
+      options: ['本机浏览器 IndexedDB，不上传云端', '公开音乐平台', '项目 Git 仓库', '云端公开网盘'],
+      answerIndex: 0,
+      explanation: '录音/导入音频 Blob 保存在本地 IndexedDB，工程 JSON 只保存元数据与 blobKey。'
+    },
+    {
+      id: 'q-rec-4',
+      stage: 'recording',
+      skillId: 'timeline_edit',
+      question: '时间轴上拖动竖线播放头的主要用途是？',
+      options: ['按小节/拍/格定位试听与编辑位置', '改变工程调性', '自动裁剪所有音频', '删除工程'],
+      answerIndex: 0,
+      explanation: '播放头可点击/拖动到 1/8 格位置，显示时间与第几小节/拍/格，用于对照编辑音频轨。'
+    },
+    {
+      id: 'q-mix-3',
+      stage: 'mixing',
+      skillId: 'mix_balance',
+      question: '通道条上的压缩器主要作用是？',
+      options: ['控制动态范围，让过响与较轻的部分更稳定', '改变歌曲调性', '生成新旋律', '导出 MIDI'],
+      answerIndex: 0,
+      explanation: '压缩器通过阈值与压缩比控制动态范围，让轨道在混音里更稳定、不忽大忽小。'
+    },
+    {
+      id: 'q-mix-4',
+      stage: 'mixing',
+      skillId: 'mix_diagnosis',
+      question: '平台的“混音诊断”属于什么性质？',
+      options: ['专业认证的母带验收报告，会自动改参数', '基于离线渲染特征的启发式教学提示，需要你手动调整', '只能用于录音阶段', '会自动替换你的音色'],
+      answerIndex: 1,
+      explanation: '混音诊断是启发式教学提示（非专业验收），只给指标与手动候选项，不会自动改参数。'
+    },
+    {
+      id: 'q-master-3',
+      stage: 'mastering',
+      skillId: 'mastering_loudness',
+      question: '母带限制器的阈值与释放参数主要控制什么？',
+      options: ['限制峰值上限并控制压缩恢复速度', '决定歌曲调性', '决定歌词押韵', '决定分轨数量'],
+      answerIndex: 0,
+      explanation: '限制器阈值限制最大峰值，释放时间控制压缩恢复速度，配合目标响度一起使用。'
+    },
+    {
+      id: 'q-master-4',
+      stage: 'mastering',
+      skillId: 'final_export',
+      question: '采用扒谱草稿前自动保留“采用扒谱草稿前”版本的作用是什么？',
+      options: ['占用空间没有意义', '保留修改前工程快照，便于版本对比与回退', '自动提升响度', '替代 DAW 交接包'],
+      answerIndex: 1,
+      explanation: '采用前自动保存版本快照，之后可在版本对比中查看差异并恢复，避免误操作丢失原工程。'
+    },
+    {
+      id: 'q-master-5',
+      stage: 'mastering',
+      skillId: 'version_review',
+      question: '版本对比功能最有价值的地方是？',
+      options: ['只显示音符数量', '对比两次保存之间的速度/调性/和弦/混音等差异，并可回退', '自动生成新歌', '替代练习'],
+      answerIndex: 1,
+      explanation: '版本对比让你看到改了什么、确认改动是否有效，并能在不满意时恢复旧版本。'
+    },
+    {
+      id: 'q-master-6',
+      stage: 'mastering',
+      skillId: 'version_review',
+      question: '个人中心的“过程事件日志”主要用来做什么？',
+      options: ['记录操作输入/输出摘要，便于复盘与导出追溯', '保存原始音频文件', '公开发布作品', '提高音频采样率'],
+      answerIndex: 0,
+      explanation: '事件日志记录操作摘要（seq/时间/视图/上下文/输入输出），可筛选、展开与导出复盘，不含音频二进制。'
     }
   ];
 
