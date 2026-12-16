@@ -3252,3 +3252,96 @@
 .audio-model-status { font-size: 12px; margin: 4px 0; opacity: 0.95; }
 .audio-model-status.llm-on { color: #9be7b0; }
 .audio-model-status.llm-off { color: #f2b56b; }
+
+/* AI 辅助扒谱：引导练习（先听后揭示、逐小节确认） */
+.transcription-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.mode-chip {
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  background: rgba(10, 16, 30, 0.45);
+  color: inherit;
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mode-chip.selected {
+  border-color: rgba(155, 231, 176, 0.55);
+  color: #9be7b0;
+  background: rgba(155, 231, 176, 0.1);
+}
+.guided-bar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.guided-bar-chip {
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  background: rgba(10, 16, 30, 0.4);
+  color: inherit;
+  border-radius: 99px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.guided-bar-chip.active {
+  border-color: rgba(158, 203, 255, 0.7);
+  color: #9ecbff;
+}
+.guided-bar-chip.confirmed { color: #9be7b0; border-color: rgba(155, 231, 176, 0.45); }
+.guided-bar-chip.custom { color: #ffd28a; border-color: rgba(255, 210, 138, 0.45); }
+.guided-bar-chip.skipped { opacity: 0.55; text-decoration: line-through; }
+.guided-bar-card {
+  border: 1px solid rgba(140, 160, 200, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(10, 16, 30, 0.3);
+}
+.guided-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.guided-bar-head h5 { margin: 0; }
+.guided-listen-row,
+.guided-guess-row,
+.guided-custom-row,
+.guided-actions,
+.guided-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.guided-guess-row input,
+.guided-custom-row input {
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  min-width: 160px;
+}
+.guided-ai-candidate {
+  border-left: 2px solid rgba(140, 160, 200, 0.35);
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.guided-candidate-line { margin: 0; font-size: 13px; }
+.guided-summary { margin-top: 8px; }

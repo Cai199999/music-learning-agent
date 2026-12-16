@@ -1400,6 +1400,7 @@
     const patchRes = root.TranscriptionModel.buildProjectPatch(draft, {
       project: project,
       selectedBars: opts.selectedBars,
+      chordOverrides: opts.chordOverrides,
       bassForChord: opts.bassForChord || bassForChord
     });
     if (!patchRes.valid) return { changed: false, reason: patchRes.reason || '扒谱草稿无效' };

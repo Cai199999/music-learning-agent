@@ -73,6 +73,11 @@
         transcriptionTempoOverride: null,
         audioSelectedIntents: [],
         transcriptionDraft: null,
+        transcriptionMode: 'guided',
+        guidedBar: 0,
+        guidedGuesses: {},
+        guidedRevealedBars: {},
+        guidedDecisions: {},
         routeSource: 'text',
         caseId: '',
         route: null,
@@ -102,6 +107,11 @@
     // 音频分析结果刷新后不可恢复，依赖它的扒谱草稿与手动速度覆盖也一并清空
     merged.planner.transcriptionDraft = null;
     merged.planner.transcriptionTempoOverride = null;
+    if (merged.planner.transcriptionMode !== 'quick') merged.planner.transcriptionMode = 'guided';
+    merged.planner.guidedBar = 0;
+    merged.planner.guidedGuesses = {};
+    merged.planner.guidedRevealedBars = {};
+    merged.planner.guidedDecisions = {};
     if (merged.planner.route && merged.planner.route.mode === 'audio') {
       // 路线结果本身可以保留，但刷新后音频文件不在内存里
       merged.planner.routeSource = 'text';

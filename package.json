@@ -18,6 +18,7 @@
     "serve:llm": "python3 scripts/llm_server.py",
     "e2e:llm": "python3 scripts/e2e_llm_intent.py",
     "e2e:transcription": "python3 scripts/e2e_transcription.py",
+    "e2e:recording": "python3 scripts/e2e_planner_recording.py",
     "test:audio-model": "python3 scripts/test_audio_model_worker.py"
   }
 }

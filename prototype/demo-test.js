@@ -2178,6 +2178,17 @@ test('AI 辅助扒谱草稿：applyTranscriptionDraft 写入工程并保留采�
   assert.strictEqual(partial.after.chords[1], 'Dm');
   assert.ok(p2.tracks.melody.some(function (n) { return n.bar === 1 && n.pitch === 60; }));
   assert.ok(p2.tracks.melody.some(function (n) { return n.bar === 0 && n.pitch === 64; }));
+  // 引导模式：按小节选择 + 用户自定义和弦覆盖
+  const p3 = DEMO.createProject(null);
+  p3.tracks.chords = ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
+  p3.tracks.melody = [];
+  const guided = DEMO.applyTranscriptionDraft(p3, draft, { selectedBars: [0, 1], chordOverrides: { 0: 'Dm7', 1: 'G', 3: 'C' } });
+  assert.strictEqual(guided.changed, true);
+  assert.strictEqual(p3.tracks.chords[0], 'Dm7');
+  assert.strictEqual(p3.tracks.chords[1], 'G');
+  assert.strictEqual(p3.tracks.chords[3], 'Em'); // 未选小节忽略覆盖
+  assert.strictEqual(p3.tracks.bass[0], DEMO.bassForChord('Dm7'));
+  assert.ok(p3.tracks.melody.every(function (n) { return n.bar === 0 || n.bar === 1; }));
   assert.strictEqual(DEMO.applyTranscriptionDraft(null, draft).changed, false);
   assert.strictEqual(DEMO.applyTranscriptionDraft(project, null).changed, false);
 });

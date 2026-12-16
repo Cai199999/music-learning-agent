@@ -422,8 +422,10 @@
     const chords = [];
     const bass = [];
     let hasBass = typeof opts.bassForChord === 'function';
+    const overrides = opts.chordOverrides && typeof opts.chordOverrides === 'object' ? opts.chordOverrides : {};
     for (let bar = 0; bar < bars; bar += 1) {
-      const draftChord = draft.chords[bar] && draft.chords[bar].label ? draft.chords[bar].label : null;
+      const overrideRaw = overrides[bar] !== undefined && overrides[bar] !== null ? String(overrides[bar]).trim() : '';
+      const draftChord = overrideRaw || (draft.chords[bar] && draft.chords[bar].label ? draft.chords[bar].label : null);
       const isSelected = !!selectedSet[bar];
       const chord = isSelected && draftChord ? draftChord : (existingChords[bar] || draftChord || 'C');
       chords.push(chord);

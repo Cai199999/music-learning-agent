@@ -17,6 +17,9 @@
     transcription_auditioned: '试听 AI 扒谱草稿',
     transcription_applied: '采用 AI 扒谱草稿到工程',
     transcription_tempo_override: '手动修正扒谱速度并重新生成',
+    transcription_hint_revealed: '查看 AI 扒谱提示',
+    transcription_bar_auditioned: '循环试听原音频小节',
+    transcription_bar_confirmed: '确认/修改/跳过扒谱小节',
     case_opened: '打开真实歌曲案例',
     route_generated: '生成路线候选',
     route_confirmed: '生成学习路线',
@@ -143,7 +146,7 @@ const EVENT_CATEGORIES = [
 
   function eventCategory(name) {
     if (['analysis_started', 'analysis_finished', 'analysis_failed', 'audio_model_analyzed', 'audio_model_failed', 'transcription_generated', 'transcription_auditioned',
-      'transcription_tempo_override', 'case_opened',
+      'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'case_opened',
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',

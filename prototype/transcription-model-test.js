@@ -152,6 +152,19 @@ check('buildProjectPatch：生成 tempo/key/chords/bass/melody，支持按小节
   // 未选小节保留原旋律 + 选中第 1 小节草稿旋律
   assert.ok(partial.patch.melody.some(function (n) { return n.bar === 1 && n.pitch === 60; }));
   assert.ok(partial.patch.melody.some(function (n) { return n.bar === 0 && n.pitch === 64; }));
+  // 引导模式：按小节选择 + 用户自定义和弦覆盖（只影响选中且提供覆盖的小节）
+  const guided = TM.buildProjectPatch(draft, {
+    project: project,
+    selectedBars: [0, 1],
+    chordOverrides: { 0: 'Dm7', 1: 'G/B', 5: 'D' },
+    bassForChord: function (label) { return bassMap[label] || 'X2'; }
+  });
+  assert.strictEqual(guided.patch.chords[0], 'Dm7');
+  assert.strictEqual(guided.patch.chords[1], 'G/B');
+  assert.strictEqual(guided.patch.chords[2], 'Em'); // 未选小节保留工程原值
+  assert.strictEqual(guided.patch.chords[5], 'Am'); // 未选小节的覆盖被忽略，保留工程原值
+  assert.strictEqual(guided.patch.bass[0], 'X2');
+  assert.ok(guided.patch.melody.every(function (n) { return n.bar === 0 || n.bar === 1; }));
   assert.strictEqual(TM.buildProjectPatch(null).valid, false);
 });
 

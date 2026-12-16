@@ -139,13 +139,21 @@ check('planner：音频模型分析中状态与手动速度覆盖字段默认存
   const def = SM.createDefaultState();
   assert.strictEqual(def.planner.audioModelAnalyzing, false);
   assert.strictEqual(def.planner.transcriptionTempoOverride, null);
+  assert.strictEqual(def.planner.transcriptionMode, 'guided');
+  assert.deepStrictEqual(def.planner.guidedDecisions, {});
   const restored = SM.normalizeState({
-    planner: { audioModelAnalyzing: true, transcriptionTempoOverride: 88, transcriptionDraft: { summary: 'old' } }
+    planner: {
+      audioModelAnalyzing: true, transcriptionTempoOverride: 88, transcriptionDraft: { summary: 'old' },
+      transcriptionMode: 'quick', guidedBar: 3, guidedGuesses: { 0: 'C' }, guidedRevealedBars: { 0: true }, guidedDecisions: { 0: { status: 'confirmed' } }
+    }
   });
   assert.strictEqual(restored.planner.audioModelAnalyzing, false);
-  // 音频分析结果刷新后清空，依赖它的扒谱草稿与手动速度覆盖也清空
+  // 音频分析结果刷新后清空，依赖它的扒谱草稿、手动速度覆盖与引导进度也清空
   assert.strictEqual(restored.planner.transcriptionTempoOverride, null);
   assert.strictEqual(restored.planner.transcriptionDraft, null);
+  assert.strictEqual(restored.planner.transcriptionMode, 'quick');
+  assert.strictEqual(restored.planner.guidedBar, 0);
+  assert.deepStrictEqual(restored.planner.guidedDecisions, {});
 });
 
 check('consents：默认关闭，旧数据迁移保留并规范化 policyVersion', function () {

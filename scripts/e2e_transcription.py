@@ -227,6 +227,11 @@ return {
   barsRendered: document.querySelectorAll('.transcription-bar').length,
   hasAudition: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '试听扒谱草稿'),
   hasAdopt: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '采用到 8 小节工程'),
+  modeGuidedSelected: !!document.querySelector('.transcription-mode-guided.selected'),
+  hasGuidedCard: !!document.querySelector('.guided-bar-card'),
+  hasGuessInput: !!document.querySelector('.guided-chord-guess'),
+  hasRevealBtn: !!document.querySelector('.guided-reveal-btn'),
+  hasLoopBtn: !!document.querySelector('.guided-loop-btn'),
   panelText: (document.querySelector('.transcription-panel') || {}).textContent || ''
 };
 """)
@@ -235,13 +240,18 @@ return {
             raise AssertionError("未生成扒谱草稿或事件: %r" % (draft_state,))
         if draft_state["event"]["output"].get("trainingConsentGranted") is not True:
             raise AssertionError("扒谱生成事件未记录训练授权状态: %r" % (draft_state["event"],))
-        if not (draft["bars"] == 8 and len(draft["chords"]) == 8 and draft_state["barsRendered"] == 8
-                and draft_state["hasAudition"] and draft_state["hasAdopt"]
+        if not (draft["bars"] == 8 and len(draft["chords"]) == 8
                 and draft["bpm"]["value"] >= 30 and draft["bpm"]["value"] <= 240
                 and draft["key"]["projectKey"]):
             raise AssertionError("扒谱草稿结构异常: %r" % (draft_state,))
-        if not (draft["summary"] in draft_state["panelText"] and "AI 辅助扒谱" in draft_state["panelText"]):
-            raise AssertionError("扒谱面板未展示草稿摘要")
+        if not (draft_state["modeGuidedSelected"] and draft_state["barsRendered"] == 0
+                and draft_state["hasGuidedCard"] and draft_state["hasGuessInput"]
+                and draft_state["hasRevealBtn"] and draft_state["hasLoopBtn"]
+                and "AI 辅助扒谱" in draft_state["panelText"]
+                and "AI 候选和弦：" not in draft_state["panelText"]
+                and "低置信度小节：" not in draft_state["panelText"]
+                and draft_state["event"]["input"].get("mode") == "guided"):
+            raise AssertionError("默认引导模式应先听后揭示、不一次展示全部答案: %r" % (draft_state,))
         mt = model_state["modelTranscription"]
         if mt and mt["noteCount"] > 0:
             if not (draft["melodySource"] == "model" and draft["melodyEngine"] == mt["engine"]
@@ -254,6 +264,33 @@ return {
                 raise AssertionError("模型节拍可用时草稿速度来源异常: %r" % (draft["bpm"],))
         elif draft["bpm"].get("provider") != "dsp":
             raise AssertionError("无模型节拍且 DSP 有 BPM 时应使用 DSP: %r" % (draft["bpm"],))
+
+        # 5. 切换到快速草稿：可一次查看全部结果（复习/赶时间）
+        sync("""
+const btn = document.querySelector('.transcription-mode-quick');
+if (!btn) throw new Error('找不到快速草稿模式按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.3)
+        quick_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const d = p.transcriptionDraft || null;
+return {
+  modeQuickSelected: !!document.querySelector('.transcription-mode-quick.selected'),
+  barsRendered: document.querySelectorAll('.transcription-bar').length,
+  hasAudition: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '试听扒谱草稿'),
+  hasAdopt: !!Array.from(document.querySelectorAll('.transcription-panel button')).find(b => b.textContent.trim() === '采用到 8 小节工程'),
+  panelText: (document.querySelector('.transcription-panel') || {}).textContent || '',
+  summary: d ? d.summary : ''
+};
+""")
+        if not (quick_state["modeQuickSelected"] and quick_state["barsRendered"] == 8
+                and quick_state["hasAudition"] and quick_state["hasAdopt"]
+                and quick_state["summary"] in quick_state["panelText"]):
+            raise AssertionError("快速草稿模式异常: %r" % (quick_state,))
 
         override_state = sync("""
 const inp = document.querySelector('.transcription-tempo-override');
@@ -279,7 +316,8 @@ return {
     melody: d.melody, lowConfidenceBars: d.lowConfidenceBars,
     issues: d.issues.map(i => i.code), summary: d.summary
   } : null,
-  event: ev ? { input: ev.input, output: ev.output } : null
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  guidedDecisionsReset: !p.guidedDecisions || Object.keys(p.guidedDecisions).length === 0
 };
 """)
         override_draft = override_state["draft"]
@@ -288,17 +326,139 @@ return {
                 and override_draft["bpm"]["value"] == 96
                 and override_draft["bpm"]["source"] == "manual"
                 and override_draft["grid"]["tempo"] == 96
-                and override_ev["input"].get("tempoOverride") == 96):
+                and override_ev["input"].get("tempoOverride") == 96
+                and override_state["guidedDecisionsReset"]):
             raise AssertionError("手动速度覆盖异常: %r" % (override_state,))
         draft = override_draft
 
-        adopt_click = sync("""
-const btn = Array.from(document.querySelectorAll('.transcription-panel button'))
-  .find(b => b.textContent.trim() === '采用到 8 小节工程');
-if (!btn) throw new Error('找不到“采用到 8 小节工程”');
+        # 6. 切回引导练习：先听原声 → 写下判断 → 揭示提示 → 逐小节确认/修改/跳过
+        sync("""
+const btn = document.querySelector('.transcription-mode-guided');
+if (!btn) throw new Error('找不到引导练习模式按钮');
 btn.click();
 return true;
 """)
+        time.sleep(0.3)
+        guided_initial = sync("""
+const adopt = document.querySelector('.guided-adopt-btn');
+return {
+  modeGuided: !!document.querySelector('.transcription-mode-guided.selected'),
+  hasCard: !!document.querySelector('.guided-bar-card'),
+  adoptDisabled: !!(adopt && adopt.disabled),
+  candidateVisible: !!document.querySelector('.guided-ai-candidate'),
+  panelText: (document.querySelector('.transcription-panel') || {}).textContent || ''
+};
+""")
+        if not (guided_initial["modeGuided"] and guided_initial["hasCard"]
+                and guided_initial["adoptDisabled"] and not guided_initial["candidateVisible"]
+                and "先听" in guided_initial["panelText"]):
+            raise AssertionError("引导练习初始状态异常: %r" % (guided_initial,))
+
+        sync("""
+const guess = document.querySelector('.guided-chord-guess');
+if (!guess) throw new Error('找不到你的判断输入框');
+guess.value = 'C';
+guess.dispatchEvent(new Event('input', { bubbles: true }));
+const loopBtn = document.querySelector('.guided-loop-btn');
+if (loopBtn) loopBtn.click();
+const reveal = document.querySelector('.guided-reveal-btn');
+if (!reveal) throw new Error('找不到看 AI 提示按钮');
+reveal.click();
+return true;
+""")
+        time.sleep(0.4)
+        reveal_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'transcription_hint_revealed').slice(-1)[0] || null;
+const audition = evs.filter(e => e.name === 'transcription_bar_auditioned').slice(-1)[0] || null;
+return {
+  candidateText: (document.querySelector('.guided-ai-candidate') || {}).textContent || '',
+  guessText: document.querySelector('.guided-chord-guess') ? document.querySelector('.guided-chord-guess').value : '',
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  audition: audition ? { input: audition.input, output: audition.output } : null,
+  adoptDisabled: !!(document.querySelector('.guided-adopt-btn') || {}).disabled
+};
+""")
+        if not (reveal_state["event"] and reveal_state["event"]["input"].get("bar") == 0
+                and reveal_state["event"]["input"].get("userGuess") == "C"
+                and reveal_state["event"]["output"].get("aiChord") == draft["chords"][0]["label"]
+                and "AI 候选和弦：" in reveal_state["candidateText"]
+                and draft["chords"][0]["label"] in reveal_state["candidateText"]
+                and reveal_state["audition"]
+                and reveal_state["adoptDisabled"]):
+            raise AssertionError("引导揭示/试听事件异常: %r" % (reveal_state,))
+
+        # 第 1 小节：按用户修改的和弦 C 采用（与 AI 候选不同）
+        sync("""
+const inp = document.querySelector('.guided-custom-chord');
+if (!inp) throw new Error('找不到修改和弦输入框');
+inp.value = 'C';
+inp.dispatchEvent(new Event('input', { bubbles: true }));
+const btn = document.querySelector('.guided-custom-btn');
+if (!btn) throw new Error('找不到按我改的和弦采用按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.3)
+        d0 = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'transcription_bar_confirmed').slice(-1)[0] || null;
+return {
+  decisions: p.guidedDecisions || null,
+  guidedBar: p.guidedBar,
+  event: ev ? { input: ev.input, output: ev.output } : null
+};
+""")
+        if not (d0["decisions"] and d0["decisions"].get("0", d0["decisions"].get(0, {})).get("status") == "custom"
+                and d0["decisions"].get("0", d0["decisions"].get(0, {})).get("chord") == "C"
+                and d0["guidedBar"] == 1
+                and d0["event"] and d0["event"]["input"].get("bar") == 0
+                and d0["event"]["input"].get("decision") == "custom"
+                and d0["event"]["output"].get("chord") == "C"):
+            raise AssertionError("引导自定义和弦异常: %r" % (d0,))
+
+        # 第 2 小节：揭示并确认 AI 候选
+        sync("document.querySelector('.guided-reveal-btn').click(); return true;")
+        time.sleep(0.3)
+        sync("document.querySelector('.guided-confirm-btn').click(); return true;")
+        time.sleep(0.3)
+        d1 = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+return { decisions: p.guidedDecisions || null, guidedBar: p.guidedBar };
+""")
+        if not (d1["decisions"].get("1", d1["decisions"].get(1, {})).get("status") == "confirmed"
+                and d1["decisions"].get("1", d1["decisions"].get(1, {})).get("chord") == draft["chords"][1]["label"]
+                and d1["guidedBar"] == 2):
+            raise AssertionError("引导确认 AI 候选异常: %r" % (d1,))
+
+        # 第 3 小节：跳过
+        sync("document.querySelector('.guided-skip-btn').click(); return true;")
+        time.sleep(0.3)
+        d2 = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const btn = document.querySelector('.guided-adopt-btn');
+return {
+  decisions: p.guidedDecisions || null,
+  guidedBar: p.guidedBar,
+  adoptText: btn ? btn.textContent : '',
+  adoptDisabled: !!(btn && btn.disabled)
+};
+""")
+        if not (d2["decisions"].get("2", d2["decisions"].get(2, {})).get("status") == "skipped"
+                and d2["guidedBar"] == 3
+                and not d2["adoptDisabled"] and "2 个小节" in d2["adoptText"]):
+            raise AssertionError("引导跳过/采用计数异常: %r" % (d2,))
+
+        sync("document.querySelector('.guided-adopt-btn').click(); return true;")
         time.sleep(0.7)
         deadline = time.time() + 10
         while time.time() < deadline:
@@ -322,6 +482,11 @@ return {
     versions: (project.versions || []).map(v => v.note)
   } : null,
   appliedEvent: ev ? { input: ev.input, output: ev.output } : null,
+  events: {
+    reveals: evs.filter(e => e.name === 'transcription_hint_revealed').length,
+    auditions: evs.filter(e => e.name === 'transcription_bar_auditioned').length,
+    decisions: evs.filter(e => e.name === 'transcription_bar_confirmed').length
+  },
   view: st.view,
   lessonId: st.activeLessonId,
   hasLearnProject: !!document.querySelector('#view-learn .project-strip'),
@@ -329,17 +494,37 @@ return {
 };
 """)
         project = applied["project"]
+        ev_in = applied["appliedEvent"]["input"] if applied["appliedEvent"] else {}
         if not project or not applied["appliedEvent"]:
-            raise AssertionError("采用扒谱草稿失败: %r" % (applied,))
-        expected_chords = [c["label"] for c in draft["chords"]]
+            raise AssertionError("引导采用扒谱草稿失败: %r" % (applied,))
+        before_chords = applied["appliedEvent"]["output"]["before"]["chords"]
+        unchanged_other_bars = all(project["chords"][b] == before_chords[b] for b in range(2, 8))
+        expected_selected_notes = sorted(
+            (n["bar"], n["step"], n["pitch"], n.get("len", 1))
+            for n in draft["melody"] if n["bar"] in (0, 1)
+        )
+        actual_selected_notes = sorted(
+            (n["bar"], n["step"], n["pitch"], n.get("len", 1))
+            for n in project["melody"] if n.get("bar") in (0, 1)
+        )
         if not (applied["view"] == "learn" and applied["hasLearnProject"]
                 and project["tempo"] == draft["bpm"]["value"]
                 and project["key"] == draft["key"]["projectKey"]
-                and project["chords"] == expected_chords
-                and len(project["melody"]) == len(draft["melody"])
+                and project["chords"][0] == "C"
+                and project["chords"][1] == draft["chords"][1]["label"]
+                and unchanged_other_bars
+                and expected_selected_notes == actual_selected_notes
                 and "采用扒谱草稿前" in project["versions"]
-                and applied["appliedEvent"]["output"].get("changed") is True):
-            raise AssertionError("采用扒谱草稿后的工程状态异常: %r" % (applied,))
+                and ev_in.get("mode") == "guided"
+                and ev_in.get("selectedBars") == [0, 1]
+                and ev_in.get("confirmedBars") == 1
+                and ev_in.get("customBars") == 1
+                and ev_in.get("skippedBars") == 1
+                and applied["appliedEvent"]["output"].get("changed") is True
+                and applied["events"]["reveals"] >= 2
+                and applied["events"]["auditions"] >= 1
+                and applied["events"]["decisions"] == 3):
+            raise AssertionError("引导采用后的工程/事件状态异常: %r / selected=%r / actual=%r" % (applied, expected_selected_notes, actual_selected_notes))
         if applied["errors"]:
             raise AssertionError("页面出现 JS 错误: %r" % (applied["errors"],))
         print("PASS: AI transcription E2E")
@@ -361,6 +546,14 @@ return {
             "draftIssues": draft["issues"],
             "lowConfidenceBars": draft["lowConfidenceBars"],
             "tempoOverride": {"value": draft["bpm"]["value"], "source": draft["bpm"]["source"], "event": override_ev["input"]},
+            "guided": {
+                "mode": "guided",
+                "selectedBars": ev_in.get("selectedBars"),
+                "confirmedBars": ev_in.get("confirmedBars"),
+                "customBars": ev_in.get("customBars"),
+                "skippedBars": ev_in.get("skippedBars"),
+                "events": applied["events"]
+            },
             "appliedProject": {
                 "tempo": project["tempo"],
                 "key": project["key"],

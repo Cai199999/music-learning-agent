@@ -1157,3 +1157,17 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - **健康检查子进程 stdin 阻塞（偶发）**：`llm_server.py` 调用音频 worker `--health` 时 `input=None` 会继承服务进程 stdin；在 `npm test` 管道 stdin 未 EOF 时 worker 读取 stdin 阻塞，导致 `/api/audio/health` 10 秒超时，测试偶发失败。现健康检查显式 `stdin=subprocess.DEVNULL`，并在真实 worker 与测试替身中避免 `--health` 前读取 stdin；连续 5 次服务代理测试与全量回归稳定通过。
 - `test_audio_model_worker.py` 增至 6 项、`state-model-test.js` 同步；E2E 与报告同步。
 
+### 2026-12-16 辅助扒谱人机交互（默认引导练习，不替代用户扒谱）+ 录音链路 E2E
+
+- 需求：用户问“能录一段音频扒谱吗”，并强调 AI 不能替代用户扒谱、只能辅助；据此重做扒谱交互，避免“一次摊开全部答案 + 一键采用整首”。
+- `state-model.js`：planner 新增 `transcriptionMode`（默认 `guided`，可选 `quick`）、`guidedBar`、`guidedGuesses`、`guidedRevealedBars`、`guidedDecisions`；刷新时清空草稿及引导进度。
+- `demo.js`：
+  - 扒谱面板新增交互模式切换：默认 `引导练习（先听再揭示）`，可选 `快速草稿（直接看全部结果）`（明确 opt-in，仍不自动写工程）。
+  - 引导模式一次只展示一个小节：循环试听原音频当前小节（按估算 BPM 计算时间段，使用原上传/录音 blob URL；记录 `transcription_bar_auditioned`）；用户先写“我的判断”（可选）；点击“看 AI 提示”才揭示当前小节 AI 候选和弦/置信度/覆盖/旋律线索（记录 `transcription_hint_revealed`）；每节可选“确认采用 AI 候选 / 按我改的和弦采用 / 跳过 / 重新听辨”（记录 `transcription_bar_confirmed`）；进度条显示各小节状态；只有确认/修改的小节进入采用（按钮显示已确认数量，未确认禁用；采用前仍保存“采用扒谱草稿前”快照）。
+  - `adoptTranscriptionDraft` 支持 `selectedBars` + `chordOverrides`，事件 `transcription_applied` 记录 mode/selectedBars/confirmedBars/customBars/skippedBars；快速模式保留原有一次查看全部结果/整首采用流程。
+  - 速度手动覆盖行抽成 `appendTempoOverrideRow` 供两种模式复用；切换/离开视图/新分析/采用时停止引导原声音频循环；上传移除时清空引导状态。
+- `transcription-model.js` / `demo-data.js`：`buildProjectPatch` 支持 `chordOverrides`（仅对选中且提供覆盖的小节生效，贝斯跟随自定义和弦；未选小节保留工程原值）。
+- 事件模型新增 `transcription_hint_revealed` / `transcription_bar_auditioned` / `transcription_bar_confirmed`（analysis）并接入测试。
+- 录音验证：新增 `scripts/e2e_planner_recording.py`（`npm run e2e:recording`）：用 Mock MediaRecorder/getUserMedia 注入示例 WAV，验证未授权勾选时录音被阻止并记 `consent_blocked`、授权后 `开始录音→停止录音` 生成“录音 …”名称与 blob、自动本地 DSP + Basic Pitch + 节拍分析并生成引导草稿；真实麦克风仍需浏览器授权（无头测试不覆盖真实硬件）。
+- 测试：`e2e_transcription.py` 改测默认引导模式（不提前显示全部答案、逐节揭示/自定义/确认/跳过、仅采用 2 个小节、事件与未选小节保持不变、手动速度覆盖后重置引导进度）并保留快速模式与模型/节拍断言；`transcription-model-test.js` 11 项、`demo-test.js` 101 项、`state-model-test.js` 7 项通过；README/03 同步。
+
