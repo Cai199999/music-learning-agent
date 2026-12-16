@@ -3231,3 +3231,20 @@
 .policy-details summary { cursor: pointer; }
 .policy-body { margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
 .policy-item { margin: 0; line-height: 1.5; }
+
+.transcription-tempo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.transcription-tempo-override {
+  width: 68px;
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+}

@@ -190,6 +190,42 @@ return {
         if not (draft["summary"] in draft_state["panelText"] and "AI 辅助扒谱" in draft_state["panelText"]):
             raise AssertionError("扒谱面板未展示草稿摘要")
 
+        override_state = sync("""
+const inp = document.querySelector('.transcription-tempo-override');
+if (!inp) throw new Error('找不到手动速度输入框');
+inp.value = '96';
+inp.dispatchEvent(new Event('input', { bubbles: true }));
+inp.dispatchEvent(new Event('change', { bubbles: true }));
+const btn = Array.from(document.querySelectorAll('.transcription-panel button'))
+  .find(b => b.textContent.trim() === '按此速度重新生成');
+if (!btn) throw new Error('找不到“按此速度重新生成”');
+btn.click();
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const d = p.transcriptionDraft || null;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'transcription_tempo_override').slice(-1)[0] || null;
+return {
+  draft: d ? {
+    engine: d.engine, bars: d.bars, bpm: d.bpm, key: d.key, grid: d.grid,
+    chords: d.chords.map(c => ({ bar: c.bar, label: c.label, confidence: c.confidence, source: c.source })),
+    melody: d.melody, lowConfidenceBars: d.lowConfidenceBars,
+    issues: d.issues.map(i => i.code), summary: d.summary
+  } : null,
+  event: ev ? { input: ev.input, output: ev.output } : null
+};
+""")
+        override_draft = override_state["draft"]
+        override_ev = override_state["event"]
+        if not (override_draft and override_ev
+                and override_draft["bpm"]["value"] == 96
+                and override_draft["bpm"]["source"] == "manual"
+                and override_draft["grid"]["tempo"] == 96
+                and override_ev["input"].get("tempoOverride") == 96):
+            raise AssertionError("手动速度覆盖异常: %r" % (override_state,))
+        draft = override_draft
+
         adopt_click = sync("""
 const btn = Array.from(document.querySelectorAll('.transcription-panel button'))
   .find(b => b.textContent.trim() === '采用到 8 小节工程');
@@ -249,6 +285,7 @@ return {
             "draftSummary": draft["summary"],
             "draftIssues": draft["issues"],
             "lowConfidenceBars": draft["lowConfidenceBars"],
+            "tempoOverride": {"value": draft["bpm"]["value"], "source": draft["bpm"]["source"], "event": override_ev["input"]},
             "appliedProject": {
                 "tempo": project["tempo"],
                 "key": project["key"],

@@ -48,7 +48,7 @@ node prototype/event-model-test.js
 
 **v1.0 定位核心旅程 E2E**：`python3 scripts/e2e_core_journey.py --server-cmd`（或 `npm run e2e:journey`）— 从“灵感捕获/文字入口”开始，走通学习路线 → 8 小节实验室（词曲/编曲/录音音频轨/混音诊断/母带响度）→ 成品 WAV 与 DAW 交接包 → 数据导出与事件可追溯校验。
 
-**AI 辅助扒谱 E2E**：`python3 scripts/e2e_transcription.py --server-cmd`（或 `npm run e2e:transcription`）— 示例音频分析 → 生成 8 小节扒谱草稿 → 校验逐小节置信度/待确认标记/问题 → 采用到 8 小节工程并保留版本快照。
+**AI 辅助扒谱 E2E**：`python3 scripts/e2e_transcription.py --server-cmd`（或 `npm run e2e:transcription`）— 示例音频分析 → 生成 8 小节扒谱草稿 → 校验逐小节置信度/待确认标记/问题 → 采用到 8 小节工程并保留版本快照。开放版权实测见 [docs/research/open-license-transcription-test.md](docs/research/open-license-transcription-test.md)。
 
 **案例作品实战测试**：`python3 scripts/e2e_love_song_work.py --server-cmd`（或 `npm run e2e:love-song`）— 以方大同《Love Song》案例为输入，通过真实 UI 完成 8 小节作品（借用和弦 Ab→Eb/旋律/歌词/软音源/混音诊断/母带/成品 WAV/DAW 交接），测试记录见 [docs/research/love-song-case-work-test.md](docs/research/love-song-case-work-test.md)。
 
@@ -68,6 +68,6 @@ node prototype/event-model-test.js
 - **混音诊断与分轨导出（Phase B）**：`mix-diagnosis.js` 复用离线渲染 PCM 与 `audio-analysis.js` 特征，输出峰值/RMS/削波/低频高频占比/动态范围与低频遮蔽启发式提示（不当专业验收），并生成可点击的手动候选项（贝斯/鼓组降音量、和弦低切/高频收敛等，点击才应用、不自动修改）；支持导出含音频轨与调音参数的混音 WAV 以及逐轨分轨 WAV；人声可唱性超标时给出删音留休止的手动候选项。
 - **轻量母带与响度反馈（Phase C）**：`mastering-model.js` 提供母带参数模型（总线 EQ/压缩/限制器/目标 LUFS）与近似 BS.1770 响度估算（K-weighting + 400ms/100ms 分块 + -70 LUFS/-10 LU 门限，教学近似非认证响度计）；工程条新增“母带”面板：开关、EQ、压缩、限制器、目标响度、总输出增益（`mix.master.gain`）、参考音频本地分析、外部成品音频本地分析与响度/频段对比；响度检查与成品 WAV 使用相同离线渲染参数（尾音 + 峰值保护），偏差时提示可手动调整的总输出增益（不自动应用）；母带参数进入播放、离线渲染、版本对比、JSON 导入导出与本地数据导出；工程条可编辑速度 BPM 与调性。
 - **成品 WAV 与 DAW 交接包（Phase C）**：支持导出含母带总线与音频轨的成品 WAV 并附响度报告；`daw-package.js` 生成 DAW 工程说明 JSON（速度/调性/拍号/小节结构/和弦贝斯鼓组/歌词/配器开关/混音与母带参数/音频轨与软音源轨元数据/分轨清单），并把 MIDI + 分轨 WAV + 说明 JSON 打包为单个无压缩 ZIP（纯 JS 实现，无第三方依赖）一次性下载；支持导回外部成品音频做本地分析与响度对比（音频不上传）。
-- **AI 辅助扒谱（Phase 1 本地 DSP 草稿）**：`transcription-model.js` 把本地音频分析（BPM/调性/三和弦/实验性单音旋律）按小节/八分格量化成 8 小节可编辑草稿；在地铁/路线规划页音频分析结果下方点击“生成 8 小节扒谱草稿”，逐小节查看和弦置信度、旋律音与低置信度标记（`待确认`），可“试听扒谱草稿”并“采用到 8 小节工程”（采用前自动保留“采用扒谱草稿前”版本快照）；只给草稿与置信度，不自动改音符/不生成音频；`transcription_generated` / `transcription_auditioned` / `transcription_applied` 事件可追溯。
+- **AI 辅助扒谱（Phase 1 本地 DSP 草稿）**：`transcription-model.js` 把本地音频分析（BPM/调性/三和弦/实验性单音旋律）按小节/八分格量化成 8 小节可编辑草稿；在地铁/路线规划页音频分析结果下方点击“生成 8 小节扒谱草稿”，逐小节查看和弦置信度、旋律音与低置信度标记（`待确认`），可“试听扒谱草稿”并“采用到 8 小节工程”（采用前自动保留“采用扒谱草稿前”版本快照）；未检测到稳定速度时诚实回退默认 72 BPM 并提示数拍，可手动输入 BPM“按此速度重新生成”；只给草稿与置信度，不自动改音符/不生成音频；`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override` / `transcription_applied` 事件可追溯。
 - **版权/授权确认与可选训练用途同意**：`consent-model.js` 定义两个独立 scope：`audio_rights`（上传/录音前必须勾选“拥有权利或已获合法授权、仅用于个人学习分析、不公开传播未授权内容”，未勾选会阻止分析并记录 `consent_blocked`）与 `training_use`（可选、默认关闭：允许将去标识化的扒谱结果——调性/BPM/和弦/旋律/置信度，不含原始音频/歌词/个人信息——用于改进模型训练，可随时在扒谱面板或个人中心撤回）；所有同意带 `policyVersion`/`grantedAt`/`revokedAt` 并写 `consent_changed` 事件；详见 [训练数据使用与授权治理](docs/theory/07_training_data_governance.md)。
 - 全过程本地追踪：主要行为按 `seq/sessionId/时间/视图/routeId/lessonId/projectId/input/output` 记录，可在个人中心筛选、展开明细并导出 `process-events.json`；另有形成性评估、4EX 阶段、真实歌曲案例与借用和弦课程。

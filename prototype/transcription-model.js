@@ -131,8 +131,26 @@
     const safeAnalysis = analysis && typeof analysis === 'object' ? analysis : {};
     const features = safeAnalysis.features && typeof safeAnalysis.features === 'object' ? safeAnalysis.features : {};
     const bars = Math.max(1, Math.min(16, Math.round(Number(opts.bars) || DEFAULT_BARS)));
-    const tempo = Math.round(clamp(features.bpm, MIN_TEMPO, MAX_TEMPO, clamp(opts.defaultTempo, MIN_TEMPO, MAX_TEMPO, 72)));
-    const bpmConfidence = round2(clamp01(features.tempoConfidence === undefined ? 0 : features.tempoConfidence));
+    const overrideRaw = Number(opts.tempoOverride);
+    const rawBpm = Number(features.bpm);
+    const rawDefault = Number(opts.defaultTempo);
+    const fallbackTempo = isFinite(rawDefault) && rawDefault > 0 ? rawDefault : 72;
+    let tempo;
+    let bpmSource;
+    let bpmConfidence;
+    if (isFinite(overrideRaw) && overrideRaw > 0) {
+      tempo = Math.round(clamp(overrideRaw, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
+      bpmSource = 'manual';
+      bpmConfidence = 1;
+    } else if (isFinite(rawBpm) && rawBpm > 0) {
+      tempo = Math.round(clamp(rawBpm, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
+      bpmSource = 'detected';
+      bpmConfidence = round2(clamp01(features.tempoConfidence === undefined ? 0 : features.tempoConfidence));
+    } else {
+      tempo = Math.round(clamp(fallbackTempo, MIN_TEMPO, MAX_TEMPO, 72));
+      bpmSource = 'default';
+      bpmConfidence = 0;
+    }
     const barSec = (4 * 60) / tempo;
     const stepSec = barSec / STEPS_PER_BAR;
     const grid = { bars: bars, stepsPerBar: STEPS_PER_BAR, tempo: tempo, barSec: round2(barSec), stepSec: Math.round(stepSec * 10000) / 10000 };
@@ -194,8 +212,14 @@
 
     const durationSec = Number(features.durationSec) || 0;
     const issues = [];
-    if (bpmConfidence < LOW_TEMPO_CONFIDENCE) {
-      issues.push({ level: 'info', code: 'low_tempo_confidence', message: '速度估算置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度。' });
+    if (bpmSource !== 'manual' && bpmConfidence < LOW_TEMPO_CONFIDENCE) {
+      issues.push({
+        level: 'info',
+        code: 'low_tempo_confidence',
+        message: bpmSource === 'default'
+          ? '未检测到稳定速度，暂按 ' + tempo + ' BPM 生成草稿；请跟着原音频数拍，在下方手动输入速度后重新生成。'
+          : '速度估算置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度，可手动输入修正。'
+      });
     }
     if (key.confidence < LOW_KEY_CONFIDENCE) {
       issues.push({ level: 'info', code: 'low_key_confidence', message: '调性估算置信度较低（' + Math.round(key.confidence * 100) + '%），请对照原音频确认调性。' });
@@ -228,7 +252,7 @@
       durationSec: round2(durationSec),
       bars: bars,
       grid: grid,
-      bpm: { value: tempo, confidence: bpmConfidence },
+      bpm: { value: tempo, confidence: bpmConfidence, source: bpmSource },
       key: key,
       chords: chords,
       melody: melody,

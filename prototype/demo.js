@@ -1155,6 +1155,7 @@
     p.audioError = '';
     p.audioAnalysis = null;
     p.transcriptionDraft = null;
+    p.transcriptionTempoOverride = null;
     p.audioSelectedIntents = [];
     p.routeSource = 'text';
     logEvent('analysis_started', {
@@ -1624,7 +1625,7 @@
   }
 
   // AI 辅助扒谱：用本地音频分析结果生成可编辑的 8 小节草稿（不自动写工程）
-  function generateTranscriptionDraft() {
+  function generateTranscriptionDraft(tempoOverride) {
     const p = state.planner;
     if (!p.audioAnalysis) {
       toast('先上传/载入音频并等待本地分析完成');
@@ -1634,14 +1635,31 @@
       toast('扒谱模型未加载');
       return null;
     }
+    const overrideNumber = tempoOverride === undefined || tempoOverride === null || tempoOverride === ''
+      ? NaN
+      : Number(tempoOverride);
+    const override = isFinite(overrideNumber) && overrideNumber > 0 ? overrideNumber : null;
+    if (override !== null) p.transcriptionTempoOverride = override;
     const draft = TRANSCRIPTION_MODEL.buildTranscriptionDraft(p.audioAnalysis, {
       bars: 8,
-      fileName: p.recordingName || p.fileName || ''
+      fileName: p.recordingName || p.fileName || '',
+      tempoOverride: p.transcriptionTempoOverride || null
     });
     p.transcriptionDraft = draft;
+    if (override !== null) {
+      logEvent('transcription_tempo_override', {
+        input: { fileName: draft.sourceName, engine: draft.engine, tempoOverride: override },
+        output: { bpm: draft.bpm, grid: draft.grid, lowConfidenceBars: draft.lowConfidenceBars }
+      });
+    }
     const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
     logEvent('transcription_generated', {
-      input: { fileName: draft.sourceName, engine: draft.engine, bars: draft.bars },
+      input: {
+        fileName: draft.sourceName,
+        engine: draft.engine,
+        bars: draft.bars,
+        tempoOverride: draft.bpm.source === 'manual' ? draft.bpm.value : null
+      },
       output: {
         summary: draft.summary,
         bpm: draft.bpm,
@@ -1733,6 +1751,7 @@
       }
     });
     p.transcriptionDraft = null;
+    p.transcriptionTempoOverride = null;
     save();
     showView('learn');
     toast('已把扒谱草稿写入 8 小节工程（已保留采用前版本，可继续修改/对比）');
@@ -1767,7 +1786,10 @@
     const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
     box.appendChild(el('div', 'transcription-summary', summary.summary));
     const meta = el('div', 'transcription-meta');
-    meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
+    const bpmSourceText = draft.bpm.source === 'manual'
+      ? '手动指定'
+      : (draft.bpm.source === 'default' ? '未检测到稳定速度，暂用默认' : '检测');
+    meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（' + bpmSourceText + '，置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '调性：' + draft.key.label + '（置信度 ' + Math.round(draft.key.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '引擎：' + draft.engine));
     meta.appendChild(el('span', '', '低置信度小节：' + (draft.lowConfidenceBars.length ? draft.lowConfidenceBars.map(function (b) { return '第 ' + (b + 1) + ' 小节'; }).join('、') : '无')));
@@ -1793,6 +1815,30 @@
     regen.addEventListener('click', function () { generateTranscriptionDraft(); });
     actions.append(audition, adopt, regen);
     box.appendChild(actions);
+
+    const tempoRow = el('div', 'transcription-tempo-row');
+    tempoRow.appendChild(el('span', '', '速度不对？跟着原音频数拍后手动修正：'));
+    const tempoInput = document.createElement('input');
+    tempoInput.type = 'number';
+    tempoInput.min = '30';
+    tempoInput.max = '260';
+    tempoInput.step = '1';
+    tempoInput.className = 'transcription-tempo-override';
+    tempoInput.setAttribute('aria-label', '手动输入扒谱速度（BPM）');
+    tempoInput.placeholder = 'BPM';
+    tempoInput.value = draft.bpm.source === 'manual' ? String(draft.bpm.value) : '';
+    const tempoApply = el('button', 'ghost small', '按此速度重新生成');
+    tempoApply.type = 'button';
+    tempoApply.addEventListener('click', function () {
+      const value = Number(tempoInput.value);
+      if (!isFinite(value) || value < 30 || value > 260) {
+        toast('请输入 30–260 之间的 BPM');
+        return;
+      }
+      generateTranscriptionDraft(value);
+    });
+    tempoRow.append(tempoInput, tempoApply);
+    box.appendChild(tempoRow);
 
     const barsGrid = el('div', 'transcription-bars');
     draft.chords.forEach(function (chord, bar) {
@@ -1952,6 +1998,7 @@
         p.audioAnalyzing = false;
         p.audioError = '';
         p.transcriptionDraft = null;
+        p.transcriptionTempoOverride = null;
         p.audioSelectedIntents = [];
         if (p.routeSource === 'audio') p.routeSource = 'text';
         renderActive();

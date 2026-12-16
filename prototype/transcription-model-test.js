@@ -171,5 +171,28 @@ check('diffDraftWithProject / summarizeDraft 输出差异与摘要', function ()
   assert.strictEqual(TM.summarizeDraft(null), null);
 });
 
+check('缺失 BPM 时回退默认 72 BPM 而不是夹成 30；支持手动 tempoOverride 重新生成', function () {
+  const analysis = sampleAnalysis({
+    features: {
+      durationSec: 10, bpm: null, tempoConfidence: 0,
+      key: { tonic: 7, mode: 'major', label: 'G 大调', confidence: 0.5 },
+      chords: [{ start: 0, end: 10, label: 'G', score: 0.8 }]
+    },
+    melody: { notes: [] }
+  });
+  const fallbackDraft = TM.buildTranscriptionDraft(analysis, { bars: 8 });
+  assert.strictEqual(fallbackDraft.bpm.value, 72);
+  assert.strictEqual(fallbackDraft.bpm.source, 'default');
+  assert.strictEqual(fallbackDraft.bpm.confidence, 0);
+  const issue = fallbackDraft.issues.filter(function (i) { return i.code === 'low_tempo_confidence'; })[0];
+  assert.ok(issue && issue.message.indexOf('72 BPM') !== -1);
+  const manualDraft = TM.buildTranscriptionDraft(analysis, { bars: 8, tempoOverride: 60 });
+  assert.strictEqual(manualDraft.bpm.value, 60);
+  assert.strictEqual(manualDraft.bpm.source, 'manual');
+  assert.strictEqual(manualDraft.bpm.confidence, 1);
+  assert.ok(!manualDraft.issues.some(function (i) { return i.code === 'low_tempo_confidence'; }));
+  assert.strictEqual(manualDraft.grid.barSec, 4);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

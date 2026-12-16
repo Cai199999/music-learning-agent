@@ -1111,3 +1111,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：路线规划上传/录音区增加必选授权确认勾选框 `.upload-rights-consent`、版权与授权说明折叠面板 `buildPolicyDetails()`；未勾选时阻止 `startAudioAnalysis`/录音并记录 `consent_blocked`（平台原创合成示例音频走 `platformSample` 例外）；扒谱面板（生成前即可见）与个人中心隐私卡增加可选 `.training-consent-checkbox` / `.privacy-training-consent-checkbox` 用于授予/撤回 `training_use`；`transcription_generated`/`transcription_applied` 事件写入 `trainingConsentGranted` 与 `policyVersion`；个人中心展示同意状态/时间与政策说明。
 - 新增 `docs/theory/07_training_data_governance.md`：明确训练数据范围（仅去标识化扒谱结果，默认排除原始音频/歌词/个人信息）、数据集导出需筛选有效 `training_use` 同意、撤回联动删除/排除、版权与审计要求；README/`03_backend_contract_draft.md` 同步。
 - 测试：新增 `consent-model-test.js`（3 项）与 state-model consents 测试，纳入 `npm test`；`e2e_transcription.py` 扩展为：未勾选授权确认上传被阻止并记录 `consent_blocked` → 勾选后上传分析成功 → 训练授权默认关闭且独立授予 → 生成草稿事件带 `trainingConsentGranted` → 采用工程；全部通过。
+
+### 2026-12-16 开放版权音乐扒谱实测 + 缺失 BPM 回退/手动速度修正
+
+- 实测素材：CC-BY-4.0 的 `prototype/samples/open-license/drese-midi.ogg`（Jesu geh voran，Adam Drese，ChoraleBricks，32.5 秒），附 `README.md` 署名与原始 `toml/txt` 许可元数据，仅作测试 fixture，非平台内置教学资产。
+- 真实 UI 实测：本地 DSP `heuristic-dsp-v1` 输出 G 大调（0.56）、BPM `null`（0）、11 段和弦、36 个单音旋律；草稿默认 72 BPM 下为 8 小节 / 32 旋律音 / 低置信度第 2、6、7、8 小节；采用后保留“采用扒谱草稿前”快照，0 JS 错误。当前平台 LLM（DeepSeek）仅处理文字路线，不参与本次听音扒谱。
+- 修复：缺失 BPM 时不再把 `Number(null)=0` 夹成 30 BPM，改为回退默认 72 BPM 并提示数拍；`transcription-model.js` 支持 `options.tempoOverride` 并返回 `bpm.source ∈ detected|manual|default`；草稿面板新增 BPM 输入与“按此速度重新生成”（限制 30–260 BPM），记录 `transcription_tempo_override` 事件；新分析/清空分析/采用后清除覆盖。
+- 测试：`transcription-model-test.js` 新增缺失 BPM 回退与手动 `tempoOverride` 用例（6 项）；`event-model-test.js` 同步新事件；真实 UI 验证手动 60 BPM 重新生成（事件/网格/低置信度变化正确）。
+- 报告：`docs/research/open-license-transcription-test.md` 记录素材许可、LLM 边界、可学习点、实测数据、修复前后对照与局限；README/`03_backend_contract_draft.md` 同步。
+
