@@ -44,6 +44,7 @@
   const formatDateTime = EVENT_MODEL.formatDateTime;
   const audio = new window.JourneyAudio();
   const STORAGE_KEY = 'music-expression-demo-v1';
+  const AUDIO_FILE_ACCEPT = 'audio/*,video/mp4,.m4a,.mp4,.mp3,.wav,.ogg,.flac';
   const STORAGE = window.StorageAdapter
     ? window.StorageAdapter.createAdapter({ key: STORAGE_KEY })
     : {
@@ -1373,7 +1374,7 @@
       if (jobId !== audioJobId) return;
       p.audioAnalyzing = false;
       p.audioModelAnalyzing = false;
-      p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A）';
+      p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A / MP4 AAC）';
       logEvent('analysis_failed', {
         input: { fileName: p.fileName || p.recordingName || '', sizeBytes: blob && blob.size ? blob.size : null },
         output: { error: p.audioError }
@@ -3123,7 +3124,7 @@
     fileLabel.style.cursor = 'pointer';
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = 'audio/*';
+    fileInput.accept = AUDIO_FILE_ACCEPT;
     fileInput.className = 'planner-audio-file-input';
     fileInput.style.position = 'absolute';
     fileInput.style.left = '-9999px';
@@ -5178,7 +5179,7 @@
 
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = 'audio/*';
+    fileInput.accept = AUDIO_FILE_ACCEPT;
     fileInput.className = 'project-audio-file-input';
     fileInput.style.position = 'absolute';
     fileInput.style.left = '-9999px';
@@ -7254,7 +7255,7 @@
   function makeHiddenAudioInput(className) {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'audio/*';
+    input.accept = AUDIO_FILE_ACCEPT;
     input.className = className;
     input.style.position = 'absolute';
     input.style.left = '-9999px';
@@ -8764,7 +8765,7 @@
     });
     const humFileInput = document.createElement('input');
     humFileInput.type = 'file';
-    humFileInput.accept = 'audio/*';
+    humFileInput.accept = AUDIO_FILE_ACCEPT;
     humFileInput.style.display = 'none';
     humFileInput.addEventListener('change', function () {
       const file = humFileInput.files && humFileInput.files[0];
