@@ -194,5 +194,45 @@ check('异常输入容错：null/空对象/缺字段不抛异常', function () {
   assert.strictEqual(LM.buildLearningProfile({ projects: { p: null }, events: [null, { name: 1 }] }).summary.mastered, 0);
 });
 
+check('四步学习协议：15 个技能都有听/模仿/创作/达标四阶段，课程协议优先使用课程内容', function () {
+  assert.strictEqual(LM.PROTOCOL_PHASES.length, 4);
+  assert.deepStrictEqual(LM.PROTOCOL_PHASES.map(function (p) { return p.label; }), ['听', '模仿', '创作', '达标']);
+  LM.SKILLS.forEach(function (skill) {
+    const protocol = LM.getSkillProtocol(skill.id);
+    assert.ok(protocol && protocol.phases.length === 4, '缺少技能四步协议: ' + skill.id);
+    protocol.phases.forEach(function (phase) {
+      assert.ok(phase.key && phase.label && phase.text.length > 0, skill.id + ' 协议阶段为空');
+    });
+  });
+  const lesson = {
+    id: 'borrowed',
+    title: '借用和弦：给 8 小节加一次转弯',
+    listeningPrompt: '听片段里突然“换了颜色”的那个和弦',
+    steps: ['先听常规进行', '换副歌前和弦为 Ab → Eb', '对比听回常规进行'],
+    successCriteria: '工程里在合适位置用了 1 次借用和弦'
+  };
+  const lp = LM.buildLessonProtocol(lesson);
+  assert.strictEqual(lp.skillId, 'harmony_skeleton');
+  assert.strictEqual(lp.phases.length, 4);
+  assert.strictEqual(lp.phases[0].key, 'listen');
+  assert.ok(lp.phases[0].text.indexOf('换了颜色') !== -1);
+  assert.ok(lp.phases[1].text.indexOf('先听常规进行') !== -1);
+  assert.ok(lp.phases[2].text.indexOf('Ab') !== -1);
+  assert.strictEqual(lp.phases[3].text, '工程里在合适位置用了 1 次借用和弦');
+  assert.ok(lp.relatedSkillIds.includes('harmony_skeleton'));
+  assert.strictEqual(LM.buildLessonProtocol(null), null);
+  assert.strictEqual(LM.getSkillProtocol('unknown'), null);
+});
+
+check('缺失课程的技能（录音/混音/母带等）也有四步协议与对应实验区动作', function () {
+  ['audio_capture', 'timeline_edit', 'mix_diagnosis', 'mastering_loudness', 'final_export'].forEach(function (id) {
+    const protocol = LM.getSkillProtocol(id);
+    assert.ok(protocol && protocol.phases.length === 4, id + ' 缺少协议');
+    const skill = LM.SKILLS.filter(function (s) { return s.id === id; })[0];
+    assert.ok(skill && skill.checks.some(function (c) { return c.action && c.action.selector && c.action.selector.indexOf('.project-') === 0; }), id + ' 缺少实验区动作');
+  });
+  assert.ok(Object.keys(LM.LESSON_PRIMARY_SKILL).length === 15);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

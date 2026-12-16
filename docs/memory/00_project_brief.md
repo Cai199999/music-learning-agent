@@ -1207,3 +1207,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 学习中心新增“系统学习 · 掌握度 / 五阶段能力路径”面板：总进度条、检查项 x/35、下一步推荐卡（按钮真实跳转课程/8 小节实验室/路线规划）、待加强列表、五阶段技能卡（可展开查看目标与检查项，未完成动作按钮）；新增事件 `learning_next_action_opened`（lesson 分类）；`learning-model.js` 接入 `demo.html` 脚本顺序、`check_project.js`、`npm test`。
 - 测试：`learning-model-test.js` 7 项（空状态/课程别名/技能推进/项目与事件证据/待加强/全达标与不修改 state/异常输入）；新增 `scripts/e2e_learning_path.py`（`npm run e2e:learning`）真实 UI 校验 5 阶段/15 技能/35 待完成检查项、下一步打开系统课 `emotion-map`（对应 `intent-map`）并记录事件、返回学习中心无 JS 错误；README 同步。
 
+### 2026-12-16 系统学习推进计划 Phase 1 首步：每课/每技能四步学习协议（听 → 模仿 → 创作 → 达标）
+
+- `prototype/learning-model.js`：新增 `SKILL_PROTOCOLS`（15 个技能各四段：listen/imitate/create/accept）、`LESSON_PRIMARY_SKILL`（15 个课程模板 → 主技能）、`skillsForLesson`、`getSkillProtocol`、`buildLessonProtocol`（课程协议优先使用课程已有 `listeningPrompt / steps[0] / steps[1..] / successCriteria`，缺省回退技能协议）；录音/混音诊断/母带/成品导出/时间轴编辑等暂无独立课程的技能也具备四步协议与 `.project-*` 实验区动作。
+- `prototype/demo.js`：学习面板每课新增“本课四步：听 → 模仿 → 创作 → 达标”卡片（4 个阶段卡 + 本课对应技能/掌握度/检查项/下一步按钮）；学习中心技能卡新增可展开“四步练习法：听 → 模仿 → 创作 → 达标”。样式补 `.lesson-protocol*` / `.learning-protocol-*`。
+- 测试：`learning-model-test.js` 增至 9 项（协议 4 阶段齐全、课程内容优先、缺失课程技能协议与实验区动作）；`e2e_learning_path.py` 增至校验技能卡 15 个协议详情、打开课程后四步卡 listen/imitate/create/accept 与技能检查项、返回学习中心正常；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
+- 下一步（Phase 1 继续）：补齐录音基础、混音 EQ/压缩、母带参考、DAW 工程等独立课程模板与更多示例练习素材。
+

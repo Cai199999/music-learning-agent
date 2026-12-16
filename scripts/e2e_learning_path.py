@@ -51,6 +51,7 @@ return {
   hasNextBtn: !!document.querySelector('.learning-next-action'),
   pendingChecks: document.querySelectorAll('.learning-path .learning-checks li.pending').length,
   doneChecks: document.querySelectorAll('.learning-path .learning-checks li.done').length,
+  protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
   levelLabels: Array.from(document.querySelectorAll('.learning-path .learning-skill-level')).map(x => x.textContent),
   errors: window.__errors || []
 };
@@ -59,6 +60,7 @@ return {
                 and initial["skills"] == 15 and initial["hasNextBtn"]
                 and "灵感转译" in initial["nextText"]
                 and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
+                and initial["protocolDetails"] == 15
                 and any("待先修" in x for x in initial["levelLabels"])
                 and not initial["errors"]):
             raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
@@ -76,6 +78,13 @@ return {
   activeLessonId: st.activeLessonId,
   activeRouteId: st.activeRouteId,
   lessonTitle: (document.querySelector('#view-learn h2') || {}).textContent || '',
+  protocol: {
+    exists: !!document.querySelector('.lesson-protocol'),
+    phases: Array.from(document.querySelectorAll('.lesson-protocol .lesson-protocol-phase')).map(x => x.getAttribute('data-phase')),
+    stepTexts: Array.from(document.querySelectorAll('.lesson-protocol .lesson-protocol-step')).map(x => x.textContent),
+    skillText: (document.querySelector('.lesson-protocol-skill') || {}).textContent || '',
+    checks: document.querySelectorAll('.lesson-protocol .lesson-skill-checks li').length
+  },
   event: ev ? { input: ev.input, output: ev.output } : null,
   errors: window.__errors || []
 };
@@ -83,6 +92,10 @@ return {
         if not (after["view"] == "learn" and after["activeLessonId"] == "emotion-map"
                 and after["activeRouteId"] is None
                 and "把感受翻译成" in after["lessonTitle"]
+                and after["protocol"]["exists"] and after["protocol"]["phases"] == ["listen", "imitate", "create", "accept"]
+                and len(after["protocol"]["stepTexts"]) == 4
+                and "本课对应技能：灵感转译" in after["protocol"]["skillText"]
+                and after["protocol"]["checks"] >= 1
                 and after["event"] and after["event"]["input"].get("skillId") == "inspiration_route"
                 and after["event"]["input"].get("lessonId") == "intent-map"
                 and not after["errors"]):
@@ -97,10 +110,12 @@ return {
   panel: !!document.querySelector('.learning-path'),
   skills: document.querySelectorAll('.learning-path .learning-skill').length,
   nextBtn: !!document.querySelector('.learning-next-action'),
+  protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
   errors: window.__errors || []
 };
 """)
-        if not (back["view"] == "center" and back["panel"] and back["skills"] == 15 and back["nextBtn"] and not back["errors"]):
+        if not (back["view"] == "center" and back["panel"] and back["skills"] == 15 and back["nextBtn"]
+                and back["protocolDetails"] == 15 and not back["errors"]):
             raise AssertionError("返回学习中心后学习路径面板异常: %r" % (back,))
 
         print("PASS: learning path E2E")
@@ -112,7 +127,7 @@ return {
                 "masteryPercent": initial["masteryPercent"]
             },
             "nextAction": initial["nextText"].strip()[:120],
-            "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"]},
+            "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
             "errors": after["errors"] + back["errors"]
         }, ensure_ascii=False, indent=2))

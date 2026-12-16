@@ -3539,3 +3539,36 @@
 .learning-checks li.done { color: #9be7b0; }
 .learning-checks li.pending { color: var(--muted, #93a4c3); }
 .learning-skill-action { margin-top: 2px; }
+
+/* Phase 1：每课/每技能四步学习协议（听 → 模仿 → 创作 → 达标） */
+.lesson-protocol {
+  border: 1px solid rgba(140, 160, 200, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.lesson-protocol h4 { margin: 0; }
+.lesson-protocol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 6px;
+}
+.lesson-protocol-phase {
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(10, 16, 30, 0.35);
+}
+.lesson-protocol-step { font-size: 11px; color: #9ecbff; }
+.lesson-protocol-phase p { margin: 0; }
+.lesson-protocol-skill { margin: 4px 0 0; }
+.learning-protocol-details { margin-top: 4px; font-size: 11px; color: var(--muted, #93a4c3); }
+.learning-protocol-details summary { cursor: pointer; }
+.learning-protocol-steps { margin: 4px 0; padding-left: 18px; line-height: 1.5; }

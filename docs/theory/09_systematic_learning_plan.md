@@ -1,7 +1,7 @@
 # 从“能走通流程”到“系统学会创作”：推进计划
 
 日期：2026-12-16
-状态：Phase 0 本轮已开始落地
+状态：Phase 0 已完成；Phase 1 首步已落地（四步学习协议），继续推进中
 关联：`prototype/learning-model.js`、`prototype/demo.js`、`docs/theory/05_song_production_evolution_plan.md`、`docs/theory/06_platform_positioning_v1.md`、`docs/theory/08_skill_agent_orchestration.md`
 
 ## 1. 现状判断
@@ -45,7 +45,12 @@
 - 证据全部来自真实状态/事件，不修改 state
 - 学习中心可看到下一步并真实跳转到对应系统课程
 
-### Phase 1：每节课“听 → 模仿 → 创作 → 提交 → 达标”
+### Phase 1：每节课“听 → 模仿 → 创作 → 提交 → 达标”（进行中，首步已落地）
+
+本轮首步已完成：
+- `learning-model.js` 为 15 个技能与 15 个课程模板补齐“听 / 模仿 / 创作 / 达标”四步学习协议（P1-L1），课程优先使用现有 `listeningPrompt / steps / successCriteria`，缺失独立课程的录音/混音/母带/导出技能也有四步协议与实验区动作
+- 学习面板每课顶部展示四步协议卡片 + 本课对应技能掌握度检查项；学习中心技能卡内可展开“四步练习法”
+- 仍待继续：补齐录音基础、混音 EQ/压缩、母带参考、DAW 工程等独立课程模板与更多示例/练习素材
 
 - 为 15 个课程模板补齐统一四段式：聆听任务 / 示范模仿 / 创作动作 / 可提交作品与验收标准
 - 每课至少 1 个可核验产物（工程字段变化或检查通过），直接接入掌握度检查项

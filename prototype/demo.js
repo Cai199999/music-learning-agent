@@ -909,6 +909,23 @@
           checks.appendChild(el('li', check.done ? 'done' : 'pending', (check.done ? '✓ ' : '○ ') + check.label));
         });
         det.appendChild(checks);
+        if (LEARNING_MODEL.getSkillProtocol) {
+          const proto = LEARNING_MODEL.getSkillProtocol(skill.id);
+          if (proto) {
+            const pDet = document.createElement('details');
+            pDet.className = 'learning-protocol-details';
+            const pSum = document.createElement('summary');
+            pSum.textContent = '四步练习法：听 → 模仿 → 创作 → 达标';
+            pDet.appendChild(pSum);
+            const pOl = document.createElement('ol');
+            pOl.className = 'learning-protocol-steps';
+            proto.phases.forEach(function (phase) {
+              pOl.appendChild(el('li', '', phase.label + '（' + phase.title + '）：' + phase.text));
+            });
+            pDet.appendChild(pOl);
+            det.appendChild(pDet);
+          }
+        }
         if (skill.nextAction) {
           const btn = el('button', 'ghost small learning-skill-action', skill.nextAction.label || '继续练习');
           btn.type = 'button';
@@ -3847,6 +3864,49 @@
     return context.lessons.filter(function (l) { return l.id === state.activeLessonId; })[0] || context.lessons[0];
   }
 
+  function renderLessonProtocol(lesson) {
+    if (!LEARNING_MODEL || typeof LEARNING_MODEL.buildLessonProtocol !== 'function') return null;
+    const protocol = LEARNING_MODEL.buildLessonProtocol(lesson);
+    if (!protocol) return null;
+    const box = el('div', 'lesson-protocol');
+    box.setAttribute('data-skill-id', protocol.skillId);
+    box.appendChild(el('h4', '', '本课四步：听 → 模仿 → 创作 → 达标'));
+    const grid = el('div', 'lesson-protocol-grid');
+    protocol.phases.forEach(function (phase, index) {
+      const card = el('div', 'lesson-protocol-phase');
+      card.setAttribute('data-phase', phase.key);
+      card.appendChild(el('span', 'lesson-protocol-step', (index + 1) + ' · ' + phase.label));
+      card.appendChild(el('b', '', phase.title));
+      card.appendChild(el('p', 'demo-fine', phase.text));
+      grid.appendChild(card);
+    });
+    box.appendChild(grid);
+
+    if (LEARNING_MODEL.buildLearningProfile) {
+      const profile = LEARNING_MODEL.buildLearningProfile(state);
+      const related = protocol.relatedSkillIds.map(function (sid) {
+        return profile.skills.filter(function (skill) { return skill.id === sid; })[0];
+      }).filter(Boolean);
+      if (related.length) {
+        const primary = related.filter(function (skill) { return skill.id === protocol.skillId; })[0] || related[0];
+        box.appendChild(el('p', 'demo-fine lesson-protocol-skill', '本课对应技能：' + primary.title + ' · ' + primary.levelLabel +
+          ' · ' + primary.doneCount + '/' + primary.totalChecks + ' 检查项（掌握度由课程/作品/事件自动判定）'));
+        const list = el('ul', 'learning-checks lesson-skill-checks');
+        primary.checks.forEach(function (check) {
+          list.appendChild(el('li', check.done ? 'done' : 'pending', (check.done ? '✓ ' : '○ ') + check.label));
+        });
+        box.appendChild(list);
+        if (primary.nextAction) {
+          const btn = el('button', 'ghost small lesson-protocol-action', primary.nextAction.label || '继续练习');
+          btn.type = 'button';
+          btn.addEventListener('click', function () { handleLearningAction(primary.nextAction, primary.id); });
+          box.appendChild(btn);
+        }
+      }
+    }
+    return box;
+  }
+
   function renderLearn() {
     const root = els.views.learn;
     clear(root);
@@ -3937,6 +3997,9 @@
       }
       stage.appendChild(stepsBox);
     }
+
+    const protocolBox = renderLessonProtocol(lesson);
+    if (protocolBox) stage.appendChild(protocolBox);
 
     if (AGENT_TOOLS) {
       const planRoute = context.type === 'route' ? context.route : (state.planner && state.planner.route && state.planner.route.sourceText ? state.planner.route : null);

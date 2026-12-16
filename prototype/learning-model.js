@@ -243,6 +243,186 @@
     }
   ];
 
+  // Phase 1：每个技能/课程的“听 → 模仿 → 创作 → 达标”四步学习协议（缺省文案；课程如有 listeningPrompt/steps/successCriteria 会优先使用课程内容）
+  const SKILL_PROTOCOLS = {
+    inspiration_route: {
+      listen: '先听/读一遍自己的灵感描述与平台示例，只抓一个你想表达的核心感受。',
+      imitate: '参考一个平台歌曲案例或示例音频，观察它是怎样把感受拆成技法与课程路线的。',
+      create: '写下你的灵感文字，选择入口并生成路线候选；也可以上传/录制一段参考音频获得实测线索。',
+      accept: '至少生成 1 条学习路线，并用音频分析、引导扒谱或调度 Agent 获取过可解释的学习线索。'
+    },
+    melody_motif: {
+      listen: '听示例片段里的 3 音动机，注意它重复的位置与句尾停顿。',
+      imitate: '在钢琴卷帘照着示例写入 3 个音，并在后面小节重复一次。',
+      create: '保留其中 2 个音、改 1 个音或改变重复位置，写出属于你的 3–4 音动机。',
+      accept: '工程中至少有 4 个旋律音，且能说出你的动机在哪一小节重复。'
+    },
+    harmony_skeleton: {
+      listen: '听示例/CDE 和弦进行，感受稳定和弦与需要解决的紧张和弦。',
+      imitate: '在曲式编辑器里套用一次常见进行模板，并逐小节听和弦变化。',
+      create: '用和弦下拉框修改至少 1 个和弦或套用模板，保留你想要的进行。',
+      accept: '工程里完成过和弦编辑/套用，并能说明为什么留下这个和弦。'
+    },
+    lyrics_vocal: {
+      listen: '听示例旋律的呼吸与句尾，想象一句话应该落在哪个音上。',
+      imitate: '在歌词面板写一句短句，并运行词曲对位检查看音节与旋律音数量。',
+      create: '写 1–2 句你的歌词，绑定到对应小节并检查人声可唱性。',
+      accept: '工程中至少有 1 句歌词，且运行过词曲对位检查与人声可唱性检查。'
+    },
+    listening_transcription: {
+      listen: '循环播放参考乐段的一小节，先数拍、听情绪，不急着看答案。',
+      imitate: '在引导模式里先写下自己的和弦/节奏判断，再点击“看 AI 提示”对照。',
+      create: '逐小节决定确认、改和弦或跳过；只把你确认的小节采用到工程。',
+      accept: '完成过一次生成草稿、主动揭示提示，并至少确认/修改/跳过 1 个小节。'
+    },
+    song_sections: {
+      listen: '听示例片段，注意前 4 小节与后 4 小节在音区、密度上的差别。',
+      imitate: '在“乐段与配器”区域查看 A/B 段，把一段复制或调整名称/小节数。',
+      create: '为你的 8 小节设计 A/B 两段，并决定每段的配器开关。',
+      accept: '工程中发生一次乐段调整或复制，能说明 A/B 段各自的角色。'
+    },
+    rhythm_groove: {
+      listen: '跟着节拍器听示例的律动，注意强拍与弱拍的位置。',
+      imitate: '在鼓组下拉中切换不同节奏型，对比 halfTime 与 fourOnFloor 的差别。',
+      create: '为你的 8 小节选择鼓组节奏或打开节拍器练习一次稳定拍感。',
+      accept: '工程中调整过鼓组节奏或使用过节拍器，能说出变化前后的律动差异。'
+    },
+    arrangement_layers: {
+      listen: '听示例片段，数一数有几层声音，它们分别在什么时候进入。',
+      imitate: '在合奏/配器区域切换主旋律/和弦/贝斯音色，并按乐段开关一层配器。',
+      create: '添加一条内置软音源伴奏轨（电钢分解/弦乐铺底等）并让它只在需要的乐段出现。',
+      accept: '工程中有至少 1 条软音源轨，且调整过乐器音色或乐段配器开关。'
+    },
+    audio_capture: {
+      listen: '先听自己准备录/导入的片段，确认拍号、起止位置和想保留的部分。',
+      imitate: '在“录音 / 导入音频轨”区域尝试导入一个平台教学 WAV 或录制一段短音频。',
+      create: '录下你自己的哼唱/乐器片段，或导入你有权使用的音频，作为一条音频轨。',
+      accept: '工程中至少有一条录音或导入的音频轨，并保存在本机 IndexedDB。'
+    },
+    timeline_edit: {
+      listen: '播放工程时先看竖线播放头与波形，确认声音从第几小节进入。',
+      imitate: '在时间轴上拖动播放头，微调音频轨起始小节/格或裁剪起点/时长。',
+      create: '复制或替换一条音频轨，再用左/右裁剪手柄整理片段长度与淡入淡出。',
+      accept: '对音频轨做过编辑/复制/替换，并拖动过时间轴播放头竖线。'
+    },
+    mix_balance: {
+      listen: '听示例混音，注意主旋律、和弦、贝斯与伴奏谁在前、谁在垫底。',
+      imitate: '在调音台把某一轨静音/独奏，再调整它的音量与声像对比前后。',
+      create: '为工程至少 2 条轨道设置合理音量/发送，解决一处拥挤或低频掩盖。',
+      accept: '至少调整过 1 次轨道混音参数，且能说出你让哪个声音更突出。'
+    },
+    mix_diagnosis: {
+      listen: '运行混音诊断前，先自己听一遍并猜可能的问题（低频太重/峰值/太干）。',
+      imitate: '点击“混音诊断”查看指标与提示，选择一个手动候选项试着调整。',
+      create: '按诊断方向调整一轨参数，再导出一次混音 WAV 或分轨 WAV 对比。',
+      accept: '运行过混音诊断并导出过混音/分轨 WAV。'
+    },
+    mastering_loudness: {
+      listen: '听参考音频的响度与动态，理解“更响”不等于“更好”。',
+      imitate: '在母带面板开启母带总线，设置目标 LUFS 与限制器阈值并检查一次。',
+      create: '根据响度检查的方向性提示，手动调整总输出增益或混音电平，再复查一次。',
+      accept: '调整过母带参数并运行过响度与母带检查。'
+    },
+    final_export: {
+      listen: '导出前先完整听一遍成品，确认开头、结尾与整体音量平衡。',
+      imitate: '先导出一次混音 WAV，理解成品 WAV 与普通混音的区别。',
+      create: '在母带面板导出成品 WAV，再导出 DAW 交接包（含分轨与说明 JSON）。',
+      accept: '导出过成品/混音 WAV，并导出过 DAW 交接包 ZIP。'
+    },
+    version_review: {
+      listen: '回听当前版本，写下你最想改的一个点，而不是泛泛说“不够好”。',
+      imitate: '保存一个“版本”快照，在工程里改动一处后再对比两个版本。',
+      create: '完成课程“改 v2”或实际保存一次版本，用版本对比确认改动是否有效。',
+      accept: '完成反馈课或保存过至少 1 个工程版本，并能说明这次改动带来的变化。'
+    }
+  };
+
+  const LESSON_PRIMARY_SKILL = {
+    'intent-map': 'inspiration_route',
+    'space-descending': 'melody_motif',
+    'low-pulse': 'rhythm_groove',
+    motif: 'melody_motif',
+    'lyrics-hook': 'lyrics_vocal',
+    'vocal-melody': 'lyrics_vocal',
+    arrangement: 'arrangement_layers',
+    mix: 'mix_balance',
+    structure: 'song_sections',
+    feedback: 'version_review',
+    finish: 'final_export',
+    apology: 'lyrics_vocal',
+    fedup: 'rhythm_groove',
+    summer: 'song_sections',
+    borrowed: 'harmony_skeleton'
+  };
+
+  const PROTOCOL_PHASES = [
+    { key: 'listen', label: '听', title: '听辨与注意' },
+    { key: 'imitate', label: '模仿', title: '跟着示例做' },
+    { key: 'create', label: '创作', title: '独立创作 / 改写' },
+    { key: 'accept', label: '达标', title: '提交与验收' }
+  ];
+
+  function normalizeProtocol(source) {
+    const src = source && typeof source === 'object' ? source : {};
+    return PROTOCOL_PHASES.map(function (def) {
+      return {
+        key: def.key,
+        label: def.label,
+        title: def.title,
+        text: String(src[def.key] || '').trim()
+      };
+    });
+  }
+
+  function getSkillProtocol(skillId) {
+    const src = SKILL_PROTOCOLS[skillId];
+    if (!src) return null;
+    const skill = SKILL_MAP[skillId];
+    return {
+      skillId: skillId,
+      skillTitle: skill ? skill.title : skillId,
+      phases: normalizeProtocol(src)
+    };
+  }
+
+  function skillsForLesson(lessonId) {
+    const id = String(lessonId || '');
+    if (!id) return [];
+    const out = [];
+    const primary = LESSON_PRIMARY_SKILL[id];
+    if (primary && out.indexOf(primary) === -1) out.push(primary);
+    SKILLS.forEach(function (skill) {
+      const hit = skill.checks.some(function (check) {
+        return check.type === 'lessonAny' && Array.isArray(check.lessons) && check.lessons.indexOf(id) !== -1;
+      });
+      if (hit && out.indexOf(skill.id) === -1) out.push(skill.id);
+    });
+    return out;
+  }
+
+  function buildLessonProtocol(lesson) {
+    if (!lesson || typeof lesson !== 'object') return null;
+    const id = String(lesson.id || '');
+    const primarySkillId = LESSON_PRIMARY_SKILL[id] || skillsForLesson(id)[0] || 'inspiration_route';
+    const fallback = SKILL_PROTOCOLS[primarySkillId] || {};
+    const steps = Array.isArray(lesson.steps) ? lesson.steps.filter(function (x) { return String(x || '').trim(); }) : [];
+    const phases = normalizeProtocol({
+      listen: lesson.listeningPrompt || fallback.listen || '',
+      imitate: steps[0] || fallback.imitate || '',
+      create: steps.length > 1 ? steps.slice(1).join('；') : (steps[0] || fallback.create || ''),
+      accept: lesson.successCriteria || fallback.accept || ''
+    });
+    const relatedSkillIds = skillsForLesson(id);
+    if (relatedSkillIds.indexOf(primarySkillId) === -1) relatedSkillIds.unshift(primarySkillId);
+    return {
+      lessonId: id,
+      lessonTitle: lesson.title || id,
+      skillId: primarySkillId,
+      relatedSkillIds: relatedSkillIds,
+      phases: phases
+    };
+  }
+
   const SKILL_MAP = {};
   SKILLS.forEach(function (s) { SKILL_MAP[s.id] = s; });
 
@@ -476,10 +656,16 @@
     LEVELS: LEVELS,
     STAGES: STAGES,
     SKILLS: SKILLS,
+    SKILL_PROTOCOLS: SKILL_PROTOCOLS,
+    LESSON_PRIMARY_SKILL: LESSON_PRIMARY_SKILL,
+    PROTOCOL_PHASES: PROTOCOL_PHASES,
     LESSON_ALIASES: LESSON_ALIASES,
     PROJECT_CHECKS: PROJECT_CHECKS,
     collectEvidence: collectEvidence,
     evaluateCheck: evaluateCheck,
+    skillsForLesson: skillsForLesson,
+    getSkillProtocol: getSkillProtocol,
+    buildLessonProtocol: buildLessonProtocol,
     buildLearningProfile: buildLearningProfile
   };
 });
