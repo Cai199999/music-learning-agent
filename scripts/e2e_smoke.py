@@ -328,6 +328,121 @@ return {
             raise AssertionError("乐段复制异常: %r" % (duplicated,))
         results["section_duplicate"] = duplicated
 
+        # 2.9 Phase A：歌词轨与词曲检查
+        phase_a_lyrics = sync("""
+const strip = () => document.querySelector('.project-strip');
+if (!strip().querySelector('.project-lyrics')) throw new Error('缺少歌词与词曲对位区域');
+const addBtn = Array.from(strip().querySelectorAll('.project-lyrics button')).find(b => b.textContent.trim() === '添加歌词句');
+if (!addBtn) throw new Error('找不到“添加歌词句”');
+addBtn.click();
+const textInput = strip().querySelector('.lyric-line-text');
+if (!textInput) throw new Error('添加歌词句后没有输入框');
+textInput.value = '夏天的风吹过车站';
+textInput.dispatchEvent(new Event('change', { bubbles: true }));
+const checkBtn = Array.from(strip().querySelectorAll('.project-lyrics button')).find(b => b.textContent.trim() === '检查词曲');
+if (!checkBtn) throw new Error('找不到“检查词曲”');
+checkBtn.click();
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const evs = st.events || [];
+const names = {};
+evs.forEach(e => { names[e.name] = (names[e.name] || 0) + 1; });
+return {
+  lyrics: project ? project.lyrics : null,
+  lyricsSummary: document.querySelector('.lyric-check-summary') ? document.querySelector('.lyric-check-summary').textContent : '',
+  vocalSummary: document.querySelector('.vocal-check-box') ? document.querySelector('.vocal-check-box').textContent : '',
+  editedEvent: names.lyrics_edited || 0,
+  lyricCheckEvent: names.lyric_check_run || 0,
+  vocalCheckEvent: names.vocal_check_run || 0
+};
+""")
+        if not (phase_a_lyrics["lyrics"] and len(phase_a_lyrics["lyrics"]["lines"]) == 1
+                and phase_a_lyrics["lyrics"]["lines"][0]["text"] == "夏天的风吹过车站"
+                and phase_a_lyrics["lyrics"]["lines"][0]["startBar"] == 0
+                and phase_a_lyrics["editedEvent"] >= 1
+                and phase_a_lyrics["lyricCheckEvent"] >= 1
+                and phase_a_lyrics["vocalCheckEvent"] >= 1
+                and "歌词" in phase_a_lyrics["lyricsSummary"]
+                and "人声可唱性" in phase_a_lyrics["vocalSummary"]):
+            raise AssertionError("歌词轨/词曲检查异常: %r" % (phase_a_lyrics,))
+        results["phase_a_lyrics"] = phase_a_lyrics
+
+        # 2.10 Phase A：乐段配器开关 + 轨道基础参数
+        phase_a_mix = sync("""
+const firstRow = document.querySelector('.project-section-row');
+if (!firstRow) throw new Error('找不到乐段行');
+const toggles = Array.from(firstRow.querySelectorAll('.project-section-track-toggle input'));
+if (toggles.length !== 4) throw new Error('乐段轨道开关数量不是 4: ' + toggles.length);
+const drumsToggle = toggles.find(cb => (cb.getAttribute('aria-label') || '').includes('鼓组'));
+if (!drumsToggle) throw new Error('找不到乐段鼓组开关');
+if (drumsToggle.checked) drumsToggle.click();
+const gainInput = document.querySelector('.project-mix-row input[aria-label="主旋律音量"]');
+if (!gainInput) throw new Error('找不到主旋律音量滑杆');
+gainInput.value = '0.6';
+gainInput.dispatchEvent(new Event('input', { bubbles: true }));
+gainInput.dispatchEvent(new Event('change', { bubbles: true }));
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const evs = st.events || [];
+const sectionEv = evs.filter(e => e.name === 'section_instruments_changed').slice(-1)[0] || null;
+const mixEv = evs.filter(e => e.name === 'track_mix_changed').slice(-1)[0] || null;
+return {
+  firstSectionTracks: project ? project.sections[0].tracks : null,
+  melodyMix: project ? project.mix.tracks.melody : null,
+  sectionEvent: sectionEv ? { input: sectionEv.input, output: sectionEv.output } : null,
+  mixEvent: mixEv ? { input: mixEv.input, output: mixEv.output } : null
+};
+""")
+        if not (phase_a_mix["firstSectionTracks"]["drums"] is False
+                and abs(phase_a_mix["melodyMix"]["gain"] - 0.6) < 1e-6
+                and phase_a_mix["sectionEvent"] and phase_a_mix["sectionEvent"]["input"]["track"] == "drums"
+                and phase_a_mix["mixEvent"] and phase_a_mix["mixEvent"]["input"]["field"] == "gain"
+                and phase_a_mix["mixEvent"]["output"]["after"]["gain"] == 0.6):
+            raise AssertionError("配器开关/轨道参数异常: %r" % (phase_a_mix,))
+        results["phase_a_mix"] = phase_a_mix
+
+        # 2.11 Phase A：离线渲染导出 WAV（校验事件元数据）
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '导出 WAV');
+if (!b) throw new Error('找不到“导出 WAV”');
+b.click();
+""")
+        wav_event = None
+        wav_fail = None
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            wav_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'project_wav_exported').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'project_wav_export_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null };
+""")
+            if wav_state["fail"]:
+                wav_fail = wav_state["fail"]
+                break
+            if wav_state["ok"]:
+                wav_event = wav_state["ok"]
+                break
+            time.sleep(0.4)
+        if wav_fail:
+            raise AssertionError("WAV 导出失败事件: %r" % (wav_fail,))
+        if not wav_event:
+            raise AssertionError("WAV 导出在 30 秒内未完成")
+        out = wav_event["output"]
+        if not (out["bytes"] > 44 and out["durationSec"] > 0 and out["sampleRate"] == 44100
+                and out["channels"] == 2 and out["fileName"].endswith(".wav")
+                and out["peakAfter"] <= 0.98 + 1e-4
+                and wav_event["input"]["mix"]["tracks"]["melody"]["gain"] == 0.6
+                and wav_event["input"]["barTracks"][0]["drums"] is False):
+            raise AssertionError("WAV 导出事件元数据异常: %r" % (wav_event,))
+        results["phase_a_wav"] = wav_event
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');

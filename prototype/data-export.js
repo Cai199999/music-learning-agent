@@ -35,6 +35,8 @@
         effects: project.effects,
         sections: Array.isArray(project.sections) ? project.sections : [],
         instruments: project.instruments || null,
+        lyrics: project.lyrics || { lines: [] },
+        mix: project.mix || null,
         versions: project.versions || [],
         updatedAt: project.updatedAt || null
       };

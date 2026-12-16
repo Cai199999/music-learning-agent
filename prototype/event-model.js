@@ -29,6 +29,13 @@
     project_instrument_changed: '切换乐器音色',
     project_drums_changed: '切换鼓组节奏',
     project_bars_changed: '调整工程总小节数',
+    lyrics_edited: '编辑歌词',
+    lyric_check_run: '检查歌词对位',
+    vocal_check_run: '检查人声可唱性',
+    section_instruments_changed: '调整乐段配器开关',
+    track_mix_changed: '调整轨道参数',
+    project_wav_exported: '导出工程 WAV',
+    project_wav_export_failed: '导出工程 WAV 失败',
     section_auditioned: '试听乐段',
     section_looped: '循环乐段',
     section_duplicated: '复制乐段',
@@ -102,12 +109,13 @@ const EVENT_CATEGORIES = [
       'draft_saved', 'teaching_asset_played'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
-      'project_drums_changed', 'project_bars_changed', 'section_auditioned', 'section_looped',
+      'project_drums_changed', 'project_bars_changed', 'lyrics_edited', 'section_instruments_changed',
+      'track_mix_changed', 'section_auditioned', 'section_looped',
       'section_duplicated', 'scale_snapped', 'project_played',
       'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
       'project_reset'].indexOf(name) !== -1) return 'project';
-    if (['project_checked', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
-    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported'].indexOf(name) !== -1) return 'io';
+    if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
+    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'project_wav_exported', 'project_wav_export_failed'].indexOf(name) !== -1) return 'io';
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
       'ear_test_answered'].indexOf(name) !== -1) return 'assessment';

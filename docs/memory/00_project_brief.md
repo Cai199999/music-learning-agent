@@ -959,3 +959,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - `docs/theory/05_song_production_evolution_plan.md` 新增 3.4 节：前端沿用原生 HTML/CSS/JS（UMD、零构建依赖）；音频用 Web Audio / OfflineAudioContext / MediaRecorder / IndexedDB；Phase A–C 纯本地、不依赖后端；后端按需再从单个最小 FastAPI + SQLAlchemy ORM 服务起步（独立 MySQL 库、禁止物理外键、Redis/MinIO/Java BFF 按需且逻辑隔离，不做微服务拆分，不改共享中间件）。
 - `CLAUDE.md` 项目约定速查同步技术栈与轻后端约束。
+
+### 2026-12-16 Phase A（P0）落地：8 小节词曲/编曲闭环与离线 WAV 导出
+
+- 新增纯逻辑模块：`lyrics-model.js`（歌词轨增删改、中文按字/英文按元音组音节计数、与旋律音数量/句尾字分析）、`vocal-check.js`（舒适音域 A3–E5 可配置、>12 半音大跳、>8 拍连续乐句换气提示）、`mix-model.js`（乐段级 `tracks` 开关 + 工程级 `mix.tracks.{gain,pan,mute,solo}`，`buildBarTracks` 合并 Mute/Solo，diff 摘要）、`offline-render.js`（渲染计划、PCM16 WAV 编码、峰值保护、可注入 `OfflineContextCtor`/engine 的 `renderWav`、文件名安全化）。
+- `journey-audio.js` 重构：抽出 `buildGraph` / `initWithContext`，离线用确定性脉冲，新增四轨通道条（音量/声像）与 `barTracks` 逐小节开关；实时播放、乐段/单小节试听、离线 WAV 共用排程与建图逻辑；`stop()` 断开轨道通道条。
+- `demo-data.js`：`ensureProjectDesign` 补齐 `lyrics`/`mix`/乐段 `tracks`；`projectToLoopConfig` 输出 `mix` + `barTracks`；`projectSectionConfig`/`projectBarConfig` 切片 `barTracks`；`projectToMidiProject` 遵循配器开关与 Solo/Mute；`compareProjects`/`applyProjectSnapshot`/`importProjectJson`/`duplicateProjectSection` 纳入歌词、混音与乐段轨道开关；新增 `setProjectTrackMix`/`setProjectSectionTrack`/`projectBarTracks`；课程步骤（lyrics-hook/vocal-melody/arrangement/mix/finish）更新为 8 小节可操作任务。
+- `demo.js`：工程条新增“歌词与词曲对位”“轨道基础参数”“导出 WAV”；新增事件 `lyrics_edited`/`lyric_check_run`/`vocal_check_run`/`section_instruments_changed`/`track_mix_changed`/`project_wav_exported`/`project_wav_export_failed`；`data-export.js` 导出 `lyrics`/`mix`；`demo.html` 脚本顺序与 `scripts/check_project.js` 同步。
+- 测试：项目完整性 60 个 JS 文件；单测 247 项（33+19+92+5+6+4+6+3+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E 通过，新增歌词编辑/检查、乐段鼓组开关 + 主旋律音量 0.6、真实浏览器离线导出 WAV 事件元数据（bars/mix/barTracks/bytes/durationSec/sampleRate/channels/peakGuard）校验。
+- 文档同步：`docs/theory/03_backend_contract_draft.md` 第 9 节字段与事件、`docs/research/user-test-v0.md` 可选观察项、`README.md` 能力说明、`docs/theory/05_song_production_evolution_plan.md` 第 11 节进度。

@@ -32,6 +32,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     effects: { reverb: 0.2 },
     sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
     instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
+    lyrics: { lines: [{ id: 'line-1', text: '夏天的风', startBar: 0, bars: 4 }] },
+    mix: { tracks: { melody: { gain: 0.8, pan: 0, mute: false, solo: false } } },
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z',
     runtimeTemp: 'should-not-export'
@@ -65,6 +67,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     effects: { reverb: 0.2 },
     sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
     instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
+    lyrics: { lines: [{ id: 'line-1', text: '夏天的风', startBar: 0, bars: 4 }] },
+    mix: { tracks: { melody: { gain: 0.8, pan: 0, mute: false, solo: false } } },
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z'
   });

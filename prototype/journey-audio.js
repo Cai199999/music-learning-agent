@@ -14,47 +14,81 @@
     this.reverb = null;
     this.wet = null;
     this.sources = [];
+    this.activeBuses = [];
+    this.deterministic = false;
+    this.seed = 20261216;
   }
+
+  function seededRandom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 建立主链路：master → comp → destination，以及 reverb → wet → master
+  JourneyAudio.prototype.buildGraph = function () {
+    const ctx = this.ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.8;
+
+    this.comp = ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -18;
+    this.comp.knee.value = 18;
+    this.comp.ratio.value = 3;
+    this.comp.attack.value = 0.01;
+    this.comp.release.value = 0.25;
+
+    this.master.connect(this.comp);
+    this.comp.connect(ctx.destination);
+
+    this.reverb = ctx.createConvolver();
+    this.reverb.buffer = this.makeImpulse(2.4, 2.8);
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0.24;
+    this.reverb.connect(this.wet);
+    this.wet.connect(this.master);
+  };
 
   JourneyAudio.prototype.ensure = function () {
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) throw new Error('浏览器不支持 Web Audio');
       this.ctx = new Ctx();
-
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.8;
-
-      this.comp = this.ctx.createDynamicsCompressor();
-      this.comp.threshold.value = -18;
-      this.comp.knee.value = 18;
-      this.comp.ratio.value = 3;
-      this.comp.attack.value = 0.01;
-      this.comp.release.value = 0.25;
-
-      this.master.connect(this.comp);
-      this.comp.connect(this.ctx.destination);
-
-      this.reverb = this.ctx.createConvolver();
-      this.reverb.buffer = this.makeImpulse(2.4, 2.8);
-      this.wet = this.ctx.createGain();
-      this.wet.gain.value = 0.24;
-      this.reverb.connect(this.wet);
-      this.wet.connect(this.master);
+      this.deterministic = false;
+      this.buildGraph();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' && this.ctx.resume) {
       this.ctx.resume();
     }
+  };
+
+  // 离线渲染入口：复用同一套建图/排程/合成逻辑，可注入 OfflineAudioContext
+  JourneyAudio.prototype.initWithContext = function (ctx, options) {
+    const opts = options || {};
+    this.stop();
+    this.ctx = ctx;
+    this.deterministic = !!opts.deterministic;
+    if (opts.seed !== undefined) this.seed = Number(opts.seed) || 20261216;
+    this.sources = [];
+    this.activeBuses = [];
+    this.noiseBuffer = null;
+    this.buildGraph();
   };
 
   JourneyAudio.prototype.makeImpulse = function (duration, decay) {
     const rate = this.ctx.sampleRate;
     const length = Math.floor(rate * duration);
     const buffer = this.ctx.createBuffer(2, length, rate);
+    const rand = this.deterministic ? seededRandom(this.seed) : Math.random;
     for (let ch = 0; ch < 2; ch += 1) {
       const data = buffer.getChannelData(ch);
       for (let i = 0; i < length; i += 1) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+        data[i] = (rand() * 2 - 1) * Math.pow(1 - i / length, decay);
       }
     }
     return buffer;
@@ -81,14 +115,16 @@
       const length = Math.floor(rate * 0.25);
       const buffer = this.ctx.createBuffer(1, length, rate);
       const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+      const rand = this.deterministic ? seededRandom(this.seed + 97) : Math.random;
+      for (let i = 0; i < length; i += 1) data[i] = rand() * 2 - 1;
       this.noiseBuffer = buffer;
     }
     return this.noiseBuffer;
   };
 
-  JourneyAudio.prototype.scheduleDrum = function (kind, start, level) {
+  JourneyAudio.prototype.scheduleDrum = function (kind, start, level, destination) {
     const ctx = this.ctx;
+    const dest = destination || this.master;
     const gainValue = (typeof level === 'number' ? level : 1);
     if (kind === 'kick') {
       const osc = ctx.createOscillator();
@@ -100,7 +136,7 @@
       gain.gain.linearRampToValueAtTime(0.5 * gainValue, start + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
       osc.connect(gain);
-      gain.connect(this.master);
+      gain.connect(dest);
       osc.start(start);
       osc.stop(start + 0.25);
       this.sources.push(osc);
@@ -129,7 +165,7 @@
     }
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(dest);
     source.start(start);
     source.stop(start + 0.2);
     this.sources.push(source);
@@ -139,8 +175,9 @@
     };
   };
 
-  JourneyAudio.prototype.scheduleVoice = function (pitch, start, duration, type, peak, filterFreq, pan, instrument) {
+  JourneyAudio.prototype.scheduleVoice = function (pitch, start, duration, type, peak, filterFreq, pan, instrument, destination) {
     const ctx = this.ctx;
+    const dest = destination || null;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
@@ -173,8 +210,14 @@
     if (panner) {
       panner.pan.value = pan;
       gain.connect(panner);
-      panner.connect(this.master);
-      panner.connect(this.reverb);
+      if (dest) {
+        panner.connect(dest);
+      } else {
+        panner.connect(this.master);
+        panner.connect(this.reverb);
+      }
+    } else if (dest) {
+      gain.connect(dest);
     } else {
       gain.connect(this.master);
       gain.connect(this.reverb);
@@ -189,9 +232,46 @@
     };
   };
 
+  // 为四条轨道建立基础通道条（音量 / 声像），实时与离线共用
+  JourneyAudio.prototype.createTrackBuses = function (config) {
+    const ctx = this.ctx;
+    const mix = config && config.mix && typeof config.mix === 'object' ? config.mix : null;
+    const mixTracks = mix && mix.tracks && typeof mix.tracks === 'object' ? mix.tracks : {};
+    const buses = {};
+    ['melody', 'chords', 'bass', 'drums'].forEach((track) => {
+      const raw = mixTracks[track] && typeof mixTracks[track] === 'object' ? mixTracks[track] : {};
+      const gainValue = isFinite(Number(raw.gain)) ? Math.max(0, Math.min(1.5, Number(raw.gain))) : 1;
+      const panValue = isFinite(Number(raw.pan)) ? Math.max(-1, Math.min(1, Number(raw.pan))) : 0;
+      const input = ctx.createGain();
+      input.gain.value = gainValue;
+      if (ctx.createStereoPanner) {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = panValue;
+        input.connect(panner);
+        panner.connect(this.master);
+        if (this.reverb) panner.connect(this.reverb);
+      } else {
+        input.connect(this.master);
+        if (this.reverb) input.connect(this.reverb);
+      }
+      buses[track] = input;
+    });
+    this.activeBuses = (this.activeBuses || []).concat(
+      Object.keys(buses).map(function (key) { return buses[key]; })
+    );
+    return buses;
+  };
+
+  // 乐段级配器开关：config.barTracks[bar][track] === false 时该小节不排程该轨
+  function barTrackEnabled(config, bar, track) {
+    if (!config || !Array.isArray(config.barTracks)) return true;
+    const row = config.barTracks[bar];
+    if (!row || typeof row !== 'object') return true;
+    return row[track] !== false;
+  }
+
   // 在指定的 AudioContext 时间点开始排程一次循环内容，返回 { start, total }
   JourneyAudio.prototype.scheduleLoop = function (config, start) {
-    const ctx = this.ctx;
     const bars = config.bars || 4;
     const tempo = Math.max(30, Math.min(240, config.tempo || 72));
     const beat = 60 / tempo;
@@ -202,6 +282,7 @@
       const space = typeof config.space === 'number' ? config.space : 0.3;
       this.wet.gain.setValueAtTime(0.06 + space * 0.55, start);
     }
+    const buses = this.createTrackBuses(config);
 
     const instruments = config.instruments || {};
     const melodyType = config.melodyType || 'triangle';
@@ -209,25 +290,28 @@
     const melodyDuration = config.melodyDuration || 1.8;
     const melodyPeak = config.melodyPeak || 0.14;
     (config.melody || []).forEach((note) => {
+      if (!barTrackEnabled(config, note.bar, 'melody')) return;
       const when = start + (note.bar * 8 + note.step) * stepSec;
       // len = 时值格数（1 格 = 八分音符）；未设置 len 时保持原来的默认音长
       const len = Math.max(1, Math.min(8, Math.round(note.len || 1)));
       const duration = note.len ? stepSec * len * 0.92 : stepSec * melodyDuration;
-      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12, instruments.melody || null);
+      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12, instruments.melody || null, buses.melody);
     });
 
     (config.chords || []).forEach((name, bar) => {
       if (bar >= bars || !name) return;
+      if (!barTrackEnabled(config, bar, 'chords')) return;
       const chord = window.MusicLogic && window.MusicLogic.CHORDS ? window.MusicLogic.CHORDS[name] : null;
       if (!chord) return;
       const when = start + bar * 4 * beat;
       chord.intervals.forEach((interval) => {
-        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12, instruments.chords || null);
+        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12, instruments.chords || null, buses.chords);
       });
     });
 
     (config.bass || []).forEach((name, bar) => {
       if (bar >= bars || !name) return;
+      if (!barTrackEnabled(config, bar, 'bass')) return;
       const pitch = window.MusicLogic && window.MusicLogic.BASS_NOTES ? window.MusicLogic.BASS_NOTES[name] : null;
       if (!pitch) return;
       const pulse = config.pulse || 1;
@@ -236,7 +320,7 @@
       const noteDur = (4 / pulse) * beat;
       for (let i = 0; i < pulse; i += 1) {
         const when = start + bar * 4 * beat + i * noteDur;
-        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0, instruments.bass || null);
+        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0, instruments.bass || null, buses.bass);
       }
     });
 
@@ -250,13 +334,14 @@
     };
     (config.drums || []).forEach((patternId, bar) => {
       if (bar >= bars) return;
+      if (!barTrackEnabled(config, bar, 'drums')) return;
       const pattern = drumPatterns[patternId];
       if (!pattern) return;
       ['kick', 'snare', 'hat'].forEach((kind) => {
         (pattern[kind] || []).forEach((step) => {
           if (step >= 8) return;
           const when = start + bar * 4 * beat + step * stepSec;
-          this.scheduleDrum(kind, when, 1);
+          this.scheduleDrum(kind, when, 1, buses.drums);
         });
       });
     });
@@ -488,6 +573,10 @@
       try { source.stop(); } catch (err) { /* 已结束 */ }
     });
     this.sources = [];
+    (this.activeBuses || []).forEach((bus) => {
+      try { bus.disconnect(); } catch (err) { /* 已断开 */ }
+    });
+    this.activeBuses = [];
   };
 
   root.JourneyAudio = JourneyAudio;

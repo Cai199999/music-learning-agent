@@ -638,9 +638,9 @@
       successCriteria: '8 小节能听出进入、停留、离开，而不是从头到尾一模一样。'
     },
     finish: {
-      steps: ['听一遍完整工程，只记下最想改的 1 件事', '导出 MIDI 或 JSON，并保存版本', '写一句创作说明发给一个朋友听'],
+      steps: ['听一遍完整工程，只记下最想改的 1 件事', '保存版本后导出 MIDI / JSON，并导出 8 小节 WAV', '写一句创作说明发给一个朋友听'],
       listeningPrompt: '把自己当第一次听的听众：你会记住哪一句？',
-      successCriteria: '有一个保存/导出的版本和一句能说清意图的创作说明。'
+      successCriteria: '有一个保存/导出的版本（含 WAV）和一句能说清意图的创作说明。'
     },
     apology: {
       steps: ['听片段，注意句尾是怎么停住的', '写 3 个下行音', '最后一句留半拍，不要填满'],
@@ -663,24 +663,24 @@
       successCriteria: '工程里在合适位置用了 1 次借用和弦，并保留后续解决。'
     },
     'lyrics-hook': {
-      steps: ['写一句能被记住的话，不要写一段', '删掉形容词，留下名词和动作', '把这句话放到副歌第一句读一遍'],
+      steps: ['在工程下方“歌词与词曲对位”点“添加歌词句”', '写一句能被记住的话，不要写一段；绑定到副歌所在小节', '删掉形容词，留下名词和动作，点“检查词曲”看音节与旋律音是否匹配'],
       listeningPrompt: '听片段里的旋律起伏，想象哪一句歌词会被放在最高处。',
-      successCriteria: '有一句 12 字以内、能说清画面或动作的 hook。'
+      successCriteria: '有一句 12 字以内、能说清画面或动作的 hook，且在歌词轨里通过对位检查。'
     },
     'vocal-melody': {
-      steps: ['先用低音区说一遍这句话', '再换高音区说一遍', '选一个适合人声的音区写 8 小节'],
+      steps: ['先在钢琴卷帘用低音区写一句', '再整体移高，比较哪一版更像在“说”而不是喊', '点“检查词曲”查看人声可唱性（音域/大跳/换气）并手动改一个音'],
       listeningPrompt: '听片段，判断它更像“说给自己听”还是“对别人喊”。',
-      successCriteria: '旋律音域适合人声，且与表达意图一致。'
+      successCriteria: '旋律音域落在人声舒适区内，且与表达意图一致。'
     },
     arrangement: {
-      steps: ['决定哪一层先出现（旋律/和弦/低频）', '后半逐层加入，而不是一开始全放', '听一遍：哪里可以减掉一层？'],
+      steps: ['在“乐段与配器”决定哪一层先出现（主旋律/和弦/贝斯/鼓组）', '在乐段行勾选/取消轨道，让后半逐层加入', '在“轨道基础参数”调一轨音量或声像，对比前后'],
       listeningPrompt: '听片段，数一数有几种声音层次，它们分别在什么时候进入。',
-      successCriteria: '有明确的进入顺序和层次对比，而不是三层一直同时响。'
+      successCriteria: '有明确的进入顺序和层次对比，且保存了一版可对比的配器快照。'
     },
     mix: {
-      steps: ['先降低打架的低频，把主旋律让出来', '调整空间，让主旋律有位置', '对比修改前后：每个声音是否各就各位？'],
+      steps: ['在“轨道基础参数”先降低打架的低频层，把主旋律让出来', '调整主旋律/其它轨的音量与声像', '导出 WAV 或循环试听修改前后：每个声音是否各就各位？'],
       listeningPrompt: '听片段，注意哪个声音最靠前、哪个最靠后。',
-      successCriteria: '旋律清晰，低频不浑浊，空间不过度。'
+      successCriteria: '旋律清晰、低频不浑浊；有轨道参数修改记录与导出 WAV。'
     },
     feedback: {
       steps: ['把 v1 保存成版本', '找人听，收集具体的“哪里像什么”', '只改 1–2 个点，保存 v2 并对比'],
@@ -1169,7 +1169,9 @@
       const len = Math.min(wanted, total - cursor);
       const id = item.id ? String(item.id) : ('sec-' + (out.length + 1));
       const name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim().slice(0, 16) : ('乐段 ' + (out.length + 1));
-      out.push({ id: id, name: name, startBar: cursor, bars: len });
+      const entry = { id: id, name: name, startBar: cursor, bars: len };
+      if (item.tracks && typeof item.tracks === 'object') entry.tracks = Object.assign({}, item.tracks);
+      out.push(entry);
       cursor += len;
     });
     if (!out.length) return defaultSections(total);
@@ -1194,7 +1196,7 @@
     return out;
   }
 
-  // 兼容旧版/残缺工程：补齐乐段、乐器音色与鼓组轨
+  // 兼容旧版/残缺工程：补齐乐段、乐器音色、鼓组轨、配器层次、轨道参数与歌词轨
   function ensureProjectDesign(project) {
     if (!project || typeof project !== 'object') return project;
     const bars = Math.max(1, Math.round(Number(project.bars) || 8));
@@ -1206,7 +1208,34 @@
     project.sections = normalizeSections(project.sections, bars);
     project.instruments = normalizeInstruments(project.instruments);
     project.tracks.drums = normalizeDrumsList(project.tracks.drums, bars);
+    if (root.MixModel) root.MixModel.ensureProjectMix(project);
+    if (root.LyricsModel) {
+      project.lyrics = root.LyricsModel.normalizeLyrics(project.lyrics, bars);
+    } else if (!project.lyrics || !Array.isArray(project.lyrics.lines)) {
+      project.lyrics = { lines: [] };
+    }
     return project;
+  }
+
+  function setProjectTrackMix(project, track, patch) {
+    if (!project) return { changed: false };
+    ensureProjectDesign(project);
+    if (!root.MixModel) return { changed: false, reason: '配器模型未加载' };
+    return root.MixModel.setProjectTrackMix(project, track, patch);
+  }
+
+  function setProjectSectionTrack(project, sectionIndex, track, enabled) {
+    if (!project) return { changed: false };
+    ensureProjectDesign(project);
+    if (!root.MixModel) return { changed: false, reason: '配器模型未加载' };
+    return root.MixModel.setProjectSectionTrack(project, sectionIndex, track, enabled);
+  }
+
+  function projectBarTracks(project) {
+    if (!project) return [];
+    ensureProjectDesign(project);
+    if (!root.MixModel) return [];
+    return root.MixModel.buildBarTracks(project.sections, project.mix, project.bars);
   }
 
   function sectionAtBar(project, barIndex) {
@@ -1342,10 +1371,12 @@
       id: nextSectionId(sections),
       name: source.name + ' 副本',
       startBar: newStart,
-      bars: addedBars
+      bars: addedBars,
+      tracks: source.tracks ? Object.assign({}, source.tracks) : undefined
     };
     sections.push(added);
     reflowSections(sections);
+    ensureProjectDesign(project);
     project.updatedAt = new Date().toISOString();
     return {
       changed: true,
@@ -1625,6 +1656,7 @@
 
   function projectToLoopConfig(project) {
     ensureProjectDesign(project);
+    const barTracks = projectBarTracks(project);
     return {
       bars: project.bars || 8,
       tempo: project.tempo,
@@ -1635,7 +1667,9 @@
       chords: project.tracks.chords.slice(),
       bass: project.tracks.bass.slice(),
       drums: project.tracks.drums.slice(),
-      instruments: Object.assign({}, project.instruments)
+      instruments: Object.assign({}, project.instruments),
+      mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null,
+      barTracks: barTracks
     };
   }
 
@@ -1658,7 +1692,8 @@
       melody: melody,
       chords: [((project.tracks.chords || [])[bar]) || null],
       bass: [((project.tracks.bass || [])[bar]) || null],
-      drums: [((project.tracks.drums || [])[bar]) || 'none']
+      drums: [((project.tracks.drums || [])[bar]) || 'none'],
+      barTracks: base.barTracks && base.barTracks[bar] ? [Object.assign({}, base.barTracks[bar])] : []
     });
   }
 
@@ -1688,19 +1723,40 @@
       chords: (base.chords || []).slice(start, end),
       bass: (base.bass || []).slice(start, end),
       drums: (base.drums || []).slice(start, end),
-      section: { id: section.id, name: section.name, startBar: start, bars: section.bars }
+      barTracks: (base.barTracks || []).slice(start, end),
+      section: {
+        id: section.id,
+        name: section.name,
+        startBar: start,
+        bars: section.bars,
+        tracks: section.tracks ? Object.assign({}, section.tracks) : null
+      }
     });
   }
 
   function projectToMidiProject(project) {
     ensureProjectDesign(project);
+    const barTracks = projectBarTracks(project);
+    function enabled(bar, track) {
+      return !barTracks[bar] || barTracks[bar][track] !== false;
+    }
     return {
       tempo: project.tempo,
       scale: project.key,
-      melody: project.tracks.melody.slice(),
-      chords: project.tracks.chords.slice(),
-      bass: project.tracks.bass.slice(),
-      drums: project.tracks.drums.slice()
+      melody: project.tracks.melody.filter(function (note) {
+        return enabled(note.bar, 'melody');
+      }).map(function (note) {
+        return { bar: note.bar, step: note.step, pitch: note.pitch, len: note.len };
+      }),
+      chords: project.tracks.chords.map(function (name, bar) {
+        return enabled(bar, 'chords') ? name : null;
+      }),
+      bass: project.tracks.bass.map(function (name, bar) {
+        return enabled(bar, 'bass') ? name : null;
+      }),
+      drums: project.tracks.drums.map(function (pattern, bar) {
+        return enabled(bar, 'drums') ? pattern : 'none';
+      })
     };
   }
 
@@ -1927,9 +1983,23 @@
       }).join('、');
       parts.push('贝斯变了 ' + bassChanges.length + ' 小节（' + examples + (bassChanges.length > 3 ? '…' : '') + '）');
     }
-    const curSections = normalizeSections(cur.sections, curBars);
-    const oldSections = normalizeSections(old.sections, oldBars);
-    const sectionsChanged = JSON.stringify(curSections) !== JSON.stringify(oldSections);
+    const curSections = normalizeSections(cur.sections, curBars).map(function (sec) {
+      if (!root.MixModel) return sec;
+      return Object.assign({}, sec, { tracks: root.MixModel.normalizeSectionTracks(sec.tracks) });
+    });
+    const oldSections = normalizeSections(old.sections, oldBars).map(function (sec) {
+      if (!root.MixModel) return sec;
+      return Object.assign({}, sec, { tracks: root.MixModel.normalizeSectionTracks(sec.tracks) });
+    });
+    function sectionLayout(list) {
+      return list.map(function (sec) {
+        return { id: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars };
+      });
+    }
+    const sectionsChanged = JSON.stringify(sectionLayout(curSections)) !== JSON.stringify(sectionLayout(oldSections));
+    const sectionTrackDiff = root.MixModel
+      ? root.MixModel.diffSectionTracks(curSections, oldSections)
+      : { changed: false, changes: [], summary: '' };
     const curInstruments = normalizeInstruments(cur.instruments);
     const oldInstruments = normalizeInstruments(old.instruments);
     const instrumentChanges = [];
@@ -1941,10 +2011,36 @@
     if (sectionsChanged) {
       parts.push('乐段变了：' + curSections.map(function (sec) { return sec.name + ' ' + sec.bars + ' 小节'; }).join(' / '));
     }
+    if (sectionTrackDiff.changed) {
+      parts.push('乐段配器变了：' + sectionTrackDiff.summary);
+    }
     if (instrumentChanges.length) {
       parts.push('音色变了：' + instrumentChanges.map(function (c) {
         return c.track + ' ' + instrumentLabel(c.track, c.from) + ' → ' + instrumentLabel(c.track, c.to);
       }).join('、'));
+    }
+    const curLyrics = root.LyricsModel
+      ? root.LyricsModel.normalizeLyrics(cur.lyrics, curBars)
+      : { lines: Array.isArray((cur.lyrics || {}).lines) ? cur.lyrics.lines : [] };
+    const oldLyrics = root.LyricsModel
+      ? root.LyricsModel.normalizeLyrics(old.lyrics, oldBars)
+      : { lines: Array.isArray((old.lyrics || {}).lines) ? old.lyrics.lines : [] };
+    let lyricsChangedLines = 0;
+    const maxLines = Math.max(curLyrics.lines.length, oldLyrics.lines.length);
+    for (let i = 0; i < maxLines; i += 1) {
+      if (JSON.stringify(curLyrics.lines[i] || null) !== JSON.stringify(oldLyrics.lines[i] || null)) {
+        lyricsChangedLines += 1;
+      }
+    }
+    const lyricsChanged = lyricsChangedLines > 0;
+    if (lyricsChanged) {
+      parts.push('歌词变了：' + oldLyrics.lines.length + ' → ' + curLyrics.lines.length + ' 句（改动 ' + lyricsChangedLines + ' 句）');
+    }
+    const mixDiff = root.MixModel
+      ? root.MixModel.diffMix(cur.mix, old.mix)
+      : { changed: false, changes: [], summary: '' };
+    if (mixDiff.changed) {
+      parts.push('轨道参数变了：' + mixDiff.summary);
     }
     const same = !parts.length;
     return {
@@ -1956,8 +2052,20 @@
       melody: { changed: added > 0 || removed > 0, from: oldMelody.length, to: curMelody.length, added: added, removed: removed },
       chords: chordChanges,
       bass: bassChanges,
-      sections: { changed: sectionsChanged, from: oldSections, to: curSections },
-      instruments: { changed: instrumentChanges.length > 0, changes: instrumentChanges }
+      sections: {
+        changed: sectionsChanged || sectionTrackDiff.changed,
+        from: oldSections,
+        to: curSections,
+        tracks: sectionTrackDiff
+      },
+      instruments: { changed: instrumentChanges.length > 0, changes: instrumentChanges },
+      lyrics: {
+        changed: lyricsChanged,
+        from: oldLyrics.lines.length,
+        to: curLyrics.lines.length,
+        changedLines: lyricsChangedLines
+      },
+      mix: mixDiff
     };
   }
 
@@ -1967,6 +2075,8 @@
     if (snapshot.effects) project.effects = JSON.parse(JSON.stringify(snapshot.effects));
     if (Array.isArray(snapshot.sections)) project.sections = JSON.parse(JSON.stringify(snapshot.sections));
     if (snapshot.instruments) project.instruments = JSON.parse(JSON.stringify(snapshot.instruments));
+    if (snapshot.lyrics) project.lyrics = JSON.parse(JSON.stringify(snapshot.lyrics));
+    if (snapshot.mix) project.mix = JSON.parse(JSON.stringify(snapshot.mix));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
     if (snapshot.source) project.source = snapshot.source;
@@ -2086,6 +2196,8 @@
       },
       sections: normalizeSections(raw.sections, importedBars),
       instruments: normalizeInstruments(raw.instruments),
+      lyrics: raw.lyrics,
+      mix: raw.mix,
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
     });
@@ -2404,6 +2516,9 @@
     setProjectInstrument: setProjectInstrument,
     setProjectDrumsAll: setProjectDrumsAll,
     setProjectDrumBar: setProjectDrumBar,
+    setProjectTrackMix: setProjectTrackMix,
+    setProjectSectionTrack: setProjectSectionTrack,
+    projectBarTracks: projectBarTracks,
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,
     setProjectBars: setProjectBars,

@@ -19,6 +19,10 @@
   const DATA_EXPORT = window.DataExport;
   const EDITOR_OPTIONS = window.EditorOptions;
   const PLANNER_MODEL = window.PlannerModel;
+  const LYRICS_MODEL = window.LyricsModel;
+  const VOCAL_CHECK = window.VocalCheck;
+  const MIX_MODEL = window.MixModel;
+  const OFFLINE_RENDER = window.OfflineRender;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -36,8 +40,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions 或 PlannerModel 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !OFFLINE_RENDER) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel 或 OfflineRender 未加载');
     return;
   }
 
@@ -2239,6 +2243,309 @@
     return wrap;
   }
 
+  // 歌词轨与词曲对位（Phase A）：编辑歌词句、查看音节/旋律音与可唱性检查
+  function renderLyricsPanel(project, lesson) {
+    const wrap = el('div', 'project-lyrics');
+    wrap.appendChild(el('h4', '', '歌词与词曲对位（8 小节）'));
+    wrap.appendChild(el('p', 'demo-fine', '每句绑定到起始小节与持续小节。系统只检查音节数、句尾字与旋律音数量，不会自动改词；押韵请朗读确认。'));
+
+    const report = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
+    const vocal = VOCAL_CHECK.analyzeVocal(project.tracks.melody);
+    const lineInfo = {};
+    report.lines.forEach(function (item) { lineInfo[item.id] = item; });
+
+    const linesBox = el('div', 'project-lyrics-lines');
+    project.lyrics.lines.forEach(function (line, index) {
+      const row = el('div', 'lyric-line-row');
+      const textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.className = 'lyric-line-text';
+      textInput.value = line.text;
+      textInput.maxLength = LYRICS_MODEL.MAX_TEXT_LENGTH;
+      textInput.placeholder = '写一句歌词，例如：夏天的风吹过车站';
+      textInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 句歌词');
+      textInput.addEventListener('change', function () {
+        const res = LYRICS_MODEL.updateLyricLine(project.lyrics, line.id, { text: textInput.value }, project.bars);
+        if (!res.changed) return;
+        project.lyrics = res.lyrics;
+        project.updatedAt = new Date().toISOString();
+        const nextReport = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
+        logEvent('lyrics_edited', {
+          input: { action: 'text', lineId: line.id, text: res.line.text, startBar: res.line.startBar, bars: res.line.bars },
+          output: { lineCount: res.lyrics.lines.length, summary: nextReport.summary, warnCount: nextReport.warnCount }
+        });
+        save();
+        renderActive();
+      });
+      row.appendChild(textInput);
+
+      const startLabel = el('label', 'lyric-line-field');
+      startLabel.appendChild(el('span', '', '起始'));
+      const startInput = document.createElement('input');
+      startInput.type = 'number';
+      startInput.className = 'lyric-line-start';
+      startInput.min = '1';
+      startInput.max = String(project.bars);
+      startInput.value = String(line.startBar + 1);
+      startInput.title = '歌词句起始小节（1–' + project.bars + '）';
+      startInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 句起始小节');
+      startInput.addEventListener('change', function () {
+        const res = LYRICS_MODEL.updateLyricLine(project.lyrics, line.id, { startBar: Number(startInput.value) - 1 }, project.bars);
+        if (!res.changed) return;
+        project.lyrics = res.lyrics;
+        project.updatedAt = new Date().toISOString();
+        const nextReport = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
+        logEvent('lyrics_edited', {
+          input: { action: 'move', lineId: line.id, text: res.line.text, startBar: res.line.startBar, bars: res.line.bars },
+          output: { lineCount: res.lyrics.lines.length, summary: nextReport.summary }
+        });
+        save();
+        renderActive();
+      });
+      startLabel.appendChild(startInput);
+      row.appendChild(startLabel);
+
+      const barsLabel = el('label', 'lyric-line-field');
+      barsLabel.appendChild(el('span', '', '持续'));
+      const barsInput = document.createElement('input');
+      barsInput.type = 'number';
+      barsInput.className = 'lyric-line-bars';
+      barsInput.min = '1';
+      barsInput.max = String(Math.max(1, project.bars - line.startBar));
+      barsInput.value = String(line.bars);
+      barsInput.title = '这一句覆盖的小节数';
+      barsInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 句持续小节');
+      barsInput.addEventListener('change', function () {
+        const res = LYRICS_MODEL.updateLyricLine(project.lyrics, line.id, { bars: Number(barsInput.value) }, project.bars);
+        if (!res.changed) return;
+        project.lyrics = res.lyrics;
+        project.updatedAt = new Date().toISOString();
+        const nextReport = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
+        logEvent('lyrics_edited', {
+          input: { action: 'resize', lineId: line.id, text: res.line.text, startBar: res.line.startBar, bars: res.line.bars },
+          output: { lineCount: res.lyrics.lines.length, summary: nextReport.summary }
+        });
+        save();
+        renderActive();
+      });
+      barsLabel.appendChild(barsInput);
+      barsLabel.appendChild(el('span', '', '小节'));
+      row.appendChild(barsLabel);
+
+      const info = lineInfo[line.id];
+      if (info) {
+        row.appendChild(el('span', 'lyric-line-meta',
+          info.syllables + ' 音节 · ' + info.melodyNoteCount + ' 旋律音' +
+          (info.endingChar ? ' · 句尾「' + info.endingChar + '」' : '')));
+      }
+      const remove = el('button', 'ghost small', '删除句');
+      remove.type = 'button';
+      remove.addEventListener('click', function () {
+        const res = LYRICS_MODEL.removeLyricLine(project.lyrics, line.id, project.bars);
+        if (!res.changed) return;
+        project.lyrics = res.lyrics;
+        project.updatedAt = new Date().toISOString();
+        logEvent('lyrics_edited', {
+          input: { action: 'remove', lineId: line.id },
+          output: { lineCount: res.lyrics.lines.length }
+        });
+        save();
+        renderActive();
+      });
+      row.appendChild(remove);
+      linesBox.appendChild(row);
+    });
+    if (!project.lyrics.lines.length) {
+      linesBox.appendChild(el('p', 'demo-fine', '还没有歌词句。先写一句能撑起整段画面的核心句，再拆成 2 句。'));
+    }
+    wrap.appendChild(linesBox);
+
+    const lyricsActions = el('div', 'project-lyrics-actions');
+    const addLine = el('button', 'ghost small', '添加歌词句');
+    addLine.type = 'button';
+    addLine.disabled = project.lyrics.lines.length >= LYRICS_MODEL.MAX_LINES;
+    addLine.addEventListener('click', function () {
+      const res = LYRICS_MODEL.addLyricLine(project.lyrics, project, {});
+      if (!res.changed) {
+        toast(res.reason || '无法再添加歌词句');
+        return;
+      }
+      project.lyrics = res.lyrics;
+      project.updatedAt = new Date().toISOString();
+      logEvent('lyrics_edited', {
+        input: { action: 'add', lineId: res.line.id, startBar: res.line.startBar, bars: res.line.bars },
+        output: { lineCount: res.lyrics.lines.length }
+      });
+      save();
+      renderActive();
+      toast('已添加歌词句：第 ' + (res.line.startBar + 1) + ' 小节起 ' + res.line.bars + ' 小节');
+    });
+    const runCheck = el('button', 'ghost small', '检查词曲');
+    runCheck.type = 'button';
+    runCheck.title = '运行歌词对位与人声可唱性检查，并记录到过程日志';
+    runCheck.addEventListener('click', function () {
+      const freshLyrics = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
+      const freshVocal = VOCAL_CHECK.analyzeVocal(project.tracks.melody);
+      logEvent('lyric_check_run', {
+        input: { projectId: project.id, lineCount: freshLyrics.lineCount, totalSyllables: freshLyrics.totalSyllables },
+        output: { level: freshLyrics.level, warnCount: freshLyrics.warnCount, summary: freshLyrics.summary, issues: freshLyrics.issues }
+      });
+      logEvent('vocal_check_run', {
+        input: { projectId: project.id, melodyCount: freshVocal.noteCount },
+        output: {
+          ok: freshVocal.ok,
+          warnCount: freshVocal.warnCount,
+          summary: freshVocal.summary,
+          range: { low: freshVocal.range.low, high: freshVocal.range.high, min: freshVocal.range.min, max: freshVocal.range.max, within: freshVocal.range.within },
+          leaps: freshVocal.leaps.count,
+          longestBeats: freshVocal.breath.longestBeats,
+          issues: freshVocal.issues
+        }
+      });
+      const warn = freshLyrics.level === 'warn' || !freshVocal.ok;
+      addFeedback(lesson, warn ? 'warn' : 'good', '词曲检查：' + freshLyrics.summary + '；可唱性：' + freshVocal.summary);
+      save();
+      renderActive();
+      toast('检查完成：' + freshLyrics.summary + '；' + freshVocal.summary);
+    });
+    lyricsActions.append(addLine, runCheck);
+    wrap.appendChild(lyricsActions);
+
+    const summary = el('div', 'lyric-check-summary' + (report.level === 'warn' ? ' warn' : ''));
+    summary.appendChild(el('strong', '', '歌词：'));
+    summary.appendChild(document.createTextNode(report.summary));
+    wrap.appendChild(summary);
+
+    const vocalBox = el('div', 'vocal-check-box' + (vocal.ok ? '' : ' warn'));
+    vocalBox.appendChild(el('strong', '', '人声可唱性：'));
+    vocalBox.appendChild(document.createTextNode(
+      vocal.noteCount
+        ? vocal.summary + '（舒适音域 ' + DEMO.noteNameFromMidi(vocal.range.low) + '–' + DEMO.noteNameFromMidi(vocal.range.high) + '）'
+        : vocal.summary
+    ));
+    wrap.appendChild(vocalBox);
+
+    const allIssues = report.issues.concat(vocal.issues);
+    if (allIssues.length) {
+      const list = el('ul', 'check-issues');
+      allIssues.slice(0, 6).forEach(function (item) {
+        list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
+      });
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
+
+  // 轨道基础参数（Phase A）：音量/声像/静音/独奏，实时试听与离线 WAV 共用
+  function renderMixPanel(project) {
+    const wrap = el('div', 'project-mix');
+    wrap.appendChild(el('h4', '', '轨道基础参数（实时试听与导出 WAV 共用）'));
+    wrap.appendChild(el('p', 'demo-fine', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。'));
+    MIX_MODEL.TRACKS.forEach(function (track) {
+      const current = MIX_MODEL.getTrackMix(project.mix, track);
+      const row = el('div', 'project-mix-row');
+      row.appendChild(el('span', 'project-mix-track', MIX_MODEL.TRACK_LABELS[track]));
+
+      const gainField = el('label', 'project-mix-field');
+      gainField.appendChild(el('span', '', '音量'));
+      const gainInput = document.createElement('input');
+      gainInput.type = 'range';
+      gainInput.min = String(MIX_MODEL.LIMITS.gainMin);
+      gainInput.max = String(MIX_MODEL.LIMITS.gainMax);
+      gainInput.step = '0.05';
+      gainInput.value = String(current.gain);
+      gainInput.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + '音量');
+      const gainValue = el('span', 'project-mix-value', MIX_MODEL.formatGainLabel(current.gain));
+      gainInput.addEventListener('input', function () {
+        gainValue.textContent = MIX_MODEL.formatGainLabel(Number(gainInput.value));
+      });
+      gainInput.addEventListener('change', function () {
+        const res = DEMO.setProjectTrackMix(project, track, { gain: Number(gainInput.value) });
+        logEvent('track_mix_changed', {
+          input: { track: track, field: 'gain', value: Number(gainInput.value) },
+          output: {
+            changed: res.changed,
+            before: res.before,
+            after: res.after,
+            audible: MIX_MODEL.isTrackAudible(project.mix, track),
+            barTracks: DEMO.projectBarTracks(project)
+          }
+        });
+        save();
+        renderActive();
+        toast(MIX_MODEL.TRACK_LABELS[track] + '音量：' + MIX_MODEL.formatGainLabel(res.after.gain));
+      });
+      gainField.append(gainInput, gainValue);
+      row.appendChild(gainField);
+
+      const panField = el('label', 'project-mix-field');
+      panField.appendChild(el('span', '', '声像'));
+      const panInput = document.createElement('input');
+      panInput.type = 'range';
+      panInput.min = String(MIX_MODEL.LIMITS.panMin);
+      panInput.max = String(MIX_MODEL.LIMITS.panMax);
+      panInput.step = '0.05';
+      panInput.value = String(current.pan);
+      panInput.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + '声像');
+      const panValue = el('span', 'project-mix-value', MIX_MODEL.formatPanLabel(current.pan));
+      panInput.addEventListener('input', function () {
+        panValue.textContent = MIX_MODEL.formatPanLabel(Number(panInput.value));
+      });
+      panInput.addEventListener('change', function () {
+        const res = DEMO.setProjectTrackMix(project, track, { pan: Number(panInput.value) });
+        logEvent('track_mix_changed', {
+          input: { track: track, field: 'pan', value: Number(panInput.value) },
+          output: {
+            changed: res.changed,
+            before: res.before,
+            after: res.after,
+            audible: MIX_MODEL.isTrackAudible(project.mix, track),
+            barTracks: DEMO.projectBarTracks(project)
+          }
+        });
+        save();
+        renderActive();
+        toast(MIX_MODEL.TRACK_LABELS[track] + '声像：' + MIX_MODEL.formatPanLabel(res.after.pan));
+      });
+      panField.append(panInput, panValue);
+      row.appendChild(panField);
+
+      function appendToggle(fieldName, labelText, titleText) {
+        const label = el('label', 'project-mix-toggle');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = !!current[fieldName];
+        checkbox.title = titleText;
+        checkbox.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + labelText);
+        checkbox.addEventListener('change', function () {
+          const patch = {};
+          patch[fieldName] = checkbox.checked;
+          const res = DEMO.setProjectTrackMix(project, track, patch);
+          logEvent('track_mix_changed', {
+            input: { track: track, field: fieldName, value: checkbox.checked },
+            output: {
+              changed: res.changed,
+              before: res.before,
+              after: res.after,
+              audible: MIX_MODEL.isTrackAudible(project.mix, track),
+              barTracks: DEMO.projectBarTracks(project)
+            }
+          });
+          save();
+          renderActive();
+          toast(MIX_MODEL.TRACK_LABELS[track] + (checkbox.checked ? '已' : '取消') + labelText);
+        });
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(labelText));
+        return label;
+      }
+      row.appendChild(appendToggle('mute', '静音', '该轨静音（播放与导出都不发声）'));
+      row.appendChild(appendToggle('solo', '独奏', '只播放独奏轨（其它轨自动静音）'));
+      wrap.appendChild(row);
+    });
+    return wrap;
+  }
+
   function renderProjectStrip(lesson, context) {
     const project = getProject();
     DEMO.ensureProjectDesign(project);
@@ -2255,6 +2562,7 @@
     meta.appendChild(el('span', '', project.tempo + ' BPM'));
     meta.appendChild(el('span', '', DEMO.scaleDisplayLabel(project.key)));
     meta.appendChild(el('span', '', project.tracks.melody.length + ' 个旋律音'));
+    meta.appendChild(el('span', '', (project.lyrics && project.lyrics.lines ? project.lyrics.lines.length : 0) + ' 句词'));
     if (project.source === 'audio') meta.appendChild(el('span', '', '音频转写'));
     head.appendChild(meta);
     strip.appendChild(head);
@@ -2320,7 +2628,13 @@
     arrange.appendChild(el('h4', '', '乐段与配器'));
     function sectionSnapshot() {
       return project.sections.map(function (sec) {
-        return { id: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars };
+        return {
+          id: sec.id,
+          name: sec.name,
+          startBar: sec.startBar,
+          bars: sec.bars,
+          tracks: sec.tracks ? Object.assign({}, sec.tracks) : null
+        };
       });
     }
     const barsField = el('label', 'field project-bars-field');
@@ -2497,6 +2811,35 @@
         });
         row.appendChild(removeSec);
       }
+      const trackToggles = el('div', 'project-section-tracks');
+      MIX_MODEL.TRACKS.forEach(function (track) {
+        const label = el('label', 'project-section-track-toggle');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = !sec.tracks || sec.tracks[track] !== false;
+        checkbox.title = '该乐段是否启用' + MIX_MODEL.TRACK_LABELS[track] + '（8 小节配器层次）';
+        checkbox.setAttribute('aria-label', sec.name + ' 启用' + MIX_MODEL.TRACK_LABELS[track]);
+        checkbox.addEventListener('change', function () {
+          const res = DEMO.setProjectSectionTrack(project, index, track, checkbox.checked);
+          logEvent('section_instruments_changed', {
+            input: { index: index, sectionId: sec.id, track: track, enabled: checkbox.checked },
+            output: {
+              changed: res.changed,
+              before: res.before,
+              after: res.after,
+              tracks: res.tracks || null,
+              barTracks: DEMO.projectBarTracks(project).slice(sec.startBar, sec.startBar + sec.bars)
+            }
+          });
+          save();
+          renderActive();
+          toast((checkbox.checked ? '已开启' : '已关闭') + '「' + sec.name + '」' + MIX_MODEL.TRACK_LABELS[track]);
+        });
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(MIX_MODEL.TRACK_LABELS[track]));
+        trackToggles.appendChild(label);
+      });
+      row.appendChild(trackToggles);
       sectionsRow.appendChild(row);
     });
     const addSec = el('button', 'ghost small', '添加乐段');
@@ -2580,6 +2923,8 @@
     instRow.appendChild(drumField);
     arrange.appendChild(instRow);
     strip.appendChild(arrange);
+    strip.appendChild(renderLyricsPanel(project, lesson));
+    strip.appendChild(renderMixPanel(project));
 
     if (offKeyCount > 0) {
       strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
@@ -2680,6 +3025,10 @@
     const json = el('button', 'ghost small', '导出 JSON');
     json.type = 'button';
     json.addEventListener('click', function () { exportProjectJson(project); });
+    const wav = el('button', 'ghost small', '导出 WAV');
+    wav.type = 'button';
+    wav.title = '离线渲染当前 8 小节工程为 WAV（含配器/轨道参数与尾音，浏览器本地生成）';
+    wav.addEventListener('click', function () { exportProjectWav(project); });
     const edit = el('button', (editing ? 'primary' : 'ghost') + ' small', editing ? '收起编辑' : '编辑旋律');
     edit.type = 'button';
     edit.addEventListener('click', function () {
@@ -2793,6 +3142,8 @@
         project.effects = imported.effects;
         project.sections = imported.sections;
         project.instruments = imported.instruments;
+        project.lyrics = imported.lyrics || { lines: [] };
+        project.mix = imported.mix || null;
         project.tempo = imported.tempo;
         project.key = imported.key;
         project.source = imported.source;
@@ -2806,6 +3157,8 @@
             melodyNotes: imported.tracks.melody.length,
             chords: imported.tracks.chords.slice(),
             bass: imported.tracks.bass.slice(),
+            lyricsLines: imported.lyrics && imported.lyrics.lines ? imported.lyrics.lines.length : 0,
+            hasMix: !!imported.mix,
             tempo: imported.tempo,
             key: imported.key,
             effects: imported.effects
@@ -2830,7 +3183,7 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, loopPlay, stop, metro, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json);
+    actions.append(play, loopPlay, stop, metro, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json, wav);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -2851,8 +3204,8 @@
     strip.appendChild(midiInput);
     strip.appendChild(jsonInput);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
-      ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）。'
-      : '轻量工程：8 小节、3 轨（旋律 / 和弦 / 贝斯）；不含录音、混音、母带。'));
+      ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 轨道基础参数，可导出 MIDI / JSON / WAV。'
+      : '轻量工程：8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 轨道基础参数；可导出 MIDI / JSON / WAV；不含录音、完整混音与母带。'));
     if (editing) strip.appendChild(renderProjectEditor(project, editing));
     if (versionOpen) strip.appendChild(renderProjectVersions(project));
 
@@ -2906,6 +3259,7 @@
       stats.appendChild(el('span', '', (snapshot.tempo || '—') + ' BPM'));
       stats.appendChild(el('span', '', DEMO.scaleDisplayLabel(snapshot.key || 'A minor')));
       stats.appendChild(el('span', '', (((snapshot.tracks && snapshot.tracks.melody) || []).length) + ' 个旋律音'));
+      stats.appendChild(el('span', '', (((snapshot.lyrics && snapshot.lyrics.lines) || []).length) + ' 句词'));
       info.appendChild(stats);
       item.appendChild(info);
       const actions = el('div', 'version-actions');
@@ -2941,8 +3295,14 @@
           tempo: project.tempo,
           key: project.key,
           melodyCount: project.tracks.melody.length,
+          lyricsLines: project.lyrics && project.lyrics.lines ? project.lyrics.lines.length : 0,
           chords: project.tracks.chords.slice(),
-          bass: project.tracks.bass.slice()
+          bass: project.tracks.bass.slice(),
+          drums: project.tracks.drums.slice(),
+          mix: JSON.parse(JSON.stringify(project.mix || {})),
+          sections: project.sections.map(function (sec) {
+            return { name: sec.name, bars: sec.bars, tracks: sec.tracks };
+          })
         }
       }
     });
@@ -2975,6 +3335,58 @@
       output: { versionCount: (project.versions || []).length }
     });
     toast('工程 JSON 已导出');
+  }
+
+  // 离线渲染 8 小节工程为 WAV：与实时播放共用 journey-audio 排程与混音参数
+  function exportProjectWav(project) {
+    if (!OFFLINE_RENDER) {
+      toast('离线导出模块未加载');
+      return;
+    }
+    DEMO.applyParams(project, state.practice.settings || {});
+    const config = DEMO.projectToLoopConfig(project);
+    const inputSummary = {
+      projectId: project.id,
+      bars: config.bars,
+      tempo: config.tempo,
+      key: project.key,
+      melodyCount: config.melody.length,
+      mix: config.mix,
+      barTracks: config.barTracks
+    };
+    toast('正在离线渲染 8 小节 WAV…');
+    OFFLINE_RENDER.renderWav(config, {
+      sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+      tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
+      channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+    }).then(function (result) {
+      const fileName = OFFLINE_RENDER.buildWavFileName(project);
+      downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
+      logEvent('project_wav_exported', {
+        input: inputSummary,
+        output: {
+          fileName: fileName,
+          bytes: result.meta.bytes,
+          durationSec: result.meta.durationSec,
+          musicSec: result.meta.musicSec,
+          tailSec: result.meta.tailSec,
+          sampleRate: result.meta.sampleRate,
+          channels: result.meta.channels,
+          frames: result.meta.frames,
+          peakBefore: result.meta.peakBefore,
+          peakAfter: result.meta.peakAfter,
+          peakGuardApplied: result.meta.peakGuardApplied
+        }
+      });
+      toast('已导出 WAV：' + fileName + '（' + result.meta.durationSec + ' 秒）');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('project_wav_export_failed', {
+        input: inputSummary,
+        output: { error: message }
+      });
+      toast('WAV 导出失败：' + message);
+    });
   }
 
   function resetProject(project) {
@@ -4424,8 +4836,14 @@
         tempo: project.tempo,
         key: project.key,
         melodyCount: project.tracks.melody.length,
+        lyricsLines: project.lyrics && project.lyrics.lines ? project.lyrics.lines.length : 0,
         chords: project.tracks.chords.slice(),
-        bass: project.tracks.bass.slice()
+        bass: project.tracks.bass.slice(),
+        drums: project.tracks.drums.slice(),
+        mix: JSON.parse(JSON.stringify(project.mix || {})),
+        sections: project.sections.map(function (sec) {
+          return { name: sec.name, bars: sec.bars, tracks: sec.tracks };
+        })
       }
     });
     save();

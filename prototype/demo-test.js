@@ -6,6 +6,9 @@
 
 const assert = require('assert');
 global.window = {};
+global.window.LyricsModel = require('./lyrics-model.js');
+global.window.VocalCheck = require('./vocal-check.js');
+global.window.MixModel = require('./mix-model.js');
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
 const SONG_CASES = require('./song-cases-data.js');
@@ -1264,9 +1267,10 @@ console.log('\n[15] 自定义乐段 / 乐器音色 / 鼓组');
 
 test('默认工程带 A/B 两段乐段、钢琴/吉他/贝斯音色与空鼓组轨', function () {
   const project = DEMO.createProject(null);
+  const defaultTracks = { melody: true, chords: true, bass: true, drums: true };
   assert.deepStrictEqual(project.sections, [
-    { id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 },
-    { id: 'sec-b', name: 'B 段', startBar: 4, bars: 4 }
+    { id: 'sec-a', name: 'A 段', startBar: 0, bars: 4, tracks: defaultTracks },
+    { id: 'sec-b', name: 'B 段', startBar: 4, bars: 4, tracks: defaultTracks }
   ]);
   assert.deepStrictEqual(project.instruments, { melody: 'piano', chords: 'guitar', bass: 'bass' });
   assert.deepStrictEqual(project.tracks.drums, ['none', 'none', 'none', 'none', 'none', 'none', 'none', 'none']);
@@ -1282,8 +1286,8 @@ test('ensureProjectDesign 为旧工程补齐默认值并清理非法字段', fun
   };
   DEMO.ensureProjectDesign(legacy);
   assert.deepStrictEqual(legacy.sections, [
-    { id: 'sec-1', name: '引子', startBar: 0, bars: 2 },
-    { id: 'sec-2', name: '乐段 2', startBar: 2, bars: 6 }
+    { id: 'sec-1', name: '引子', startBar: 0, bars: 2, tracks: { melody: true, chords: true, bass: true, drums: true } },
+    { id: 'sec-2', name: '乐段 2', startBar: 2, bars: 6, tracks: { melody: true, chords: true, bass: true, drums: true } }
   ]);
   assert.deepStrictEqual(legacy.instruments, { melody: 'piano', chords: 'piano', bass: 'bass' });
   assert.deepStrictEqual(legacy.tracks.drums, ['basic', 'none', 'none', 'halfTime', 'none', 'none', 'none', 'none']);
@@ -1304,8 +1308,8 @@ test('乐段编辑：改名、改长度保持总 8 小节、添加与删除、�
   const resized = DEMO.setProjectSectionBars(project, 0, 5);
   assert.strictEqual(resized.changed, true);
   assert.deepStrictEqual(project.sections, [
-    { id: 'sec-a', name: '主歌', startBar: 0, bars: 5 },
-    { id: 'sec-b', name: 'B 段', startBar: 5, bars: 3 }
+    { id: 'sec-a', name: '主歌', startBar: 0, bars: 5, tracks: { melody: true, chords: true, bass: true, drums: true } },
+    { id: 'sec-b', name: 'B 段', startBar: 5, bars: 3, tracks: { melody: true, chords: true, bass: true, drums: true } }
   ]);
   // 超过上限被夹取到 7（另一段至少 1 小节）
   DEMO.setProjectSectionBars(project, 0, 99);
@@ -1738,6 +1742,104 @@ test('moveProjectSection 连同旋律/和弦/贝斯/鼓组一起交换相邻乐�
   assert.deepStrictEqual(p2.tracks.melody.map(function (n) { return [n.bar, n.pitch]; }), [
     [0, 62], [3, 64], [6, 60]
   ]);
+});
+
+console.log('\n[21] 歌词轨、配器层次、轨道参数与 WAV 配置');
+
+test('工程默认带歌词轨/轨道参数/乐段轨道开关，并进入播放配置', function () {
+  const project = DEMO.createProject(null);
+  assert.deepStrictEqual(project.lyrics, { lines: [] });
+  assert.deepStrictEqual(project.mix.tracks.drums, { gain: 1, pan: 0, mute: false, solo: false });
+  assert.deepStrictEqual(project.sections[0].tracks, { melody: true, chords: true, bass: true, drums: true });
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.mix.tracks.melody.gain, 1);
+  assert.strictEqual(loop.barTracks.length, 8);
+  assert.ok(loop.barTracks.every(function (row) {
+    return row.melody && row.chords && row.bass && row.drums;
+  }));
+});
+
+test('乐段级配器开关 + 轨道参数影响播放/乐段试听/MIDI 导出', function () {
+  const project = DEMO.createProject(null);
+  project.tracks.drums = ['basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic', 'basic'];
+  project.tracks.melody = [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 4, step: 0, pitch: 64 }
+  ];
+  const off = DEMO.setProjectSectionTrack(project, 0, 'drums', false);
+  assert.strictEqual(off.changed, true);
+  assert.strictEqual(project.sections[0].tracks.drums, false);
+  const mix = DEMO.setProjectTrackMix(project, 'melody', { gain: 0.5, pan: -0.4 });
+  assert.strictEqual(mix.changed, true);
+  assert.strictEqual(mix.before.gain, 1);
+  assert.strictEqual(mix.after.gain, 0.5);
+  const solo = DEMO.setProjectTrackMix(project, 'bass', { solo: true });
+  assert.strictEqual(solo.changed, true);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.mix.tracks.melody.gain, 0.5);
+  assert.strictEqual(loop.mix.tracks.melody.pan, -0.4);
+  // bass 独奏：其它轨不可听
+  assert.strictEqual(loop.barTracks[4].melody, false);
+  assert.strictEqual(loop.barTracks[4].bass, true);
+  assert.strictEqual(loop.barTracks[0].drums, false);
+  const sec = DEMO.projectSectionConfig(project, 0);
+  assert.strictEqual(sec.barTracks.length, 4);
+  assert.ok(sec.barTracks.every(function (row) { return row.drums === false; }));
+  const bar = DEMO.projectBarConfig(project, 4);
+  assert.strictEqual(bar.barTracks.length, 1);
+  assert.strictEqual(bar.barTracks[0].bass, true);
+  // MIDI 导出遵循乐段开关（取消独奏后只看乐段开关）
+  DEMO.setProjectTrackMix(project, 'bass', { solo: false });
+  const midi = DEMO.projectToMidiProject(project);
+  assert.deepStrictEqual(midi.drums.slice(0, 4), ['none', 'none', 'none', 'none']);
+  assert.strictEqual(midi.drums[4], 'basic');
+  assert.strictEqual(midi.melody.length, 2);
+});
+
+test('歌词编辑进入版本对比、恢复、JSON 导入与复制乐段', function () {
+  const project = DEMO.createProject(null);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  const added = global.window.LyricsModel.addLyricLine(project.lyrics, project, { text: '夏天的风吹过' });
+  project.lyrics = added.lyrics;
+  project.updatedAt = new Date().toISOString();
+  DEMO.setProjectTrackMix(project, 'chords', { gain: 0.6 });
+  DEMO.setProjectSectionTrack(project, 1, 'drums', false);
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.same, false);
+  assert.strictEqual(diff.lyrics.changed, true);
+  assert.strictEqual(diff.lyrics.from, 0);
+  assert.strictEqual(diff.lyrics.to, 1);
+  assert.strictEqual(diff.mix.changed, true);
+  assert.strictEqual(diff.sections.tracks.changed, true);
+  assert.ok(diff.summary.indexOf('歌词变了') !== -1);
+  assert.ok(diff.summary.indexOf('轨道参数变了') !== -1);
+  assert.ok(diff.summary.indexOf('乐段配器变了') !== -1);
+
+  const imported = DEMO.importProjectJson(JSON.stringify({
+    title: '带歌词与混音',
+    tracks: { melody: [{ bar: 0, step: 0, pitch: 60 }], chords: ['C'], bass: ['C3'], drums: ['basic'] },
+    sections: [{ name: '主歌', bars: 4, tracks: { drums: false } }, { name: '副歌', bars: 4 }],
+    lyrics: { lines: [{ text: '第一句', startBar: 0, bars: 4 }] },
+    mix: { tracks: { melody: { gain: 0.8, pan: 0.2 } } }
+  }));
+  assert.strictEqual(imported.lyrics.lines.length, 1);
+  assert.strictEqual(imported.lyrics.lines[0].text, '第一句');
+  assert.strictEqual(imported.mix.tracks.melody.gain, 0.8);
+  assert.strictEqual(imported.sections[0].tracks.drums, false);
+  assert.strictEqual(imported.sections[1].tracks.drums, true);
+
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.deepStrictEqual(project.lyrics, snapshot.lyrics);
+  assert.deepStrictEqual(project.mix, snapshot.mix);
+  assert.deepStrictEqual(project.sections, snapshot.sections);
+  assert.strictEqual(DEMO.compareProjects(project, snapshot).same, true);
+
+  // 复制乐段时保留配器开关
+  const p2 = DEMO.createProject(null);
+  DEMO.setProjectSectionTrack(p2, 0, 'drums', false);
+  const dup = DEMO.duplicateProjectSection(p2, 0);
+  assert.strictEqual(dup.changed, true);
+  assert.strictEqual(p2.sections[p2.sections.length - 1].tracks.drums, false);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

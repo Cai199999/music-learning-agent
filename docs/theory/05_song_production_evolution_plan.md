@@ -316,3 +316,19 @@ project = {
 - **2026-12-16**：同一个 8 小节工程贯穿五阶段，每课只改一个变量，版本快照 A/B 作为核心迭代机制。
 - **2026-12-16**：Phase A/B/C 依次补齐词曲/编曲 → 录音/混音 → 母带/DAW 交接；AI 始终只读诊断与建议，不生成音频、词曲或自动改参数。
 - **2026-12-16**：录音与音频默认本地 IndexedDB 保存；完整歌拼接、云端音频与专业级母带暂缓至 Phase D。
+
+---
+
+## 11. 实施进度
+
+### 2026-12-16 · Phase A（P0）首版落地
+
+- **A1 歌词轨与词曲对位**：新增 `prototype/lyrics-model.js`（`normalizeLyrics` / `addLyricLine` / `updateLyricLine` / `removeLyricLine` / `countSyllables` / `analyzeLyrics`），工程数据新增 `lyrics.lines[{id,text,startBar,bars}]`；学习面板工程条新增“歌词与词曲对位”编辑区（按小节绑定、音节/旋律音数/句尾字/对位与押韵线索），`lyrics-hook` 等课程步骤同步改为 8 小节可操作任务。
+- **A2 人声可唱性检查**：新增 `prototype/vocal-check.js`（`analyzeVocal`：舒适音域默认 A3–E5 可配置、大跳 > 12 半音提示、连续乐句 > 8 拍换气提示），与歌词检查合并为“检查词曲”按钮，写入 `lyric_check_run` / `vocal_check_run` 事件与反馈。
+- **A3 编曲层次与轨道基础参数**：新增 `prototype/mix-model.js`；乐段新增 `tracks.{melody,chords,bass,drums}` 开关（默认全开），工程新增 `mix.tracks.{gain,pan,mute,solo}`；`buildBarTracks` 合并乐段开关与 Mute/Solo 为逐小节轨道表；工程 UI 增加乐段轨道勾选与轨道参数滑杆/静音/独奏；`journey-audio.js` 增加四条轨道通道条（音量/声像）并在实时播放与离线渲染共用；MIDI 导出、乐段试听、单小节试听、工程播放配置全部遵循 `barTracks` + `mix`。
+- **A4 版本快照扩展**：`compareProjects` / `applyProjectSnapshot` 纳入歌词、乐段配器开关、轨道参数；版本保存/恢复事件输出对应摘要；JSON 导入导出与本地数据导出包含 `lyrics` / `mix` / 乐段 `tracks`。
+- **A5 离线 WAV 导出**：新增 `prototype/offline-render.js`（`computeRenderPlan` / `encodeWavPcm16` / `applyPeakGuard` / `renderWav` / `buildWavFileName`）；`journey-audio.js` 抽出 `buildGraph` 与 `initWithContext`，支持 `OfflineAudioContext` 与确定性离线脉冲；工程条新增“导出 WAV”按钮，导出 PCM 16-bit WAV（44.1kHz 立体声、含 1.8s 尾音、0.98 峰值保护）并记录 `project_wav_exported` / `project_wav_export_failed`。
+- **A6 课程、事件与契约**：新增事件标签/分类并接入 `event-model.js`；`data-export.js` 导出歌词与轨道参数；`demo-data.js` 课程步骤（lyrics-hook/vocal-melody/arrangement/mix/finish）改为 8 小节可操作任务；同步 `docs/theory/03_backend_contract_draft.md` 第 9 节字段/事件说明与 `docs/research/user-test-v0.md` 可选观察项。
+- **验证**：`npm test` 全量通过（60 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 247 项，其中新增 lyrics 5 / vocal 6 / mix 4 / offline-render 6 / audio-engine 3 与 demo-data 集成 3）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖添加歌词句→检查词曲、乐段鼓组开关+主旋律音量 0.6、真实浏览器离线导出 WAV 事件元数据校验（含 16 小节工程、peakGuard、sampleRate/channels/bytes/durationSec）。
+
+**下一步**：进入 Phase B（P1）——音频轨录音/导入（IndexedDB 本地存储）、轻量调音台（EQ/压缩/混响延迟发送/总线/电平表）、混音诊断与混音 WAV/分轨导出；复用本阶段 `mix-model` 通道参数、`journey-audio` 建图与 `offline-render` 导出链路，不另开层次。

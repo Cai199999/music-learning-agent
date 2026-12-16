@@ -1,0 +1,197 @@
+/*
+ * 音频引擎轨道通道/配器开关/离线初始化测试（无浏览器依赖，使用伪 AudioContext）
+ * 用法：node prototype/audio-engine-test.js
+ */
+'use strict';
+
+const assert = require('assert');
+global.window = {};
+global.window.MusicLogic = require('./logic.js');
+require('./journey-audio.js');
+const JourneyAudio = global.window.JourneyAudio;
+
+class MockParam {
+  constructor() { this.value = 0; this.calls = []; }
+  setValueAtTime(v, t) { this.value = v; this.calls.push(['set', v, t]); }
+  linearRampToValueAtTime(v, t) { this.value = v; this.calls.push(['linear', v, t]); }
+  exponentialRampToValueAtTime(v, t) { this.value = v; this.calls.push(['exp', v, t]); }
+}
+
+class MockNode {
+  constructor(ctx, kind) {
+    this.ctx = ctx;
+    this.kind = kind;
+    this.gain = new MockParam();
+    this.frequency = new MockParam();
+    this.Q = new MockParam();
+    this.pan = new MockParam();
+    this.threshold = new MockParam();
+    this.knee = new MockParam();
+    this.ratio = new MockParam();
+    this.attack = new MockParam();
+    this.release = new MockParam();
+    this.connections = [];
+    this.disconnected = false;
+    this.type = '';
+    this.buffer = null;
+    ctx.nodes.push(this);
+  }
+  connect(node) { this.connections.push(node); return node; }
+  disconnect() { this.disconnected = true; }
+  start(t) { this.startedAt = t; }
+  stop(t) { this.stoppedAt = t; }
+}
+
+class MockCtx {
+  constructor() {
+    this.sampleRate = 8000;
+    this.currentTime = 0;
+    this.state = 'running';
+    this.nodes = [];
+    this.destination = new MockNode(this, 'destination');
+  }
+  createGain() { return new MockNode(this, 'gain'); }
+  createOscillator() { return new MockNode(this, 'oscillator'); }
+  createBiquadFilter() { return new MockNode(this, 'filter'); }
+  createStereoPanner() { return new MockNode(this, 'panner'); }
+  createDynamicsCompressor() { return new MockNode(this, 'compressor'); }
+  createConvolver() { return new MockNode(this, 'convolver'); }
+  createBufferSource() { return new MockNode(this, 'bufferSource'); }
+  createBuffer(channels, length, rate) {
+    const data = [];
+    for (let i = 0; i < channels; i += 1) data.push(new Float32Array(length));
+    return {
+      numberOfChannels: channels,
+      length: length,
+      sampleRate: rate,
+      getChannelData: function (ch) { return data[ch]; }
+    };
+  }
+  resume() { this.resumed = true; return Promise.resolve(); }
+}
+
+let passed = 0;
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('✓ ' + name);
+  } catch (err) {
+    console.error('✗ ' + name);
+    console.error(err.stack || err.message);
+    process.exitCode = 1;
+  }
+}
+
+function baseConfig(overrides) {
+  return Object.assign({
+    bars: 1,
+    tempo: 120,
+    space: 0.3,
+    bassLevel: 0.5,
+    pulse: 1,
+    melody: [{ bar: 0, step: 0, pitch: 60 }],
+    chords: ['C'],
+    bass: ['C3'],
+    drums: ['basic'],
+    instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
+    mix: {
+      tracks: {
+        melody: { gain: 0.6, pan: -0.4, mute: false, solo: false },
+        chords: { gain: 1, pan: 0, mute: false, solo: false },
+        bass: { gain: 0.8, pan: 0, mute: false, solo: false },
+        drums: { gain: 1, pan: 0, mute: false, solo: false }
+      }
+    }
+  }, overrides || {});
+}
+
+check('initWithContext 建立主链路与混响，离线确定性脉冲可复现', function () {
+  const ctx1 = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx1, { deterministic: true, seed: 42 });
+  assert.strictEqual(engine.ctx, ctx1);
+  assert.ok(engine.master && engine.comp && engine.reverb && engine.wet);
+  assert.strictEqual(engine.deterministic, true);
+  const impulse1 = Array.from(engine.reverb.buffer.getChannelData(0).slice(0, 16));
+  const ctx2 = new MockCtx();
+  const engine2 = new JourneyAudio();
+  engine2.initWithContext(ctx2, { deterministic: true, seed: 42 });
+  const impulse2 = Array.from(engine2.reverb.buffer.getChannelData(0).slice(0, 16));
+  assert.deepStrictEqual(impulse1, impulse2);
+  const engine3 = new JourneyAudio();
+  engine3.initWithContext(new MockCtx(), { deterministic: true, seed: 7 });
+  const impulse3 = Array.from(engine3.reverb.buffer.getChannelData(0).slice(0, 16));
+  assert.notDeepStrictEqual(impulse1, impulse3);
+});
+
+check('乐段配器开关控制排程：关闭的轨不安排音符，开启时正常排程', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: true });
+  const voiceCalls = [];
+  const drumCalls = [];
+  const origVoice = engine.scheduleVoice.bind(engine);
+  const origDrum = engine.scheduleDrum.bind(engine);
+  engine.scheduleVoice = function (pitch, start, duration, type, peak, filter, pan, instrument, dest) {
+    voiceCalls.push({ pitch: pitch, start: start, instrument: instrument, hasBus: !!dest });
+    return origVoice(pitch, start, duration, type, peak, filter, pan, instrument, dest);
+  };
+  engine.scheduleDrum = function (kind, start, level, dest) {
+    drumCalls.push({ kind: kind, start: start, hasBus: !!dest });
+    return origDrum(kind, start, level, dest);
+  };
+  const config = baseConfig({
+    barTracks: [{ melody: false, chords: true, bass: true, drums: false }]
+  });
+  const info = engine.scheduleLoop(config, 0);
+  assert.strictEqual(info.total, 2); // 1 小节 @120BPM = 2 秒
+  // C 三和弦 3 个音 + 贝斯 1 个音；旋律与鼓组被乐段开关关闭
+  assert.strictEqual(voiceCalls.length, 4);
+  assert.ok(voiceCalls.every(function (call) { return call.pitch !== 60; }));
+  assert.strictEqual(drumCalls.length, 0);
+  assert.ok(voiceCalls.every(function (call) { return call.hasBus; }));
+  // 四个轨道通道条（输入 Gain）被创建
+  const inputGains = ctx.nodes.filter(function (node) {
+    return node.kind === 'gain' && isFinite(node.gain.value) && node.gain.value !== 0.8 && node.gain.value !== 0.24;
+  });
+  assert.ok(inputGains.length >= 4);
+  assert.ok(inputGains.some(function (node) { return node.gain.value === 0.6; }));
+  // 轨道声像应用到通道条
+  const panners = ctx.nodes.filter(function (node) { return node.kind === 'panner'; });
+  assert.ok(panners.some(function (node) { return Math.abs(node.pan.value + 0.4) < 1e-9; }));
+
+  // 全部开启：旋律 1 个音 + 和弦 3 + 贝斯 1 + 鼓组 pattern（basic: kick2+snare2+hat8=12）
+  voiceCalls.length = 0;
+  drumCalls.length = 0;
+  engine.scheduleLoop(baseConfig({
+    barTracks: [{ melody: true, chords: true, bass: true, drums: true }]
+  }), 0);
+  assert.strictEqual(voiceCalls.length, 5);
+  assert.ok(voiceCalls.some(function (call) { return call.pitch === 60; }));
+  assert.strictEqual(drumCalls.length, 12);
+
+  // 无 barTracks 的旧配置保持全部排程
+  voiceCalls.length = 0;
+  drumCalls.length = 0;
+  engine.scheduleLoop(baseConfig({}), 0);
+  assert.strictEqual(voiceCalls.length, 5);
+  assert.strictEqual(drumCalls.length, 12);
+});
+
+check('stop 停止源并断开轨道通道条', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: true });
+  engine.scheduleLoop(baseConfig({}), 0);
+  assert.ok(engine.sources.length > 0);
+  assert.ok(engine.activeBuses.length >= 4);
+  const buses = engine.activeBuses.slice();
+  engine.stop();
+  assert.strictEqual(engine.sources.length, 0);
+  assert.deepStrictEqual(engine.activeBuses, []);
+  assert.ok(buses.every(function (bus) { return bus.disconnected; }));
+});
+
+console.log('\n共 ' + passed + ' 项通过');
+if (process.exitCode) process.exit(process.exitCode);

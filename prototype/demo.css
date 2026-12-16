@@ -2421,3 +2421,133 @@
 .project-total-bars {
   width: 64px;
 }
+
+/* 工程：歌词轨、词曲检查、配器开关与轨道基础参数（Phase A） */
+.project-lyrics,
+.project-mix {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(140, 160, 200, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.project-lyrics h4,
+.project-mix h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #93a4c3);
+}
+.project-lyrics-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lyric-line-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+}
+.lyric-line-text {
+  flex: 1 1 220px;
+  min-width: 160px;
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.lyric-line-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+}
+.lyric-line-start,
+.lyric-line-bars {
+  width: 46px;
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.lyric-line-meta {
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.project-lyrics-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lyric-check-summary,
+.vocal-check-box {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(120, 169, 255, 0.08);
+  border: 1px solid rgba(120, 169, 255, 0.18);
+}
+.lyric-check-summary.warn,
+.vocal-check-box.warn {
+  background: rgba(242, 181, 107, 0.1);
+  border-color: rgba(242, 181, 107, 0.35);
+}
+.check-issues {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+}
+.check-issues li.warn { color: #f2b56b; }
+.project-section-tracks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.project-section-track-toggle,
+.project-mix-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.project-mix-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+}
+.project-mix-track {
+  min-width: 48px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.project-mix-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.project-mix-field input[type="range"] {
+  width: 88px;
+}
+.project-mix-value {
+  min-width: 48px;
+  font-size: 11px;
+  color: var(--text, #e8eefc);
+}
