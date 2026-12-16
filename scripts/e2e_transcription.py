@@ -35,21 +35,117 @@ def run(base_url):
                 raise AssertionError(value["__error"])
             return value
 
-        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?demo=audio&llm=off"})
+        def click_text(text, selector="button"):
+            sync("""
+const nodes = Array.from(document.querySelectorAll(%s));
+const b = nodes.find(x => x.textContent.trim().includes(%s));
+if (!b) throw new Error('找不到: ' + %s);
+b.click();
+return true;
+""" % (json.dumps(selector), json.dumps(text), json.dumps(text)))
+
+        def upload_file(selector, path):
+            res = wd(wd_base, "POST", "/element", {"using": "css selector", "value": selector})
+            value = res.get("value") or {}
+            element_id = value.get("element-6066-11e4-a52e-4f735466cecf") or value.get("ELEMENT")
+            if not element_id:
+                raise AssertionError("找不到文件输入: %s" % selector)
+            wd(wd_base, "POST", "/element/%s/value" % element_id, {"text": str(path), "value": list(str(path))})
+
+        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?llm=off"})
         time.sleep(1.0)
         sync("localStorage.clear(); location.reload();")
         time.sleep(1.5)
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
 
-        deadline = time.time() + 20
+        # 1. 未勾选版权/授权确认时，上传应被阻止并记录 consent_blocked
+        click_text("AI 路线规划", ".demo-nav-btn")
+        time.sleep(0.2)
+        click_text("我想表达一件事", ".mode-card")
+        time.sleep(0.3)
+        audio_file = str(ROOT / "prototype" / "samples" / "demo-4536251.wav")
+        upload_file(".planner-audio-file-input", audio_file)
+        time.sleep(0.6)
+        blocked = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const evs = st.events || [];
+return {
+  hasAnalysis: !!p.audioAnalysis,
+  consentGranted: !!(st.consents && st.consents.audio_rights && st.consents.audio_rights.granted),
+  blockedEvent: !!evs.filter(e => e.name === 'consent_blocked').slice(-1)[0],
+  checkbox: !!document.querySelector('.upload-rights-consent')
+};
+""")
+        if not (blocked["checkbox"] and not blocked["hasAnalysis"] and not blocked["consentGranted"] and blocked["blockedEvent"]):
+            raise AssertionError("未勾选授权确认时上传未被阻止: %r" % (blocked,))
+
+        # 2. 勾选授权确认后再次上传 → 本地分析完成
+        sync("""
+const cb = document.querySelector('.upload-rights-consent');
+if (!cb) throw new Error('找不到上传授权确认勾选框');
+cb.checked = true;
+cb.dispatchEvent(new Event('change', { bubbles: true }));
+return true;
+""")
+        time.sleep(0.2)
+        consent_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'consent_changed' && e.input && e.input.scope === 'audio_rights').slice(-1)[0] || null;
+return {
+  record: st.consents ? st.consents.audio_rights : null,
+  event: ev ? { input: ev.input, output: ev.output } : null
+};
+""")
+        if not (consent_state["record"] and consent_state["record"]["granted"] is True
+                and consent_state["record"]["policyVersion"] and consent_state["event"]):
+            raise AssertionError("音频授权确认记录异常: %r" % (consent_state,))
+        upload_file(".planner-audio-file-input", audio_file)
+        deadline = time.time() + 25
         while time.time() < deadline:
             if sync("return !!document.querySelector('.audio-report');"):
                 break
             time.sleep(0.3)
         if not sync("return !!document.querySelector('.audio-report');"):
-            raise AssertionError("示例音频分析未完成")
+            raise AssertionError("授权确认后音频分析未完成")
         if not sync("return !!document.querySelector('.transcription-panel button');"):
             raise AssertionError("缺少 AI 辅助扒谱入口")
+
+        # 3. 模型训练授权：独立可选项，默认关闭；勾选后写独立 consent 记录
+        training_before = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return { granted: !!(st.consents && st.consents.training_use && st.consents.training_use.granted),
+  checkboxExists: !!document.querySelector('.training-consent-checkbox'),
+  checked: !!(document.querySelector('.training-consent-checkbox') && document.querySelector('.training-consent-checkbox').checked) };
+""")
+        if not (training_before["checkboxExists"] and training_before["granted"] is False and training_before["checked"] is False):
+            raise AssertionError("模型训练授权应默认关闭: %r" % (training_before,))
+        sync("""
+const cb = document.querySelector('.training-consent-checkbox');
+cb.checked = true;
+cb.dispatchEvent(new Event('change', { bubbles: true }));
+return true;
+""")
+        time.sleep(0.2)
+        training_after = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'consent_changed' && e.input && e.input.scope === 'training_use').slice(-1)[0] || null;
+return {
+  record: st.consents ? st.consents.training_use : null,
+  audioRightsStillGranted: !!(st.consents && st.consents.audio_rights && st.consents.audio_rights.granted),
+  event: ev ? { input: ev.input, output: ev.output } : null
+};
+""")
+        if not (training_after["record"] and training_after["record"]["granted"] is True
+                and training_after["event"] and training_after["audioRightsStillGranted"]):
+            raise AssertionError("模型训练授权记录异常: %r" % (training_after,))
+
         gen_click = sync("""
 const btn = Array.from(document.querySelectorAll('.transcription-panel button'))
   .find(b => b.textContent.trim() === '生成 8 小节扒谱草稿');
@@ -84,6 +180,8 @@ return {
         draft = draft_state["draft"]
         if not draft or not draft_state["event"]:
             raise AssertionError("未生成扒谱草稿或事件: %r" % (draft_state,))
+        if draft_state["event"]["output"].get("trainingConsentGranted") is not True:
+            raise AssertionError("扒谱生成事件未记录训练授权状态: %r" % (draft_state["event"],))
         if not (draft["bars"] == 8 and len(draft["chords"]) == 8 and draft_state["barsRendered"] == 8
                 and draft_state["hasAudition"] and draft_state["hasAdopt"]
                 and draft["bpm"]["value"] >= 30 and draft["bpm"]["value"] <= 240
@@ -144,6 +242,10 @@ return {
             raise AssertionError("页面出现 JS 错误: %r" % (applied["errors"],))
         print("PASS: AI transcription E2E")
         print(json.dumps({
+            "consent": {
+                "audioRights": consent_state["record"],
+                "trainingUse": training_after["record"]
+            },
             "draftSummary": draft["summary"],
             "draftIssues": draft["issues"],
             "lowConfidenceBars": draft["lowConfidenceBars"],

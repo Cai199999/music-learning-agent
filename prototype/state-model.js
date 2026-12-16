@@ -9,11 +9,13 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    let ConsentModel = null;
+    try { ConsentModel = require('./consent-model.js'); } catch (err) { ConsentModel = null; }
+    module.exports = factory(ConsentModel || (root && root.ConsentModel));
   } else {
-    root.StateModel = factory();
+    root.StateModel = factory(root.ConsentModel);
   }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (ConsentModel) {
   'use strict';
 
   const CURRENT_SCHEMA_VERSION = 2;
@@ -48,6 +50,10 @@
       exploration: { notes: [] },
       showcase: null,
       participantId: '',
+      consents: ConsentModel ? ConsentModel.createDefaultConsents() : {
+        audio_rights: { granted: false, policyVersion: null, grantedAt: null, revokedAt: null },
+        training_use: { granted: false, policyVersion: null, grantedAt: null, revokedAt: null }
+      },
       activeRouteId: null,
       activeLessonId: null,
       practice: { notes: [], settings: {}, choice: null, text: '', checks: {} },
@@ -128,6 +134,9 @@
       : { notes: [] };
     merged.showcase = saved.showcase || null;
     merged.participantId = typeof saved.participantId === 'string' ? saved.participantId : '';
+    merged.consents = ConsentModel
+      ? ConsentModel.normalizeConsents(saved.consents)
+      : (saved.consents || defaults.consents);
     merged.toastTimer = null;
     return merged;
   }

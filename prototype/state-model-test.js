@@ -135,5 +135,24 @@ check('normalizeState：事件裁剪到最近 1000 条，嵌套评估/探索结�
   assert.strictEqual(SM.normalizeState({ events: [{ id: 'a' }, { id: 'b' }] }).eventSeq, 2);
 });
 
+check('consents：默认关闭，旧数据迁移保留并规范化 policyVersion', function () {
+  const def = SM.createDefaultState();
+  assert.strictEqual(def.consents.audio_rights.granted, false);
+  assert.strictEqual(def.consents.training_use.granted, false);
+  const saved = SM.normalizeState({
+    consents: {
+      audio_rights: { granted: true, policyVersion: '2026-12-16-v1', grantedAt: '2026-12-16T10:00:00.000Z' },
+      training_use: { granted: true, policyVersion: 'old-v0', grantedAt: '2026-12-01T00:00:00.000Z' },
+      extra: { granted: true }
+    }
+  });
+  assert.strictEqual(saved.consents.audio_rights.granted, true);
+  assert.strictEqual(saved.consents.audio_rights.policyVersion, '2026-12-16-v1');
+  assert.strictEqual(saved.consents.training_use.policyVersion, 'old-v0');
+  assert.ok(!('extra' in saved.consents));
+  const empty = SM.normalizeState({});
+  assert.strictEqual(empty.consents.audio_rights.granted, false);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

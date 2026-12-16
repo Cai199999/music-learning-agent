@@ -55,6 +55,7 @@
       feedback: safe.feedback || [],
       events: safe.events || [],
       assessment: safe.assessment || null,
+      consents: safe.consents || null,
       showcase: safe.showcase || null,
       exploration: safe.exploration || { notes: [] },
       system: safe.system || { completed: [], active: null }

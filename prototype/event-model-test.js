@@ -28,7 +28,7 @@ check('事件标签覆盖所有实验/评估/会话事件', function () {
     'midi_imported', 'json_imported', 'midi_exported', 'json_exported',
     'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
     'self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
-    'showcase_saved', 'exploration_note', 'view_changed', 'session_started',
+    'showcase_saved', 'exploration_note', 'view_changed', 'session_started', 'consent_changed', 'consent_blocked',
     'micro_theory_opened', 'user_data_exported', 'analysis_exported', 'teaching_asset_played',
     'project_section_changed', 'project_instrument_changed', 'project_drums_changed', 'project_bars_changed',
     'lyrics_edited', 'lyric_check_run', 'vocal_check_run', 'section_instruments_changed', 'track_mix_changed',
@@ -99,6 +99,8 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('self_report_submitted'), 'assessment');
   assert.strictEqual(M.eventCategory('showcase_saved'), 'assessment');
   assert.strictEqual(M.eventCategory('view_changed'), 'system');
+  assert.strictEqual(M.eventCategory('consent_changed'), 'system');
+  assert.strictEqual(M.eventCategory('consent_blocked'), 'system');
   assert.strictEqual(M.eventCategory('unknown_event'), 'system');
   ['analysis_finished', 'note_added', 'project_checked', 'self_report_submitted'].forEach(function (name) {
     assert.ok(valid.indexOf(M.eventCategory(name)) !== -1);

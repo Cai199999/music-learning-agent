@@ -97,6 +97,8 @@
     showcase_saved: '保存展示作品',
     session_started: '会话开始',
     view_changed: '切换视图',
+    consent_changed: '变更授权/同意',
+    consent_blocked: '未授权阻止音频输入',
     planner_text_committed: '填写规划文本',
     route_adjusted: '调整路线感受',
     llm_analysis_run: 'LLM 只读分析尝试',
@@ -159,7 +161,7 @@ const EVENT_CATEGORIES = [
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
       'ear_test_answered'].indexOf(name) !== -1) return 'assessment';
-    if (['session_started', 'view_changed'].indexOf(name) !== -1) return 'system';
+    if (['session_started', 'view_changed', 'consent_changed', 'consent_blocked'].indexOf(name) !== -1) return 'system';
     return 'system';
   }
 

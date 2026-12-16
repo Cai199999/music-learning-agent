@@ -35,7 +35,7 @@
 | `assessment_hum_tests` | id, user_id, matched, expected_count, note_match_rate, mean_abs_cents, score, extracted JSON?, created_at | 哼唱小测结果（不默认存原始录音） |
 | `assessment_tap_tests` | id, user_id, bpm, beats, taps, mean_offset_ms, mean_abs_offset_ms, std_ms, cv, score, offsets_ms JSON, created_at | 8 拍拍击结果 |
 | `audio_assets`（可选） | id, user_id, object_key, mime, size_bytes, duration_sec, sha256, consent_id, expires_at | 仅在用户同意上传音频分析时启用 |
-| `consents`（可选） | id, user_id, scope, policy_version, granted_at, revoked_at | 录音/上传/未成年人等同意 |
+| `consents` | id, user_id, scope（audio_rights/training_use）, policy_version, granted_at, revoked_at, source, created_at | 录音/上传版权授权确认与可选模型训练用途同意；`training_use` 默认关闭、可撤回；仅当当前有效 `training_use` 同意时才允许将去标识化扒谱结果纳入训练数据集，并需支持撤回后排除/删除（详见 `docs/theory/07_training_data_governance.md`） |
 
 内容（课程/技法/片段/案例/评估题目）v1 不放数据库，随前端版本发布（静态 JSON），避免 CMS 与双份真相。
 
@@ -135,6 +135,7 @@
 
 - 认证：JWT/会话 token，对象级权限（用户只能访问自己的 route/project/version/event/assessment）。
 - 数据最小化：事件只存行为摘要；音频默认本地，若上传音频/录音需单独同意与保留期。
+- 模型训练用途：与“使用功能”的版权/授权确认分离为独立 `training_use` scope，默认关闭、可撤回；仅使用去标识化扒谱结果（调性/BPM/和弦/旋律/置信度），默认不含原始音频、歌词原文、个人信息；训练数据集导出需附带 `consentId/policyVersion` 与撤回过滤逻辑（详见 `docs/theory/07_training_data_governance.md`）。
 - 删除与导出：提供账号数据导出和删除；展示作品分享需显式开启。
 - 未成年人：默认不面向未成年人开放上传/分享；如开放需监护同意。
 - 服务端限流/幂等：事件批量、音频分析任务、LLM 路线预览都要限流与重试控制。

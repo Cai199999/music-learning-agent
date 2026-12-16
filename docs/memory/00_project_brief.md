@@ -1102,3 +1102,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `applyTranscriptionDraft(project, draft, { selectedBars, bassForChord })`；`demo.js` 在音频分析结果下方新增“AI 辅助扒谱（8 小节草稿）”面板：生成草稿、速度/调性/引擎/低置信度摘要、逐小节和弦置信度/旋律音/`待确认` 标记、问题与局限、`试听扒谱草稿`、`采用到 8 小节工程`（采用前自动保存“采用扒谱草稿前”版本快照并切到学习页，之后可继续用钢琴卷帘/和弦编辑器修改/对比）；新音频分析开始时清空旧草稿。
 - 事件新增 `transcription_generated` / `transcription_auditioned`（analysis）/ `transcription_applied`（project）并接入分类与测试。
 - 测试：`transcription-model-test.js` 5 项（量化/置信度/低置信度提示/按小节 patch/差异摘要）接入 `npm test`；demo-data 新增 1 项集成测试；新增 `scripts/e2e_transcription.py`（示例音频→生成草稿→8 小节面板→采用到工程→校验 tempo/key/chords/melody/版本/事件/0 JS 错误），实测草稿摘要 `8 小节 · 100 BPM · C 大调 · 和弦 8 小节 · 旋律 17 音 · 1 个低置信度小节待确认（第 8 小节）`，采用后自动保留 `采用扒谱草稿前` 快照。
+
+
+### 2026-12-16 版权/授权确认 + 可选模型训练用途同意（consent_model）
+
+- 新增 `prototype/consent-model.js`（`POLICY_VERSION='2026-12-16-v1'`）：`audio_rights`（上传/录音版权与授权确认）与 `training_use`（去标识化扒谱结果用于改进模型训练，可选、默认关闭、可撤回）两个独立 scope；记录 `grantedAt/revokedAt/policyVersion`；`setConsent` 不可变、`hasConsent` 校验 policyVersion、`normalizeConsents` 兼容旧/损坏数据。
+- `state-model.js` 默认状态增加 `consents` 并兼容旧数据（自动 require/注入 ConsentModel）；`data-export.js` 导出 consents；`event-model.js` 新增 `consent_changed` / `consent_blocked`（system 分类）。
+- `demo.js`：路线规划上传/录音区增加必选授权确认勾选框 `.upload-rights-consent`、版权与授权说明折叠面板 `buildPolicyDetails()`；未勾选时阻止 `startAudioAnalysis`/录音并记录 `consent_blocked`（平台原创合成示例音频走 `platformSample` 例外）；扒谱面板（生成前即可见）与个人中心隐私卡增加可选 `.training-consent-checkbox` / `.privacy-training-consent-checkbox` 用于授予/撤回 `training_use`；`transcription_generated`/`transcription_applied` 事件写入 `trainingConsentGranted` 与 `policyVersion`；个人中心展示同意状态/时间与政策说明。
+- 新增 `docs/theory/07_training_data_governance.md`：明确训练数据范围（仅去标识化扒谱结果，默认排除原始音频/歌词/个人信息）、数据集导出需筛选有效 `training_use` 同意、撤回联动删除/排除、版权与审计要求；README/`03_backend_contract_draft.md` 同步。
+- 测试：新增 `consent-model-test.js`（3 项）与 state-model consents 测试，纳入 `npm test`；`e2e_transcription.py` 扩展为：未勾选授权确认上传被阻止并记录 `consent_blocked` → 勾选后上传分析成功 → 训练授权默认关闭且独立授予 → 生成草稿事件带 `trainingConsentGranted` → 采用工程；全部通过。

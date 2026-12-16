@@ -29,6 +29,7 @@
   const MASTERING_MODEL = window.MasteringModel;
   const DAW_PACKAGE = window.DawPackage;
   const TRANSCRIPTION_MODEL = window.TranscriptionModel || null;
+  const CONSENT_MODEL = window.ConsentModel || null;
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
   const OFFLINE_RENDER = window.OfflineRender;
@@ -50,7 +51,7 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !TRANSCRIPTION_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !TRANSCRIPTION_MODEL || !CONSENT_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
     console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、SoftSynthModel、MixDiagnosis、AudioStore、MasteringModel、DawPackage 或 OfflineRender 未加载');
     return;
   }
@@ -367,6 +368,56 @@
       });
     }
     return cfg;
+  }
+
+  // 授权与同意（版权确认 / 可选模型训练用途）：独立 scope、带 policyVersion、可撤回、写事件
+  function updateConsent(scope, granted, source) {
+    if (!CONSENT_MODEL) return { changed: false };
+    const res = CONSENT_MODEL.setConsent(state.consents, scope, granted);
+    if (res.changed) {
+      state.consents = res.consents;
+      logEvent('consent_changed', {
+        input: { scope: scope, granted: !!granted, policyVersion: CONSENT_MODEL.POLICY_VERSION, source: source || 'ui' },
+        output: { changed: true, before: res.before, after: res.after }
+      });
+      save();
+    }
+    return res;
+  }
+
+  function hasConsent(scope) {
+    return !!(CONSENT_MODEL && CONSENT_MODEL.hasConsent(state.consents, scope));
+  }
+
+  function ensureAudioRightsConsent(action) {
+    if (hasConsent('audio_rights')) return true;
+    logEvent('consent_blocked', {
+      input: { scope: 'audio_rights', action: action || 'audio_input', policyVersion: CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : '' },
+      output: { blocked: true, reason: 'rights_consent_required' }
+    });
+    toast('请先勾选确认：你有权上传/录制该音频，且仅用于个人学习分析，不公开传播未授权内容');
+    return false;
+  }
+
+  function buildPolicyDetails() {
+    const details = document.createElement('details');
+    details.className = 'policy-details';
+    const summary = document.createElement('summary');
+    summary.textContent = '版权与授权说明 / 数据处理说明（' + (CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : 'v1') + '）';
+    details.appendChild(summary);
+    const body = el('div', 'policy-body');
+    [
+      '仅上传/录制你本人创作、本人演唱演奏、已获合法授权、公共领域或 CC 许可的音频；不得上传未授权版权音频用于公开传播、再发行或商业使用。',
+      '本平台不做“绕过版权”宣传或规避技术措施；收到有效侵权通知将依法处理。',
+      '音频默认只在浏览器本地解码/分析，不上传服务器；页面内示例音频为平台原创合成素材。',
+      '扒谱草稿只是学习辅助草稿（含置信度），低置信度内容需你对照原音频确认；默认私有，不主动公开传播。',
+      '模型训练用途为单独可选授权：仅在你额外勾选后，才允许将去标识化的扒谱结果（调性/BPM/和弦/旋律/置信度，不含原始音频、歌词或个人信息）用于改进模型；未勾选不影响任何功能，可随时在个人中心撤回。',
+      '撤回方式：个人中心取消“扒谱结果用于模型训练”勾选；清空本地数据会同时清除本地同意记录（后续接入后端时需同步撤回并删除相关训练贡献数据）。'
+    ].forEach(function (text) {
+      body.appendChild(el('p', 'policy-item', '· ' + text));
+    });
+    details.appendChild(body);
+    return details;
   }
 
   function mixTrackLabelForProject(project, track) {
@@ -1095,7 +1146,9 @@
     });
   }
 
-  function startAudioAnalysis(blob) {
+  function startAudioAnalysis(blob, options) {
+    const opts = options || {};
+    if (!opts.platformSample && !ensureAudioRightsConsent('planner_analysis')) return;
     const p = state.planner;
     const jobId = ++audioJobId;
     p.audioAnalyzing = true;
@@ -1377,7 +1430,7 @@
       p.fileName = file.split('/').pop();
       p.audioUrl = URL.createObjectURL(blob);
       p.recordingName = '';
-      startAudioAnalysis(blob);
+      startAudioAnalysis(blob, { platformSample: true });
     }).catch(function (err) {
       toast(err && err.message ? err.message : '示例文件加载失败');
     });
@@ -1596,7 +1649,9 @@
         chordCount: summary.chordCount,
         melodyCount: summary.melodyCount,
         lowConfidenceBars: draft.lowConfidenceBars,
-        issueCodes: draft.issues.map(function (i) { return i.code; })
+        issueCodes: draft.issues.map(function (i) { return i.code; }),
+        trainingConsentGranted: hasConsent('training_use'),
+        policyVersion: CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : ''
       }
     });
     save();
@@ -1666,7 +1721,9 @@
         fileName: draft.sourceName,
         engine: draft.engine,
         bars: draft.bars,
-        lowConfidenceBars: draft.lowConfidenceBars
+        lowConfidenceBars: draft.lowConfidenceBars,
+        trainingConsentGranted: hasConsent('training_use'),
+        policyVersion: CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : ''
       },
       output: {
         changed: res.changed,
@@ -1686,6 +1743,20 @@
     const box = el('div', 'transcription-panel');
     box.appendChild(el('h4', 'transcription-title', 'AI 辅助扒谱（8 小节草稿）'));
     box.appendChild(el('p', 'demo-fine', '把上面本地分析结果量化成可编辑的 8 小节草稿；只给草稿与置信度，不会自动写工程；低置信度小节请对照原音频确认后再采用。'));
+    const trainingLabel = el('label', 'consent-check training-consent-row');
+    const trainingInput = document.createElement('input');
+    trainingInput.type = 'checkbox';
+    trainingInput.className = 'training-consent-checkbox';
+    trainingInput.setAttribute('aria-label', '允许将扒谱结果用于模型训练');
+    trainingInput.checked = hasConsent('training_use');
+    trainingInput.addEventListener('change', function () {
+      updateConsent('training_use', trainingInput.checked, 'transcription_panel');
+      toast(trainingInput.checked ? '已允许将去标识化扒谱结果用于改进模型（可随时在个人中心撤回）' : '已关闭扒谱结果用于模型训练');
+    });
+    trainingLabel.appendChild(trainingInput);
+    trainingLabel.appendChild(document.createTextNode('可选：允许将本次扒谱结果（调性/BPM/和弦/旋律/置信度，不含原始音频、歌词或个人信息）用于改进模型训练；不勾选不影响使用，可随时在个人中心撤回。'));
+    box.appendChild(trainingLabel);
+
     if (!draft) {
       const gen = el('button', 'primary small', '生成 8 小节扒谱草稿');
       gen.type = 'button';
@@ -1801,6 +1872,23 @@
 
     const upload = el('div', 'upload-box');
     upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后会在浏览器本地解码，做真实音频特征分析（启发式，不是大模型）；音频不会上传服务器。'));
+    // 版权与授权确认（上传/录音前必须勾选；可选模型训练授权为独立 scope，默认关闭）
+    const consentBox = el('div', 'upload-consent-box');
+    const rightsLabel = el('label', 'consent-check');
+    const rightsInput = document.createElement('input');
+    rightsInput.type = 'checkbox';
+    rightsInput.className = 'upload-rights-consent';
+    rightsInput.setAttribute('aria-label', '音频上传/录音版权与授权确认');
+    rightsInput.checked = hasConsent('audio_rights');
+    rightsInput.addEventListener('change', function () {
+      updateConsent('audio_rights', rightsInput.checked, 'planner_upload');
+      toast(rightsInput.checked ? '已确认仅上传/录制你有权使用的音频，仅用于个人学习分析' : '已取消音频上传/录音授权确认');
+    });
+    rightsLabel.appendChild(rightsInput);
+    rightsLabel.appendChild(document.createTextNode('我确认：对该音频拥有权利或已获得合法授权；仅用于个人学习分析，不公开传播未授权内容。'));
+    consentBox.appendChild(rightsLabel);
+    consentBox.appendChild(buildPolicyDetails());
+    upload.appendChild(consentBox);
     const uploadActions = el('div', 'upload-actions');
 
     const fileLabel = el('label', 'ghost small', '上传参考曲/音频');
@@ -1808,12 +1896,22 @@
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'audio/*';
-    fileInput.style.display = 'none';
+    fileInput.className = 'planner-audio-file-input';
+    fileInput.style.position = 'absolute';
+    fileInput.style.left = '-9999px';
+    fileInput.style.width = '1px';
+    fileInput.style.height = '1px';
+    fileInput.style.opacity = '0';
     fileInput.addEventListener('change', function () {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
+      if (!ensureAudioRightsConsent('planner_upload')) {
+        fileInput.value = '';
+        return;
+      }
       if (file.size > 40 * 1024 * 1024) {
         toast('文件太大（上限 40MB），剪一个 60 秒以内的片段');
+        fileInput.value = '';
         return;
       }
       p.fileName = file.name;
@@ -1825,7 +1923,8 @@
     fileLabel.appendChild(fileInput);
     uploadActions.appendChild(fileLabel);
 
-    const sampleBtn = el('button', 'ghost small', '没灵感？载入示例片段并分析');
+    const sampleBtn = el('button', 'ghost small', '没灵感？载入示例片段并分析（平台合成素材）');
+    sampleBtn.title = '平台原创合成示例音频（非商业歌曲），无需上传授权';
     sampleBtn.type = 'button';
     sampleBtn.addEventListener('click', function () { loadSampleAudio(); });
     uploadActions.appendChild(sampleBtn);
@@ -6827,6 +6926,32 @@
     idField.appendChild(idInput);
     card.appendChild(idField);
 
+    const consentSection = el('div', 'privacy-consents');
+    consentSection.appendChild(el('h3', '', '授权与同意'));
+    const consentSummary = CONSENT_MODEL ? CONSENT_MODEL.summarizeConsents(state.consents) : null;
+    consentSection.appendChild(el('p', 'demo-fine',
+      '音频上传/录音授权确认：' + (hasConsent('audio_rights') ? '已确认' : '未确认') +
+      ' · 当前政策版本：' + (CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : '—')));
+    const privacyTrainingLabel = el('label', 'consent-check privacy-training-consent');
+    const privacyTrainingInput = document.createElement('input');
+    privacyTrainingInput.type = 'checkbox';
+    privacyTrainingInput.className = 'privacy-training-consent-checkbox';
+    privacyTrainingInput.setAttribute('aria-label', '个人中心：允许将扒谱结果用于模型训练');
+    privacyTrainingInput.checked = hasConsent('training_use');
+    privacyTrainingInput.addEventListener('change', function () {
+      updateConsent('training_use', privacyTrainingInput.checked, 'personal_privacy');
+      renderActive();
+      toast(privacyTrainingInput.checked ? '已允许将去标识化扒谱结果用于改进模型' : '已撤回扒谱结果用于模型训练的授权');
+    });
+    privacyTrainingLabel.appendChild(privacyTrainingInput);
+    privacyTrainingLabel.appendChild(document.createTextNode('允许将去标识化的扒谱结果（不含原始音频、歌词或个人信息）用于改进模型训练（可选，可随时撤回）'));
+    consentSection.appendChild(privacyTrainingLabel);
+    consentSection.appendChild(el('p', 'demo-fine', consentSummary && consentSummary.training_use.grantedAt
+      ? '训练用途授权时间：' + consentSummary.training_use.grantedAt + (consentSummary.training_use.revokedAt ? ' · 撤回时间：' + consentSummary.training_use.revokedAt : '')
+      : '训练用途：未授权'));
+    consentSection.appendChild(buildPolicyDetails());
+    card.appendChild(consentSection);
+
     const actions = el('div', 'practice-actions');
     const exportBtn = el('button', 'primary small', '导出全部本地数据');
     exportBtn.type = 'button';
@@ -7613,6 +7738,7 @@
       recorder.mediaRecorder.stop();
       return;
     }
+    if (!ensureAudioRightsConsent('planner_recording')) return;
     if (!navigator.mediaDevices || !window.MediaRecorder) {
       toast('当前浏览器不支持录音');
       return;
