@@ -8,6 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const L = require('../prototype/logic.js');
+const LM = require('../prototype/learning-model.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const ASSET_DIR = path.join(ROOT, 'prototype', 'assets');
@@ -129,6 +130,27 @@ check('拍号支持：3/4 与 6/8 资产具备正确网格、时长与 MIDI 拍�
       assert.strictEqual(parsed.noteCount, asset.notes.length + asset.chords.length * 3 + asset.bass.length, asset.id);
     });
   });
+});
+
+check('内容元数据与技能覆盖：每个素材含 style/difficulty/skillIds，15 个技能每个至少 2 个练习素材', function () {
+  manifest.assets.forEach(function (asset) {
+    assert.ok(typeof asset.style === 'string' && asset.style.length > 0, asset.id + ' 缺少 style');
+    assert.ok(typeof asset.difficulty === 'string' && asset.difficulty.length > 0, asset.id + ' 缺少 difficulty');
+    assert.ok(Array.isArray(asset.skillIds) && asset.skillIds.length > 0, asset.id + ' 缺少 skillIds');
+    const validSkills = LM.SKILLS.map(function (s) { return s.id; });
+    asset.skillIds.forEach(function (sid) {
+      assert.ok(validSkills.indexOf(sid) !== -1, asset.id + ' 未知技能 ' + sid);
+    });
+  });
+  LM.SKILLS.forEach(function (skill) {
+    const list = manifest.assets.filter(function (asset) {
+      return asset.skillIds.indexOf(skill.id) !== -1;
+    });
+    assert.ok(list.length >= 2, skill.id + ' 练习素材不足 2 个（实际 ' + list.length + '）');
+  });
+  assert.ok(manifest.assets.length >= 30, '教学资产应扩充到至少 30 个');
+  assert.ok(manifest.assets.some(function (a) { return a.style === 'dorian'; }));
+  assert.ok(manifest.assets.some(function (a) { return a.style === 'reference'; }));
 });
 
 console.log('\n共 ' + passed + ' 项通过');

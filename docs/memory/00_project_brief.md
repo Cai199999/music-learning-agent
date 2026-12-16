@@ -1234,3 +1234,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 文档：`docs/theory/09_systematic_learning_plan.md` 标记 Phase 2 完成；README、`docs/theory/03_backend_contract_draft.md` 新增 4.3 学习路径/复习/测验状态与事件契约。
 - 测试：`learning-model-test.js` 16 项（含间隔复习递增/忘记/模糊、队列读取记录、测验 5 题/错题优先/解析、自适应下一步）；`e2e_learning_path.py` 扩展随堂测验先答错后答对与复习/测评断言；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
 
+### 2026-12-16 系统学习 Phase 3 首步：教学资产扩充到 31 个并补齐风格/技能元数据
+
+- `scripts/build-teaching-assets.js`：生成资产 23→31（Layer A 14 + Layer B 17），新增 8 个原创合成 CC0 素材：`interval-major-second`、`scale-g-major-up`、`rhythm-syncopation-c4`、`motif-d-dorian-90bpm-4bars`、`phrase-f-major-251-96bpm-8bars`、`phrase-c-major-verse-chorus-100bpm-8bars`、`reference-dynamic-soft-90bpm-4bars`、`reference-dynamic-loud-90bpm-4bars`（动态/响度对比参考，注明非成品母带）；`atomicAsset/layeredAsset` 支持 `peakTarget/style/skillIds` 元数据；tempo 变体继承 style/skillIds；`ASSET_SKILL_MAP` 将原有资产映射到技能，重新生成 `prototype/assets/manifest.json` 与 `manifest.js`（含全部 WAV/MIDI 文件）。
+- 元数据覆盖：所有资产均有 `style`（core/syncopated/dorian/gospel-folk/pop-ballad/reference）、`difficulty`、`skillIds`；15 个技能每个至少 2 个练习素材（`audio_capture`、`mastering_loudness` 2 个，其余 ≥3）。
+- `agent-tools.js` 参考乐段检索纳入 `style` 搜索与 `style/skillIds` 输出，便于 Agent 按风格/技能检索新素材。
+- 测试：`scripts/test-teaching-assets.js` 新增元数据与技能覆盖检查（15 技能 × ≥2 素材、≥30 资产、含 dorian/reference 风格）；全部既有资产测试、`npm test`、`npm run check`、9 个 E2E 通过；README/09 计划同步。
+

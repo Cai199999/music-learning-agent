@@ -35,8 +35,10 @@ check('分层分组与计数：Layer A/B 与 manifest 一致，保留原始顺�
   const groups = AC.groupByLayer(manifest);
   assert.strictEqual(groups.A.length, manifest.layers.A.count);
   assert.strictEqual(groups.B.length, manifest.layers.B.count);
-  assert.strictEqual(AC.layerCount(manifest, 'A'), 11);
-  assert.strictEqual(AC.layerCount(manifest, 'B'), 12);
+  assert.strictEqual(AC.layerCount(manifest, 'A'), manifest.layers.A.count);
+  assert.strictEqual(AC.layerCount(manifest, 'B'), manifest.layers.B.count);
+  assert.ok(AC.layerCount(manifest, 'A') >= 14);
+  assert.ok(AC.layerCount(manifest, 'B') >= 17);
   assert.strictEqual(AC.layerCount(manifest, 'C'), 0);
   assert.strictEqual(groups.B[0].id, manifest.assets.filter(function (a) { return a.layer === 'B'; })[0].id);
   const all = groups.A.concat(groups.B);

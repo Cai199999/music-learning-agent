@@ -2,7 +2,7 @@
 (function (root) {
   var manifest = {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:39:09.189Z",
+  "generatedAt": "2026-12-16T08:51:38.228Z",
   "title": "自建教学音频片段库（路线 1：MIDI + 程序合成）",
   "licenseNote": "所有音频与 MIDI 均由本脚本程序合成，不含第三方录音/采样；标记 original-synthetic-cc0。",
   "sampleRate": 16000,
@@ -10,11 +10,11 @@
   "layers": {
     "A": {
       "description": "教学原子片段：单音/音程/音阶/分解和弦/节奏型，0.5–3 秒",
-      "count": 11
+      "count": 14
     },
     "B": {
       "description": "旋律动机/乐句：4–8 小节可循环，5–20 秒，含 4/4、3/4 与 6/8 拍",
-      "count": 12
+      "count": 17
     },
     "C": {
       "description": "风格示范短曲：20–60 秒，后续手工/授权制作，未包含在本批次",
@@ -65,6 +65,12 @@
       "midiBytes": 50,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "inspiration_route",
+        "audio_capture",
+        "listening_transcription"
+      ],
       "tags": [
         "single-note",
         "c4"
@@ -113,6 +119,12 @@
       "midiBytes": 50,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "inspiration_route",
+        "audio_capture",
+        "listening_transcription"
+      ],
       "tags": [
         "single-note",
         "a4"
@@ -172,6 +184,11 @@
       "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "listening_transcription"
+      ],
       "tags": [
         "interval",
         "major-third"
@@ -231,6 +248,12 @@
       "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "listening_transcription",
+        "lyrics_vocal"
+      ],
       "tags": [
         "interval",
         "minor-third"
@@ -290,6 +313,11 @@
       "midiBytes": 59,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton"
+      ],
       "tags": [
         "interval",
         "perfect-fifth"
@@ -408,6 +436,12 @@
       "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton",
+        "final_export"
+      ],
       "tags": [
         "scale",
         "c-major"
@@ -526,6 +560,12 @@
       "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton",
+        "version_review"
+      ],
       "tags": [
         "scale",
         "a-minor"
@@ -604,6 +644,11 @@
       "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "harmony_skeleton",
+        "arrangement_layers"
+      ],
       "tags": [
         "arpeggio",
         "c-major"
@@ -682,6 +727,11 @@
       "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "harmony_skeleton",
+        "arrangement_layers"
+      ],
       "tags": [
         "arpeggio",
         "a-minor"
@@ -801,6 +851,11 @@
       "midiBytes": 113,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "rhythm_groove",
+        "timeline_edit"
+      ],
       "tags": [
         "rhythm",
         "eighth"
@@ -880,6 +935,11 @@
       "midiBytes": 77,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "rhythm_groove",
+        "timeline_edit"
+      ],
       "tags": [
         "rhythm",
         "quarter"
@@ -1053,6 +1113,13 @@
       "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "inspiration_route",
+        "song_sections",
+        "final_export"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -1210,6 +1277,12 @@
       "midiBytes": 277,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "lyrics_vocal",
+        "version_review"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -1376,6 +1449,12 @@
       "midiBytes": 286,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton",
+        "version_review"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -1658,6 +1737,13 @@
       "midiBytes": 522,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "song_sections",
+        "arrangement_layers",
+        "lyrics_vocal",
+        "final_export"
+      ],
       "tags": [
         "phrase",
         "loop",
@@ -1807,6 +1893,12 @@
       "midiBytes": 268,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "harmony_skeleton",
+        "song_sections",
+        "mix_diagnosis"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -1964,6 +2056,11 @@
       "midiBytes": 277,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "rhythm_groove",
+        "melody_motif"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -2086,12 +2183,1349 @@
       "midiBytes": 241,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "rhythm_groove",
+        "melody_motif"
+      ],
       "tags": [
         "motif",
         "loop",
         "a-minor",
         "6-8",
         "compound"
+      ]
+    },
+    {
+      "id": "interval-major-second",
+      "layer": "A",
+      "title": "大二度 C4 → D4",
+      "category": "interval",
+      "description": "先 C4 后 D4，相邻音程 2 个半音，适合级进旋律听辨。",
+      "durationSec": 1,
+      "bpm": 120,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 1,
+      "key": "C 大调",
+      "scale": "C major",
+      "difficulty": "零基础",
+      "instrument": "synth-triangle",
+      "timbre": "triangle",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.5,
+          "midi": 60,
+          "name": "C4",
+          "step": 0,
+          "len": 2,
+          "degree": "1"
+        },
+        {
+          "startSec": 0.5,
+          "durSec": 0.5,
+          "midi": 62,
+          "name": "D4",
+          "step": 2,
+          "len": 2,
+          "degree": "2"
+        }
+      ],
+      "noteNames": [
+        "C4",
+        "D4"
+      ],
+      "intervalSemitones": 2,
+      "loop": {
+        "startSec": 0,
+        "endSec": 1,
+        "startSample": 0,
+        "endSample": 16000,
+        "loopable": true
+      },
+      "audio": "audio/interval-major-second.wav",
+      "midi": "midi/interval-major-second.mid",
+      "audioBytes": 32044,
+      "midiBytes": 59,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "listening_transcription",
+        "melody_motif"
+      ],
+      "tags": [
+        "interval",
+        "major-second"
+      ]
+    },
+    {
+      "id": "scale-g-major-up",
+      "layer": "A",
+      "title": "G 大调音阶上行",
+      "category": "scale",
+      "description": "G3 到 G4 的 G 大调自然音阶（上行），用于 F# 音级与 G 大调色彩听辨。",
+      "durationSec": 2,
+      "bpm": 120,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 1,
+      "key": "G 大调",
+      "scale": "G major",
+      "difficulty": "基础",
+      "instrument": "synth-triangle",
+      "timbre": "triangle",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.25,
+          "midi": 55,
+          "name": "G3",
+          "step": 0,
+          "len": 1,
+          "degree": "1"
+        },
+        {
+          "startSec": 0.25,
+          "durSec": 0.25,
+          "midi": 57,
+          "name": "A3",
+          "step": 1,
+          "len": 1,
+          "degree": "2"
+        },
+        {
+          "startSec": 0.5,
+          "durSec": 0.25,
+          "midi": 59,
+          "name": "B3",
+          "step": 2,
+          "len": 1,
+          "degree": "3"
+        },
+        {
+          "startSec": 0.75,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 3,
+          "len": 1,
+          "degree": "4"
+        },
+        {
+          "startSec": 1,
+          "durSec": 0.25,
+          "midi": 62,
+          "name": "D4",
+          "step": 4,
+          "len": 1,
+          "degree": "5"
+        },
+        {
+          "startSec": 1.25,
+          "durSec": 0.25,
+          "midi": 64,
+          "name": "E4",
+          "step": 5,
+          "len": 1,
+          "degree": "6"
+        },
+        {
+          "startSec": 1.5,
+          "durSec": 0.25,
+          "midi": 66,
+          "name": "F#4",
+          "step": 6,
+          "len": 1,
+          "degree": "7"
+        },
+        {
+          "startSec": 1.75,
+          "durSec": 0.25,
+          "midi": 67,
+          "name": "G4",
+          "step": 7,
+          "len": 1,
+          "degree": "8"
+        }
+      ],
+      "noteNames": [
+        "G3",
+        "A3",
+        "B3",
+        "C4",
+        "D4",
+        "E4",
+        "F#4",
+        "G4"
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 2,
+        "startSample": 0,
+        "endSample": 32000,
+        "loopable": true
+      },
+      "audio": "audio/scale-g-major-up.wav",
+      "midi": "midi/scale-g-major-up.mid",
+      "audioBytes": 64044,
+      "midiBytes": 113,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton"
+      ],
+      "tags": [
+        "scale",
+        "g-major"
+      ]
+    },
+    {
+      "id": "rhythm-syncopation-c4",
+      "layer": "A",
+      "title": "切分节奏型（C4）",
+      "category": "rhythm",
+      "description": "带休止与切分的八分音符型（第 2、4 拍错位），适合切分/律动感知与时间轴节奏对齐。",
+      "durationSec": 2,
+      "bpm": 120,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 1,
+      "key": "C 大调",
+      "scale": "C major",
+      "difficulty": "进阶",
+      "instrument": "synth-triangle",
+      "timbre": "triangle",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 0,
+          "len": 1,
+          "degree": null
+        },
+        {
+          "startSec": 0.25,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 1,
+          "len": 1,
+          "degree": null
+        },
+        {
+          "startSec": 0.75,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 3,
+          "len": 1,
+          "degree": null
+        },
+        {
+          "startSec": 1,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 4,
+          "len": 1,
+          "degree": null
+        },
+        {
+          "startSec": 1.5,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 6,
+          "len": 1,
+          "degree": null
+        },
+        {
+          "startSec": 1.75,
+          "durSec": 0.25,
+          "midi": 60,
+          "name": "C4",
+          "step": 7,
+          "len": 1,
+          "degree": null
+        }
+      ],
+      "noteNames": [
+        "C4",
+        "C4",
+        "C4",
+        "C4",
+        "C4",
+        "C4"
+      ],
+      "rhythm": "syncopation",
+      "loop": {
+        "startSec": 0,
+        "endSec": 2,
+        "startSample": 0,
+        "endSample": 32000,
+        "loopable": true
+      },
+      "audio": "audio/rhythm-syncopation-c4.wav",
+      "midi": "midi/rhythm-syncopation-c4.mid",
+      "audioBytes": 64044,
+      "midiBytes": 97,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "syncopated",
+      "skillIds": [
+        "rhythm_groove",
+        "timeline_edit"
+      ],
+      "tags": [
+        "rhythm",
+        "syncopation",
+        "offbeat"
+      ]
+    },
+    {
+      "id": "motif-d-dorian-90bpm-4bars",
+      "layer": "B",
+      "title": "D 多利亚 4 小节动机（Dm–G–Dm–C，90 BPM）",
+      "category": "motif",
+      "description": "4 小节多利亚调式循环（D 小调带自然 6 级 B），适合对比小调/多利亚色彩与留白。",
+      "durationSec": 10.667,
+      "bpm": 90,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 4,
+      "key": "D 多利亚",
+      "scale": "D dorian",
+      "chords": [
+        "Dm",
+        "G",
+        "Dm",
+        "C"
+      ],
+      "bass": [
+        "D3",
+        "G2",
+        "D3",
+        "C3"
+      ],
+      "difficulty": "进阶",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 1.333,
+          "midi": 62,
+          "name": "D4",
+          "bar": 0,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 1.333,
+          "durSec": 0.667,
+          "midi": 65,
+          "name": "F4",
+          "bar": 0,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 2,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 2.667,
+          "durSec": 1.333,
+          "midi": 71,
+          "name": "B4",
+          "bar": 1,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 4,
+          "durSec": 1.333,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 5.333,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.667,
+          "midi": 65,
+          "name": "F4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.667,
+          "durSec": 1.333,
+          "midi": 62,
+          "name": "D4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 8,
+          "durSec": 0.667,
+          "midi": 64,
+          "name": "E4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 8.667,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 9.333,
+          "durSec": 1.333,
+          "midi": 62,
+          "name": "D4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 10.667,
+        "startSample": 0,
+        "endSample": 170667,
+        "loopable": true
+      },
+      "audio": "audio/motif-d-dorian-90bpm-4bars.wav",
+      "midi": "midi/motif-d-dorian-90bpm-4bars.mid",
+      "audioBytes": 341378,
+      "midiBytes": 268,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "dorian",
+      "skillIds": [
+        "listening_transcription",
+        "melody_motif",
+        "harmony_skeleton"
+      ],
+      "tags": [
+        "motif",
+        "loop",
+        "dorian",
+        "modal",
+        "slow"
+      ]
+    },
+    {
+      "id": "phrase-f-major-251-96bpm-8bars",
+      "layer": "B",
+      "title": "F 大调 8 小节 2-5-1 乐句（Gm–C–F–Dm，96 BPM）",
+      "category": "motif",
+      "description": "8 小节 2-5-1 进行乐句（Gm–C–F–Dm 两遍，末尾停留在 F），适合练习级数功能与和声解决。",
+      "durationSec": 20,
+      "bpm": 96,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 8,
+      "key": "F 大调",
+      "scale": "F major",
+      "chords": [
+        "Gm",
+        "C",
+        "F",
+        "Dm",
+        "Gm",
+        "C",
+        "F",
+        "F"
+      ],
+      "bass": [
+        "G2",
+        "C3",
+        "F2",
+        "D3",
+        "G2",
+        "C3",
+        "F2",
+        "F2"
+      ],
+      "difficulty": "进阶",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.625,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.625,
+          "durSec": 0.625,
+          "midi": 70,
+          "name": "A#4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.25,
+          "durSec": 1.25,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.5,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 3.125,
+          "durSec": 0.625,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 3.75,
+          "durSec": 1.25,
+          "midi": 74,
+          "name": "D5",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 5,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 5.625,
+          "durSec": 0.625,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.25,
+          "durSec": 1.25,
+          "midi": 65,
+          "name": "F4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 7.5,
+          "durSec": 0.625,
+          "midi": 69,
+          "name": "A4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 8.125,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 8.75,
+          "durSec": 1.25,
+          "midi": 74,
+          "name": "D5",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 10,
+          "durSec": 0.625,
+          "midi": 67,
+          "name": "G4",
+          "bar": 4,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 10.625,
+          "durSec": 0.625,
+          "midi": 70,
+          "name": "A#4",
+          "bar": 4,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 11.25,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 4,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 11.875,
+          "durSec": 0.625,
+          "midi": 74,
+          "name": "D5",
+          "bar": 4,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 12.5,
+          "durSec": 1.25,
+          "midi": 76,
+          "name": "E5",
+          "bar": 5,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 13.75,
+          "durSec": 1.25,
+          "midi": 72,
+          "name": "C5",
+          "bar": 5,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 15,
+          "durSec": 0.625,
+          "midi": 69,
+          "name": "A4",
+          "bar": 6,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 15.625,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 6,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 16.25,
+          "durSec": 1.25,
+          "midi": 77,
+          "name": "F5",
+          "bar": 6,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 17.5,
+          "durSec": 0.625,
+          "midi": 76,
+          "name": "E5",
+          "bar": 7,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 18.125,
+          "durSec": 0.625,
+          "midi": 72,
+          "name": "C5",
+          "bar": 7,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 18.75,
+          "durSec": 1.25,
+          "midi": 65,
+          "name": "F4",
+          "bar": 7,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 20,
+        "startSample": 0,
+        "endSample": 320000,
+        "loopable": true
+      },
+      "audio": "audio/phrase-f-major-251-96bpm-8bars.wav",
+      "midi": "midi/phrase-f-major-251-96bpm-8bars.mid",
+      "audioBytes": 640044,
+      "midiBytes": 513,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "gospel-folk",
+      "skillIds": [
+        "song_sections",
+        "harmony_skeleton",
+        "listening_transcription",
+        "lyrics_vocal"
+      ],
+      "tags": [
+        "phrase",
+        "loop",
+        "f-major",
+        "251",
+        "8-bars",
+        "progression"
+      ]
+    },
+    {
+      "id": "phrase-c-major-verse-chorus-100bpm-8bars",
+      "layer": "B",
+      "title": "C 大调 8 小节主歌-副歌对比（100 BPM）",
+      "category": "motif",
+      "description": "前 4 小节克制（较低音区、较少音符），后 4 小节抬升并加密；适合练习 A/B 乐段、配器层次与二段式反差。",
+      "durationSec": 19.2,
+      "bpm": 100,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 8,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G",
+        "F",
+        "G",
+        "C",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2",
+        "F2",
+        "G2",
+        "C3",
+        "G2"
+      ],
+      "difficulty": "基础",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 1.2,
+          "midi": 64,
+          "name": "E4",
+          "bar": 0,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 1.2,
+          "durSec": 1.2,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.4,
+          "durSec": 1.2,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 3.6,
+          "durSec": 1.2,
+          "midi": 67,
+          "name": "G4",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 4.8,
+          "durSec": 1.2,
+          "midi": 65,
+          "name": "F4",
+          "bar": 2,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 6,
+          "durSec": 1.2,
+          "midi": 64,
+          "name": "E4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 7.2,
+          "durSec": 1.2,
+          "midi": 62,
+          "name": "D4",
+          "bar": 3,
+          "step": 0,
+          "len": 4
+        },
+        {
+          "startSec": 8.4,
+          "durSec": 1.2,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 9.6,
+          "durSec": 0.6,
+          "midi": 69,
+          "name": "A4",
+          "bar": 4,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 10.2,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 4,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 10.8,
+          "durSec": 0.6,
+          "midi": 77,
+          "name": "F5",
+          "bar": 4,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 11.4,
+          "durSec": 0.6,
+          "midi": 76,
+          "name": "E5",
+          "bar": 4,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 12,
+          "durSec": 0.6,
+          "midi": 74,
+          "name": "D5",
+          "bar": 5,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 12.6,
+          "durSec": 0.6,
+          "midi": 71,
+          "name": "B4",
+          "bar": 5,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 13.2,
+          "durSec": 0.6,
+          "midi": 74,
+          "name": "D5",
+          "bar": 5,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 13.8,
+          "durSec": 0.6,
+          "midi": 79,
+          "name": "G5",
+          "bar": 5,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 14.4,
+          "durSec": 0.6,
+          "midi": 76,
+          "name": "E5",
+          "bar": 6,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 15,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 6,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 15.6,
+          "durSec": 0.6,
+          "midi": 67,
+          "name": "G4",
+          "bar": 6,
+          "step": 4,
+          "len": 2
+        },
+        {
+          "startSec": 16.2,
+          "durSec": 0.6,
+          "midi": 72,
+          "name": "C5",
+          "bar": 6,
+          "step": 6,
+          "len": 2
+        },
+        {
+          "startSec": 16.8,
+          "durSec": 0.6,
+          "midi": 74,
+          "name": "D5",
+          "bar": 7,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 17.4,
+          "durSec": 0.6,
+          "midi": 71,
+          "name": "B4",
+          "bar": 7,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 18,
+          "durSec": 1.2,
+          "midi": 67,
+          "name": "G4",
+          "bar": 7,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 19.2,
+        "startSample": 0,
+        "endSample": 307200,
+        "loopable": true
+      },
+      "audio": "audio/phrase-c-major-verse-chorus-100bpm-8bars.wav",
+      "midi": "midi/phrase-c-major-verse-chorus-100bpm-8bars.mid",
+      "audioBytes": 614444,
+      "midiBytes": 504,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "pop-ballad",
+      "skillIds": [
+        "song_sections",
+        "arrangement_layers",
+        "mix_balance",
+        "lyrics_vocal",
+        "listening_transcription"
+      ],
+      "tags": [
+        "phrase",
+        "loop",
+        "c-major",
+        "8-bars",
+        "contrast",
+        "layers",
+        "warm"
+      ]
+    },
+    {
+      "id": "reference-dynamic-soft-90bpm-4bars",
+      "layer": "B",
+      "title": "C 大调动态参考（柔和低峰值版，90 BPM）",
+      "category": "motif",
+      "description": "与高动态版同旋律同速度，但峰值/整体能量更低；用于对比响度、动态与混音电平的听感差异（非成品母带）。",
+      "durationSec": 10.667,
+      "bpm": 90,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 4,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "进阶",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.667,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.333,
+          "durSec": 1.333,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.667,
+          "durSec": 0.667,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 3.333,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 4,
+          "durSec": 1.333,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 5.333,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.667,
+          "durSec": 1.333,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 8,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 8.667,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 9.333,
+          "durSec": 1.333,
+          "midi": 64,
+          "name": "E4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 10.667,
+        "startSample": 0,
+        "endSample": 170667,
+        "loopable": true
+      },
+      "audio": "audio/reference-dynamic-soft-90bpm-4bars.wav",
+      "midi": "midi/reference-dynamic-soft-90bpm-4bars.mid",
+      "audioBytes": 341378,
+      "midiBytes": 277,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "reference",
+      "skillIds": [
+        "mix_balance",
+        "mix_diagnosis",
+        "mastering_loudness"
+      ],
+      "tags": [
+        "reference",
+        "dynamic",
+        "loudness",
+        "c-major",
+        "compare"
+      ]
+    },
+    {
+      "id": "reference-dynamic-loud-90bpm-4bars",
+      "layer": "B",
+      "title": "C 大调动态参考（高能量峰值版，90 BPM）",
+      "category": "motif",
+      "description": "与柔和版同旋律同速度，但峰值/整体能量更高；用于对比响度与动态差异（非成品母带）。",
+      "durationSec": 10.667,
+      "bpm": 90,
+      "meter": "4/4",
+      "stepsPerBar": 8,
+      "bars": 4,
+      "key": "C 大调",
+      "scale": "C major",
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "difficulty": "进阶",
+      "instrument": "synth+chord-pad",
+      "notes": [
+        {
+          "startSec": 0,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 0,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 0.667,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 0,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 1.333,
+          "durSec": 1.333,
+          "midi": 67,
+          "name": "G4",
+          "bar": 0,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 2.667,
+          "durSec": 0.667,
+          "midi": 69,
+          "name": "A4",
+          "bar": 1,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 3.333,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 1,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 4,
+          "durSec": 1.333,
+          "midi": 76,
+          "name": "E5",
+          "bar": 1,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 5.333,
+          "durSec": 0.667,
+          "midi": 74,
+          "name": "D5",
+          "bar": 2,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 6,
+          "durSec": 0.667,
+          "midi": 72,
+          "name": "C5",
+          "bar": 2,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 6.667,
+          "durSec": 1.333,
+          "midi": 69,
+          "name": "A4",
+          "bar": 2,
+          "step": 4,
+          "len": 4
+        },
+        {
+          "startSec": 8,
+          "durSec": 0.667,
+          "midi": 71,
+          "name": "B4",
+          "bar": 3,
+          "step": 0,
+          "len": 2
+        },
+        {
+          "startSec": 8.667,
+          "durSec": 0.667,
+          "midi": 67,
+          "name": "G4",
+          "bar": 3,
+          "step": 2,
+          "len": 2
+        },
+        {
+          "startSec": 9.333,
+          "durSec": 1.333,
+          "midi": 64,
+          "name": "E4",
+          "bar": 3,
+          "step": 4,
+          "len": 4
+        }
+      ],
+      "loop": {
+        "startSec": 0,
+        "endSec": 10.667,
+        "startSample": 0,
+        "endSample": 170667,
+        "loopable": true
+      },
+      "audio": "audio/reference-dynamic-loud-90bpm-4bars.wav",
+      "midi": "midi/reference-dynamic-loud-90bpm-4bars.mid",
+      "audioBytes": 341378,
+      "midiBytes": 277,
+      "license": "original-synthetic-cc0",
+      "source": "scripts/build-teaching-assets.js",
+      "style": "reference",
+      "skillIds": [
+        "mix_balance",
+        "mix_diagnosis",
+        "mastering_loudness"
+      ],
+      "tags": [
+        "reference",
+        "dynamic",
+        "loudness",
+        "c-major",
+        "compare"
       ]
     },
     {
@@ -2262,6 +3696,13 @@
       "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "inspiration_route",
+        "song_sections",
+        "final_export"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -2438,6 +3879,13 @@
       "midiBytes": 295,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "inspiration_route",
+        "song_sections",
+        "final_export"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -2596,6 +4044,12 @@
       "midiBytes": 277,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "lyrics_vocal",
+        "version_review"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -2763,6 +4217,12 @@
       "midiBytes": 286,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "melody_motif",
+        "harmony_skeleton",
+        "version_review"
+      ],
       "tags": [
         "motif",
         "loop",
@@ -3046,6 +4506,13 @@
       "midiBytes": 522,
       "license": "original-synthetic-cc0",
       "source": "scripts/build-teaching-assets.js",
+      "style": "core",
+      "skillIds": [
+        "song_sections",
+        "arrangement_layers",
+        "lyrics_vocal",
+        "final_export"
+      ],
       "tags": [
         "phrase",
         "loop",

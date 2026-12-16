@@ -520,6 +520,8 @@
       scale: asset.scale || '',
       chords: Array.isArray(asset.chords) ? asset.chords.slice(0, 8) : [],
       tags: Array.isArray(asset.tags) ? asset.tags.slice(0, 8) : [],
+      style: asset.style || '',
+      skillIds: Array.isArray(asset.skillIds) ? asset.skillIds.slice(0, 6) : [],
       audioPath: asset.audio ? 'assets/' + asset.audio : '',
       midiPath: asset.midi ? 'assets/' + asset.midi : '',
       license: asset.license || '',
@@ -581,7 +583,7 @@
           reasons.push('对应技法「' + (def ? def.name : tid) + '」的课程示例乐段');
         });
       }
-      const hay = [asset.title, asset.description, (asset.tags || []).join(' '), asset.key || '', asset.scale || '', asset.category || ''].join(' ').toLowerCase();
+      const hay = [asset.title, asset.description, (asset.tags || []).join(' '), asset.style || '', asset.key || '', asset.scale || '', asset.category || ''].join(' ').toLowerCase();
       let tagHit = false;
       tagTerms.forEach(function (term) {
         if (term.length >= 2 && hay.indexOf(term) !== -1) tagHit = true;

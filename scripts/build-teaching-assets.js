@@ -121,7 +121,7 @@ function atomicAsset(id, meta, notes, totalSteps) {
     const durSec = note.len * A_STEP;
     addSynthNote(buf, startSec, durSec, note.pitch, meta.amp || 0.32, meta.timbre || 'triangle');
   });
-  normalize(buf, 0.82);
+  normalize(buf, meta.peakTarget || 0.82);
   const audioRel = 'audio/' + id + '.wav';
   const midiRel = 'midi/' + id + '.mid';
   const wavBytes = writeWav(path.join(OUT_DIR, audioRel), buf);
@@ -170,6 +170,8 @@ function atomicAsset(id, meta, notes, totalSteps) {
     midiBytes: midiBytes,
     license: LICENSE,
     source: 'scripts/build-teaching-assets.js',
+    style: meta.style || 'core',
+    skillIds: meta.skillIds || [],
     tags: meta.tags || []
   };
 }
@@ -203,7 +205,7 @@ function layeredAsset(id, meta) {
     if (!pitch) return;
     addSynthNote(buf, bar * barDur, barDur * 0.92, pitch, 0.16, 'sine');
   });
-  normalize(buf, 0.85);
+  normalize(buf, meta.peakTarget || 0.85);
   const audioRel = 'audio/' + id + '.wav';
   const midiRel = 'midi/' + id + '.mid';
   const wavBytes = writeWav(path.join(OUT_DIR, audioRel), buf);
@@ -261,6 +263,8 @@ function layeredAsset(id, meta) {
     midiBytes: midiBytes,
     license: LICENSE,
     source: 'scripts/build-teaching-assets.js',
+    style: meta.style || 'core',
+    skillIds: meta.skillIds || [],
     tags: meta.tags || []
   };
 }
@@ -482,6 +486,161 @@ function buildAssets() {
     tags: ['motif', 'loop', 'a-minor', '6-8', 'compound']
   }));
 
+  // Phase 3：补充分难度/分风格教学资产（听辨、和声、结构、动态对比）
+  assets.push(atomicAsset('interval-major-second', {
+    title: '大二度 C4 → D4', category: 'interval', description: '先 C4 后 D4，相邻音程 2 个半音，适合级进旋律听辨。',
+    intervalSemitones: 2, tags: ['interval', 'major-second'], amp: 0.32, difficulty: '零基础',
+    style: 'core', skillIds: ['listening_transcription', 'melody_motif']
+  }, [{ step: 0, len: 2, pitch: 60, degree: '1' }, { step: 2, len: 2, pitch: 62, degree: '2' }], 4));
+
+  assets.push(atomicAsset('scale-g-major-up', {
+    title: 'G 大调音阶上行', category: 'scale', description: 'G3 到 G4 的 G 大调自然音阶（上行），用于 F# 音级与 G 大调色彩听辨。',
+    key: 'G 大调', scale: 'G major', tags: ['scale', 'g-major'], difficulty: '基础',
+    style: 'core', skillIds: ['melody_motif', 'harmony_skeleton']
+  }, [55, 57, 59, 60, 62, 64, 66, 67].map(function (pitch, i) {
+    return { step: i, len: 1, pitch: pitch, degree: String(i + 1) };
+  }), 8));
+
+  assets.push(atomicAsset('rhythm-syncopation-c4', {
+    title: '切分节奏型（C4）', category: 'rhythm', description: '带休止与切分的八分音符型（第 2、4 拍错位），适合切分/律动感知与时间轴节奏对齐。',
+    rhythm: 'syncopation', tags: ['rhythm', 'syncopation', 'offbeat'], difficulty: '进阶',
+    style: 'syncopated', skillIds: ['rhythm_groove', 'timeline_edit']
+  }, [0, 1, 3, 4, 6, 7].map(function (step) {
+    return { step: step, len: 1, pitch: 60 };
+  }), 8));
+
+  assets.push(layeredAsset('motif-d-dorian-90bpm-4bars', {
+    title: 'D 多利亚 4 小节动机（Dm–G–Dm–C，90 BPM）',
+    description: '4 小节多利亚调式循环（D 小调带自然 6 级 B），适合对比小调/多利亚色彩与留白。',
+    bpm: 90, bars: 4, key: 'D 多利亚', scale: 'D dorian',
+    chords: ['Dm', 'G', 'Dm', 'C'],
+    bass: ['D3', 'G2', 'D3', 'C3'],
+    melody: [
+      { bar: 0, step: 0, pitch: 62, len: 4 }, { bar: 0, step: 4, pitch: 65, len: 2 },
+      { bar: 0, step: 6, pitch: 67, len: 2 },
+      { bar: 1, step: 0, pitch: 71, len: 4 }, { bar: 1, step: 4, pitch: 69, len: 4 },
+      { bar: 2, step: 0, pitch: 67, len: 2 }, { bar: 2, step: 2, pitch: 65, len: 2 },
+      { bar: 2, step: 4, pitch: 62, len: 4 },
+      { bar: 3, step: 0, pitch: 64, len: 2 }, { bar: 3, step: 2, pitch: 67, len: 2 },
+      { bar: 3, step: 4, pitch: 62, len: 4 }
+    ],
+    tags: ['motif', 'loop', 'dorian', 'modal', 'slow'], difficulty: '进阶', style: 'dorian',
+    skillIds: ['listening_transcription', 'melody_motif', 'harmony_skeleton']
+  }));
+
+  assets.push(layeredAsset('phrase-f-major-251-96bpm-8bars', {
+    title: 'F 大调 8 小节 2-5-1 乐句（Gm–C–F–Dm，96 BPM）',
+    description: '8 小节 2-5-1 进行乐句（Gm–C–F–Dm 两遍，末尾停留在 F），适合练习级数功能与和声解决。',
+    bpm: 96, bars: 8, key: 'F 大调', scale: 'F major',
+    chords: ['Gm', 'C', 'F', 'Dm', 'Gm', 'C', 'F', 'F'],
+    bass: ['G2', 'C3', 'F2', 'D3', 'G2', 'C3', 'F2', 'F2'],
+    melody: [
+      { bar: 0, step: 0, pitch: 67, len: 2 }, { bar: 0, step: 2, pitch: 70, len: 2 },
+      { bar: 0, step: 4, pitch: 72, len: 4 },
+      { bar: 1, step: 0, pitch: 72, len: 2 }, { bar: 1, step: 2, pitch: 76, len: 2 },
+      { bar: 1, step: 4, pitch: 74, len: 4 },
+      { bar: 2, step: 0, pitch: 72, len: 2 }, { bar: 2, step: 2, pitch: 69, len: 2 },
+      { bar: 2, step: 4, pitch: 65, len: 4 },
+      { bar: 3, step: 0, pitch: 69, len: 2 }, { bar: 3, step: 2, pitch: 72, len: 2 },
+      { bar: 3, step: 4, pitch: 74, len: 4 },
+      { bar: 4, step: 0, pitch: 67, len: 2 }, { bar: 4, step: 2, pitch: 70, len: 2 },
+      { bar: 4, step: 4, pitch: 72, len: 2 }, { bar: 4, step: 6, pitch: 74, len: 2 },
+      { bar: 5, step: 0, pitch: 76, len: 4 }, { bar: 5, step: 4, pitch: 72, len: 4 },
+      { bar: 6, step: 0, pitch: 69, len: 2 }, { bar: 6, step: 2, pitch: 72, len: 2 },
+      { bar: 6, step: 4, pitch: 77, len: 4 },
+      { bar: 7, step: 0, pitch: 76, len: 2 }, { bar: 7, step: 2, pitch: 72, len: 2 },
+      { bar: 7, step: 4, pitch: 65, len: 4 }
+    ],
+    tags: ['phrase', 'loop', 'f-major', '251', '8-bars', 'progression'], difficulty: '进阶', style: 'gospel-folk',
+    skillIds: ['song_sections', 'harmony_skeleton', 'listening_transcription', 'lyrics_vocal']
+  }));
+
+  assets.push(layeredAsset('phrase-c-major-verse-chorus-100bpm-8bars', {
+    title: 'C 大调 8 小节主歌-副歌对比（100 BPM）',
+    description: '前 4 小节克制（较低音区、较少音符），后 4 小节抬升并加密；适合练习 A/B 乐段、配器层次与二段式反差。',
+    bpm: 100, bars: 8, key: 'C 大调', scale: 'C major',
+    chords: ['C', 'Am', 'F', 'G', 'F', 'G', 'C', 'G'],
+    bass: ['C3', 'A2', 'F2', 'G2', 'F2', 'G2', 'C3', 'G2'],
+    melody: [
+      { bar: 0, step: 0, pitch: 64, len: 4 }, { bar: 0, step: 4, pitch: 67, len: 4 },
+      { bar: 1, step: 0, pitch: 69, len: 4 }, { bar: 1, step: 4, pitch: 67, len: 4 },
+      { bar: 2, step: 0, pitch: 65, len: 4 }, { bar: 2, step: 4, pitch: 64, len: 4 },
+      { bar: 3, step: 0, pitch: 62, len: 4 }, { bar: 3, step: 4, pitch: 67, len: 4 },
+      { bar: 4, step: 0, pitch: 69, len: 2 }, { bar: 4, step: 2, pitch: 72, len: 2 },
+      { bar: 4, step: 4, pitch: 77, len: 2 }, { bar: 4, step: 6, pitch: 76, len: 2 },
+      { bar: 5, step: 0, pitch: 74, len: 2 }, { bar: 5, step: 2, pitch: 71, len: 2 },
+      { bar: 5, step: 4, pitch: 74, len: 2 }, { bar: 5, step: 6, pitch: 79, len: 2 },
+      { bar: 6, step: 0, pitch: 76, len: 2 }, { bar: 6, step: 2, pitch: 72, len: 2 },
+      { bar: 6, step: 4, pitch: 67, len: 2 }, { bar: 6, step: 6, pitch: 72, len: 2 },
+      { bar: 7, step: 0, pitch: 74, len: 2 }, { bar: 7, step: 2, pitch: 71, len: 2 },
+      { bar: 7, step: 4, pitch: 67, len: 4 }
+    ],
+    tags: ['phrase', 'loop', 'c-major', '8-bars', 'contrast', 'layers', 'warm'], difficulty: '基础', style: 'pop-ballad',
+    skillIds: ['song_sections', 'arrangement_layers', 'mix_balance', 'lyrics_vocal', 'listening_transcription']
+  }));
+
+  // 同旋律不同动态/峰值参考（不是母带成品，只用于响度/动态对比听辨）
+  function dynamicReferenceAsset(id, peakTarget, title, description) {
+    return layeredAsset(id, {
+      title: title,
+      description: description,
+      bpm: 90, bars: 4, key: 'C 大调', scale: 'C major',
+      chords: ['C', 'Am', 'F', 'G'],
+      bass: ['C3', 'A2', 'F2', 'G2'],
+      melody: [
+        { bar: 0, step: 0, pitch: 72, len: 2 }, { bar: 0, step: 2, pitch: 71, len: 2 },
+        { bar: 0, step: 4, pitch: 67, len: 4 },
+        { bar: 1, step: 0, pitch: 69, len: 2 }, { bar: 1, step: 2, pitch: 72, len: 2 },
+        { bar: 1, step: 4, pitch: 76, len: 4 },
+        { bar: 2, step: 0, pitch: 74, len: 2 }, { bar: 2, step: 2, pitch: 72, len: 2 },
+        { bar: 2, step: 4, pitch: 69, len: 4 },
+        { bar: 3, step: 0, pitch: 71, len: 2 }, { bar: 3, step: 2, pitch: 67, len: 2 },
+        { bar: 3, step: 4, pitch: 64, len: 4 }
+      ],
+      tags: ['reference', 'dynamic', 'loudness', 'c-major', 'compare'], difficulty: '进阶', style: 'reference',
+      peakTarget: peakTarget,
+      skillIds: ['mix_balance', 'mix_diagnosis', 'mastering_loudness']
+    });
+  }
+  assets.push(dynamicReferenceAsset('reference-dynamic-soft-90bpm-4bars', 0.35,
+    'C 大调动态参考（柔和低峰值版，90 BPM）',
+    '与高动态版同旋律同速度，但峰值/整体能量更低；用于对比响度、动态与混音电平的听感差异（非成品母带）。'));
+  assets.push(dynamicReferenceAsset('reference-dynamic-loud-90bpm-4bars', 0.95,
+    'C 大调动态参考（高能量峰值版，90 BPM）',
+    '与柔和版同旋律同速度，但峰值/整体能量更高；用于对比响度与动态差异（非成品母带）。'));
+
+  // 技能 → 素材映射（用于检查每个技能至少 2 个练习素材；新资产已自带 skillIds）
+  const ASSET_SKILL_MAP = {
+    'single-c4': ['inspiration_route', 'audio_capture', 'listening_transcription'],
+    'single-a4': ['inspiration_route', 'audio_capture', 'listening_transcription'],
+    'interval-major-third': ['melody_motif', 'listening_transcription'],
+    'interval-minor-third': ['melody_motif', 'listening_transcription', 'lyrics_vocal'],
+    'interval-perfect-fifth': ['melody_motif', 'harmony_skeleton'],
+    'scale-c-major-up': ['melody_motif', 'harmony_skeleton', 'final_export'],
+    'scale-a-natural-minor-up': ['melody_motif', 'harmony_skeleton', 'version_review'],
+    'arpeggio-c-major-triad': ['harmony_skeleton', 'arrangement_layers'],
+    'arpeggio-a-minor-triad': ['harmony_skeleton', 'arrangement_layers'],
+    'rhythm-eighths-c4': ['rhythm_groove', 'timeline_edit'],
+    'rhythm-quarters-c4': ['rhythm_groove', 'timeline_edit'],
+    'motif-c-major-100bpm-4bars': ['melody_motif', 'inspiration_route', 'song_sections', 'final_export'],
+    'motif-a-minor-90bpm-4bars': ['melody_motif', 'lyrics_vocal', 'version_review'],
+    'motif-g-major-120bpm-4bars': ['melody_motif', 'harmony_skeleton', 'version_review'],
+    'phrase-c-major-1645-120bpm-8bars': ['song_sections', 'arrangement_layers', 'lyrics_vocal', 'final_export'],
+    'motif-borrowed-cmajor-100bpm-4bars': ['harmony_skeleton', 'song_sections', 'mix_diagnosis'],
+    'motif-c-major-waltz-3-4-90bpm-4bars': ['rhythm_groove', 'melody_motif'],
+    'motif-a-minor-6-8-100bpm-4bars': ['rhythm_groove', 'melody_motif'],
+    'motif-c-major-70bpm-4bars': ['version_review', 'listening_transcription', 'timeline_edit'],
+    'motif-c-major-120bpm-4bars': ['version_review', 'timeline_edit', 'melody_motif'],
+    'motif-a-minor-70bpm-4bars': ['version_review', 'listening_transcription'],
+    'motif-g-major-90bpm-4bars': ['version_review', 'harmony_skeleton'],
+    'phrase-c-major-1645-110bpm-8bars': ['mastering_loudness', 'song_sections', 'final_export']
+  };
+  assets.forEach(function (asset) {
+    if (!Array.isArray(asset.skillIds) || !asset.skillIds.length) {
+      asset.skillIds = (ASSET_SKILL_MAP[asset.id] || []).slice();
+    }
+  });
+
   // 多速度变体（同旋律，不同 BPM，便于速度/节拍比较与听辨）
   function tempoVariant(sourceId, id, bpm, title) {
     const base = assets.filter(function (a) { return a.id === sourceId; })[0];
@@ -498,7 +657,9 @@ function buildAssets() {
       melody: base.notes.map(function (n) {
         return { bar: n.bar, step: n.step, pitch: n.midi, len: n.len };
       }),
-      tags: (base.tags || []).concat(['tempo-variant'])
+      tags: (base.tags || []).concat(['tempo-variant']),
+      style: base.style || 'core',
+      skillIds: Array.isArray(base.skillIds) ? base.skillIds.slice() : []
     });
   }
   assets.push(tempoVariant('motif-c-major-100bpm-4bars', 'motif-c-major-70bpm-4bars', 70, 'C 大调 4 小节动机（70 BPM 慢速版）'));
@@ -507,6 +668,11 @@ function buildAssets() {
   assets.push(tempoVariant('motif-g-major-120bpm-4bars', 'motif-g-major-90bpm-4bars', 90, 'G 大调 6-4-1-5 动机（90 BPM 中速版）'));
   assets.push(tempoVariant('phrase-c-major-1645-120bpm-8bars', 'phrase-c-major-1645-110bpm-8bars', 110, 'C 大调 8 小节乐句（1645，110 BPM）'));
 
+  assets.forEach(function (asset) {
+    if (!Array.isArray(asset.skillIds) || !asset.skillIds.length) {
+      asset.skillIds = (ASSET_SKILL_MAP[asset.id] || []).slice();
+    }
+  });
   return assets;
 }
 
