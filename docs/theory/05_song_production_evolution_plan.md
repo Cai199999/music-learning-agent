@@ -134,6 +134,25 @@ project = {
 - 导出 WAV 由用户显式点击生成并下载，不自动上传。
 - 新增事件建议：`lyrics_edited`、`lyric_check_run`、`vocal_check_run`、`section_instruments_changed`、`track_mix_changed`、`audio_track_recorded`、`audio_track_imported`、`audio_track_edited`、`mix_diagnosis_run`、`project_wav_exported`、`mastering_changed`、`loudness_checked`、`daw_package_exported` 等（实现时纳入 `event-model.js` 与后端契约）。
 
+### 3.4 技术栈与轻后端策略
+
+**原则：沿用当前技术栈，不引入新框架；学习闭环 Phase A–C 纯前端本地可跑，后端按需、先轻后重。**
+
+| 层次 | 选型（沿用当前栈） | 本计划约束 |
+|---|---|---|
+| 前端 | 原生 HTML / CSS / JS（UMD 纯逻辑模块、零构建依赖） | 继续在 `prototype/` 上扩展；不引入 React/Vue/TS/打包器；新逻辑按现有模块方式抽离并接入 `npm test` |
+| 浏览器音频 | Web Audio API（`AudioContext` / `OfflineAudioContext`）、`MediaRecorder`、IndexedDB | 不引入第三方音频库或生成式音频模型；WAV 编码/响度计算用纯 JS；音频默认本地 |
+| 数据存储（本地） | `storage-adapter.js`（localStorage 信封 + IndexedDB 音频 Blob） | 延续 schema 版本化与迁移；保持可替换后端适配器接口 |
+| 轻后端（需要时） | Python + FastAPI + SQLAlchemy ORM + Pydantic | Phase A–C 不依赖后端；最早只在 Phase D/总纲 Phase 3 后按需启动一个最小 FastAPI 服务（事件批量、工程/进度同步、只读分析/LLM 代理），不做微服务拆分、不先上 Java BFF 网关/消息队列 |
+| 数据库与中间件 | 复用 `~/Workspace/infra` 的 MySQL 3306 / Redis 6379 / MinIO 9000·9001 | 每项目独立 MySQL 库（先登记 `~/Workspace/RESOURCES.md`，禁止写入既有库），只用 SQLAlchemy ORM，**禁止物理外键**；Redis/MinIO 按需接入且逻辑隔离（独立 DB index/key 前缀与独立 bucket），不重复部署、不改共享中间件 |
+| 后续按需演进 | 业务核心变重后再按既有架构补 Java Spring Boot BFF 与 Python AI 服务分层 | 先证明单服务不够用，再拆分；接口保持 REST JSON `/api/v1/` 与既有契约 |
+
+**轻后端落地边界**：
+- **不阻塞前端**：Phase A–C 的所有功能（歌词、编曲、录音、混音、母带、导出）必须离线/本地可用；后端只是可选的同步、账号与集中复盘能力。
+- **接入方式**：沿用现有 `storage-adapter` 的可注入适配思路，增加远端适配器；事件批量上报幂等、工程同步带版本号做乐观锁；离线优先，网络失败不丢本地数据并给出可检测状态。
+- **资源与合规**：任何端口/库/Redis/桶使用前先读 `~/Workspace/RESOURCES.md` 并用 `ss -ltn` 复核，先登记后使用；发现冲突立即停止，不清理/杀进程；音频上传默认关闭，需单独同意并明确保留期。
+- **依赖控制**：前端保持零外部依赖；后端仅安装 `requirements.txt` 中必要的最小依赖（FastAPI/uvicorn/SQLAlchemy/Pydantic 等），在项目独立 `.venv` 中运行，不引入重型框架或运维组件。
+
 ---
 
 ## 4. 分阶段演进路线
@@ -196,7 +215,7 @@ project = {
 以下不在本次五阶段学习主线内，待 Phase A–C 闭环与实际用户测试通过后再评估：
 
 - **8 小节积木拼完整歌**：多个 8 小节块编排、段落角色（Intro/Verse/Pre/Chorus/Bridge/Outro）、能量曲线与 3 分钟曲式；仍由用户编排，AI 只建议。
-- **云端同步与账号**：按 `03_backend_contract_draft.md` 与总纲 Phase 3 推进；音频上传默认关闭，需单独同意、保留期与删除能力。
+- **云端同步与账号**：按 `03_backend_contract_draft.md` 与总纲 Phase 3 推进；采用 3.4 的轻后端策略（先单个最小 FastAPI 服务 + 独立 MySQL 库，Redis/MinIO 与 Java BFF 按需再上）；音频上传默认关闭，需单独同意、保留期与删除能力。
 - **进阶能力**：更多真实采样音源、自动化曲线、多轨 comping、协作、发行/版权流程。
 
 ---

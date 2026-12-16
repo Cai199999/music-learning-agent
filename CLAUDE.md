@@ -24,6 +24,7 @@
 
 ## 项目约定速查
 
+- 技术栈沿用当前栈：前端保持原生 HTML/CSS/JS（UMD 纯逻辑、零构建依赖）；音频用 Web Audio / OfflineAudioContext / MediaRecorder / IndexedDB；后端按需再上，保持轻量——优先单个 Python FastAPI + SQLAlchemy ORM 服务，复用独立 MySQL 库（禁用物理外键），Redis/MinIO/Java BFF 按需接入，不做微服务拆分，不改共享中间件与同级项目。
 - 代码与测试在 `prototype/`，脚本在 `scripts/`，文档在 `docs/`；改完运行 `npm test`（必要时 `npm run e2e`）和 `npm run check`。
 - 新事件/字段/模型变更同步 `event-model.js`、`data-export.js`、`state-model.js`、`docs/theory/03_backend_contract_draft.md` 和 `docs/memory/00_project_brief.md`。
 - 音频/录音默认本地处理；AI 只做只读诊断与建议，不生成词曲/旋律/音频，不替用户改参数。

@@ -954,3 +954,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - 新增项目根目录 `CLAUDE.md`：每次会话自动加载，固化三条强制原则——①数据库禁用物理外键（只用逻辑 ID + 应用层/事务保证一致性）；②所有环节可量化、可追溯、可测试、可检测；③不硬编码、先复用现有架构层次、禁止重复造轮子。
 - 同一原则已写入 `docs/theory/05_song_production_evolution_plan.md` 第 10 节，约束 Phase A/B/C/D 的实现与测试。
+
+### 2026-12-16 补充技术栈与轻后端策略
+
+- `docs/theory/05_song_production_evolution_plan.md` 新增 3.4 节：前端沿用原生 HTML/CSS/JS（UMD、零构建依赖）；音频用 Web Audio / OfflineAudioContext / MediaRecorder / IndexedDB；Phase A–C 纯本地、不依赖后端；后端按需再从单个最小 FastAPI + SQLAlchemy ORM 服务起步（独立 MySQL 库、禁止物理外键、Redis/MinIO/Java BFF 按需且逻辑隔离，不做微服务拆分，不改共享中间件）。
+- `CLAUDE.md` 项目约定速查同步技术栈与轻后端约束。
