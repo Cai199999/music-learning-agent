@@ -3709,3 +3709,10 @@
 .learning-work-stage.achieved { border-color: rgba(155, 231, 176, 0.45); }
 .learning-work-stage h5 { margin: 0; }
 .learning-work-stage.achieved h5 { color: #9be7b0; }
+
+.learning-path-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

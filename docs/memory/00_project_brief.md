@@ -1255,3 +1255,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：8 小节实验室工程条新增“曲式规划器（作品阶段）”：当前曲式/小节/预计时长、3 个模板按钮（含预计时长）、下一阶段建议、乐段能量曲线；套用前自动保留“套用曲式「…」前”版本快照并记录 `project_form_applied`（project 分类）；学习中心“五阶段能力路径”新增“作品进阶里程碑”3 项（按真实工程 bars/sections/duration/melody 判定，含一键去曲式规划器）。
 - 测试/文档：`song-form-model-test.js` 4 项、`learning-model-test.js` 17 项、`demo-test.js` 102 项；新增 `scripts/e2e_song_form_work.py`（`npm run e2e:song-form`）真实 UI：写入 4 音符 → 套用 30 秒副歌（16 小节 4 乐段）→ 套用 3 分钟完整歌曲（64 小节 8 乐段）→ 校验版本快照/事件/能量曲线/学习中心里程碑 3/3，0 JS 错误；全量 `npm test` / `npm run check` / 10 个 E2E 通过；README/03/09 同步。
 
+### 2026-12-16 系统学习 Phase 5 起步：学习效果报告导出与真实用户验证方案
+
+- `learning-model.js`：新增 `buildLearningReport(state, {now})`（schemaVersion 1，纯逻辑不改入参）：overview（sessions/eventCount/first-lastEventAt/lessonsCompleted/routes/projects）、mastery（五阶段掌握度/检查项/下一步/待加强）、assessments（5 阶段通过/得分/缺失）、workStages（8 小节/30 秒/3 分钟里程碑及达成工程）、quiz（answered/correct/wrong/accuracyPercent/byStage）、review（due/upcoming/records/outcomes/lapses）、projects 摘要（bars/tempo/durationSec/formId/formTitle/sections/melodyCount/lyricsLines/audioTracks/synthTracks/versions）、activity（关键事件计数）与 evidenceNotes。
+- `demo.js` / `event-model.js`：学习中心“五阶段能力路径”头部新增“导出学习效果报告 JSON”按钮（文件名 `learning-report-<participantId|local>.json`），事件 `learning_report_exported`（io 分类）；`data-export.js` 完整导出新增 `learning`（reviewRecords/quizResults）与工程 `formId/formTitle`。
+- 方案文档：新增 `docs/research/learning-validation-plan.md`（招募 5–10 名零基础用户、4–6 周时间线、前测/后测、作品盲评、指标定义、分析方法、成功标准与导出方式）。
+- 测试：`learning-model-test.js` 增至 18 项（报告汇总字段/会话/课程/测验/复习/作品里程碑/不改入参）；`data-export-test.js` 4 项同步；`e2e_learning_path.py` 增加点击导出报告并校验 `learning_report_exported` 事件；全量 `npm test` / `npm run check` / 10 个 E2E 通过；README/03/09 同步。
+

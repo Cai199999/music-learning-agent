@@ -28,6 +28,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     tempo: 100,
     key: 'C major',
     source: 'audio',
+    formId: null,
+    formTitle: null,
     tracks: { melody: [] },
     effects: { reverb: 0.2 },
     sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
@@ -52,6 +54,7 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     assessment: { earTest: { attempts: 2 } },
     showcase: { versionId: 'v1' },
     exploration: { notes: [60] },
+    learning: { reviewRecords: { motif: { reps: 1 } }, quizResults: {} },
     system: { completed: ['space'], active: 'motif' }
   };
   const payload = DE.buildUserDataExport(state, { exportedAt: '2026-12-15T01:02:03.000Z' });
@@ -66,6 +69,8 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     tempo: 100,
     key: 'C major',
     source: 'audio',
+    formId: null,
+    formTitle: null,
     tracks: { melody: [] },
     effects: { reverb: 0.2 },
     sections: [{ id: 'sec-a', name: 'A 段', startBar: 0, bars: 4 }],
@@ -84,6 +89,7 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
   assert.deepStrictEqual(payload.events, [{ id: 'e1' }, { id: 'e2' }]);
   assert.deepStrictEqual(payload.showcase, { versionId: 'v1' });
   assert.deepStrictEqual(payload.exploration, { notes: [60] });
+  assert.deepStrictEqual(payload.learning, { reviewRecords: { motif: { reps: 1 } }, quizResults: {} });
   assert.deepStrictEqual(payload.system, { completed: ['space'], active: 'motif' });
 });
 
@@ -98,6 +104,7 @@ check('导出结构：缺省字段安全兜底，不抛异常', function () {
   assert.deepStrictEqual(payload.events, []);
   assert.strictEqual(payload.assessment, null);
   assert.strictEqual(payload.showcase, null);
+  assert.strictEqual(payload.learning, null);
   assert.deepStrictEqual(payload.exploration, { notes: [] });
   assert.deepStrictEqual(payload.system, { completed: [], active: null });
   assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(payload.exportedAt));

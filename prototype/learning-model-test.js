@@ -453,5 +453,86 @@ check('作品进阶里程碑：8 小节草稿 → 30 秒副歌 → 3 分钟完�
   assert.ok(profile.workStages.every(function (w) { return w.achieved; }));
 });
 
+check('学习效果报告：汇总概览/掌握度/测评/作品阶段/测验/复习/活动指标且可复现', function () {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const empty = LM.buildLearningReport(emptyState(), { now: now });
+  assert.strictEqual(empty.schemaVersion, 1);
+  assert.strictEqual(empty.generatedAt, '2026-12-16T12:00:00.000Z');
+  assert.strictEqual(empty.overview.eventCount, 0);
+  assert.strictEqual(empty.overview.lessonsCompleted, 0);
+  assert.strictEqual(empty.mastery.totalSkills, 15);
+  assert.strictEqual(empty.mastery.mastered, 0);
+  assert.strictEqual(empty.assessments.total, 5);
+  assert.strictEqual(empty.assessments.passed, 0);
+  assert.strictEqual(empty.workStages.length, 3);
+  assert.strictEqual(empty.quiz.accuracyPercent, 0);
+  assert.strictEqual(empty.review.records, 0);
+  assert.ok(empty.evidenceNotes.length >= 2);
+
+  const state = emptyState();
+  state.participantId = 'U07';
+  state.system.completed = ['emotion-map', 'motif'];
+  state.routes = [{ id: 'r1', progress: { completed: ['intent-map', 'mix'] } }];
+  state.events = [
+    { name: 'route_generated', ts: '2026-12-16T09:00:00.000Z', sessionId: 's1' },
+    { name: 'lesson_completed', ts: '2026-12-16T09:05:00.000Z', sessionId: 's1', input: { lessonId: 'motif' } },
+    { name: 'note_added', ts: '2026-12-16T09:10:00.000Z', sessionId: 's2' },
+    { name: 'project_form_applied', ts: '2026-12-16T09:15:00.000Z', sessionId: 's2' },
+    { name: 'learning_quiz_answered', ts: '2026-12-16T09:20:00.000Z', sessionId: 's2' },
+    { name: 'learning_review_rated', ts: '2026-12-16T09:25:00.000Z', sessionId: 's2' }
+  ];
+  state.projects = {
+    p1: projectWith({
+      bars: 16, tempo: 90, formId: 'chorus-30s', formTitle: '30 秒副歌',
+      tracks: { melody: [{ bar: 0 }, { bar: 1 }, { bar: 2 }, { bar: 3 }], chords: [], bass: [] },
+      sections: [{ name: '副歌 A1', bars: 4 }, { name: '副歌 A2', bars: 4 }, { name: '副歌 B', bars: 4 }, { name: '尾句', bars: 4 }],
+      lyrics: { lines: [{ id: 'l1', text: '词' }] },
+      audioTracks: [{ id: 'audio-1' }],
+      synthTracks: [{ id: 'synth-1' }],
+      versions: [{ id: 'v1' }, { id: 'v2' }]
+    })
+  };
+  state.learning = {
+    quizResults: {
+      'q-song-1': { attempts: 1, lastCorrect: true },
+      'q-song-2': { attempts: 2, lastCorrect: false },
+      'q-arr-1': { attempts: 1, lastCorrect: true }
+    },
+    reviewRecords: {
+      melody_motif: { reps: 2, ease: 2.7, intervalDays: 3, nextDueAt: '2026-12-15T00:00:00.000Z', lastOutcome: 'remembered', lapses: 0 },
+      lyrics_vocal: { reps: 0, ease: 2.3, intervalDays: 1, nextDueAt: '2026-12-15T00:00:00.000Z', lastOutcome: 'forgot', lapses: 2 }
+    }
+  };
+  const before = JSON.stringify(state);
+  const report = LM.buildLearningReport(state, { now: now });
+  assert.strictEqual(JSON.stringify(state), before);
+  assert.strictEqual(report.participantId, 'U07');
+  assert.strictEqual(report.overview.sessions, 2);
+  assert.strictEqual(report.overview.eventCount, 6);
+  assert.strictEqual(report.overview.lessonsCompleted, 4); // emotion-map/motif/intent-map/mix
+  assert.strictEqual(report.overview.projects, 1);
+  assert.strictEqual(report.overview.firstEventAt, '2026-12-16T09:00:00.000Z');
+  assert.strictEqual(report.overview.lastEventAt, '2026-12-16T09:25:00.000Z');
+  assert.strictEqual(report.projects[0].bars, 16);
+  assert.strictEqual(report.projects[0].durationSec, 42.67);
+  assert.strictEqual(report.projects[0].formTitle, '30 秒副歌');
+  assert.strictEqual(report.projects[0].sections, 4);
+  assert.strictEqual(report.projects[0].versions, 2);
+  assert.strictEqual(report.quiz.answered, 3);
+  assert.strictEqual(report.quiz.correct, 2);
+  assert.strictEqual(report.quiz.wrong, 1);
+  assert.strictEqual(report.quiz.accuracyPercent, 67);
+  assert.strictEqual(report.quiz.byStage.songwriting.answered, 2);
+  assert.strictEqual(report.quiz.byStage.arrangement.correct, 1);
+  assert.strictEqual(report.review.records, 2);
+  assert.strictEqual(report.review.outcomes.remembered, 1);
+  assert.strictEqual(report.review.outcomes.forgot, 1);
+  assert.strictEqual(report.review.lapses, 2);
+  assert.ok(report.review.due >= 2);
+  assert.strictEqual(report.workStages.filter(function (w) { return w.achieved; }).length, 2);
+  assert.strictEqual(report.activity.project_form_applied, 1);
+  assert.strictEqual(report.activity.learning_quiz_answered, 1);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

@@ -934,6 +934,27 @@
       : '阶段测评未通过：还缺 ' + fresh.missing.length + ' 项（已列出原因）');
   }
 
+  function exportLearningReport() {
+    if (!LEARNING_MODEL || typeof LEARNING_MODEL.buildLearningReport !== 'function') {
+      toast('学习报告模块未加载');
+      return;
+    }
+    const report = LEARNING_MODEL.buildLearningReport(state, { now: Date.now() });
+    const pid = state.participantId ? String(state.participantId).replace(/[^a-zA-Z0-9_-]/g, '') : '';
+    const fileName = 'learning-report-' + (pid || 'local') + '.json';
+    downloadBlob(fileName, new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    logEvent('learning_report_exported', {
+      input: { participantId: state.participantId || null },
+      output: {
+        fileName: fileName,
+        eventCount: report.overview.eventCount,
+        mastered: report.mastery.mastered,
+        workStagesAchieved: report.workStages.filter(function (w) { return w.achieved; }).length
+      }
+    });
+    toast('已导出学习效果报告 JSON（供复盘/用户研究，不含音频二进制）');
+  }
+
   function renderLearningPathPanel() {
     if (!LEARNING_MODEL) return el('section', 'demo-card learning-path');
     const profile = LEARNING_MODEL.buildLearningProfile(state);
@@ -944,8 +965,17 @@
     title.appendChild(el('span', 'eyebrow', '系统学习 · 掌握度'));
     title.appendChild(el('h2', '', '五阶段能力路径'));
     head.appendChild(title);
-    head.appendChild(el('span', 'demo-muted', '已达标 ' + profile.summary.mastered + ' / ' + profile.summary.totalSkills +
+    const headActions = el('div', 'learning-path-head-actions');
+    headActions.appendChild(el('span', 'demo-muted', '已达标 ' + profile.summary.mastered + ' / ' + profile.summary.totalSkills +
       ' 技能 · 检查项 ' + profile.summary.completedChecks + ' / ' + profile.summary.totalChecks));
+    if (LEARNING_MODEL && typeof LEARNING_MODEL.buildLearningReport === 'function') {
+      const exportBtn = el('button', 'ghost small learning-report-export', '导出学习效果报告 JSON');
+      exportBtn.type = 'button';
+      exportBtn.title = '导出学习概览/掌握度/阶段测评/作品里程碑/测验/复习/活动指标，用于复盘或用户研究（不含音频二进制）';
+      exportBtn.addEventListener('click', function () { exportLearningReport(); });
+      headActions.appendChild(exportBtn);
+    }
+    head.appendChild(headActions);
     card.appendChild(head);
     card.appendChild(el('p', 'demo-muted', '掌握度来自真实学习证据：课程完成、8 小节工程作品与过程事件，不是自评分数。每个技能列出可核验的检查项与下一步动作。'));
     const progress = el('div', 'demo-progress learning-progress');

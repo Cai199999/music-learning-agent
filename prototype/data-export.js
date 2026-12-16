@@ -31,6 +31,8 @@
         tempo: project.tempo,
         key: project.key,
         source: project.source || null,
+        formId: project.formId || null,
+        formTitle: project.formTitle || null,
         tracks: project.tracks,
         effects: project.effects,
         sections: Array.isArray(project.sections) ? project.sections : [],
@@ -56,6 +58,7 @@
       events: safe.events || [],
       assessment: safe.assessment || null,
       consents: safe.consents || null,
+      learning: safe.learning || null,
       showcase: safe.showcase || null,
       exploration: safe.exploration || { notes: [] },
       system: safe.system || { completed: [], active: null }

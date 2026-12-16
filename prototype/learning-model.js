@@ -1509,6 +1509,180 @@
     };
   }
 
+  function countLessonsCompleted(state) {
+    const safe = state || {};
+    const ids = {};
+    normalizeIdList(safe.system && safe.system.completed).forEach(function (id) { ids[id] = true; });
+    (Array.isArray(safe.routes) ? safe.routes : []).forEach(function (route) {
+      if (!route || !route.progress) return;
+      normalizeIdList(route.progress.completed).forEach(function (id) { ids[id] = true; });
+    });
+    (Array.isArray(safe.events) ? safe.events : []).forEach(function (ev) {
+      if (ev && ev.name === 'lesson_completed' && ev.input && typeof ev.input.lessonId === 'string') {
+        ids[ev.input.lessonId] = true;
+      }
+    });
+    return Object.keys(ids).length;
+  }
+
+  function summarizeQuizByStage(results) {
+    const map = results && typeof results === 'object' ? results : {};
+    const byStage = {};
+    STAGES.forEach(function (stage) {
+      byStage[stage.id] = { answered: 0, correct: 0, wrong: 0 };
+    });
+    let answered = 0;
+    let correct = 0;
+    let wrong = 0;
+    Object.keys(map).forEach(function (qid) {
+      const q = QUIZ_MAP[qid];
+      const r = map[qid];
+      if (!q || !r) return;
+      answered += 1;
+      const bucket = byStage[q.stage] || (byStage[q.stage] = { answered: 0, correct: 0, wrong: 0 });
+      bucket.answered += 1;
+      if (r.lastCorrect === true) {
+        correct += 1;
+        bucket.correct += 1;
+      } else {
+        wrong += 1;
+        bucket.wrong += 1;
+      }
+    });
+    return {
+      answered: answered,
+      correct: correct,
+      wrong: wrong,
+      accuracyPercent: answered ? Math.round((correct / answered) * 100) : 0,
+      byStage: byStage,
+      totalQuestions: QUIZ_QUESTIONS.length
+    };
+  }
+
+  function buildLearningReport(state, options) {
+    const safe = state && typeof state === 'object' ? state : {};
+    const opts = options && typeof options === 'object' ? options : {};
+    const now = isFinite(Number(opts.now)) ? Number(opts.now) : Date.now();
+    const profile = buildLearningProfile(safe, { now: now });
+    const evidence = collectEvidence(safe);
+    const events = evidence.events;
+    const sessionIds = {};
+    let firstEventAt = '';
+    let lastEventAt = '';
+    let firstMs = null;
+    let lastMs = null;
+    events.forEach(function (ev) {
+      if (!ev || typeof ev !== 'object') return;
+      if (ev.sessionId) sessionIds[ev.sessionId] = true;
+      const t = parseEventTime(ev);
+      if (t !== null) {
+        if (firstMs === null || t < firstMs) { firstMs = t; firstEventAt = isoAt(t); }
+        if (lastMs === null || t > lastMs) { lastMs = t; lastEventAt = isoAt(t); }
+      }
+    });
+    const eventCounts = Object.assign({}, evidence.eventCounts);
+    const learning = safe.learning && typeof safe.learning === 'object' ? safe.learning : {};
+    const quizResults = learning.quizResults && typeof learning.quizResults === 'object' ? learning.quizResults : {};
+    const reviewRecords = learning.reviewRecords && typeof learning.reviewRecords === 'object' ? learning.reviewRecords : {};
+    const reviewOutcomes = { remembered: 0, fuzzy: 0, forgot: 0 };
+    let lapses = 0;
+    Object.keys(reviewRecords).forEach(function (sid) {
+      const rec = reviewRecords[sid];
+      if (!rec) return;
+      if (reviewOutcomes[rec.lastOutcome] !== undefined) reviewOutcomes[rec.lastOutcome] += 1;
+      lapses += Math.max(0, Number(rec.lapses) || 0);
+    });
+    const projects = evidence.projects.map(function (p) {
+      const bars = Math.max(1, Math.round(Number(p && p.bars) || 8));
+      const tempo = Math.max(30, Math.min(240, Number(p && p.tempo) || 72));
+      return {
+        id: p && p.id ? p.id : '',
+        title: p && p.title ? String(p.title).slice(0, 80) : '',
+        bars: bars,
+        tempo: tempo,
+        durationSec: Math.round((bars * 4 * 60 / tempo) * 100) / 100,
+        formId: p && p.formId ? p.formId : null,
+        formTitle: p && p.formTitle ? p.formTitle : null,
+        sections: Array.isArray(p && p.sections) ? p.sections.length : 1,
+        melodyCount: p && p.tracks && Array.isArray(p.tracks.melody) ? p.tracks.melody.length : 0,
+        lyricsLines: p && p.lyrics && Array.isArray(p.lyrics.lines) ? p.lyrics.lines.length : 0,
+        audioTracks: p && Array.isArray(p.audioTracks) ? p.audioTracks.length : 0,
+        synthTracks: p && Array.isArray(p.synthTracks) ? p.synthTracks.length : 0,
+        versions: p && Array.isArray(p.versions) ? p.versions.length : 0
+      };
+    });
+    const selectedEventNames = [
+      'route_generated', 'lesson_completed', 'transcription_generated', 'transcription_hint_revealed',
+      'transcription_bar_confirmed', 'transcription_applied', 'agent_run_completed',
+      'project_form_applied', 'note_added', 'lyrics_edited', 'lyric_check_run', 'vocal_check_run',
+      'audio_track_recorded', 'audio_track_imported', 'audio_track_edited', 'synth_track_added',
+      'track_mix_changed', 'mix_diagnosis_run', 'mastering_changed', 'loudness_checked',
+      'project_wav_exported', 'project_final_wav_exported', 'daw_package_exported',
+      'learning_stage_assessed', 'learning_review_rated', 'learning_quiz_answered',
+      'learning_next_action_opened', 'user_data_exported'
+    ];
+    const activity = {};
+    selectedEventNames.forEach(function (name) { activity[name] = eventCounts[name] || 0; });
+    return {
+      schemaVersion: 1,
+      generatedAt: isoAt(now),
+      participantId: safe.participantId || null,
+      overview: {
+        sessions: Object.keys(sessionIds).length,
+        eventCount: events.length,
+        firstEventAt: firstEventAt,
+        lastEventAt: lastEventAt,
+        lessonsCompleted: countLessonsCompleted(safe),
+        routes: Array.isArray(safe.routes) ? safe.routes.length : 0,
+        projects: projects.length
+      },
+      mastery: {
+        totalSkills: profile.summary.totalSkills,
+        mastered: profile.summary.mastered,
+        practicing: profile.summary.practicing,
+        locked: profile.summary.locked,
+        notStarted: profile.summary.notStarted,
+        percent: profile.summary.percent,
+        completedChecks: profile.summary.completedChecks,
+        totalChecks: profile.summary.totalChecks,
+        checkPercent: profile.summary.checkPercent,
+        allMastered: profile.summary.allMastered,
+        stages: profile.stages.map(function (st) {
+          return { id: st.id, label: st.label, mastered: st.mastered, total: st.total, progress: st.progress, achieved: st.achieved };
+        }),
+        nextAction: profile.nextAction,
+        weakSkills: profile.weakSkills.map(function (w) {
+          return { id: w.id, title: w.title, stage: w.stage, progress: w.progress, priority: w.priority, nextCheck: w.nextCheck };
+        })
+      },
+      assessments: {
+        passed: profile.summary.assessmentsPassed,
+        total: profile.summary.assessmentsTotal,
+        items: profile.assessments.map(function (a) {
+          return { id: a.id, stageId: a.stageId, title: a.title, passed: a.passed, score: a.score, missing: a.missing.slice() };
+        })
+      },
+      workStages: profile.workStages.map(function (w) {
+        return { id: w.id, label: w.label, achieved: w.achieved, bestProject: w.bestProject };
+      }),
+      quiz: summarizeQuizByStage(quizResults),
+      review: {
+        due: profile.reviewQueue.totalDue,
+        upcoming: profile.reviewQueue.totalUpcoming,
+        records: Object.keys(reviewRecords).length,
+        outcomes: reviewOutcomes,
+        lapses: lapses
+      },
+      projects: projects,
+      activity: activity,
+      evidenceNotes: [
+        '报告由本地学习状态、工程快照与事件日志实时推导；不上传音频二进制或原始歌词。',
+        '掌握度/里程碑基于真实操作证据（课程完成、工程字段、过程事件），不是自评分数。',
+        '用于真实用户研究时，请结合前测/后测与作品人工评分一起分析，不与单次指标直接等同。'
+      ]
+    };
+  }
+
   return {
     LEVELS: LEVELS,
     STAGES: STAGES,
@@ -1539,6 +1713,7 @@
     summarizeQuizResults: summarizeQuizResults,
     buildAssessments: buildAssessments,
     buildWorkStages: buildWorkStages,
+    buildLearningReport: buildLearningReport,
     buildLearningProfile: buildLearningProfile
   };
 });

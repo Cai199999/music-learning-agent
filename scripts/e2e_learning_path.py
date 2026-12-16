@@ -52,6 +52,7 @@ return {
   pendingChecks: document.querySelectorAll('.learning-path .learning-checks li.pending').length,
   doneChecks: document.querySelectorAll('.learning-path .learning-checks li.done').length,
   protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
+  hasReportExport: !!document.querySelector('.learning-report-export'),
   reviewBox: !!document.querySelector('.learning-review-box'),
   assessmentCards: document.querySelectorAll('.learning-assessment-card').length,
   hasAssessBtn: !!document.querySelector('.learning-assessment-btn'),
@@ -67,6 +68,7 @@ return {
                 and "灵感转译" in initial["nextText"]
                 and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
                 and initial["protocolDetails"] == 15
+                and initial["hasReportExport"]
                 and initial["reviewBox"] and initial["assessmentCards"] == 5 and initial["hasAssessBtn"]
                 and initial["quizItems"] == 5
                 and initial["quizStages"] == ["arrangement", "mastering", "mixing", "recording", "songwriting"]
@@ -74,6 +76,21 @@ return {
                 and any("待先修" in x for x in initial["levelLabels"])
                 and not initial["errors"]):
             raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
+
+        # 导出学习效果报告：记录 learning_report_exported 事件
+        sync("document.querySelector('.learning-report-export').click(); return true;")
+        time.sleep(0.3)
+        report_export = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'learning_report_exported').slice(-1)[0] || null;
+return { event: ev ? { input: ev.input, output: ev.output } : null, errors: window.__errors || [] };
+""")
+        if not (report_export["event"] and str(report_export["event"]["output"].get("fileName", "")).startswith("learning-report-")
+                and report_export["event"]["output"].get("eventCount", 0) >= 1
+                and not report_export["errors"]):
+            raise AssertionError("学习效果报告导出异常: %r" % (report_export,))
 
         # 阶段通关测评：空状态点击运行应给出未通过原因并记录事件
         sync("""
@@ -276,6 +293,7 @@ return {
                 "masteryPercent": initial["masteryPercent"]
             },
             "nextAction": initial["nextText"].strip()[:120],
+            "learningReportExport": report_export["event"],
             "stageAssessment": assessed,
             "quiz": {"questionId": quiz_wrong["qid"], "wrongResult": wrong_state["resultText"][:80], "afterCorrect": right_state["record"], "eventCount": right_state["eventCount"]},
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},

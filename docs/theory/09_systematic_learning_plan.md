@@ -1,7 +1,7 @@
 # 从“能走通流程”到“系统学会创作”：推进计划
 
 日期：2026-12-16
-状态：Phase 0/1/2/3 已完成；Phase 4 核心已落地（曲式规划器 8 小节→30 秒副歌→3 分钟完整歌 + 64 小节支持 + 阶段作品里程碑），可继续深化 DAW 交接与长曲导出验证；Phase 5 待开始
+状态：Phase 0/1/2/3 已完成；Phase 4 核心已落地；Phase 5 数据采集与验证方案已就绪（学习效果报告导出 + 执行包），真实用户实验待执行
 关联：`prototype/learning-model.js`、`prototype/demo.js`、`docs/theory/05_song_production_evolution_plan.md`、`docs/theory/06_platform_positioning_v1.md`、`docs/theory/08_skill_agent_orchestration.md`
 
 ## 1. 现状判断
@@ -110,7 +110,13 @@
 - 增加曲式规划器、乐段复制/重排、编曲能量曲线、DAW 交接深化
 - 验收标准（已达成）：能在同一工程体系内完成 30 秒副歌与 3 分钟结构，并有阶段作品清单
 
-### Phase 5：真实用户学习验证
+### Phase 5：真实用户学习验证（采集工具与执行包已就绪）
+
+- 新增 `learning-model.buildLearningReport(state, options)`：汇总 overview/mastery/assessments/workStages/quiz/review/projects/activity/evidenceNotes，纯逻辑可复现
+- 学习中心新增“导出学习效果报告 JSON”按钮（`learning-report-<participantId>.json`），事件 `learning_report_exported`；本地完整导出也包含 `state.learning`
+- 执行方案见 `docs/research/learning-validation-plan.md`（招募 5–10 名零基础用户、4–6 周、前测/后测、作品评分、指标定义、成功标准与数据导出方式）
+- 仍待执行：招募真实用户进行 4–6 周研究并按报告迭代
+
 
 - 招募 5–10 名零基础用户完成 4–6 周学习路径
 - 前测/后测：乐理与听辨题、作品评分、完成率；记录留存与放弃点
