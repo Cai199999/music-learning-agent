@@ -1120,3 +1120,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 测试：`transcription-model-test.js` 新增缺失 BPM 回退与手动 `tempoOverride` 用例（6 项）；`event-model-test.js` 同步新事件；真实 UI 验证手动 60 BPM 重新生成（事件/网格/低置信度变化正确）。
 - 报告：`docs/research/open-license-transcription-test.md` 记录素材许可、LLM 边界、可学习点、实测数据、修复前后对照与局限；README/`03_backend_contract_draft.md` 同步。
 
+### 2026-12-16 扒谱草稿准确性修复（和弦覆盖、单音去重、旋律差异、速度范围）
+
+- `transcription-model.js`：
+  - 和弦由“小节中点命中”改为按小节区间重叠最长的片段归属，置信度 = 匹配分 × 小节覆盖率，新增 `coverage` 字段；`demo.js` 逐小节卡片显示“覆盖 XX%”。
+  - `quantizeMelody` 每个八分格只保留置信度最高的音高（单音轨），合并同格多音并输出 `melody_polyphony_merged` 提示。
+  - `diffDraftWithProject` 比较旋律 `bar/step/pitch/len` 内容，新增 `melody.countChanged/contentChanged`，音数相同但内容不同不再误报“一致”。
+  - 导出 `MIN_TEMPO`/`MAX_TEMPO`，`demo.js` 速度输入与校验复用模型常量（30–240），修复 UI 允许 260 但模型静默夹到 240 的不一致。
+- 测试：`transcription-model-test.js` 扩展至 9 项；开放版权 `drese-midi.ogg` 复测：72 BPM 默认草稿 31 旋律音 / 7 个低置信度小节 / 1 个同格多音合并；手动 60 BPM 为 33 旋律音 / 5 个低置信度小节；报告与 README 同步。
+

@@ -1820,8 +1820,8 @@
     tempoRow.appendChild(el('span', '', '速度不对？跟着原音频数拍后手动修正：'));
     const tempoInput = document.createElement('input');
     tempoInput.type = 'number';
-    tempoInput.min = '30';
-    tempoInput.max = '260';
+    tempoInput.min = String(TRANSCRIPTION_MODEL.MIN_TEMPO);
+    tempoInput.max = String(TRANSCRIPTION_MODEL.MAX_TEMPO);
     tempoInput.step = '1';
     tempoInput.className = 'transcription-tempo-override';
     tempoInput.setAttribute('aria-label', '手动输入扒谱速度（BPM）');
@@ -1831,8 +1831,8 @@
     tempoApply.type = 'button';
     tempoApply.addEventListener('click', function () {
       const value = Number(tempoInput.value);
-      if (!isFinite(value) || value < 30 || value > 260) {
-        toast('请输入 30–260 之间的 BPM');
+      if (!isFinite(value) || value < TRANSCRIPTION_MODEL.MIN_TEMPO || value > TRANSCRIPTION_MODEL.MAX_TEMPO) {
+        toast('请输入 ' + TRANSCRIPTION_MODEL.MIN_TEMPO + '–' + TRANSCRIPTION_MODEL.MAX_TEMPO + ' 之间的 BPM');
         return;
       }
       generateTranscriptionDraft(value);
@@ -1848,7 +1848,10 @@
       const head = el('div', 'transcription-bar-head');
       head.appendChild(el('b', '', '第 ' + (bar + 1) + ' 小节'));
       head.appendChild(el('span', 'transcription-chord', chord.label));
-      head.appendChild(el('span', 'transcription-conf', '和弦置信度 ' + Math.round(chord.confidence * 100) + '%' + (chord.source === 'inferred' ? '（推断）' : '')));
+      const coverageText = chord.source === 'detected' && typeof chord.coverage === 'number'
+        ? ' · 覆盖 ' + Math.round(chord.coverage * 100) + '%'
+        : '';
+      head.appendChild(el('span', 'transcription-conf', '和弦置信度 ' + Math.round(chord.confidence * 100) + '%' + coverageText + (chord.source === 'inferred' ? '（推断）' : '')));
       if (low) head.appendChild(el('span', 'transcription-low-tag', '待确认'));
       row.appendChild(head);
       const notesInBar = draft.melody.filter(function (n) { return n.bar === bar; });

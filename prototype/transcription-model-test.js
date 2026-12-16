@@ -194,5 +194,73 @@ check('缺失 BPM 时回退默认 72 BPM 而不是夹成 30；支持手动 tempo
   assert.strictEqual(manualDraft.grid.barSec, 4);
 });
 
+check('和弦按小节重叠度归属并折算覆盖置信度，不再只看小节中点', function () {
+  const analysis = sampleAnalysis({
+    features: {
+      durationSec: 8, bpm: 120, tempoConfidence: 0.9,
+      key: { tonic: 0, mode: 'major', label: 'C 大调', confidence: 0.8 },
+      chords: [
+        { start: 0, end: 1.5, label: 'C', score: 0.9 },   // 仅覆盖第 1 小节 75%
+        { start: 1.5, end: 2, label: 'G', score: 0.9 }    // 占第 1 小节 25%（但跨越中点）
+      ]
+    },
+    melody: { notes: [] }
+  });
+  const draft = TM.buildTranscriptionDraft(analysis, { bars: 2 });
+  assert.strictEqual(draft.chords[0].label, 'C');
+  assert.strictEqual(draft.chords[0].coverage, 0.75);
+  assert.strictEqual(draft.chords[0].confidence, 0.68); // 0.9 * 0.75 四舍五入
+  assert.strictEqual(draft.chords[1].source, 'inferred');
+});
+
+check('单音旋律量化：同一八分格多个音高只保留高置信度音，并给出复音合并提示', function () {
+  const grid = { bars: 1, stepSec: 0.25 };
+  const result = TM.quantizeMelody([
+    { start: 0.02, dur: 0.5, midi: 60, confidence: 0.6 },
+    { start: 0.05, dur: 0.5, midi: 64, confidence: 0.9 },
+    { start: 0.06, dur: 0.5, midi: 67, confidence: 0.3 }
+  ], grid);
+  assert.strictEqual(result.notes.length, 1);
+  assert.deepStrictEqual(result.notes[0], { bar: 0, step: 0, pitch: 64, len: 2, confidence: 0.9 });
+  assert.strictEqual(result.mergedPolyphony, 2);
+  const draft = TM.buildTranscriptionDraft(sampleAnalysis({
+    features: {
+      durationSec: 4, bpm: 120, tempoConfidence: 0.9,
+      key: { tonic: 0, mode: 'major', label: 'C 大调', confidence: 0.8 },
+      chords: [{ start: 0, end: 4, label: 'C', score: 0.9 }]
+    },
+    melody: { notes: [
+      { start: 0, dur: 0.5, midi: 60, confidence: 0.6 },
+      { start: 0, dur: 0.5, midi: 64, confidence: 0.9 }
+    ] }
+  }), { bars: 1 });
+  assert.ok(draft.issues.some(function (i) { return i.code === 'melody_polyphony_merged'; }));
+});
+
+check('diffDraftWithProject：旋律音数相同但内容不同也要报告差异', function () {
+  const draft = TM.buildTranscriptionDraft(sampleAnalysis({ melody: { notes: [
+    { start: 0, dur: 0.5, midi: 64, confidence: 0.9 }
+  ] } }), { bars: 8 });
+  const project = {
+    tempo: 120, key: 'C major',
+    tracks: {
+      chords: draft.chords.map(function (c) { return c.label; }),
+      melody: [{ bar: 0, step: 0, pitch: 60, len: 2 }]
+    }
+  };
+  const diff = TM.diffDraftWithProject(project, draft);
+  assert.strictEqual(diff.changed, true);
+  assert.strictEqual(diff.melody.countChanged, false);
+  assert.strictEqual(diff.melody.contentChanged, true);
+  assert.ok(diff.summary.indexOf('旋律音符内容有差异') !== -1);
+  // 完全一致时不误报
+  const same = TM.diffDraftWithProject({
+    tempo: 120, key: 'C major',
+    tracks: { chords: draft.chords.map(function (c) { return c.label; }), melody: [{ bar: 0, step: 0, pitch: 64, len: 2 }] }
+  }, draft);
+  assert.strictEqual(same.changed, false);
+  assert.strictEqual(same.summary, '与当前工程一致');
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

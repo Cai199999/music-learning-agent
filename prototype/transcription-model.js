@@ -70,21 +70,27 @@
     return root;
   }
 
-  function findChordAt(chords, timeSec) {
+  // 找出与给定时间区间重叠最多的和弦片段，用于按小节而不是按“中点”归属和弦
+  function dominantChordInRange(chords, startSec, endSec) {
     if (!Array.isArray(chords) || !chords.length) return null;
+    let best = null;
     for (let i = 0; i < chords.length; i += 1) {
       const chord = chords[i];
       if (!chord || typeof chord !== 'object') continue;
+      const label = chord.label && chord.label !== 'N' ? String(chord.label) : '';
+      if (!label) continue;
       const start = Number(chord.start);
       const end = Number(chord.end);
-      if (isFinite(start) && isFinite(end) && timeSec >= start && timeSec < end) {
-        return chord;
+      if (!isFinite(start) || !isFinite(end)) continue;
+      const overlap = Math.max(0, Math.min(end, endSec) - Math.max(start, startSec));
+      if (overlap > 0 && (!best || overlap > best.overlap + 1e-9)) {
+        best = { chord: chord, label: label, overlap: overlap };
       }
     }
-    return null;
+    return best;
   }
 
-  // 单音旋律音符量化到 8 分格；丢弃超出草稿范围的音并记录数量
+  // 单音旋律音符量化到 8 分格；同一格内只保留置信度最高的音高（单音轨），丢弃越界音
   function quantizeMelody(notes, grid, options) {
     const opts = options || {};
     const input = Array.isArray(notes) ? notes : [];
@@ -94,6 +100,7 @@
     const maxNotes = opts.maxNotes || totalSteps;
     const map = {};
     let dropped = 0;
+    let mergedPolyphony = 0;
     input.forEach(function (note) {
       if (!note || typeof note !== 'object') return;
       const start = Number(note.start);
@@ -114,16 +121,36 @@
       const len = Math.max(1, Math.min(STEPS_PER_BAR - step, durStepsRaw || 1));
       const confidence = round2(clamp01(note.confidence === undefined ? 0.5 : note.confidence));
       const key = bar + ':' + step + ':' + pitch;
+      const slotKey = bar + ':' + step;
+      if (!map[slotKey]) map[slotKey] = {};
+      const slot = map[slotKey];
+      const existing = slot[pitch];
       const item = { bar: bar, step: step, pitch: pitch, len: len, confidence: confidence };
-      if (!map[key] || confidence > map[key].confidence) map[key] = item;
+      if (!existing) {
+        slot[pitch] = item;
+        if (Object.keys(slot).length > 1) mergedPolyphony += 1;
+      } else if (confidence > existing.confidence) {
+        slot[pitch] = item;
+      } else if (existing.len < len) {
+        existing.len = len;
+      }
     });
-    const out = Object.keys(map).map(function (k) { return map[k]; });
+    const out = [];
+    Object.keys(map).forEach(function (slotKey) {
+      const slot = map[slotKey];
+      const candidates = Object.keys(slot).map(function (pitchKey) { return slot[pitchKey]; });
+      // 同一八分格只保留置信度最高的一个音高；同分按音高从低到高稳定选择
+      candidates.sort(function (a, b) {
+        return b.confidence - a.confidence || a.pitch - b.pitch;
+      });
+      out.push(candidates[0]);
+    });
     out.sort(function (a, b) {
       return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
     });
     const trimmed = out.slice(0, maxNotes);
     dropped += Math.max(0, out.length - trimmed.length);
-    return { notes: trimmed, dropped: dropped };
+    return { notes: trimmed, dropped: dropped, mergedPolyphony: mergedPolyphony };
   }
 
   function buildTranscriptionDraft(analysis, options) {
@@ -170,10 +197,14 @@
     const chords = [];
     let lastLabel = '';
     for (let bar = 0; bar < bars; bar += 1) {
-      const midSec = (bar + 0.5) * barSec;
-      const found = findChordAt(rawChords, midSec);
-      let label = found && found.label && found.label !== 'N' ? String(found.label) : '';
-      let confidence = found && found.label !== 'N' ? round2(clamp01(found.score)) : 0.2;
+      const barStart = bar * barSec;
+      const barEnd = (bar + 1) * barSec;
+      const found = dominantChordInRange(rawChords, barStart, barEnd);
+      let label = found ? found.label : '';
+      // 置信度同时考虑和弦匹配分数与该和弦在本小节内的覆盖比例
+      let confidence = found
+        ? round2(clamp01(found.chord.score) * clamp01(found.overlap / Math.max(barSec, 1e-6)))
+        : 0.2;
       let source = 'detected';
       if (!label) {
         source = 'inferred';
@@ -185,8 +216,9 @@
         label: label,
         confidence: confidence,
         source: source,
-        startSec: round2(bar * barSec),
-        endSec: round2((bar + 1) * barSec)
+        coverage: found ? round2(clamp01(found.overlap / Math.max(barSec, 1e-6))) : 0,
+        startSec: round2(barStart),
+        endSec: round2(barEnd)
       });
     }
 
@@ -239,6 +271,9 @@
     }
     if (quantized.dropped > 0) {
       issues.push({ level: 'info', code: 'melody_dropped', message: '有 ' + quantized.dropped + ' 个旋律音超出 ' + bars + ' 小节范围或无法量化，已忽略。' });
+    }
+    if (quantized.mergedPolyphony > 0) {
+      issues.push({ level: 'info', code: 'melody_polyphony_merged', message: '单音旋律量化时有 ' + quantized.mergedPolyphony + ' 个同格多音被合并（可能是复音或泛音误检），每个八分格只保留置信度最高的一个。' });
     }
 
     const lowCount = lowConfidenceBars.length;
@@ -333,6 +368,15 @@
     };
   }
 
+  function melodySignature(notes, maxBars) {
+    const limit = isFinite(Number(maxBars)) ? Number(maxBars) : Infinity;
+    return (Array.isArray(notes) ? notes : []).filter(function (note) {
+      return note && isFinite(Number(note.bar)) && Number(note.bar) >= 0 && Number(note.bar) < limit;
+    }).map(function (note) {
+      return [Math.round(Number(note.bar) || 0), Math.round(Number(note.step) || 0), Math.round(Number(note.pitch) || 0), Math.max(1, Math.round(Number(note.len) || 1))].join(':');
+    }).sort().join('|');
+  }
+
   function diffDraftWithProject(project, draft) {
     const p = project || {};
     const tracks = p.tracks || {};
@@ -351,18 +395,33 @@
         changes.push({ field: 'chord', bar: bar, from: oldChords[bar] || '—', to: draftChord });
       }
     }
-    const oldMelodyCount = Array.isArray(tracks.melody) ? tracks.melody.length : 0;
-    const draftMelodyCount = draft && Array.isArray(draft.melody) ? draft.melody.length : 0;
+    const oldMelody = Array.isArray(tracks.melody) ? tracks.melody : [];
+    const draftMelody = draft && Array.isArray(draft.melody) ? draft.melody : [];
+    const oldMelodyCount = oldMelody.length;
+    const draftMelodyCount = draftMelody.length;
+    const oldMelodyBars = bars || DEFAULT_BARS;
+    const melodyCountChanged = oldMelodyCount !== draftMelodyCount;
+    const melodyContentChanged = melodySignature(oldMelody, oldMelodyBars) !== melodySignature(draftMelody, oldMelodyBars);
+    const melodyChanged = melodyCountChanged || melodyContentChanged;
+    const summaryParts = [
+      changes.length ? changes.length + ' 处速度/调性/和弦差异' : '',
+      melodyCountChanged ? '旋律 ' + oldMelodyCount + ' → ' + draftMelodyCount + ' 音' : '',
+      !melodyCountChanged && melodyContentChanged ? '旋律音符内容有差异' : ''
+    ].filter(Boolean);
     return {
-      changed: changes.length > 0 || oldMelodyCount !== draftMelodyCount,
+      changed: changes.length > 0 || melodyChanged,
       tempoChanged: changes.some(function (c) { return c.field === 'tempo'; }),
       keyChanged: changes.some(function (c) { return c.field === 'key'; }),
       chordChanges: changes.filter(function (c) { return c.field === 'chord'; }),
-      melody: { from: oldMelodyCount, to: draftMelodyCount, changed: oldMelodyCount !== draftMelodyCount },
+      melody: {
+        from: oldMelodyCount,
+        to: draftMelodyCount,
+        changed: melodyChanged,
+        countChanged: melodyCountChanged,
+        contentChanged: melodyContentChanged
+      },
       changes: changes,
-      summary: changes.length || oldMelodyCount !== draftMelodyCount
-        ? [changes.length ? changes.length + ' 处速度/调性/和弦差异' : '', oldMelodyCount !== draftMelodyCount ? '旋律 ' + oldMelodyCount + ' → ' + draftMelodyCount + ' 音' : ''].filter(Boolean).join('；')
-        : '与当前工程一致'
+      summary: summaryParts.length ? summaryParts.join('；') : '与当前工程一致'
     };
   }
 
@@ -388,6 +447,8 @@
     NOTE_NAMES: NOTE_NAMES,
     STEPS_PER_BAR: STEPS_PER_BAR,
     DEFAULT_BARS: DEFAULT_BARS,
+    MIN_TEMPO: MIN_TEMPO,
+    MAX_TEMPO: MAX_TEMPO,
     LOW_CHORD_CONFIDENCE: LOW_CHORD_CONFIDENCE,
     LOW_MELODY_CONFIDENCE: LOW_MELODY_CONFIDENCE,
     parseChordRoot: parseChordRoot,
