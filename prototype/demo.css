@@ -2760,3 +2760,82 @@
   flex-wrap: wrap;
   align-items: center;
 }
+
+
+/* 音频轨时间轴自由度：拖动/裁剪/波形/复制/替换/拍内对齐 */
+.audio-track-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.audio-track-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.audio-track-timeline {
+  position: relative;
+  height: 54px;
+  border-radius: 8px;
+  background: rgba(10, 16, 30, 0.45);
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.audio-track-bar-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid rgba(140, 160, 200, 0.16);
+  font-size: 9px;
+  color: rgba(147, 164, 195, 0.55);
+  padding-left: 2px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.audio-clip {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 6px;
+  background: rgba(120, 169, 255, 0.24);
+  border: 1px solid rgba(158, 193, 255, 0.72);
+  overflow: hidden;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+}
+.audio-clip:active { cursor: grabbing; }
+.audio-clip-wave {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.audio-clip-label {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 2px;
+  font-size: 10px;
+  color: #dbe8ff;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.audio-clip-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  background: rgba(158, 193, 255, 0.45);
+  touch-action: none;
+}
+.audio-clip-handle.left { left: 0; }
+.audio-clip-handle.right { right: 0; }

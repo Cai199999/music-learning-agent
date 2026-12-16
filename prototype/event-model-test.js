@@ -33,7 +33,8 @@ check('事件标签覆盖所有实验/评估/会话事件', function () {
     'lyrics_edited', 'lyric_check_run', 'vocal_check_run', 'section_instruments_changed', 'track_mix_changed',
     'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed',
     'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
-    'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_removed',
+    'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_duplicated',
+    'audio_track_replaced', 'audio_track_replace_failed', 'audio_track_removed',
     'mix_diagnosis_run', 'mix_diagnosis_failed',
     'mastering_changed', 'loudness_checked', 'loudness_check_failed',
     'project_final_wav_exported', 'project_final_wav_failed',
@@ -74,6 +75,8 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('project_stems_exported'), 'io');
   assert.strictEqual(M.eventCategory('audio_track_recorded'), 'project');
   assert.strictEqual(M.eventCategory('audio_track_edited'), 'project');
+  assert.strictEqual(M.eventCategory('audio_track_duplicated'), 'project');
+  assert.strictEqual(M.eventCategory('audio_track_replaced'), 'project');
   assert.strictEqual(M.eventCategory('mix_diagnosis_run'), 'check');
   assert.strictEqual(M.eventCategory('mastering_changed'), 'project');
   assert.strictEqual(M.eventCategory('loudness_checked'), 'check');

@@ -357,31 +357,101 @@ return { track: project ? project.audioTracks[0] || null : null };
                 and imported_track["durationSec"] > 0):
             raise AssertionError("音频轨导入/IndexedDB 持久化异常: %r / %r" % (imported, imported_track))
         aligned = sync("""
+function fresh() {
+  const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+  const st = raw && raw.state ? raw.state : raw;
+  const projects = st.projects || {};
+  const keys = Object.keys(projects);
+  const evs = st.events || [];
+  return { project: keys.length ? projects[keys[0]] : null, evs, has: name => evs.some(e => e.name === name) };
+}
 const start = document.querySelector('.audio-track-row input[aria-label$="起始小节"]');
 if (!start) throw new Error('找不到音频轨起始小节输入');
 start.value = '2';
 start.dispatchEvent(new Event('change', { bubbles: true }));
-const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
-const st = raw && raw.state ? raw.state : raw;
-const projects = st.projects || {};
-const keys = Object.keys(projects);
-const project = keys.length ? projects[keys[0]] : null;
-const evs = st.events || [];
+const stepInput = document.querySelector('.audio-track-row input[aria-label$="小节内位置"]');
+if (!stepInput) throw new Error('找不到音频轨小节内位置输入');
+stepInput.value = '5';
+stepInput.dispatchEvent(new Event('change', { bubbles: true }));
+const rightBtn = document.querySelector('button[aria-label="第 1 条音频轨右移1拍"]');
+if (!rightBtn) throw new Error('找不到音频轨右移按钮');
+rightBtn.click();
+const leftBtn = document.querySelector('button[aria-label="第 1 条音频轨左移1拍"]');
+if (!leftBtn) throw new Error('找不到音频轨左移按钮');
+leftBtn.click();
+let f = fresh();
 return {
-  startBar: project.audioTracks[0].startBar,
-  editedEvent: evs.some(e => e.name === 'audio_track_edited'),
-  audioTag: !!document.querySelector('.project-audio-tag')
+  startBar: f.project.audioTracks[0].startBar,
+  startStep: f.project.audioTracks[0].startStep,
+  editedEvent: f.has('audio_track_edited'),
+  audioTag: !!document.querySelector('.project-audio-tag'),
+  hasWaveCanvas: !!document.querySelector('.audio-clip-wave'),
+  hasHandles: document.querySelectorAll('.audio-clip-handle').length >= 2
 };
 """)
-        if not (aligned["startBar"] == 1 and aligned["editedEvent"] and aligned["audioTag"]):
-            raise AssertionError("音频轨对齐/编辑异常: %r" % (aligned,))
+        if not (aligned["startBar"] == 1 and aligned["startStep"] == 4 and aligned["editedEvent"]
+                and aligned["audioTag"] and aligned["hasWaveCanvas"] and aligned["hasHandles"]):
+            raise AssertionError("音频轨对齐/拍内对齐/拖动控件异常: %r" % (aligned,))
+
+        # 复制音轨（共享 blobKey）→ 删除副本 → 替换音频源
+        dup = sync("""
+function fresh() {
+  const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+  const st = raw && raw.state ? raw.state : raw;
+  const projects = st.projects || {};
+  const keys = Object.keys(projects);
+  const evs = st.events || [];
+  return { project: keys.length ? projects[keys[0]] : null, evs, has: name => evs.some(e => e.name === name) };
+}
+const dupBtn = document.querySelector('button[aria-label="第 1 条音频轨复制"]');
+if (!dupBtn) throw new Error('找不到复制音轨按钮');
+dupBtn.click();
+let f = fresh();
+const tracks = f.project.audioTracks;
+const dupInfo = {
+  count: tracks.length,
+  sharedBlob: tracks.length === 2 && tracks[0].blobKey === tracks[1].blobKey,
+  dupId: tracks.length === 2 ? tracks[1].id : '',
+  hasEvent: f.has('audio_track_duplicated'),
+  rows: document.querySelectorAll('.audio-track-row').length
+};
+const delBtn = Array.from(document.querySelectorAll('.audio-track-row[data-track-id="audio-2"] button'))
+  .find(b => b.textContent.trim() === '删除');
+if (!delBtn) throw new Error('找不到副本删除按钮');
+delBtn.click();
+f = fresh();
+return Object.assign(dupInfo, {
+  afterDeleteCount: f.project.audioTracks.length,
+  remainingId: f.project.audioTracks[0] ? f.project.audioTracks[0].id : '',
+  removeEvent: f.has('audio_track_removed')
+});
+""")
+        if not (dup["count"] == 2 and dup["sharedBlob"] and dup["dupId"] == "audio-2" and dup["hasEvent"]
+                and dup["rows"] == 2 and dup["afterDeleteCount"] == 1 and dup["remainingId"] == "audio-1"
+                and dup["removeEvent"]):
+            raise AssertionError("音频轨复制/删除异常: %r" % (dup,))
+
+        upload_file('.audio-track-row[data-track-id="audio-1"] .audio-track-replace-input',
+                    str(ROOT / "prototype" / "assets" / "audio" / "interval-major-third.wav"))
+        replaced = wait_for_event(sync, "audio_track_replaced", 20, fail_event="audio_track_replace_failed")
+        replaced_track = storage_state(sync, "return { track: project ? project.audioTracks[0] || null : null };")["track"]
+        if not (replaced["output"].get("changed") is True
+                and replaced["output"]["before"]["blobKey"] != replaced["output"]["after"]["blobKey"]
+                and replaced["output"].get("oldBlobDeleted") is True
+                and replaced_track and replaced_track["blobKey"] == replaced["output"]["after"]["blobKey"]
+                and replaced_track["startBar"] == 1 and replaced_track["startStep"] == 4
+                and replaced_track["durationSec"] > 0):
+            raise AssertionError("音频轨替换异常: %r / %r" % (replaced, replaced_track,))
         results["recording_stage"] = {
             "trackId": imported_track["id"],
             "durationSec": imported_track["durationSec"],
             "persisted": imported["output"]["persisted"],
-            "alignedStartBar": aligned["startBar"] + 1
+            "alignedStartBar": aligned["startBar"] + 1,
+            "startStep": aligned["startStep"],
+            "duplicatedSharedBlob": dup["sharedBlob"],
+            "replacedNewBlob": replaced_track["blobKey"] != imported_track["blobKey"]
         }
-        print("  ✓ 录音/音频轨：导入 WAV（IndexedDB）并对齐小节")
+        print("  ✓ 录音/音频轨：导入 WAV（IndexedDB）、拍内对齐、拖动控件、复制/删除、替换音频")
 
         # ------------------------------------------------------------
         # 6. 混音：调音台参数 + 混音诊断

@@ -16,7 +16,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const MAX_AUDIO_TRACKS = 4;
+  const MAX_AUDIO_TRACKS = 8;
   const MAX_NAME_LENGTH = 24;
   const MIN_CLIP_SEC = 0.2;
   const MAX_CLIP_SEC = 120;
@@ -28,7 +28,7 @@
   const SOURCES = ['recording', 'import'];
   const ALLOWED_FIELDS = [
     'id', 'name', 'kind', 'source', 'blobKey', 'mimeType', 'fileName',
-    'sourceDurationSec', 'offsetSec', 'durationSec', 'startBar',
+    'sourceDurationSec', 'offsetSec', 'durationSec', 'startBar', 'startStep',
     'fadeInSec', 'fadeOutSec', 'createdAt'
   ];
 
@@ -77,6 +77,7 @@
       offsetSec: offsetSec,
       durationSec: durationSec,
       startBar: Math.round(clampNumber(raw.startBar, 0, bars - 1, 0)),
+      startStep: Math.round(clampNumber(raw.startStep, 0, 7, 0)),
       fadeInSec: fadeInSec,
       fadeOutSec: fadeOutSec,
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : ''
@@ -144,6 +145,7 @@
       offsetSec: offsetSec,
       durationSec: durationSec,
       startBar: p.startBar !== undefined ? p.startBar : 0,
+      startStep: p.startStep !== undefined ? p.startStep : 0,
       fadeInSec: p.fadeInSec || 0,
       fadeOutSec: p.fadeOutSec || 0,
       createdAt: p.createdAt || new Date().toISOString()
@@ -168,6 +170,7 @@
       if (p[field] !== undefined && field !== 'id') target[field] = p[field];
     });
     if (p.startBar !== undefined) target.startBar = p.startBar;
+    if (p.startStep !== undefined) target.startStep = p.startStep;
     if (p.offsetSec !== undefined) target.offsetSec = p.offsetSec;
     if (p.sourceDurationSec !== undefined) target.sourceDurationSec = p.sourceDurationSec;
     // 统一走 normalize 做范围夹取
@@ -225,7 +228,8 @@
     const clips = [];
     tracks.forEach(function (track) {
       if (!audible(track.id)) return;
-      const clipStart = track.startBar * barSec;
+      const startSteps = track.startBar * 8 + track.startStep;
+      const clipStart = (startSteps / 8) * barSec;
       const clipEnd = clipStart + track.durationSec;
       const overlapStart = Math.max(clipStart, rangeStartSec);
       const overlapEnd = Math.min(clipEnd, rangeEndSec);
@@ -241,6 +245,7 @@
         kind: track.kind,
         blobKey: track.blobKey,
         startBar: track.startBar,
+        startStep: track.startStep,
         startSec: round3(overlapStart - rangeStartSec),
         sourceOffsetSec: round3(track.offsetSec + (overlapStart - clipStart)),
         durationSec: durationSec,
@@ -255,9 +260,11 @@
   function trackSpanBars(track, tempo) {
     const barsVal = clampNumber(track && track.startBar, 0, 64, 0);
     const startBar = Math.round(barsVal);
+    const startStep = Math.round(clampNumber(track && track.startStep, 0, 7, 0));
     const barSec = barSeconds(tempo);
-    const barsOccupied = Math.max(1, Math.ceil(((Number(track && track.durationSec) || 0) - 0.001) / barSec));
-    return { startBar: startBar, endBar: startBar + barsOccupied - 1, barsOccupied: barsOccupied };
+    const offsetInsideBar = (startStep / 8) * barSec;
+    const barsOccupied = Math.max(1, Math.ceil((offsetInsideBar + ((Number(track && track.durationSec) || 0)) - 0.001) / barSec));
+    return { startBar: startBar, startStep: startStep, endBar: startBar + barsOccupied - 1, barsOccupied: barsOccupied };
   }
 
   function formatSeconds(value) {
@@ -281,7 +288,7 @@
       }
       const before = prevMap[track.id];
       const fields = [];
-      ['name', 'kind', 'startBar', 'offsetSec', 'durationSec', 'fadeInSec', 'fadeOutSec', 'blobKey'].forEach(function (field) {
+      ['name', 'kind', 'startBar', 'startStep', 'offsetSec', 'durationSec', 'fadeInSec', 'fadeOutSec', 'blobKey'].forEach(function (field) {
         if (before[field] !== track[field]) fields.push(field);
       });
       if (fields.length) {
@@ -297,7 +304,7 @@
       if (change.type === 'added') return '新增「' + change.name + '」';
       if (change.type === 'removed') return '删除「' + change.name + '」';
       const names = {
-        name: '名称', kind: '类型', startBar: '起始小节', offsetSec: '裁剪起点',
+        name: '名称', kind: '类型', startBar: '起始小节', startStep: '小节内位置', offsetSec: '裁剪起点',
         durationSec: '时长', fadeInSec: '淡入', fadeOutSec: '淡出', blobKey: '音频源'
       };
       return '修改「' + change.name + '」' + change.fields.map(function (f) { return names[f] || f; }).join('/');

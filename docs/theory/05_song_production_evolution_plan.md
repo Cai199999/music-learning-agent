@@ -92,7 +92,7 @@ project = {
   },
   audioTracks: [{
     id, name, kind: 'vocal' | 'instrument',
-    startBar, offsetSec, durationSec,
+    startBar, startStep, offsetSec, durationSec,
     blobRef,                            // IndexedDB 引用，不直接塞进 JSON
     trim: { startSec, endSec }, fadeIn, fadeOut,
     takeGroup, selected, recordMeta
@@ -355,3 +355,10 @@ project = {
 - **验证**：`npm test` 全量通过（70 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 278 项；新增 mastering-model 5 / daw-package 3 / audio-engine +1 / offline-render +1 与 demo-data 集成 1）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖母带参数交互（开关/目标 -16 LUFS/限制器阈值 -2 dB/母带压缩/低频 EQ +1）、参考音频与外部成品音频本地分析、响度检查（近似 LUFS/目标/参考对比/报告 UI）、成品 WAV 导出（final-master、母带参数、响度报告、audioClipsRendered=1）、DAW 交接包导出（MIDI + 5 条分轨 + 说明 JSON）校验。
 
 **Phase A–C 学习闭环已按 8 小节主线首版贯通**：词曲（歌词/可唱性）→ 编曲（配器/层次）→ 录音/音频轨 → 混音（调音台/诊断）→ 母带（轻量总线/响度/成品）→ DAW 交接。后续按计划进入 Phase D/用户验证：真实用户测试、8 小节积木拼完整歌与云端/账号按需推进，不在学习主线继续堆重功能。
+
+
+### 2026-12-16 · 音频轨操作自由度增强（v1.0 体验迭代）
+
+- `audio-track-model.js`：音频轨上限由 4 提升到 8；新增 `startStep`（0–7，小节内 1/8 格位置），`clipsForConfig` 按 `(startBar*8+startStep)/8*barSec` 排程，支持拍级对齐；`trackSpanBars` / `diffAudioTracks` 纳入 `startStep`。
+- `demo.js` 音频轨面板重构：每条音频轨显示 8 小节时间轴与波形（读取 IndexedDB Blob 解码缓存峰值数组绘制 canvas），片段可直接拖动移动位置、拖左右手柄裁剪起点/时长（吸附 1/8 格）；保留数值精确输入并新增 `格(1–8)` 与 `◀ 1 拍 / 1 拍 ▶` 微调按钮；新增“复制音轨”（共享 `blobKey`，可分别裁剪/摆放）、“替换音频”（保留位置/淡入淡出，替换源后按引用计数清理旧 Blob）、删除（按当前工程/版本/展示作品引用计数决定是否删除 Blob）。
+- 事件与测试：新增 `audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed` 事件；`scripts/e2e_core_journey.py` 扩展拍内对齐（startStep=4）、左右移 1 拍、复制/删除副本、替换音频源校验；`npm test` 与两套 E2E 全部通过。

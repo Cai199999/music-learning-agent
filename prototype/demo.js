@@ -120,6 +120,7 @@
   let projectRecordChunks = [];
   let projectRecordStartedAt = 0;
   let decodeAudioCtx = null;
+  const audioWaveformCache = {};
 
   function getDecodeAudioContext() {
     if (!decodeAudioCtx) {
@@ -2951,10 +2952,237 @@
   }
 
   // 录音 / 导入音频轨面板（Phase B / B1）：音频只存 IndexedDB，工程内可裁剪/对齐/淡入淡出
+  // 音频轨波形缓存与绘制（只存峰值数组，不存解码后的完整 AudioBuffer）
+  function getAudioTrackWaveform(blobKey) {
+    if (!blobKey) return Promise.resolve(null);
+    if (audioWaveformCache[blobKey]) return Promise.resolve(audioWaveformCache[blobKey]);
+    if (!AUDIO_STORE) return Promise.resolve(null);
+    return AUDIO_STORE.get(blobKey).then(function (blob) {
+      if (!blob) return null;
+      return decodeAudioBufferFromBlob(blob);
+    }).then(function (buffer) {
+      if (!buffer) return null;
+      const channels = Math.min(2, buffer.numberOfChannels || 1);
+      const length = buffer.length;
+      const bucketCount = 180;
+      const peaks = new Float32Array(bucketCount);
+      const bucketSize = length / bucketCount;
+      const stride = Math.max(1, Math.floor(bucketSize / 64));
+      for (let b = 0; b < bucketCount; b += 1) {
+        const from = Math.floor(b * bucketSize);
+        const to = Math.min(length, Math.floor((b + 1) * bucketSize));
+        let max = 0;
+        for (let ch = 0; ch < channels; ch += 1) {
+          const data = buffer.getChannelData(ch);
+          for (let i = from; i < to; i += stride) {
+            const abs = Math.abs(data[i] || 0);
+            if (abs > max) max = abs;
+          }
+        }
+        peaks[b] = max;
+      }
+      const info = { peaks: peaks, sourceDurationSec: buffer.duration || 1 };
+      audioWaveformCache[blobKey] = info;
+      return info;
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  function drawAudioClipWaveform(canvas, info, offsetSec, durationSec) {
+    if (!canvas || !canvas.getContext || !info) return;
+    const ctx2d = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx2d.clearRect(0, 0, w, h);
+    if (!w || !h) return;
+    const peaks = info.peaks;
+    const total = info.sourceDurationSec || 1;
+    const startRatio = Math.max(0, Math.min(1, offsetSec / total));
+    const endRatio = Math.max(startRatio, Math.min(1, (offsetSec + durationSec) / total));
+    const startIdx = Math.floor(startRatio * peaks.length);
+    const endIdx = Math.max(startIdx + 1, Math.min(peaks.length, Math.ceil(endRatio * peaks.length)));
+    const count = Math.max(1, endIdx - startIdx);
+    const barWidth = w / count;
+    ctx2d.fillStyle = 'rgba(158, 193, 255, 0.85)';
+    for (let i = 0; i < count; i += 1) {
+      const idx = Math.min(peaks.length - 1, startIdx + i);
+      const p = Math.max(0, Math.min(1, peaks[idx]));
+      const bh = Math.max(1, p * (h - 4));
+      ctx2d.fillRect(i * barWidth, (h - bh) / 2, Math.max(1, barWidth - 0.5), bh);
+    }
+  }
+
+  // 删除音频轨时只删除没有任何工程/版本/展示作品再引用的 Blob（复制音轨会共享 blobKey）
+  function isBlobKeyReferenced(blobKey) {
+    if (!blobKey) return false;
+    let found = false;
+    function scanTracks(list) {
+      if (!Array.isArray(list)) return;
+      list.forEach(function (item) {
+        if (item && item.blobKey === blobKey) found = true;
+      });
+    }
+    Object.keys(state.projects || {}).forEach(function (key) {
+      const p = state.projects[key];
+      if (!p || found) return;
+      scanTracks(p.audioTracks);
+      (p.versions || []).forEach(function (version) {
+        if (version && version.snapshot) scanTracks(version.snapshot.audioTracks);
+      });
+    });
+    if (state.showcase && state.showcase.snapshot) scanTracks(state.showcase.snapshot.audioTracks);
+    return found;
+  }
+
+  // 时间轴拖动：移动片段位置 / 左柄裁剪起点+偏移 / 右柄裁剪时长，全部吸附到 1/8 格
+  function attachAudioClipDrag(clip, handleLeft, handleRight, project, track, barSec, stepSec, totalSec) {
+    function beginDrag(event, mode) {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const lane = clip.parentNode;
+      const rect = lane.getBoundingClientRect();
+      if (!rect.width) return;
+      const startX = event.clientX;
+      const stepsPerPx = (project.bars * 8) / rect.width;
+      const orig = {
+        startBar: track.startBar,
+        startStep: track.startStep,
+        offsetSec: track.offsetSec,
+        durationSec: track.durationSec,
+        sourceDurationSec: track.sourceDurationSec
+      };
+      const origStartSec = ((orig.startBar * 8 + orig.startStep) / 8) * barSec;
+      let lastPatch = null;
+      let lastSpec = null;
+
+      function onMove(ev) {
+        const deltaSteps = Math.round((ev.clientX - startX) * stepsPerPx);
+        if (mode === 'move') {
+          const totalSteps = Math.max(0, Math.min(project.bars * 8 - 1, orig.startBar * 8 + orig.startStep + deltaSteps));
+          lastPatch = { startBar: Math.floor(totalSteps / 8), startStep: totalSteps % 8 };
+          lastSpec = { startSec: (totalSteps / 8) * barSec, offsetSec: orig.offsetSec, durationSec: orig.durationSec };
+        } else if (mode === 'left') {
+          let nextTotalSteps = Math.max(0, Math.min(project.bars * 8 - 1, orig.startBar * 8 + orig.startStep + deltaSteps));
+          let nextStartSec = (nextTotalSteps / 8) * barSec;
+          let minStartSec = Math.max(0, origStartSec - orig.offsetSec);
+          let maxStartSec = origStartSec + orig.durationSec - AUDIO_TRACK_MODEL.MIN_CLIP_SEC;
+          nextStartSec = Math.max(minStartSec, Math.min(maxStartSec, nextStartSec));
+          nextTotalSteps = Math.round(nextStartSec / stepSec);
+          nextStartSec = nextTotalSteps * stepSec;
+          const deltaSec = nextStartSec - origStartSec;
+          const nextOffset = Math.max(0, orig.offsetSec + deltaSec);
+          const nextDuration = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, orig.durationSec - deltaSec);
+          lastPatch = {
+            startBar: Math.floor(nextTotalSteps / 8),
+            startStep: nextTotalSteps % 8,
+            offsetSec: Math.round(nextOffset * 1000) / 1000,
+            durationSec: Math.round(nextDuration * 1000) / 1000
+          };
+          lastSpec = { startSec: nextStartSec, offsetSec: nextOffset, durationSec: nextDuration };
+        } else if (mode === 'right') {
+          const maxDur = Math.max(
+            AUDIO_TRACK_MODEL.MIN_CLIP_SEC,
+            Math.min(orig.sourceDurationSec - orig.offsetSec, Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, totalSec - origStartSec))
+          );
+          const nextDur = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(maxDur, orig.durationSec + deltaSteps * stepSec));
+          lastPatch = { durationSec: Math.round(nextDur * 1000) / 1000 };
+          lastSpec = { startSec: origStartSec, offsetSec: orig.offsetSec, durationSec: nextDur };
+        }
+        if (lastSpec) {
+          const leftPct = Math.max(0, Math.min(100, (lastSpec.startSec / totalSec) * 100));
+          const widthPct = Math.max(2, Math.min(100 - leftPct, (lastSpec.durationSec / totalSec) * 100));
+          clip.style.left = leftPct + '%';
+          clip.style.width = widthPct + '%';
+          const label = clip.querySelector('.audio-clip-label');
+          if (label) {
+            label.textContent = track.name + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(lastSpec.durationSec);
+          }
+        }
+      }
+
+      function onUp() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (!lastPatch) return;
+        const res = DEMO.updateProjectAudioTrack(project, track.id, lastPatch);
+        if (!res.changed) return;
+        logEvent('audio_track_edited', {
+          input: {
+            trackId: track.id,
+            field: mode === 'move' ? 'position' : (mode === 'left' ? 'trimLeft' : 'trimRight'),
+            value: lastPatch
+          },
+          output: { changed: true, before: res.before, after: res.after, audioTrackCount: project.audioTracks.length }
+        });
+        save();
+        renderActive();
+        toast('已更新音频轨：' + track.name);
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+    clip.addEventListener('pointerdown', function (event) { beginDrag(event, 'move'); });
+    handleLeft.addEventListener('pointerdown', function (event) { beginDrag(event, 'left'); });
+    handleRight.addEventListener('pointerdown', function (event) { beginDrag(event, 'right'); });
+  }
+
+  function replaceAudioTrackSource(project, track, file) {
+    decodeAudioBufferFromBlob(file).then(function (buffer) {
+      const newDuration = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, buffer.duration || 1));
+      const newBlobKey = AUDIO_STORE_MODULE.createBlobKey('replace');
+      return AUDIO_STORE.put(newBlobKey, file).then(function () {
+        const oldBlobKey = track.blobKey;
+        const res = DEMO.updateProjectAudioTrack(project, track.id, {
+          blobKey: newBlobKey,
+          mimeType: file.type || 'audio/*',
+          fileName: file.name,
+          source: 'import',
+          sourceDurationSec: newDuration,
+          offsetSec: 0,
+          durationSec: newDuration,
+          fadeInSec: Math.min(track.fadeInSec, newDuration / 2),
+          fadeOutSec: Math.min(track.fadeOutSec, newDuration / 2)
+        });
+        if (!res.changed) throw new Error(res.reason || '无法替换音频');
+        delete audioWaveformCache[oldBlobKey];
+        delete audioWaveformCache[newBlobKey];
+        const oldStillReferenced = isBlobKeyReferenced(oldBlobKey);
+        if (oldBlobKey && !oldStillReferenced && AUDIO_STORE) {
+          AUDIO_STORE.delete(oldBlobKey).catch(function () { /* 忽略清理失败 */ });
+        }
+        logEvent('audio_track_replaced', {
+          input: { trackId: track.id, fileName: file.name, sizeBytes: file.size, mimeType: file.type || '' },
+          output: {
+            changed: true,
+            before: { blobKey: oldBlobKey, sourceDurationSec: track.sourceDurationSec, durationSec: track.durationSec },
+            after: { blobKey: newBlobKey, sourceDurationSec: newDuration, durationSec: newDuration },
+            oldBlobDeleted: !oldStillReferenced
+          }
+        });
+        save();
+        renderActive();
+        toast('已替换音频轨：' + track.name + '（' + newDuration.toFixed(2) + ' 秒）');
+      });
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : '音频替换失败';
+      logEvent('audio_track_replace_failed', {
+        input: { trackId: track.id, fileName: file.name, sizeBytes: file.size },
+        output: { error: message }
+      });
+      toast('替换音频失败：' + message);
+    });
+  }
+
+  // 录音 / 导入音频轨面板（Phase B / B1 + 时间轴自由度增强）
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
-    wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存）'));
-    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录一条人声/乐器或导入外部音频，再对齐小节、裁剪、淡入淡出，并在调音台里混音。'));
+    wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存 · 时间轴编辑）'));
+    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出，并可在调音台里混音。'));
 
     const actions = el('div', 'project-audio-actions');
     const recording = !!(projectRecorder && projectRecorder.state === 'recording');
@@ -2995,7 +3223,8 @@
             fileName: file.name,
             sourceDurationSec: durationSec,
             durationSec: durationSec,
-            startBar: 0
+            startBar: 0,
+            startStep: 0
           });
           if (!res.changed) throw new Error(res.reason || '无法添加音频轨');
           logEvent('audio_track_imported', {
@@ -3031,17 +3260,22 @@
     });
     actions.append(importBtn, fileInput);
     actions.appendChild(el('span', 'demo-fine', AUDIO_STORE && AUDIO_STORE.isPersistent()
-      ? '存储：IndexedDB（本机）'
-      : '存储：内存（刷新会丢失）'));
+      ? '存储：IndexedDB（本机） · 最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条'
+      : '存储：内存（刷新会丢失） · 最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条'));
     wrap.appendChild(actions);
 
     const list = project.audioTracks || [];
     if (!list.length) {
-      wrap.appendChild(el('p', 'demo-fine', '还没有音频轨。可以先“开始录音”或“导入音频文件”；导入后会自动出现在调音台通道里。'));
+      wrap.appendChild(el('p', 'demo-fine', '还没有音频轨。可以先“开始录音”或“导入音频文件”；导入后会出现波形时间轴，可拖动、裁剪、复制、替换音频源。'));
     }
+    const barSec = AUDIO_TRACK_MODEL.barSeconds(project.tempo);
+    const stepSec = barSec / 8;
+    const totalSec = Math.max(0.001, project.bars * barSec);
     list.forEach(function (track, index) {
       const row = el('div', 'audio-track-row');
       row.setAttribute('data-track-id', track.id);
+      const controls = el('div', 'audio-track-controls');
+      row.appendChild(controls);
 
       function logEdit(field, value, res) {
         logEvent('audio_track_edited', {
@@ -3063,7 +3297,7 @@
         const res = DEMO.updateProjectAudioTrack(project, track.id, { name: nameInput.value });
         logEdit('name', nameInput.value, res);
       });
-      row.appendChild(nameInput);
+      controls.appendChild(nameInput);
 
       const kindSelect = document.createElement('select');
       kindSelect.className = 'audio-track-kind';
@@ -3079,9 +3313,9 @@
         const res = DEMO.updateProjectAudioTrack(project, track.id, { kind: kindSelect.value });
         logEdit('kind', kindSelect.value, res);
       });
-      row.appendChild(kindSelect);
+      controls.appendChild(kindSelect);
 
-      appendAudioNumber(row, {
+      appendAudioNumber(controls, {
         label: '起始小节', ariaLabel: '第 ' + (index + 1) + ' 条音频轨起始小节',
         min: 1, max: project.bars, step: 1, value: track.startBar + 1,
         onChange: function (value) {
@@ -3089,7 +3323,36 @@
           logEdit('startBar', value - 1, res);
         }
       });
-      appendAudioNumber(row, {
+      appendAudioNumber(controls, {
+        label: '格(1–8)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨小节内位置',
+        min: 1, max: 8, step: 1, value: track.startStep + 1,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { startStep: value - 1 });
+          logEdit('startStep', value - 1, res);
+        }
+      });
+
+      function nudgePosition(deltaSteps) {
+        const totalSteps = Math.max(0, Math.min(project.bars * 8 - 1, track.startBar * 8 + track.startStep + deltaSteps));
+        const nextBar = Math.floor(totalSteps / 8);
+        const nextStep = totalSteps % 8;
+        if (nextBar === track.startBar && nextStep === track.startStep) return;
+        const res = DEMO.updateProjectAudioTrack(project, track.id, { startBar: nextBar, startStep: nextStep });
+        logEdit('position', { startBar: nextBar, startStep: nextStep }, res);
+      }
+      const nudgeLeft = el('button', 'ghost small', '◀ 1 拍');
+      nudgeLeft.type = 'button';
+      nudgeLeft.title = '左移 1 拍（2 个八分格，吸附网格）';
+      nudgeLeft.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨左移1拍');
+      nudgeLeft.addEventListener('click', function () { nudgePosition(-2); });
+      const nudgeRight = el('button', 'ghost small', '1 拍 ▶');
+      nudgeRight.type = 'button';
+      nudgeRight.title = '右移 1 拍（2 个八分格，吸附网格）';
+      nudgeRight.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨右移1拍');
+      nudgeRight.addEventListener('click', function () { nudgePosition(2); });
+      controls.append(nudgeLeft, nudgeRight);
+
+      appendAudioNumber(controls, {
         label: '裁剪起点(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨裁剪起点',
         min: 0, max: Math.max(0, track.sourceDurationSec - AUDIO_TRACK_MODEL.MIN_CLIP_SEC), step: 0.05, value: track.offsetSec,
         onChange: function (value) {
@@ -3097,7 +3360,7 @@
           logEdit('offsetSec', value, res);
         }
       });
-      appendAudioNumber(row, {
+      appendAudioNumber(controls, {
         label: '时长(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨时长',
         min: AUDIO_TRACK_MODEL.MIN_CLIP_SEC,
         max: Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, track.sourceDurationSec - track.offsetSec),
@@ -3107,7 +3370,7 @@
           logEdit('durationSec', value, res);
         }
       });
-      appendAudioNumber(row, {
+      appendAudioNumber(controls, {
         label: '淡入(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡入',
         min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeInSec,
         onChange: function (value) {
@@ -3115,7 +3378,7 @@
           logEdit('fadeInSec', value, res);
         }
       });
-      appendAudioNumber(row, {
+      appendAudioNumber(controls, {
         label: '淡出(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡出',
         min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeOutSec,
         onChange: function (value) {
@@ -3124,9 +3387,66 @@
         }
       });
 
+      const duplicateBtn = el('button', 'ghost small', '复制音轨');
+      duplicateBtn.type = 'button';
+      duplicateBtn.title = '复制当前音频轨（共享同一本地音频源，可再拖动/裁剪成新片段）';
+      duplicateBtn.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨复制');
+      duplicateBtn.addEventListener('click', function () {
+        const res = DEMO.addProjectAudioTrack(project, {
+          name: (track.name + ' 副本').slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
+          kind: track.kind,
+          source: track.source,
+          blobKey: track.blobKey,
+          mimeType: track.mimeType,
+          fileName: track.fileName,
+          sourceDurationSec: track.sourceDurationSec,
+          offsetSec: track.offsetSec,
+          durationSec: track.durationSec,
+          startBar: track.startBar,
+          startStep: track.startStep,
+          fadeInSec: track.fadeInSec,
+          fadeOutSec: track.fadeOutSec
+        });
+        if (!res.changed) {
+          toast(res.reason || '无法复制音频轨');
+          return;
+        }
+        logEvent('audio_track_duplicated', {
+          input: { sourceTrackId: track.id, name: track.name },
+          output: {
+            newTrackId: res.track.id,
+            audioTrackCount: project.audioTracks.length,
+            sharedBlobKey: track.blobKey,
+            startBar: res.track.startBar,
+            startStep: res.track.startStep
+          }
+        });
+        save();
+        renderActive();
+        toast('已复制音频轨：' + track.name + '（可拖动/裁剪新片段）');
+      });
+      controls.appendChild(duplicateBtn);
+
+      const replaceInput = makeHiddenAudioInput('audio-track-replace-input');
+      replaceInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨替换音频输入');
+      replaceInput.addEventListener('change', function () {
+        const file = replaceInput.files && replaceInput.files[0];
+        if (file) replaceAudioTrackSource(project, track, file);
+        replaceInput.value = '';
+      });
+      const replaceBtn = el('button', 'ghost small', '替换音频');
+      replaceBtn.type = 'button';
+      replaceBtn.title = '保留位置与淡入淡出参数，替换这一轨的音频源';
+      replaceBtn.addEventListener('click', function () {
+        replaceInput.value = '';
+        replaceInput.click();
+      });
+      controls.append(replaceBtn, replaceInput);
+
       const span = AUDIO_TRACK_MODEL.trackSpanBars(track, project.tempo);
-      row.appendChild(el('span', 'audio-track-meta',
-        AUDIO_TRACK_MODEL.kindLabel(track.kind) + ' · 第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) + ' 小节 · 源 ' +
+      controls.appendChild(el('span', 'audio-track-meta',
+        AUDIO_TRACK_MODEL.kindLabel(track.kind) + ' · 第 ' + (span.startBar + 1) + ' 小节第 ' + (track.startStep + 1) +
+        ' 格起 · 覆盖第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) + ' 小节 · 源 ' +
         AUDIO_TRACK_MODEL.formatSeconds(track.sourceDurationSec) + ' · ' + track.source));
 
       const removeBtn = el('button', 'ghost small', '删除');
@@ -3134,18 +3454,55 @@
       removeBtn.addEventListener('click', function () {
         const removed = DEMO.removeProjectAudioTrack(project, track.id);
         if (!removed.changed) return;
-        if (track.blobKey && AUDIO_STORE) {
+        let blobDeleted = false;
+        if (track.blobKey && AUDIO_STORE && !isBlobKeyReferenced(track.blobKey)) {
+          blobDeleted = true;
           AUDIO_STORE.delete(track.blobKey).catch(function () { /* 删除 Blob 失败不影响元数据清理 */ });
         }
         logEvent('audio_track_removed', {
           input: { trackId: track.id, name: track.name, blobKey: track.blobKey },
-          output: { audioTrackCount: project.audioTracks.length, mixChannels: Object.keys(project.mix.tracks) }
+          output: { audioTrackCount: project.audioTracks.length, mixChannels: Object.keys(project.mix.tracks), blobDeleted: blobDeleted }
         });
         save();
         renderActive();
         toast('已删除音频轨：' + track.name);
       });
-      row.appendChild(removeBtn);
+      controls.appendChild(removeBtn);
+
+      // 8 小节时间轴：小节网格 + 可拖动/裁剪波形片段
+      const lane = el('div', 'audio-track-timeline');
+      for (let b = 0; b < project.bars; b += 1) {
+        const mark = el('span', 'audio-track-bar-mark', String(b + 1));
+        mark.style.left = ((b / project.bars) * 100) + '%';
+        mark.style.width = (100 / project.bars) + '%';
+        mark.title = '第 ' + (b + 1) + ' 小节';
+        lane.appendChild(mark);
+      }
+      const startSteps = track.startBar * 8 + track.startStep;
+      const startSec = (startSteps / 8) * barSec;
+      const leftPct = Math.max(0, Math.min(100, (startSec / totalSec) * 100));
+      const widthPct = Math.max(2, Math.min(100 - leftPct, (track.durationSec / totalSec) * 100));
+      const clip = el('div', 'audio-clip');
+      clip.style.left = leftPct + '%';
+      clip.style.width = widthPct + '%';
+      clip.setAttribute('data-track-id', track.id);
+      clip.title = '拖动片段移动位置；拖动左右手柄裁剪起止（吸附到 1/8 格）';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'audio-clip-wave';
+      canvas.width = 480;
+      canvas.height = 44;
+      const clipLabel = el('span', 'audio-clip-label', track.name + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(track.durationSec));
+      const handleL = el('span', 'audio-clip-handle left');
+      handleL.title = '拖动裁剪左边界（保留时间线上的位置，修改裁剪起点/时长）';
+      const handleR = el('span', 'audio-clip-handle right');
+      handleR.title = '拖动裁剪右边界（修改播放时长）';
+      clip.append(canvas, clipLabel, handleL, handleR);
+      lane.appendChild(clip);
+      row.appendChild(lane);
+      getAudioTrackWaveform(track.blobKey).then(function (info) {
+        if (info) drawAudioClipWaveform(canvas, info, track.offsetSec, track.durationSec);
+      });
+      attachAudioClipDrag(clip, handleL, handleR, project, track, barSec, stepSec, totalSec);
       wrap.appendChild(row);
     });
     return wrap;

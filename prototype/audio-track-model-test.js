@@ -56,25 +56,26 @@ check('normalizeAudioTracks 只保留白名单字段并夹取范围', function (
   assert.deepStrictEqual(ATM.normalizeAudioTracks(null, 8), []);
 });
 
-check('addAudioTrack 生成 id/默认值，限制最多 4 条', function () {
+check('addAudioTrack 生成 id/默认值，限制最多 8 条', function () {
   let list = [];
-  const res = ATM.addAudioTrack(list, { sourceDurationSec: 8, blobKey: 'blob-a', name: '主唱', startBar: 2 }, 8);
+  const res = ATM.addAudioTrack(list, { sourceDurationSec: 8, blobKey: 'blob-a', name: '主唱', startBar: 2, startStep: 3 }, 8);
   assert.strictEqual(res.changed, true);
   assert.strictEqual(res.track.id, 'audio-1');
   assert.strictEqual(res.track.kind, 'vocal');
   assert.strictEqual(res.track.source, 'recording');
   assert.strictEqual(res.track.startBar, 2);
+  assert.strictEqual(res.track.startStep, 3);
   assert.strictEqual(res.track.durationSec, 8);
   list = res.audioTracks;
-  for (let i = 0; i < 3; i += 1) {
-    const r = ATM.addAudioTrack(list, { sourceDurationSec: 4, name: '轨 ' + (i + 2) }, 8);
+  for (let i = 1; i < ATM.MAX_AUDIO_TRACKS; i += 1) {
+    const r = ATM.addAudioTrack(list, { sourceDurationSec: 4, name: '轨 ' + (i + 1) }, 8);
     assert.strictEqual(r.changed, true);
     list = r.audioTracks;
   }
-  assert.strictEqual(list.length, 4);
+  assert.strictEqual(list.length, 8);
   const full = ATM.addAudioTrack(list, { sourceDurationSec: 4 }, 8);
   assert.strictEqual(full.changed, false);
-  assert.ok(full.reason.includes('最多 4 条'));
+  assert.ok(full.reason.includes('最多 8 条'));
   const bad = ATM.addAudioTrack([], { sourceDurationSec: 0 }, 8);
   assert.strictEqual(bad.changed, false);
 });
@@ -124,6 +125,19 @@ check('clipsForConfig 按全曲/乐段/单小节切片并重算相对起点与�
   assert.strictEqual(clips[0].durationSec, 8);
   assert.strictEqual(clips[0].fadeInSec, 0.5);
   assert.strictEqual(clips[0].fadeOutSec, 0.5);
+  assert.strictEqual(clips[0].startStep, 0);
+
+  // 小节内第 5 格（startStep=4）：120 BPM 下 1 小节=2 秒，1 格=0.25 秒 → 2 + 1 = 3 秒
+  const withStep = ATM.addAudioTrack(list, {
+    id: 'audio-2', name: '拍内', blobKey: 'blob-2',
+    sourceDurationSec: 2, offsetSec: 0, durationSec: 2, startBar: 1, startStep: 4
+  }, 8).audioTracks;
+  const stepped = ATM.clipsForConfig(withStep, { tempo: 120, rangeStartBar: 0, rangeBars: 8 })
+    .filter(function (c) { return c.trackId === 'audio-2'; });
+  assert.strictEqual(stepped[0].startSec, 3);
+  const steppedBar = ATM.clipsForConfig(withStep, { tempo: 120, rangeStartBar: 1, rangeBars: 1 })
+    .filter(function (c) { return c.trackId === 'audio-2'; });
+  assert.strictEqual(steppedBar[0].startSec, 1);
 
   // 乐段 [2,6)：对应 4s–12s；片段覆盖 2s–10s，交集 4s–10s → 相对 0s，长 6s
   clips = ATM.clipsForConfig(list, { tempo: 120, rangeStartBar: 2, rangeBars: 4 });
@@ -152,8 +166,9 @@ check('clipsForConfig 按全曲/乐段/单小节切片并重算相对起点与�
 check('barSeconds / trackSpanBars / formatSeconds / kindLabel', function () {
   assert.strictEqual(ATM.barSeconds(120), 2);
   assert.strictEqual(ATM.barSeconds(72), 3.3333333333333335);
-  assert.deepStrictEqual(ATM.trackSpanBars({ startBar: 1, durationSec: 4 }, 120), { startBar: 1, endBar: 2, barsOccupied: 2 });
-  assert.deepStrictEqual(ATM.trackSpanBars({ startBar: 0, durationSec: 2.2 }, 120), { startBar: 0, endBar: 1, barsOccupied: 2 });
+  assert.deepStrictEqual(ATM.trackSpanBars({ startBar: 1, durationSec: 4 }, 120), { startBar: 1, startStep: 0, endBar: 2, barsOccupied: 2 });
+  assert.deepStrictEqual(ATM.trackSpanBars({ startBar: 0, durationSec: 2.2 }, 120), { startBar: 0, startStep: 0, endBar: 1, barsOccupied: 2 });
+  assert.deepStrictEqual(ATM.trackSpanBars({ startBar: 0, startStep: 4, durationSec: 1.5 }, 120), { startBar: 0, startStep: 4, endBar: 1, barsOccupied: 2 });
   assert.strictEqual(ATM.kindLabel('vocal'), '人声');
   assert.strictEqual(ATM.kindLabel('unknown'), '人声');
   assert.strictEqual(ATM.formatSeconds(1.234), '1.23 秒');

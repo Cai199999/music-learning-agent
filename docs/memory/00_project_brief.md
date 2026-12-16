@@ -1014,3 +1014,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 验证：`npm test`、`scripts/e2e_core_journey.py`、`scripts/e2e_smoke.py` 全部通过。
 
 - 修复“点击捕获灵感后看不到没灵感按钮”：新增 `openPlannerStart()`，首页/引导卡的捕获入口总是把 `planner.step` 重置为 1（`demo.js`）；路线规划第 1 步保留“没灵感？用示例音频体验”，第 2 步的示例按钮改为“没灵感？载入示例片段并分析”，并在第 2–4 步头部新增“重新选择灵感入口”按钮；导航点击 AI 路线规划且尚无路线时同样进入第 1 步。核心 E2E 增加“从第 2 步返回首页再点捕获灵感仍回到第 1 步且有没灵感按钮”的回归断言，全部测试通过。
+
+
+### 2026-12-16 音频轨操作自由度增强（时间轴/波形/拍内对齐/复制/替换）
+
+- `audio-track-model.js`：`MAX_AUDIO_TRACKS` 4→8；新增 `startStep`（0–7，小节内 1/8 格）并在规范化/增删改/`clipsForConfig`/`trackSpanBars`/`diffAudioTracks` 中支持。
+- `demo.js` 音频轨面板：新增 8 小节时间轴与波形 canvas（`getAudioTrackWaveform` 缓存峰值 / `drawAudioClipWaveform` 按裁剪区间绘制）、拖动片段移动位置与左右手柄裁剪（`attachAudioClipDrag`，吸附 1/8 格）、`格(1–8)` 输入与 `◀ 1 拍 / 1 拍 ▶` 微调、复制音轨（共享 blobKey）、替换音频源（`replaceAudioTrackSource`，保留位置/淡入淡出，按引用计数清理旧 Blob）、删除引用计数保护（`isBlobKeyReferenced` 检查当前工程/版本/展示作品快照）。
+- 事件：新增 `audio_track_duplicated` / `audio_track_replaced` / `audio_track_replace_failed` 并接入分类与测试。
+- 测试：模型测试更新到 8 条上限与 `startStep` 切片；核心 E2E 增加拍内对齐/左右移 1 拍/复制删除副本/替换音频源断言，全部通过；同步 README、契约文档与演进计划。
