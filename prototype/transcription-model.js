@@ -1,0 +1,376 @@
+/*
+ * AI 辅助扒谱草稿模型（Phase 1 MVP，纯逻辑、无 DOM、无 AI 生成音频）
+ * ------------------------------------------------------------
+ * 把现有本地音频分析结果（audio-analysis.js 的调性/BPM/和弦/实验性单音旋律）
+ * 量化成可编辑的 8 小节扒谱草稿：
+ *   - buildTranscriptionDraft(analysis, options)：按 BPM 对齐小节/八分格，生成逐小节和弦、旋律与置信度
+ *   - buildProjectPatch(draft, options)：转成可写入 8 小节工程的 patch（用户确认后才应用）
+ *   - diffDraftWithProject(project, draft)：对比工程与草稿差异
+ *   - summarizeDraft(draft)：置信度/问题摘要（供学习反馈）
+ *
+ * 输出只是“草稿/候选项”，不自动写入工程、不自动改音符、不生成音频；
+ * 低置信度位置会被标出，交给用户逐小节对照原音频确认/修改。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.TranscriptionModel = factory();
+  }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const STEPS_PER_BAR = 8;
+  const DEFAULT_BARS = 8;
+  const MIN_TEMPO = 30;
+  const MAX_TEMPO = 240;
+  const MIN_PITCH = 36;
+  const MAX_PITCH = 84;
+  const LOW_CHORD_CONFIDENCE = 0.65;
+  const LOW_MELODY_CONFIDENCE = 0.45;
+  const LOW_KEY_CONFIDENCE = 0.25;
+  const LOW_TEMPO_CONFIDENCE = 0.3;
+
+  function clamp(value, min, max, fallback) {
+    const n = Number(value);
+    if (!isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function clamp01(value) {
+    return clamp(value, 0, 1, 0);
+  }
+
+  function round2(value) {
+    return Math.round(value * 100) / 100;
+  }
+
+  function noteNameFromPitchClass(pc) {
+    const value = ((Math.round(pc) % 12) + 12) % 12;
+    return NOTE_NAMES[value];
+  }
+
+  function parseChordRoot(label) {
+    const text = String(label || '').trim();
+    const slash = text.indexOf('/');
+    if (slash !== -1) {
+      const after = text.slice(slash + 1).trim();
+      const matchSlash = /^([A-G](?:#|b)?)/.exec(after);
+      if (matchSlash) return matchSlash[1];
+    }
+    const match = /^([A-G](?:#|b)?)/.exec(text);
+    return match ? match[1] : '';
+  }
+
+  function defaultChordForKey(key) {
+    if (!key) return 'C';
+    const root = noteNameFromPitchClass(key.tonic || 0);
+    if (key.mode === 'minor') return root + 'm';
+    return root;
+  }
+
+  function findChordAt(chords, timeSec) {
+    if (!Array.isArray(chords) || !chords.length) return null;
+    for (let i = 0; i < chords.length; i += 1) {
+      const chord = chords[i];
+      if (!chord || typeof chord !== 'object') continue;
+      const start = Number(chord.start);
+      const end = Number(chord.end);
+      if (isFinite(start) && isFinite(end) && timeSec >= start && timeSec < end) {
+        return chord;
+      }
+    }
+    return null;
+  }
+
+  // 单音旋律音符量化到 8 分格；丢弃超出草稿范围的音并记录数量
+  function quantizeMelody(notes, grid, options) {
+    const opts = options || {};
+    const input = Array.isArray(notes) ? notes : [];
+    const bars = grid.bars;
+    const stepSec = grid.stepSec;
+    const totalSteps = bars * STEPS_PER_BAR;
+    const maxNotes = opts.maxNotes || totalSteps;
+    const map = {};
+    let dropped = 0;
+    input.forEach(function (note) {
+      if (!note || typeof note !== 'object') return;
+      const start = Number(note.start);
+      const midi = Number(note.midi);
+      if (!isFinite(start) || !isFinite(midi)) {
+        dropped += 1;
+        return;
+      }
+      const stepIndex = Math.round(start / stepSec);
+      if (stepIndex < 0 || stepIndex >= totalSteps) {
+        dropped += 1;
+        return;
+      }
+      const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, Math.round(midi)));
+      const bar = Math.floor(stepIndex / STEPS_PER_BAR);
+      const step = stepIndex % STEPS_PER_BAR;
+      const durStepsRaw = Math.round((Number(note.dur) || 0) / stepSec);
+      const len = Math.max(1, Math.min(STEPS_PER_BAR - step, durStepsRaw || 1));
+      const confidence = round2(clamp01(note.confidence === undefined ? 0.5 : note.confidence));
+      const key = bar + ':' + step + ':' + pitch;
+      const item = { bar: bar, step: step, pitch: pitch, len: len, confidence: confidence };
+      if (!map[key] || confidence > map[key].confidence) map[key] = item;
+    });
+    const out = Object.keys(map).map(function (k) { return map[k]; });
+    out.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+    const trimmed = out.slice(0, maxNotes);
+    dropped += Math.max(0, out.length - trimmed.length);
+    return { notes: trimmed, dropped: dropped };
+  }
+
+  function buildTranscriptionDraft(analysis, options) {
+    const opts = options || {};
+    const safeAnalysis = analysis && typeof analysis === 'object' ? analysis : {};
+    const features = safeAnalysis.features && typeof safeAnalysis.features === 'object' ? safeAnalysis.features : {};
+    const bars = Math.max(1, Math.min(16, Math.round(Number(opts.bars) || DEFAULT_BARS)));
+    const tempo = Math.round(clamp(features.bpm, MIN_TEMPO, MAX_TEMPO, clamp(opts.defaultTempo, MIN_TEMPO, MAX_TEMPO, 72)));
+    const bpmConfidence = round2(clamp01(features.tempoConfidence === undefined ? 0 : features.tempoConfidence));
+    const barSec = (4 * 60) / tempo;
+    const stepSec = barSec / STEPS_PER_BAR;
+    const grid = { bars: bars, stepsPerBar: STEPS_PER_BAR, tempo: tempo, barSec: round2(barSec), stepSec: Math.round(stepSec * 10000) / 10000 };
+
+    const rawKey = features.key && typeof features.key === 'object' ? features.key : {};
+    const tonic = ((Math.round(Number(rawKey.tonic) || 0) % 12) + 12) % 12;
+    const mode = rawKey.mode === 'minor' ? 'minor' : 'major';
+    const key = {
+      tonic: tonic,
+      mode: mode,
+      label: rawKey.label || (NOTE_NAMES[tonic] + (mode === 'minor' ? ' 小调' : ' 大调')),
+      projectKey: NOTE_NAMES[tonic] + ' ' + mode,
+      confidence: round2(clamp01(rawKey.confidence === undefined ? 0 : rawKey.confidence))
+    };
+
+    const rawChords = Array.isArray(features.chords) ? features.chords : [];
+    const chords = [];
+    let lastLabel = '';
+    for (let bar = 0; bar < bars; bar += 1) {
+      const midSec = (bar + 0.5) * barSec;
+      const found = findChordAt(rawChords, midSec);
+      let label = found && found.label && found.label !== 'N' ? String(found.label) : '';
+      let confidence = found && found.label !== 'N' ? round2(clamp01(found.score)) : 0.2;
+      let source = 'detected';
+      if (!label) {
+        source = 'inferred';
+        label = lastLabel || defaultChordForKey(key);
+      }
+      lastLabel = label;
+      chords.push({
+        bar: bar,
+        label: label,
+        confidence: confidence,
+        source: source,
+        startSec: round2(bar * barSec),
+        endSec: round2((bar + 1) * barSec)
+      });
+    }
+
+    const melodySource = safeAnalysis.melody && Array.isArray(safeAnalysis.melody.notes)
+      ? safeAnalysis.melody.notes
+      : (Array.isArray(opts.melodyNotes) ? opts.melodyNotes : []);
+    const quantized = quantizeMelody(melodySource, grid, { maxNotes: bars * STEPS_PER_BAR });
+    const melody = quantized.notes;
+
+    const lowChordBars = [];
+    const lowMelodyBars = [];
+    chords.forEach(function (chord) {
+      if (chord.confidence < LOW_CHORD_CONFIDENCE) lowChordBars.push(chord.bar);
+    });
+    melody.forEach(function (note) {
+      if (note.confidence < LOW_MELODY_CONFIDENCE && lowMelodyBars.indexOf(note.bar) === -1) lowMelodyBars.push(note.bar);
+    });
+    lowMelodyBars.sort(function (a, b) { return a - b; });
+    const lowConfidenceBars = [];
+    lowChordBars.forEach(function (bar) { if (lowConfidenceBars.indexOf(bar) === -1) lowConfidenceBars.push(bar); });
+    lowMelodyBars.forEach(function (bar) { if (lowConfidenceBars.indexOf(bar) === -1) lowConfidenceBars.push(bar); });
+    lowConfidenceBars.sort(function (a, b) { return a - b; });
+
+    const durationSec = Number(features.durationSec) || 0;
+    const issues = [];
+    if (bpmConfidence < LOW_TEMPO_CONFIDENCE) {
+      issues.push({ level: 'info', code: 'low_tempo_confidence', message: '速度估算置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度。' });
+    }
+    if (key.confidence < LOW_KEY_CONFIDENCE) {
+      issues.push({ level: 'info', code: 'low_key_confidence', message: '调性估算置信度较低（' + Math.round(key.confidence * 100) + '%），请对照原音频确认调性。' });
+    }
+    if (!rawChords.length || chords.every(function (c) { return c.source === 'inferred'; })) {
+      issues.push({ level: 'info', code: 'no_detected_chords', message: '没有识别到稳定和弦，已用主和弦占位；请逐小节听辨修改。' });
+    } else if (lowChordBars.length) {
+      issues.push({ level: 'info', code: 'low_chord_confidence', message: '第 ' + lowChordBars.map(function (b) { return b + 1; }).join('、') + ' 小节和弦置信度低，建议单独循环听辨确认。' });
+    }
+    if (!melody.length) {
+      issues.push({ level: 'info', code: 'no_melody', message: '没有提取到稳定单音旋律（可能是复音混音或无单音主旋律），可以只采用和弦，或换成清唱/单音乐器再试。' });
+    } else if (lowMelodyBars.length) {
+      issues.push({ level: 'info', code: 'low_melody_confidence', message: '第 ' + lowMelodyBars.map(function (b) { return b + 1; }).join('、') + ' 小节旋律置信度低，建议对照原音频逐音确认。' });
+    }
+    if (durationSec > bars * barSec + stepSec) {
+      issues.push({ level: 'info', code: 'truncated_to_bars', message: '原音频较长（约 ' + round2(durationSec) + ' 秒），草稿只对齐前 ' + bars + ' 小节（约 ' + round2(bars * barSec) + ' 秒）。' });
+    }
+    if (quantized.dropped > 0) {
+      issues.push({ level: 'info', code: 'melody_dropped', message: '有 ' + quantized.dropped + ' 个旋律音超出 ' + bars + ' 小节范围或无法量化，已忽略。' });
+    }
+
+    const lowCount = lowConfidenceBars.length;
+    const summary = 'AI 扒谱草稿：' + bars + ' 小节 · ' + tempo + ' BPM · ' + key.label +
+      ' · 和弦 ' + chords.length + ' 小节 · 旋律 ' + melody.length + ' 音' +
+      (lowCount ? ' · ' + lowCount + ' 个低置信度小节待确认' : ' · 置信度良好');
+    return {
+      schemaVersion: 1,
+      engine: safeAnalysis.engine || 'heuristic-dsp-v1',
+      sourceName: opts.fileName || '',
+      durationSec: round2(durationSec),
+      bars: bars,
+      grid: grid,
+      bpm: { value: tempo, confidence: bpmConfidence },
+      key: key,
+      chords: chords,
+      melody: melody,
+      lowConfidenceBars: lowConfidenceBars,
+      lowChordBars: lowChordBars,
+      lowMelodyBars: lowMelodyBars,
+      issues: issues,
+      summary: summary,
+      limitations: [
+        '这是本地规则/DSP 生成的扒谱草稿（调性/BPM/三和弦/实验性单音旋律），不是训练过的多声部扒谱模型。',
+        '复音混音、鼓点、人声与伴奏混合时，和弦与旋律准确率会下降；低置信度小节必须由你对照原音频确认。',
+        '草稿不会自动写入工程；点击“采用到 8 小节工程”后仍可在钢琴卷帘/和弦编辑器继续修改。'
+      ]
+    };
+  }
+
+  function buildProjectPatch(draft, options) {
+    const opts = options || {};
+    if (!draft || !Array.isArray(draft.chords)) {
+      return { valid: false, reason: '缺少扒谱草稿', patch: null };
+    }
+    const bars = Math.max(1, Math.min(16, Math.round(Number(draft.bars) || DEFAULT_BARS)));
+    const project = opts.project || null;
+    const existingChords = project && project.tracks && Array.isArray(project.tracks.chords) ? project.tracks.chords : [];
+    const existingBass = project && project.tracks && Array.isArray(project.tracks.bass) ? project.tracks.bass : [];
+    const existingMelody = project && project.tracks && Array.isArray(project.tracks.melody) ? project.tracks.melody : [];
+    const selectedSet = {};
+    if (Array.isArray(opts.selectedBars)) {
+      opts.selectedBars.forEach(function (bar) { selectedSet[Math.round(Number(bar))] = true; });
+    } else {
+      for (let b = 0; b < bars; b += 1) selectedSet[b] = true;
+    }
+    const chords = [];
+    const bass = [];
+    let hasBass = typeof opts.bassForChord === 'function';
+    for (let bar = 0; bar < bars; bar += 1) {
+      const draftChord = draft.chords[bar] && draft.chords[bar].label ? draft.chords[bar].label : null;
+      const isSelected = !!selectedSet[bar];
+      const chord = isSelected && draftChord ? draftChord : (existingChords[bar] || draftChord || 'C');
+      chords.push(chord);
+      if (isSelected) {
+        bass.push(hasBass ? opts.bassForChord(chord) : (existingBass[bar] || null));
+      } else {
+        bass.push(existingBass[bar] || (hasBass ? opts.bassForChord(chord) : null));
+      }
+    }
+    const melodyExistingOther = existingMelody.filter(function (note) {
+      return note && !selectedSet[note.bar];
+    }).map(function (note) {
+      const item = { bar: note.bar, step: note.step, pitch: note.pitch };
+      if ((note.len || 1) > 1) item.len = note.len;
+      return item;
+    });
+    const draftNotes = (draft.melody || []).filter(function (note) {
+      return note && selectedSet[note.bar];
+    }).map(function (note) {
+      const item = { bar: note.bar, step: note.step, pitch: note.pitch };
+      if ((note.len || 1) > 1) item.len = note.len;
+      return item;
+    });
+    const melody = melodyExistingOther.concat(draftNotes).filter(function (note) {
+      return note.bar >= 0 && note.bar < bars;
+    });
+    melody.sort(function (a, b) {
+      return a.bar - b.bar || a.step - b.step || a.pitch - b.pitch;
+    });
+    return {
+      valid: true,
+      bars: bars,
+      selectedBars: Object.keys(selectedSet).map(Number).sort(function (a, b) { return a - b; }),
+      patch: {
+        tempo: draft.bpm && draft.bpm.value ? draft.bpm.value : null,
+        key: draft.key && draft.key.projectKey ? draft.key.projectKey : null,
+        chords: chords,
+        bass: bass,
+        melody: melody
+      }
+    };
+  }
+
+  function diffDraftWithProject(project, draft) {
+    const p = project || {};
+    const tracks = p.tracks || {};
+    const changes = [];
+    if (draft && draft.bpm && p.tempo !== draft.bpm.value) {
+      changes.push({ field: 'tempo', from: p.tempo, to: draft.bpm.value });
+    }
+    if (draft && draft.key && draft.key.projectKey && p.key !== draft.key.projectKey) {
+      changes.push({ field: 'key', from: p.key, to: draft.key.projectKey });
+    }
+    const oldChords = Array.isArray(tracks.chords) ? tracks.chords : [];
+    const bars = draft && draft.chords ? draft.chords.length : 0;
+    for (let bar = 0; bar < bars; bar += 1) {
+      const draftChord = draft.chords[bar] && draft.chords[bar].label;
+      if (draftChord && oldChords[bar] !== draftChord) {
+        changes.push({ field: 'chord', bar: bar, from: oldChords[bar] || '—', to: draftChord });
+      }
+    }
+    const oldMelodyCount = Array.isArray(tracks.melody) ? tracks.melody.length : 0;
+    const draftMelodyCount = draft && Array.isArray(draft.melody) ? draft.melody.length : 0;
+    return {
+      changed: changes.length > 0 || oldMelodyCount !== draftMelodyCount,
+      tempoChanged: changes.some(function (c) { return c.field === 'tempo'; }),
+      keyChanged: changes.some(function (c) { return c.field === 'key'; }),
+      chordChanges: changes.filter(function (c) { return c.field === 'chord'; }),
+      melody: { from: oldMelodyCount, to: draftMelodyCount, changed: oldMelodyCount !== draftMelodyCount },
+      changes: changes,
+      summary: changes.length || oldMelodyCount !== draftMelodyCount
+        ? [changes.length ? changes.length + ' 处速度/调性/和弦差异' : '', oldMelodyCount !== draftMelodyCount ? '旋律 ' + oldMelodyCount + ' → ' + draftMelodyCount + ' 音' : ''].filter(Boolean).join('；')
+        : '与当前工程一致'
+    };
+  }
+
+  function summarizeDraft(draft) {
+    if (!draft) return null;
+    return {
+      engine: draft.engine || '',
+      bars: draft.bars,
+      tempo: draft.bpm ? draft.bpm.value : null,
+      tempoConfidence: draft.bpm ? draft.bpm.confidence : 0,
+      key: draft.key ? draft.key.label : '',
+      keyProjectKey: draft.key ? draft.key.projectKey : '',
+      keyConfidence: draft.key ? draft.key.confidence : 0,
+      chordCount: Array.isArray(draft.chords) ? draft.chords.length : 0,
+      melodyCount: Array.isArray(draft.melody) ? draft.melody.length : 0,
+      lowConfidenceBars: Array.isArray(draft.lowConfidenceBars) ? draft.lowConfidenceBars.slice() : [],
+      issueCount: Array.isArray(draft.issues) ? draft.issues.length : 0,
+      summary: draft.summary || ''
+    };
+  }
+
+  return {
+    NOTE_NAMES: NOTE_NAMES,
+    STEPS_PER_BAR: STEPS_PER_BAR,
+    DEFAULT_BARS: DEFAULT_BARS,
+    LOW_CHORD_CONFIDENCE: LOW_CHORD_CONFIDENCE,
+    LOW_MELODY_CONFIDENCE: LOW_MELODY_CONFIDENCE,
+    parseChordRoot: parseChordRoot,
+    quantizeMelody: quantizeMelody,
+    buildTranscriptionDraft: buildTranscriptionDraft,
+    buildProjectPatch: buildProjectPatch,
+    diffDraftWithProject: diffDraftWithProject,
+    summarizeDraft: summarizeDraft
+  };
+});

@@ -22,7 +22,8 @@ function check(name, fn) {
 
 check('事件标签覆盖所有实验/评估/会话事件', function () {
   [
-    'analysis_started', 'analysis_finished', 'analysis_failed', 'route_generated', 'route_confirmed',
+    'analysis_started', 'analysis_finished', 'analysis_failed', 'transcription_generated', 'transcription_auditioned',
+    'transcription_applied', 'route_generated', 'route_confirmed',
     'lesson_completed', 'completion_warning_prompted', 'project_checked', 'version_saved', 'version_restored',
     'midi_imported', 'json_imported', 'midi_exported', 'json_exported',
     'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
@@ -85,6 +86,8 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('mix_diagnosis_run'), 'check');
   assert.strictEqual(M.eventCategory('mastering_changed'), 'project');
   assert.strictEqual(M.eventCategory('llm_analysis_run'), 'analysis');
+  assert.strictEqual(M.eventCategory('transcription_generated'), 'analysis');
+  assert.strictEqual(M.eventCategory('transcription_applied'), 'project');
   assert.strictEqual(M.eventCategory('project_tempo_changed'), 'project');
   assert.strictEqual(M.eventCategory('project_key_changed'), 'project');
   assert.strictEqual(M.eventCategory('loudness_checked'), 'check');

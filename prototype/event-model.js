@@ -11,6 +11,9 @@
     analysis_started: '开始分析',
     analysis_finished: '分析完成',
     analysis_failed: '分析失败',
+    transcription_generated: '生成 AI 扒谱草稿',
+    transcription_auditioned: '试听 AI 扒谱草稿',
+    transcription_applied: '采用 AI 扒谱草稿到工程',
     case_opened: '打开真实歌曲案例',
     route_generated: '生成路线候选',
     route_confirmed: '生成学习路线',
@@ -134,7 +137,8 @@ const EVENT_CATEGORIES = [
   ];
 
   function eventCategory(name) {
-    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'case_opened',
+    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'transcription_generated', 'transcription_auditioned',
+      'case_opened',
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
@@ -142,7 +146,7 @@ const EVENT_CATEGORIES = [
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
       'project_drums_changed', 'project_bars_changed', 'lyrics_edited', 'section_instruments_changed',
-      'track_mix_changed', 'mastering_changed', 'project_tempo_changed', 'project_key_changed', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
+      'track_mix_changed', 'mastering_changed', 'project_tempo_changed', 'project_key_changed', 'transcription_applied', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
       'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_duplicated',
       'audio_track_replaced', 'audio_track_replace_failed', 'audio_track_removed',
       'synth_track_added', 'synth_track_edited', 'synth_track_removed', 'timeline_playhead_moved',

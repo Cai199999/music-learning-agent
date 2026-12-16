@@ -1391,6 +1391,54 @@
     return root.MixModel.setProjectMasterGain(project, gain);
   }
 
+  // 把 AI 辅助扒谱草稿写入 8 小节工程（只在用户点击采用后调用；保留低置信度提示）
+  function applyTranscriptionDraft(project, draft, options) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.TranscriptionModel) return { changed: false, reason: '扒谱模型未加载' };
+    const opts = options || {};
+    const patchRes = root.TranscriptionModel.buildProjectPatch(draft, {
+      project: project,
+      selectedBars: opts.selectedBars,
+      bassForChord: opts.bassForChord || bassForChord
+    });
+    if (!patchRes.valid) return { changed: false, reason: patchRes.reason || '扒谱草稿无效' };
+    const before = {
+      tempo: project.tempo,
+      key: project.key,
+      chords: project.tracks.chords.slice(),
+      bass: project.tracks.bass.slice(),
+      melodyCount: project.tracks.melody.length
+    };
+    if (patchRes.patch.tempo) project.tempo = patchRes.patch.tempo;
+    if (patchRes.patch.key) project.key = normalizeProjectKey(patchRes.patch.key);
+    project.tracks.chords = patchRes.patch.chords.slice(0, project.bars);
+    project.tracks.bass = patchRes.patch.bass.map(function (note, index) {
+      return note || bassForChord(project.tracks.chords[index]);
+    }).slice(0, project.bars);
+    project.tracks.melody = patchRes.patch.melody.slice();
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: JSON.stringify(before) !== JSON.stringify({
+        tempo: project.tempo,
+        key: project.key,
+        chords: project.tracks.chords,
+        bass: project.tracks.bass,
+        melodyCount: project.tracks.melody.length
+      }),
+      before: before,
+      after: {
+        tempo: project.tempo,
+        key: project.key,
+        chords: project.tracks.chords.slice(),
+        bass: project.tracks.bass.slice(),
+        melodyCount: project.tracks.melody.length
+      },
+      selectedBars: patchRes.selectedBars
+    };
+  }
+
   function setProjectTempo(project, bpm) {
     if (!project) return { changed: false };
     ensureProjectDesign(project);
@@ -2768,6 +2816,7 @@
     removeProjectSynthTrack: removeProjectSynthTrack,
     synthLayersForRange: synthLayersForRange,
     setProjectMasterGain: setProjectMasterGain,
+    applyTranscriptionDraft: applyTranscriptionDraft,
     setProjectTempo: setProjectTempo,
     setProjectKey: setProjectKey,
     setProjectMastering: setProjectMastering,

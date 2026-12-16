@@ -28,6 +28,7 @@
   const AUDIO_STORE_MODULE = window.AudioStore;
   const MASTERING_MODEL = window.MasteringModel;
   const DAW_PACKAGE = window.DawPackage;
+  const TRANSCRIPTION_MODEL = window.TranscriptionModel || null;
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
   const OFFLINE_RENDER = window.OfflineRender;
@@ -49,7 +50,7 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !TRANSCRIPTION_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
     console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、SoftSynthModel、MixDiagnosis、AudioStore、MasteringModel、DawPackage 或 OfflineRender 未加载');
     return;
   }
@@ -1100,6 +1101,7 @@
     p.audioAnalyzing = true;
     p.audioError = '';
     p.audioAnalysis = null;
+    p.transcriptionDraft = null;
     p.audioSelectedIntents = [];
     p.routeSource = 'text';
     logEvent('analysis_started', {
@@ -1568,6 +1570,193 @@
     return block;
   }
 
+  // AI 辅助扒谱：用本地音频分析结果生成可编辑的 8 小节草稿（不自动写工程）
+  function generateTranscriptionDraft() {
+    const p = state.planner;
+    if (!p.audioAnalysis) {
+      toast('先上传/载入音频并等待本地分析完成');
+      return null;
+    }
+    if (!TRANSCRIPTION_MODEL) {
+      toast('扒谱模型未加载');
+      return null;
+    }
+    const draft = TRANSCRIPTION_MODEL.buildTranscriptionDraft(p.audioAnalysis, {
+      bars: 8,
+      fileName: p.recordingName || p.fileName || ''
+    });
+    p.transcriptionDraft = draft;
+    const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
+    logEvent('transcription_generated', {
+      input: { fileName: draft.sourceName, engine: draft.engine, bars: draft.bars },
+      output: {
+        summary: draft.summary,
+        bpm: draft.bpm,
+        key: { label: draft.key.label, projectKey: draft.key.projectKey, confidence: draft.key.confidence },
+        chordCount: summary.chordCount,
+        melodyCount: summary.melodyCount,
+        lowConfidenceBars: draft.lowConfidenceBars,
+        issueCodes: draft.issues.map(function (i) { return i.code; })
+      }
+    });
+    save();
+    renderActive();
+    toast('已生成扒谱草稿（先看置信度，确认后再采用）');
+    return draft;
+  }
+
+  function draftToLoopConfig(draft) {
+    const bars = draft.bars || 8;
+    const chords = draft.chords.map(function (c) { return c.label || 'C'; });
+    const bass = chords.map(function (chord) { return DEMO.bassForChord(chord); });
+    const melody = draft.melody.map(function (note) {
+      const item = { bar: note.bar, step: note.step, pitch: note.pitch };
+      if ((note.len || 1) > 1) item.len = note.len;
+      return item;
+    });
+    return {
+      bars: bars,
+      tempo: draft.bpm.value,
+      space: 0.3,
+      bassLevel: 0.48,
+      pulse: 1,
+      melody: melody,
+      chords: chords,
+      bass: bass,
+      drums: new Array(bars).fill('none'),
+      instruments: { melody: 'piano', chords: 'piano', bass: 'bass' }
+    };
+  }
+
+  function adoptTranscriptionDraft() {
+    const p = state.planner;
+    const draft = p.transcriptionDraft;
+    if (!draft) {
+      toast('还没有扒谱草稿');
+      return;
+    }
+    p.routeSource = 'audio';
+    if (!Array.isArray(p.selectedIntents) || !p.selectedIntents.length) {
+      p.selectedIntents = (p.audioSelectedIntents && p.audioSelectedIntents.length)
+        ? p.audioSelectedIntents.slice()
+        : ['warm'];
+    }
+    let route = p.route;
+    if (!route || !route.audio) {
+      route = buildPlannerRoute(p.selectedIntents);
+      saveRoute(route);
+      p.route = route;
+    }
+    state.activeRouteId = route.id;
+    if (!state.activeLessonId || !route.lessons.some(function (l) { return l.id === state.activeLessonId; })) {
+      state.activeLessonId = route.lessons[0].id;
+      state.practice = freshPractice(route.lessons[0]);
+    }
+    const project = getProject();
+    // 采用前自动保留一版快照，便于版本对比/回退
+    project.versions.unshift({
+      id: 'ver-' + Date.now(),
+      note: '采用扒谱草稿前',
+      snapshot: JSON.parse(JSON.stringify(project)),
+      createdAt: new Date().toISOString()
+    });
+    const res = DEMO.applyTranscriptionDraft(project, draft, { bassForChord: DEMO.bassForChord });
+    logEvent('transcription_applied', {
+      input: {
+        fileName: draft.sourceName,
+        engine: draft.engine,
+        bars: draft.bars,
+        lowConfidenceBars: draft.lowConfidenceBars
+      },
+      output: {
+        changed: res.changed,
+        projectId: project.id,
+        before: res.before,
+        after: res.after
+      }
+    });
+    p.transcriptionDraft = null;
+    save();
+    showView('learn');
+    toast('已把扒谱草稿写入 8 小节工程（已保留采用前版本，可继续修改/对比）');
+  }
+
+  function renderTranscriptionBlock(p) {
+    const draft = p.transcriptionDraft;
+    const box = el('div', 'transcription-panel');
+    box.appendChild(el('h4', 'transcription-title', 'AI 辅助扒谱（8 小节草稿）'));
+    box.appendChild(el('p', 'demo-fine', '把上面本地分析结果量化成可编辑的 8 小节草稿；只给草稿与置信度，不会自动写工程；低置信度小节请对照原音频确认后再采用。'));
+    if (!draft) {
+      const gen = el('button', 'primary small', '生成 8 小节扒谱草稿');
+      gen.type = 'button';
+      gen.addEventListener('click', function () { generateTranscriptionDraft(); });
+      box.appendChild(gen);
+      return box;
+    }
+    const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
+    box.appendChild(el('div', 'transcription-summary', summary.summary));
+    const meta = el('div', 'transcription-meta');
+    meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
+    meta.appendChild(el('span', '', '调性：' + draft.key.label + '（置信度 ' + Math.round(draft.key.confidence * 100) + '%）'));
+    meta.appendChild(el('span', '', '引擎：' + draft.engine));
+    meta.appendChild(el('span', '', '低置信度小节：' + (draft.lowConfidenceBars.length ? draft.lowConfidenceBars.map(function (b) { return '第 ' + (b + 1) + ' 小节'; }).join('、') : '无')));
+    box.appendChild(meta);
+
+    const actions = el('div', 'transcription-actions');
+    const audition = el('button', 'ghost small', '试听扒谱草稿');
+    audition.type = 'button';
+    audition.addEventListener('click', function () {
+      audio.playLoop(draftToLoopConfig(draft));
+      logEvent('transcription_auditioned', {
+        input: { engine: draft.engine, tempo: draft.bpm.value, chords: draft.chords.map(function (c) { return c.label; }) },
+        output: { melodyCount: draft.melody.length }
+      });
+      toast('播放扒谱草稿（钢琴/和弦/贝斯示意，可对照原音频）');
+    });
+    const adopt = el('button', 'primary small', '采用到 8 小节工程');
+    adopt.type = 'button';
+    adopt.title = '采用前会自动保留一版工程快照；写入后仍可在钢琴卷帘/和弦编辑器修改';
+    adopt.addEventListener('click', function () { adoptTranscriptionDraft(); });
+    const regen = el('button', 'ghost small', '重新分析生成');
+    regen.type = 'button';
+    regen.addEventListener('click', function () { generateTranscriptionDraft(); });
+    actions.append(audition, adopt, regen);
+    box.appendChild(actions);
+
+    const barsGrid = el('div', 'transcription-bars');
+    draft.chords.forEach(function (chord, bar) {
+      const low = draft.lowConfidenceBars.indexOf(bar) !== -1;
+      const row = el('div', 'transcription-bar' + (low ? ' low' : ''));
+      row.setAttribute('data-bar', String(bar));
+      const head = el('div', 'transcription-bar-head');
+      head.appendChild(el('b', '', '第 ' + (bar + 1) + ' 小节'));
+      head.appendChild(el('span', 'transcription-chord', chord.label));
+      head.appendChild(el('span', 'transcription-conf', '和弦置信度 ' + Math.round(chord.confidence * 100) + '%' + (chord.source === 'inferred' ? '（推断）' : '')));
+      if (low) head.appendChild(el('span', 'transcription-low-tag', '待确认'));
+      row.appendChild(head);
+      const notesInBar = draft.melody.filter(function (n) { return n.bar === bar; });
+      const noteText = notesInBar.length
+        ? notesInBar.map(function (n) {
+          return DEMO.noteNameFromMidi(n.pitch) + '@格' + (n.step + 1) + (n.confidence < 0.45 ? '?' : '');
+        }).join(' ')
+        : '（无旋律音）';
+      row.appendChild(el('div', 'transcription-notes', '旋律：' + noteText));
+      barsGrid.appendChild(row);
+    });
+    box.appendChild(barsGrid);
+
+    if (draft.issues && draft.issues.length) {
+      const list = el('ul', 'check-issues');
+      draft.issues.forEach(function (item) {
+        list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
+      });
+      box.appendChild(list);
+    }
+    const limit = el('p', 'demo-fine', draft.limitations.join(' '));
+    box.appendChild(limit);
+    return box;
+  }
+
   function renderPlannerForm(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card planner-form');
@@ -1663,6 +1852,7 @@
         p.audioAnalysis = null;
         p.audioAnalyzing = false;
         p.audioError = '';
+        p.transcriptionDraft = null;
         p.audioSelectedIntents = [];
         if (p.routeSource === 'audio') p.routeSource = 'text';
         renderActive();
@@ -1703,6 +1893,7 @@
           save();
         }
       }));
+      card.appendChild(renderTranscriptionBlock(p));
     }
 
     const footer = el('div', 'planner-footer');
@@ -1948,6 +2139,7 @@
         onExportMelody: exportMelodyMidi,
         onExportAnalysis: exportAudioAnalysisReport
       }));
+      card.appendChild(renderTranscriptionBlock(p));
     }
 
     const footer = el('div', 'planner-footer');

@@ -11,6 +11,7 @@ global.window.VocalCheck = require('./vocal-check.js');
 global.window.MixModel = require('./mix-model.js');
 global.window.AudioTrackModel = require('./audio-track-model.js');
 global.window.SoftSynthModel = require('./soft-synth-model.js');
+global.window.TranscriptionModel = require('./transcription-model.js');
 global.window.MusicLogic = require('./logic.js');
 global.window.MasteringModel = require('./mastering-model.js');
 require('./demo-data.js');
@@ -2144,6 +2145,41 @@ test('工程速度/调性/总输出增益可修改并进入对比与事件数据
   assert.ok(diff.summary.indexOf('总输出增益 125% → 90%') !== -1);
   DEMO.applyProjectSnapshot(project, snapshot);
   assert.strictEqual(project.mix.master.gain, 1.25);
+});
+
+test('AI 辅助扒谱草稿：applyTranscriptionDraft 写入工程并保留采用前状态', function () {
+  const project = DEMO.createProject(null);
+  const originalMelodyCount = project.tracks.melody.length;
+  const draft = global.window.TranscriptionModel.buildTranscriptionDraft({
+    engine: 'heuristic-dsp-v1',
+    features: {
+      durationSec: 8, bpm: 120, tempoConfidence: 0.9,
+      key: { tonic: 0, mode: 'major', label: 'C 大调', confidence: 0.8 },
+      chords: [{ start: 0, end: 2, label: 'C', score: 0.9 }, { start: 2, end: 4, label: 'Am', score: 0.8 }, { start: 4, end: 6, label: 'F', score: 0.7 }, { start: 6, end: 8, label: 'G', score: 0.7 }]
+    },
+    melody: { notes: [{ start: 0, dur: 0.5, midi: 64, confidence: 0.9 }, { start: 2, dur: 0.5, midi: 69, confidence: 0.8 }] }
+  }, { bars: 8, fileName: 'demo.wav' });
+  const res = DEMO.applyTranscriptionDraft(project, draft);
+  assert.strictEqual(res.changed, true);
+  assert.strictEqual(project.tempo, 120);
+  assert.strictEqual(project.key, 'C major');
+  assert.deepStrictEqual(project.tracks.chords.slice(0, 4), ['C', 'Am', 'F', 'G']);
+  assert.strictEqual(project.tracks.bass[0], DEMO.bassForChord('C'));
+  assert.strictEqual(project.tracks.bass[1], DEMO.bassForChord('Am'));
+  assert.strictEqual(project.tracks.melody.length, 2);
+  assert.strictEqual(res.before.melodyCount, originalMelodyCount);
+  assert.strictEqual(res.after.melodyCount, 2);
+  // 只采用前 1 小节，其余保留原工程
+  const p2 = DEMO.createProject(null);
+  p2.tracks.chords = ['C', 'Dm', 'Em', 'F', 'G', 'Am', 'C', 'G'];
+  p2.tracks.melody = [{ bar: 1, step: 0, pitch: 60 }];
+  const partial = DEMO.applyTranscriptionDraft(p2, draft, { selectedBars: [0] });
+  assert.strictEqual(partial.changed, true);
+  assert.strictEqual(partial.after.chords[1], 'Dm');
+  assert.ok(p2.tracks.melody.some(function (n) { return n.bar === 1 && n.pitch === 60; }));
+  assert.ok(p2.tracks.melody.some(function (n) { return n.bar === 0 && n.pitch === 64; }));
+  assert.strictEqual(DEMO.applyTranscriptionDraft(null, draft).changed, false);
+  assert.strictEqual(DEMO.applyTranscriptionDraft(project, null).changed, false);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

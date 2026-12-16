@@ -1094,3 +1094,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 修复 `llm-client.js` 浏览器默认 `fetch` 未绑定 `this` 导致的 Illegal invocation（改为绑定 window/globalThis）。
 - 测试：新增 `scripts/test_llm_server.py`（mock 上游验证 health 不泄露 Key、固定模型/注入 Authorization、503/502 行为，纳入 `npm test`）；新增 `scripts/e2e_llm_intent.py`（mock 上游 + llm_server + 无头 Firefox 走通 LLM 路线并校验候选/技法过滤/事件/0 JS 错误）；真实 Key 下通过本地代理实测 `/api/llm/chat` HTTP 200（0.64s）并在浏览器实测路线 `route.ai.source=llm`、3 个候选（warm 45 / uncertain 30 / hope 25）、791ms、只读徽标展示正常。
 - 当前 AI 参与边界：运行时 LLM 只接在“文字灵感→路线规划”的只读意图分析；音频分析、歌词/可唱性、混音诊断、母带响度仍为确定性规则/DSP；无生成式音频模型。
+
+
+### 2026-12-16 AI 辅助扒谱 Phase 1（本地 DSP 8 小节草稿 + 置信度 + 学习化采用流程）
+
+- 新增 `prototype/transcription-model.js`（纯逻辑）：`buildTranscriptionDraft(analysis, options)` 把 audio-analysis 的 BPM/调性/和弦/实验性单音旋律量化到 8 小节 × 8 分格草稿，输出逐小节和弦（检测/推断 + 置信度）、旋律（bar/step/pitch/len/confidence）、低置信度小节/问题/局限；`buildProjectPatch` 生成 tempo/key/chords/bass/melody patch 并支持 selectedBars；`diffDraftWithProject` / `summarizeDraft`。全部不自动写入工程、不生成音频。
+- `demo-data.js` 新增 `applyTranscriptionDraft(project, draft, { selectedBars, bassForChord })`；`demo.js` 在音频分析结果下方新增“AI 辅助扒谱（8 小节草稿）”面板：生成草稿、速度/调性/引擎/低置信度摘要、逐小节和弦置信度/旋律音/`待确认` 标记、问题与局限、`试听扒谱草稿`、`采用到 8 小节工程`（采用前自动保存“采用扒谱草稿前”版本快照并切到学习页，之后可继续用钢琴卷帘/和弦编辑器修改/对比）；新音频分析开始时清空旧草稿。
+- 事件新增 `transcription_generated` / `transcription_auditioned`（analysis）/ `transcription_applied`（project）并接入分类与测试。
+- 测试：`transcription-model-test.js` 5 项（量化/置信度/低置信度提示/按小节 patch/差异摘要）接入 `npm test`；demo-data 新增 1 项集成测试；新增 `scripts/e2e_transcription.py`（示例音频→生成草稿→8 小节面板→采用到工程→校验 tempo/key/chords/melody/版本/事件/0 JS 错误），实测草稿摘要 `8 小节 · 100 BPM · C 大调 · 和弦 8 小节 · 旋律 17 音 · 1 个低置信度小节待确认（第 8 小节）`，采用后自动保留 `采用扒谱草稿前` 快照。
