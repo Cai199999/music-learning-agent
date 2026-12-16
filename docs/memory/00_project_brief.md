@@ -1046,3 +1046,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 工程模型：`synthTracks` 纳入 `demo-data.js` ensure/播放配置（`synthLayers` 全曲/乐段/单小节切片 + 乐段与静音独奏过滤）/版本对比/快照/JSON 导入；`logic.js` MIDI 导出把软音源写入独立通道 3+；`daw-package.js` 说明 JSON 增加 `synthTracks` 与分轨映射；`data-export.js` 导出 `synthTracks`；`journey-audio.js` 复用合成器/通道条排程 `synthLayers`；`mix-model.js` 自动注册软音源调音通道与乐段开关。
 - UI：时间轴“＋ 添加音轨”不再触发文件导入，改为滚动到“软音源轨（内置音色 + 自动伴奏）”面板；提供 5 个 `＋ 一键添加`（钢琴和弦/电钢分解/弦乐铺底/合成分解/贝斯脉冲）与自定义音色/音型/八度/名称添加，已有软音源轨可改名/换音色/换音型/换八度/删除；导入音频仍保留上方“导入音频文件”按钮。
 - 事件：新增 `synth_track_added/edited/removed`；核心 E2E 新增一键添加弦乐铺底→改音型 arp/音色 synth 校验，并更新 DAW 交接包含 synthTracks=1 与 6 条分轨；`npm test`（单测 287 项，含资产 5 项共 292）、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+### 2026-12-16 软音源轨内联到时间轴下方（不新开面板）
+
+- `demo.js`：移除独立的“软音源轨”面板调用，把软音源添加区与已有软音源轨直接渲染在 `renderAudioTracksPanel` 的时间轴音频轨泳道下方（`.project-synth-tracks.synth-inline-section`）；每条软音源轨也有自己的 `.synth-track-timeline` 泳道，按音型把生成音符画成时间轴小块，并共用同一条标尺/竖线播放头；添加区仍含 5 个一键组合与自定义音色/音型/八度。
+- `demo.css`：软音源泳道/音符块样式与内联布局；E2E 增加断言：软音源轨位于 `.synth-inline-section` 内且有 `.synth-track-timeline` 泳道；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。

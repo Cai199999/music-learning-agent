@@ -2957,3 +2957,73 @@
   font-size: 12px;
 }
 .soft-synth-name { width: 112px; }
+
+
+/* 软音源轨内联在时间轴下方（与音频轨共用标尺/竖线，不新开面板） */
+.project-synth-tracks.synth-inline-section {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+  gap: 6px;
+}
+.soft-synth-inline-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.synth-track-row.audio-track-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+}
+.synth-track-timeline {
+  background: rgba(10, 16, 30, 0.4);
+}
+.synth-note-block {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: none;
+  box-sizing: border-box;
+  z-index: 2;
+}
+.synth-note-block.pattern-sustain {
+  top: 16px;
+  height: 20px;
+  background: rgba(158, 193, 255, 0.48);
+  border: 1px solid rgba(158, 193, 255, 0.85);
+}
+.synth-note-block.pattern-block {
+  top: 12px;
+  height: 16px;
+  background: rgba(242, 181, 107, 0.65);
+  border: 1px solid rgba(242, 181, 107, 0.95);
+}
+.synth-note-block.pattern-arp {
+  top: 24px;
+  height: 9px;
+  background: rgba(143, 211, 199, 0.75);
+  border: 1px solid rgba(143, 211, 199, 0.95);
+}
+.synth-note-block.pattern-bassPulse {
+  top: 34px;
+  height: 9px;
+  background: rgba(200, 150, 255, 0.72);
+  border: 1px solid rgba(200, 150, 255, 0.95);
+}
+.soft-synth-add-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed rgba(120, 169, 255, 0.4);
+  border-radius: 8px;
+  background: rgba(120, 169, 255, 0.05);
+}
+.soft-synth-add-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cfe0ff;
+}
