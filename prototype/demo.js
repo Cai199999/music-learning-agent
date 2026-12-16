@@ -3491,7 +3491,13 @@
     rulerHandle.setAttribute('aria-label', '时间轴播放头手柄');
     rulerPlayhead.appendChild(rulerHandle);
     ruler.appendChild(rulerPlayhead);
-    board.appendChild(ruler);
+    // 标尺与所有轨道泳道放进同一个无缝堆叠容器：左列放轨道参数，右列共用同一条标尺/竖线/背景
+    const timelineStack = el('div', 'audio-timeline-stack');
+    const rulerRow = el('div', 'audio-timeline-ruler-row');
+    rulerRow.appendChild(el('div', 'audio-timeline-label-spacer', '轨道参数 / 标尺'));
+    rulerRow.appendChild(ruler);
+    timelineStack.appendChild(rulerRow);
+    board.appendChild(timelineStack);
     attachTimelineScrub(project, ruler, rulerHandle);
     wrap.appendChild(board);
 
@@ -3736,11 +3742,11 @@
         if (info) drawAudioClipWaveform(canvas, info, track.offsetSec, track.durationSec);
       });
       attachAudioClipDrag(clip, handleL, handleR, project, track, barSec, stepSec, totalSec);
-      wrap.appendChild(row);
+      timelineStack.appendChild(row);
     });
     // 同一条时间轴里继续渲染软音源轨（与音频轨同一个轨道组件/泳道，不新开面板）
     (project.synthTracks || []).forEach(function (synthTrack, index) {
-      wrap.appendChild(renderSynthTrackRow(project, synthTrack, index));
+      timelineStack.appendChild(renderSynthTrackRow(project, synthTrack, index));
     });
     wrap.appendChild(renderAddTrackControls(project));
     updateTimelinePlayheadDom(project);

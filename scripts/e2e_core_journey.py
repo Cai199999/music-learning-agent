@@ -465,6 +465,12 @@ const hasHomeBtn = buttons.includes('↺ 回到开头');
 const playheadCount = document.querySelectorAll('.timeline-playhead').length;
 const lanes = document.querySelectorAll('.audio-track-timeline').length;
 const rect = ruler.getBoundingClientRect();
+const firstLane = document.querySelector('.audio-track-timeline');
+const laneRect = firstLane.getBoundingClientRect();
+const stacked = Math.abs(rect.bottom - laneRect.top) <= 1.5;
+const aligned = Math.abs(rect.left - laneRect.left) <= 1.5 && Math.abs(rect.width - laneRect.width) <= 1.5;
+const stackHasAll = !!document.querySelector('.audio-timeline-stack > .audio-timeline-ruler-row') &&
+  !!document.querySelector('.audio-timeline-stack > .audio-track-row');
 const x = rect.left + rect.width * 0.5;
 const y = rect.top + rect.height / 2;
 function firePointer(type, target, cx, cy) {
@@ -484,10 +490,11 @@ const movedEvent = (st.events || []).some(e => e.name === 'timeline_playhead_mov
 const homeBtn = Array.from(board.querySelectorAll('button')).find(b => b.textContent.trim() === '↺ 回到开头');
 homeBtn.click();
 const posAfterHome = Number(document.querySelector('.audio-timeline-board').getAttribute('data-playhead-sec'));
-return { hasPlayBtn, hasAddBtn, hasHomeBtn, playheadCount, lanes, posAfterDrag, readoutAfterDrag, movedEvent, posAfterHome };
+return { hasPlayBtn, hasAddBtn, hasHomeBtn, playheadCount, lanes, stacked, aligned, stackHasAll, posAfterDrag, readoutAfterDrag, movedEvent, posAfterHome };
 """)
         if not (timeline["hasPlayBtn"] and timeline["hasAddBtn"] and timeline["hasHomeBtn"]
                 and timeline["playheadCount"] >= 2 and timeline["lanes"] == 1
+                and timeline["stacked"] and timeline["aligned"] and timeline["stackHasAll"]
                 and timeline["posAfterDrag"] > 5 and "/" in timeline["readoutAfterDrag"]
                 and "小节" in timeline["readoutAfterDrag"] and timeline["movedEvent"]
                 and timeline["posAfterHome"] == 0):
@@ -527,7 +534,15 @@ const addedInfo = {
   hasInlineLane: !!document.querySelector('.synth-track-row[data-track-id="synth-1"] .synth-track-timeline'),
   inlineInAudioPanel: !!document.querySelector('.project-audio-tracks .synth-track-row[data-track-id="synth-1"]'),
   noSeparateSynthPanel: !document.querySelector('.project-synth-tracks'),
-  sameTrackList: document.querySelectorAll('.project-audio-tracks > .audio-track-row').length >= 2
+  sameTrackList: document.querySelectorAll('.audio-timeline-stack > .audio-track-row').length >= 2,
+  seamlessLanes: (function () {
+    const lines = Array.from(document.querySelectorAll('.project-audio-tracks .audio-track-timeline'));
+    if (lines.length < 2) return false;
+    for (let i = 1; i < lines.length; i += 1) {
+      if (Math.abs(lines[i - 1].getBoundingClientRect().bottom - lines[i].getBoundingClientRect().top) > 1.5) return false;
+    }
+    return true;
+  })()
 };
 const patSel = document.querySelector('select[aria-label="第 1 条软音源轨音型"]');
 if (!patSel) throw new Error('找不到软音源轨音型选择');
@@ -549,7 +564,7 @@ return Object.assign(addedInfo, {
                 and synth_stage["mixChannel"] and synth_stage["sectionToggle"]
                 and synth_stage["addedEvent"] and synth_stage["hasRow"]
                 and synth_stage["hasInlineLane"] and synth_stage["inlineInAudioPanel"]
-                and synth_stage["noSeparateSynthPanel"] and synth_stage["sameTrackList"]
+                and synth_stage["noSeparateSynthPanel"] and synth_stage["sameTrackList"] and synth_stage["seamlessLanes"]
                 and synth_stage["patternAfter"] == "arp" and synth_stage["instrumentAfter"] == "synth"
                 and synth_stage["editedEvents"] >= 2):
             raise AssertionError("内置软音源轨添加/编辑异常: %r" % (synth_stage,))

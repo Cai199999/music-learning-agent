@@ -3027,3 +3027,68 @@
   font-weight: 600;
   color: #cfe0ff;
 }
+
+
+/* 多轨时间轴无缝堆叠：标尺与所有音频/软音源轨共用同一背景与竖线，中间无缝隙 */
+.audio-timeline-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  background: rgba(10, 16, 30, 0.45);
+}
+.audio-timeline-ruler-row,
+.audio-timeline-stack > .audio-track-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  padding: 0 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(10, 16, 30, 0.45);
+}
+.audio-timeline-ruler-row {
+  align-items: center;
+  min-height: 28px;
+}
+.audio-timeline-label-spacer {
+  font-size: 10px;
+  color: rgba(147, 164, 195, 0.75);
+  line-height: 28px;
+}
+.audio-timeline-stack .audio-timeline-ruler {
+  border: 0;
+  border-left: 1px solid rgba(140, 160, 200, 0.18);
+  border-right: 1px solid rgba(140, 160, 200, 0.18);
+  border-radius: 0;
+  background: transparent;
+  height: 28px;
+}
+.audio-timeline-stack .audio-track-controls {
+  padding: 6px 0;
+  align-content: flex-start;
+  align-items: center;
+}
+.audio-timeline-stack .audio-track-timeline {
+  border: 0;
+  border-left: 1px solid rgba(140, 160, 200, 0.18);
+  border-right: 1px solid rgba(140, 160, 200, 0.18);
+  border-radius: 0;
+  background: transparent;
+  min-height: 62px;
+  height: auto;
+  overflow: hidden;
+}
+.audio-timeline-stack .audio-track-timeline .timeline-playhead,
+.audio-timeline-stack .audio-timeline-ruler .timeline-playhead {
+  top: 0;
+  bottom: 0;
+}
+.audio-timeline-stack .audio-track-timeline:last-child,
+.audio-timeline-stack > .audio-track-row:last-child .audio-track-timeline {
+  border-bottom: 0;
+}

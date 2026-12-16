@@ -1057,3 +1057,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 用户要求“不要做两个组件”：移除独立软音源面板与 `renderSoftSynthPanel`，在 `renderAudioTracksPanel` 内用同一个 `.audio-track-row` 轨道组件（controls + 共用标尺/竖线的 `.audio-track-timeline` 泳道）依次渲染音频轨与软音源轨；软音源轨以生成音符块画在同一条时间轴上，时间轴下方统一提供 `renderAddTrackControls`（内置软音源一键组合 + 自定义）。
 - 说明：当前前端不是 React，而是原生 HTML/CSS/JS（UMD 纯逻辑模块 + 单一 `demo.js` 视图层，零构建）；本轮以合并组件/复用现有层次解决重复问题，不引入 React/构建链。
 - 测试：核心 E2E 更新为校验软音源轨在 `.project-audio-tracks` 同一轨道列表中、无独立 `.project-synth-tracks` 面板；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+### 2026-12-16 多轨时间轴标尺与泳道无缝贴合（竖线连续）
+
+- `demo.js`：标尺与所有音频轨/软音源轨泳道放入同一个 `.audio-timeline-stack` 容器；标尺行与轨道行采用同一左右两列网格（左列轨道参数、右列时间轴），标尺与泳道左右边界完全对齐、上下零间距，竖线播放头在标尺与各泳道之间连续无断开。
+- `demo.css`：移除标尺/泳道之间的横线与上下间隙，统一堆叠背景与左右分隔；E2E 新增几何断言：标尺底边与首个泳道顶边距离 ≤1.5px、左右/宽度对齐 ≤1.5px、多个泳道上下相邻无缝隙；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
