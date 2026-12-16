@@ -949,3 +949,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 现状盘点：作词 L1（仅占位课）、作曲 L2、编曲 L2、录音 L0（仅测评录音）、混音 L0、母带 L1；缺口包括歌词轨与对位/可唱性检查、段落级配器开关与轨道基础参数、离线 WAV 导出、音频轨录音/导入、轻量调音台与混音诊断、母带总线/响度反馈与 DAW 交接包。
 - 路线：Phase A（P0）词曲+编曲 8 小节闭环与离线 WAV；Phase B（P1）音频轨录音/导入、轻量调音台、混音诊断与导出；Phase C（P2）轻量母带、成品 WAV 与 DAW 交接包；完整歌拼接、云端音频与专业母带放后续 Phase D。
 - 文档给出工程数据模型扩展（lyrics/audioTracks/mix/sections.role）、新纯函数模块划分（lyrics-model/vocal-check/mix-model/audio-track-model/offline-render/loudness）、教学模板、质量门禁、风险与里程碑；README 已加入入口链接。
+
+### 2026-12-16 固化项目级开发原则（CLAUDE.md）
+
+- 新增项目根目录 `CLAUDE.md`：每次会话自动加载，固化三条强制原则——①数据库禁用物理外键（只用逻辑 ID + 应用层/事务保证一致性）；②所有环节可量化、可追溯、可测试、可检测；③不硬编码、先复用现有架构层次、禁止重复造轮子。
+- 同一原则已写入 `docs/theory/05_song_production_evolution_plan.md` 第 10 节，约束 Phase A/B/C/D 的实现与测试。
