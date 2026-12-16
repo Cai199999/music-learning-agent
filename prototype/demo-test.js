@@ -10,6 +10,8 @@ global.window.LyricsModel = require('./lyrics-model.js');
 global.window.VocalCheck = require('./vocal-check.js');
 global.window.MixModel = require('./mix-model.js');
 global.window.AudioTrackModel = require('./audio-track-model.js');
+global.window.SoftSynthModel = require('./soft-synth-model.js');
+global.window.MusicLogic = require('./logic.js');
 global.window.MasteringModel = require('./mastering-model.js');
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
@@ -2013,6 +2015,104 @@ test('音频轨支持乐段级开关并在试听/播放/对比配置中生效', 
   const diff = DEMO.compareProjects(project, snapshot);
   assert.strictEqual(diff.sections.tracks.changed, true);
   assert.ok(diff.summary.indexOf('「A 段」人声 开启') !== -1);
+});
+
+console.log('\n[24] 内置软音源轨（轻量，无插件）');
+
+test('添加/编辑/删除软音源轨：注册调音通道、乐段开关与播放/乐段/单小节配置', function () {
+  const project = DEMO.createProject(null);
+  assert.deepStrictEqual(project.synthTracks, []);
+  const added = DEMO.addProjectSynthTrack(project, {
+    name: '弦乐铺底', instrument: 'strings', pattern: 'sustain', octaveOffset: 1
+  });
+  assert.strictEqual(added.changed, true);
+  assert.strictEqual(added.track.id, 'synth-1');
+  assert.strictEqual(project.synthTracks.length, 1);
+  assert.ok(project.mix.tracks['synth-1']);
+  assert.strictEqual(project.sections[0].tracks['synth-1'], true);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.synthLayers.length, 1);
+  assert.strictEqual(loop.synthLayers[0].trackId, 'synth-1');
+  assert.strictEqual(loop.synthLayers[0].instrument, 'strings');
+  assert.ok(loop.synthLayers[0].events.length > 0);
+  assert.ok(loop.synthLayers[0].events.every(function (ev) { return ev.bar >= 0 && ev.bar < 8; }));
+  assert.strictEqual(loop.barTracks[0]['synth-1'], true);
+
+  // 编辑音型（换成八分分解）：事件数量变化
+  const beforeEvents = loop.synthLayers[0].events.length;
+  const up = DEMO.updateProjectSynthTrack(project, 'synth-1', { pattern: 'arp', instrument: 'synth', octaveOffset: 0 });
+  assert.strictEqual(up.changed, true);
+  assert.strictEqual(up.before.pattern, 'sustain');
+  assert.strictEqual(up.after.pattern, 'arp');
+  const loop2 = DEMO.projectToLoopConfig(project);
+  assert.ok(loop2.synthLayers[0].events.length > beforeEvents);
+
+  // 乐段级开关：第一段关闭后，全曲只剩第二段事件，乐段试听重映射 bar
+  DEMO.setProjectSectionTrack(project, 0, 'synth-1', false);
+  const loop3 = DEMO.projectToLoopConfig(project);
+  assert.ok(loop3.synthLayers[0].events.every(function (ev) { return ev.bar >= 4; }));
+  const sec1 = DEMO.projectSectionConfig(project, 1);
+  assert.ok(sec1.synthLayers.length === 1);
+  assert.ok(sec1.synthLayers[0].events.every(function (ev) { return ev.bar >= 0 && ev.bar < 4; }));
+  const bar0 = DEMO.projectBarConfig(project, 0);
+  assert.strictEqual(bar0.synthLayers.length, 0);
+  const bar5 = DEMO.projectBarConfig(project, 5);
+  assert.strictEqual(bar5.synthLayers.length, 1);
+  assert.ok(bar5.synthLayers[0].events.every(function (ev) { return ev.bar === 0; }));
+
+  // 静音/独奏会过滤 synthLayers
+  DEMO.setProjectTrackMix(project, 'synth-1', { mute: true });
+  assert.strictEqual(DEMO.projectToLoopConfig(project).synthLayers.length, 0);
+  DEMO.setProjectTrackMix(project, 'synth-1', { mute: false });
+
+  // 删除：清理通道与乐段键
+  const removed = DEMO.removeProjectSynthTrack(project, 'synth-1');
+  assert.strictEqual(removed.changed, true);
+  assert.strictEqual(project.synthTracks.length, 0);
+  assert.ok(!project.mix.tracks['synth-1']);
+  assert.ok(!('synth-1' in project.sections[0].tracks));
+  assert.strictEqual(DEMO.projectToLoopConfig(project).synthLayers.length, 0);
+});
+
+test('软音源轨进入版本对比/快照恢复/JSON 导入/MIDI 导出', function () {
+  const project = DEMO.createProject(null);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  DEMO.addProjectSynthTrack(project, { name: '钢琴和弦', instrument: 'piano', pattern: 'block', octaveOffset: 0 });
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.synthTracks.changed, true);
+  assert.ok(diff.summary.indexOf('软音源轨变了') !== -1);
+  assert.ok(diff.summary.indexOf('新增软音源「钢琴和弦」') !== -1);
+  const second = JSON.parse(JSON.stringify(project));
+  DEMO.updateProjectSynthTrack(project, 'synth-1', { pattern: 'arp', octaveOffset: 1 });
+  const diff2 = DEMO.compareProjects(project, second);
+  assert.ok(diff2.synthTracks.changed);
+  assert.ok(diff2.synthTracks.changes[0].fields.includes('pattern'));
+
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.deepStrictEqual(project.synthTracks, []);
+  assert.ok(!project.mix.tracks['synth-1']);
+
+  const imported = DEMO.importProjectJson(JSON.stringify({
+    title: '带软音源',
+    tracks: { melody: [], chords: ['C', 'G'], bass: ['C3', 'G2'], drums: ['none', 'none'] },
+    synthTracks: [{ id: 'synth-9', name: '弦乐', instrument: 'strings', pattern: 'sustain', octaveOffset: 0 }]
+  }));
+  assert.strictEqual(imported.synthTracks.length, 1);
+  assert.strictEqual(imported.synthTracks[0].name, '弦乐');
+  assert.ok(imported.mix.tracks['synth-9']);
+
+  // MIDI 导出：软音源写入独立通道（3+），解析后音符数增加
+  const synthProject = {
+    bars: 2, tempo: 100,
+    tracks: { melody: [{ bar: 0, step: 0, pitch: 72 }], chords: ['C', 'G'], bass: ['C3', 'G2'], drums: ['none', 'none'] },
+    synthTracks: [{ id: 'synth-1', name: '钢琴', instrument: 'piano', pattern: 'sustain', octaveOffset: 0 }]
+  };
+  const midiWithout = L.buildMidi({ tempo: 100, melody: synthProject.tracks.melody, chords: synthProject.tracks.chords, bass: synthProject.tracks.bass, drums: synthProject.tracks.drums });
+  const midiWith = L.buildMidi(DEMO.projectToMidiProject(synthProject));
+  const countWithout = L.parseMidi(midiWithout).noteCount;
+  const countWith = L.parseMidi(midiWith).noteCount;
+  // 2 小节 × C/G 三和弦 3 音 = 6 个软音源音符
+  assert.strictEqual(countWith - countWithout, 6);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

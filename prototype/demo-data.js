@@ -1211,6 +1211,9 @@
     project.audioTracks = root.AudioTrackModel
       ? root.AudioTrackModel.normalizeAudioTracks(project.audioTracks, bars)
       : (Array.isArray(project.audioTracks) ? project.audioTracks : []);
+    project.synthTracks = root.SoftSynthModel
+      ? root.SoftSynthModel.normalizeSynthTracks(project.synthTracks)
+      : (Array.isArray(project.synthTracks) ? project.synthTracks : []);
     if (root.MasteringModel) {
       project.mastering = root.MasteringModel.normalizeMastering(project.mastering);
     } else if (!project.mastering) {
@@ -1246,7 +1249,88 @@
     ensureProjectDesign(project);
     if (!root.MixModel) return [];
     const audioIds = (project.audioTracks || []).map(function (track) { return track.id; });
-    return root.MixModel.buildBarTracks(project.sections, project.mix, project.bars, audioIds);
+    const synthIds = (project.synthTracks || []).map(function (track) { return track.id; });
+    return root.MixModel.buildBarTracks(project.sections, project.mix, project.bars, audioIds.concat(synthIds));
+  }
+
+  // 内置软音源轨：按小节范围生成事件（跟随和弦进行；按乐段开关/静音独奏过滤，并重映射 bar 起点）
+  function synthLayersForRange(project, rangeStartBar, rangeBars) {
+    if (!root.SoftSynthModel) return [];
+    const chordMap = (root.MusicLogic && root.MusicLogic.CHORDS) || {};
+    const layers = [];
+    (project.synthTracks || []).forEach(function (track) {
+      if (root.MixModel && !root.MixModel.isTrackAudible(project.mix, track.id)) return;
+      const fullEvents = root.SoftSynthModel.buildSynthEvents(track, project, chordMap);
+      const events = [];
+      fullEvents.forEach(function (ev) {
+        if (ev.bar < rangeStartBar || ev.bar >= rangeStartBar + rangeBars) return;
+        const sec = sectionAtBar(project, ev.bar);
+        if (sec && sec.tracks && sec.tracks[track.id] === false) return;
+        events.push({ bar: ev.bar - rangeStartBar, step: ev.step, pitch: ev.pitch, len: ev.len });
+      });
+      if (events.length) {
+        layers.push({
+          trackId: track.id,
+          instrument: track.instrument,
+          pattern: track.pattern,
+          octaveOffset: track.octaveOffset,
+          events: events
+        });
+      }
+    });
+    return layers;
+  }
+
+  function addProjectSynthTrack(project, patch) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.SoftSynthModel) return { changed: false, reason: '软音源模型未加载' };
+    const res = root.SoftSynthModel.addSynthTrack(project.synthTracks, patch);
+    if (!res.changed) return res;
+    project.synthTracks = res.synthTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      track: res.track,
+      synthTracks: project.synthTracks,
+      mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null
+    };
+  }
+
+  function updateProjectSynthTrack(project, trackId, patch) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.SoftSynthModel) return { changed: false, reason: '软音源模型未加载' };
+    const res = root.SoftSynthModel.updateSynthTrack(project.synthTracks, trackId, patch);
+    if (!res.changed) return res;
+    project.synthTracks = res.synthTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      track: res.track,
+      before: res.before,
+      after: res.after,
+      synthTracks: project.synthTracks
+    };
+  }
+
+  function removeProjectSynthTrack(project, trackId) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.SoftSynthModel) return { changed: false, reason: '软音源模型未加载' };
+    const res = root.SoftSynthModel.removeSynthTrack(project.synthTracks, trackId);
+    if (!res.changed) return res;
+    project.synthTracks = res.synthTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      removed: res.removed,
+      synthTracks: project.synthTracks,
+      mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null
+    };
   }
 
   function audioClipsForRange(project, rangeStartBar, rangeBars) {
@@ -1757,7 +1841,8 @@
       mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null,
       mastering: project.mastering ? JSON.parse(JSON.stringify(project.mastering)) : null,
       barTracks: barTracks,
-      audioClips: audioClipsForRange(project, 0, project.bars || 8)
+      audioClips: audioClipsForRange(project, 0, project.bars || 8),
+      synthLayers: synthLayersForRange(project, 0, project.bars || 8)
     };
   }
 
@@ -1782,7 +1867,8 @@
       bass: [((project.tracks.bass || [])[bar]) || null],
       drums: [((project.tracks.drums || [])[bar]) || 'none'],
       barTracks: base.barTracks && base.barTracks[bar] ? [Object.assign({}, base.barTracks[bar])] : [],
-      audioClips: audioClipsForRange(project, bar, 1)
+      audioClips: audioClipsForRange(project, bar, 1),
+      synthLayers: synthLayersForRange(project, bar, 1)
     });
   }
 
@@ -1814,6 +1900,7 @@
       drums: (base.drums || []).slice(start, end),
       barTracks: (base.barTracks || []).slice(start, end),
       audioClips: audioClipsForRange(project, start, section.bars),
+      synthLayers: synthLayersForRange(project, start, section.bars),
       section: {
         id: section.id,
         name: section.name,
@@ -1846,7 +1933,8 @@
       }),
       drums: project.tracks.drums.map(function (pattern, bar) {
         return enabled(bar, 'drums') ? pattern : 'none';
-      })
+      }),
+      synthLayers: synthLayersForRange(project, 0, project.bars)
     };
   }
 
@@ -2148,6 +2236,12 @@
     if (masteringDiff.changed) {
       parts.push('母带参数变了：' + masteringDiff.summary);
     }
+    const synthTrackDiff = root.SoftSynthModel
+      ? root.SoftSynthModel.diffSynthTracks(cur.synthTracks, old.synthTracks)
+      : { changed: false, changes: [], summary: '' };
+    if (synthTrackDiff.changed) {
+      parts.push('软音源轨变了：' + synthTrackDiff.summary);
+    }
     const same = !parts.length;
     return {
       same: same,
@@ -2173,6 +2267,7 @@
       },
       mix: mixDiff,
       audioTracks: audioTrackDiff,
+      synthTracks: synthTrackDiff,
       mastering: masteringDiff
     };
   }
@@ -2187,6 +2282,7 @@
     if (snapshot.mix) project.mix = JSON.parse(JSON.stringify(snapshot.mix));
     if (snapshot.mastering) project.mastering = JSON.parse(JSON.stringify(snapshot.mastering));
     if (snapshot.audioTracks) project.audioTracks = JSON.parse(JSON.stringify(snapshot.audioTracks));
+    if (snapshot.synthTracks) project.synthTracks = JSON.parse(JSON.stringify(snapshot.synthTracks));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
     if (snapshot.source) project.source = snapshot.source;
@@ -2310,6 +2406,7 @@
       mix: raw.mix,
       mastering: raw.mastering,
       audioTracks: raw.audioTracks,
+      synthTracks: raw.synthTracks,
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
     });
@@ -2634,6 +2731,10 @@
     addProjectAudioTrack: addProjectAudioTrack,
     updateProjectAudioTrack: updateProjectAudioTrack,
     removeProjectAudioTrack: removeProjectAudioTrack,
+    addProjectSynthTrack: addProjectSynthTrack,
+    updateProjectSynthTrack: updateProjectSynthTrack,
+    removeProjectSynthTrack: removeProjectSynthTrack,
+    synthLayersForRange: synthLayersForRange,
     setProjectMastering: setProjectMastering,
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,

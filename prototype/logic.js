@@ -947,6 +947,22 @@
       addEvent(tick + ticksPerBar - 10, 0, [0x82, pitch, 0]);
     });
 
+    // 内置软音源轨（可选）：每条软音源写入独立 MIDI 通道（3/4/5/6/7/8，最多 6 条）
+    (safe.synthLayers || []).forEach(function (layer, layerIndex) {
+      if (!layer || !Array.isArray(layer.events)) return;
+      const channel = 3 + (layerIndex % 6);
+      const statusOn = 0x90 | channel;
+      const statusOff = 0x80 | channel;
+      layer.events.forEach(function (ev) {
+        if (!ev || !isFinite(Number(ev.pitch))) return;
+        const pitch = Math.max(0, Math.min(127, Math.round(Number(ev.pitch))));
+        const len = Math.max(1, Math.min(stepsPerBar, Math.round(Number(ev.len) || 1)));
+        const tick = (ev.bar * stepsPerBar + ev.step) * ticksPerStep;
+        addEvent(tick, 1, [statusOn, pitch, 80]);
+        addEvent(tick + ticksPerStep * len, 0, [statusOff, pitch, 0]);
+      });
+    });
+
     // 鼓组（每小节一个 pattern id，channel 9；只处理当前小节的 8 分网格内）
     (safe.drums || []).forEach(function (patternId, bar) {
       const pattern = DRUM_MIDI_PATTERNS[patternId];

@@ -197,11 +197,15 @@
     const audioIds = Array.isArray(project.audioTracks)
       ? project.audioTracks.map(function (track) { return track && track.id; }).filter(Boolean)
       : [];
-    project.mix = syncMixChannels(project.mix, audioIds);
+    const synthIds = Array.isArray(project.synthTracks)
+      ? project.synthTracks.map(function (track) { return track && track.id; }).filter(Boolean)
+      : [];
+    const extraIds = audioIds.concat(synthIds);
+    project.mix = syncMixChannels(project.mix, extraIds);
     if (Array.isArray(project.sections)) {
       project.sections.forEach(function (section) {
         if (!section || typeof section !== 'object') return;
-        section.tracks = normalizeSectionTracks(section.tracks, audioIds);
+        section.tracks = normalizeSectionTracks(section.tracks, extraIds);
       });
     }
     return project;

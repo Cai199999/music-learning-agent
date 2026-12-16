@@ -496,6 +496,58 @@ return { hasPlayBtn, hasAddBtn, hasHomeBtn, playheadCount, lanes, posAfterDrag, 
         print("  ✓ 多轨时间轴：竖线播放头可拖动定位、回到开头、添加音轨/从竖线播放按钮")
 
         # ------------------------------------------------------------
+        # 6 前：添加内置软音源轨（不导入音频）
+        synth_stage = sync("""
+function fresh() {
+  const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+  const st = raw && raw.state ? raw.state : raw;
+  const projects = st.projects || {};
+  const keys = Object.keys(projects);
+  const evs = st.events || [];
+  return { project: keys.length ? projects[keys[0]] : null, evs, has: name => evs.some(e => e.name === name) };
+}
+const panel = document.querySelector('.project-synth-tracks');
+if (!panel) throw new Error('缺少软音源轨面板');
+const quick = Array.from(panel.querySelectorAll('button')).find(b => b.textContent.trim() === '＋ 弦乐铺底');
+if (!quick) throw new Error('缺少“＋ 弦乐铺底”一键软音源按钮');
+quick.click();
+let f = fresh();
+const added = f.project.synthTracks[0] || null;
+const addedInfo = {
+  count: f.project.synthTracks.length,
+  id: added ? added.id : '',
+  instrument: added ? added.instrument : '',
+  pattern: added ? added.pattern : '',
+  mixChannel: !!(added && f.project.mix.tracks[added.id]),
+  sectionToggle: !!(added && f.project.sections[0].tracks[added.id] !== false),
+  addedEvent: f.has('synth_track_added'),
+  hasRow: !!document.querySelector('.synth-track-row[data-track-id="synth-1"]')
+};
+const patSel = document.querySelector('select[aria-label="第 1 条软音源轨音型"]');
+if (!patSel) throw new Error('找不到软音源轨音型选择');
+patSel.value = 'arp';
+patSel.dispatchEvent(new Event('change', { bubbles: true }));
+const instSel = document.querySelector('select[aria-label="第 1 条软音源轨音色"]');
+if (!instSel) throw new Error('找不到软音源轨音色选择');
+instSel.value = 'synth';
+instSel.dispatchEvent(new Event('change', { bubbles: true }));
+f = fresh();
+return Object.assign(addedInfo, {
+  patternAfter: f.project.synthTracks[0].pattern,
+  instrumentAfter: f.project.synthTracks[0].instrument,
+  editedEvents: f.evs.filter(e => e.name === 'synth_track_edited').length
+});
+""")
+        if not (synth_stage["count"] == 1 and synth_stage["id"] == "synth-1"
+                and synth_stage["instrument"] == "strings" and synth_stage["pattern"] == "sustain"
+                and synth_stage["mixChannel"] and synth_stage["sectionToggle"]
+                and synth_stage["addedEvent"] and synth_stage["hasRow"]
+                and synth_stage["patternAfter"] == "arp" and synth_stage["instrumentAfter"] == "synth"
+                and synth_stage["editedEvents"] >= 2):
+            raise AssertionError("内置软音源轨添加/编辑异常: %r" % (synth_stage,))
+        results["synth_stage"] = synth_stage
+        print("  ✓ 添加内置软音源轨：弦乐铺底 → 编辑音型/音色（不导入音频）")
+
         # 6. 混音：调音台参数 + 混音诊断
         # ------------------------------------------------------------
         audio_mix = sync("""
@@ -639,7 +691,7 @@ const keyEvents = [
   'project_created', 'note_added', 'progression_applied', 'lyrics_edited',
   'lyric_check_run', 'vocal_check_run', 'project_drums_changed',
   'section_instruments_changed', 'track_mix_changed', 'audio_track_imported',
-  'audio_track_edited', 'timeline_playhead_moved', 'mix_diagnosis_run', 'mastering_changed',
+  'audio_track_edited', 'timeline_playhead_moved', 'synth_track_added', 'synth_track_edited', 'mix_diagnosis_run', 'mastering_changed',
   'loudness_checked', 'project_final_wav_exported', 'daw_package_exported',
   'user_data_exported'
 ];

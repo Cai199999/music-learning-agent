@@ -89,6 +89,16 @@
         stemFile: stemByTrack[track.id] || null
       };
     }) : [];
+    const synthTracks = Array.isArray(p.synthTracks) ? p.synthTracks.map(function (track) {
+      return {
+        id: track.id || '',
+        name: track.name || '',
+        instrument: track.instrument || 'piano',
+        pattern: track.pattern || 'sustain',
+        octaveOffset: Number(track.octaveOffset) || 0,
+        stemFile: stemByTrack[track.id] || null
+      };
+    }) : [];
     const midiFileName = opts.midiFileName || (safeFilePart(p.title || 'expression-project') + '.mid');
     const notesFileName = opts.notesFileName || buildDawPackageFileName(p);
     const exportedAt = opts.exportedAt || new Date().toISOString();
@@ -123,6 +133,7 @@
       mix: mix,
       mastering: mastering,
       audioTracks: audioTracks,
+      synthTracks: synthTracks,
       files: {
         midi: { fileName: midiFileName, included: true },
         stems: stemList,
@@ -146,6 +157,7 @@
       melodyNotes: Array.isArray(data.melody) ? data.melody.length : 0,
       lyricsLines: Array.isArray(data.lyrics) ? data.lyrics.length : 0,
       audioTracks: Array.isArray(data.audioTracks) ? data.audioTracks.length : 0,
+      synthTracks: Array.isArray(data.synthTracks) ? data.synthTracks.length : 0,
       stems: data.files && Array.isArray(data.files.stems) ? data.files.stems.length : 0,
       midiFileName: data.files && data.files.midi ? data.files.midi.fileName : '',
       notesFileName: data.files && data.files.notes ? data.files.notes.fileName : ''

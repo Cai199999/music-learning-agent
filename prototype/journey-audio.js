@@ -653,6 +653,23 @@
       });
     });
 
+    // 内置软音源轨（Phase B+ 轻量软音源）：复用同一合成器与通道条，按事件网格排程
+    (config.synthLayers || []).forEach((layer) => {
+      if (!layer || !Array.isArray(layer.events)) return;
+      const bus = buses[layer.trackId];
+      if (!bus) return;
+      const instrument = layer.instrument || 'piano';
+      layer.events.forEach((ev) => {
+        if (!ev || !isFinite(Number(ev.pitch))) return;
+        if (!barTrackEnabled(config, ev.bar, layer.trackId)) return;
+        const len = Math.max(1, Math.min(16, Math.round(Number(ev.len) || 1)));
+        const duration = stepSec * len * 0.92;
+        const seg = scheduleSegment((ev.bar * 8 + ev.step) * stepSec, duration);
+        if (!seg) return;
+        this.scheduleVoice(ev.pitch, seg.when, seg.duration, 'sawtooth', 0.065, 1800, 0, instrument, bus);
+      });
+    });
+
     // 音频轨片段（录音/导入；buffer 由调用方预解码后挂到 audioClips[].buffer）
     this.scheduleAudioClips(config, buses, start, offsetSec);
 

@@ -41,7 +41,8 @@ function sampleProject() {
     lyrics: { lines: [{ id: 'line-1', text: '夏天的风吹过', startBar: 0, bars: 4 }] },
     mix: { tracks: { melody: { gain: 0.8, pan: 0 } }, master: { gain: 1 } },
     mastering: { enabled: true, eq: { low: 0, mid: 0, high: 0 }, comp: { enabled: false }, limiter: { enabled: true, threshold: -1 }, targetLufs: -14 },
-    audioTracks: [{ id: 'audio-1', name: '主唱', kind: 'vocal', source: 'recording', fileName: 'vocal.wav', startBar: 1, offsetSec: 0.5, durationSec: 5, fadeInSec: 0.2, fadeOutSec: 0.3, blobKey: 'secret-blob-key' }]
+    audioTracks: [{ id: 'audio-1', name: '主唱', kind: 'vocal', source: 'recording', fileName: 'vocal.wav', startBar: 1, offsetSec: 0.5, durationSec: 5, fadeInSec: 0.2, fadeOutSec: 0.3, blobKey: 'secret-blob-key' }],
+    synthTracks: [{ id: 'synth-1', name: '弦乐铺底', instrument: 'strings', pattern: 'sustain', octaveOffset: 0 }]
   };
 }
 
@@ -53,7 +54,8 @@ check('buildProjectNotes 汇总工程/歌词/混音/母带/音频轨/文件清�
     notesFileName: 'summer-daw.json',
     stems: [
       { trackId: 'melody', label: '主旋律', fileName: 'stem-melody.wav', bytes: 1000, durationSec: 16 },
-      { trackId: 'audio-1', label: '主唱', fileName: 'stem-vocal.wav', bytes: 2000, durationSec: 5 }
+      { trackId: 'audio-1', label: '主唱', fileName: 'stem-vocal.wav', bytes: 2000, durationSec: 5 },
+      { trackId: 'synth-1', label: '弦乐铺底', fileName: 'stem-strings.wav', bytes: 3000, durationSec: 16 }
     ]
   });
   assert.strictEqual(notes.format, DP.FORMAT);
@@ -73,13 +75,17 @@ check('buildProjectNotes 汇总工程/歌词/混音/母带/音频轨/文件清�
   assert.strictEqual(notes.mastering.targetLufs, -14);
   assert.strictEqual(notes.audioTracks.length, 1);
   assert.strictEqual(notes.audioTracks[0].stemFile, 'stem-vocal.wav');
+  assert.strictEqual(notes.synthTracks.length, 1);
+  assert.strictEqual(notes.synthTracks[0].name, '弦乐铺底');
+  assert.strictEqual(notes.synthTracks[0].instrument, 'strings');
+  assert.strictEqual(notes.synthTracks[0].stemFile, 'stem-strings.wav');
   assert.ok(!('blobKey' in notes.audioTracks[0]));
   assert.strictEqual(notes.files.midi.fileName, 'summer.mid');
-  assert.strictEqual(notes.files.stems.length, 2);
+  assert.strictEqual(notes.files.stems.length, 3);
   assert.strictEqual(notes.files.notes.fileName, 'summer-daw.json');
   assert.ok(Array.isArray(notes.handoffNotes) && notes.handoffNotes.length >= 3);
   assert.deepStrictEqual(DP.summarizeHandoff(notes), {
-    bars: 8, sections: 2, melodyNotes: 1, lyricsLines: 1, audioTracks: 1, stems: 2,
+    bars: 8, sections: 2, melodyNotes: 1, lyricsLines: 1, audioTracks: 1, synthTracks: 1, stems: 3,
     midiFileName: 'summer.mid', notesFileName: 'summer-daw.json'
   });
 });
@@ -95,8 +101,9 @@ check('buildProjectNotes 对残缺/空工程安全兜底', function () {
   assert.deepStrictEqual(notes.audioTracks, []);
   assert.strictEqual(notes.files.stems.length, 0);
   assert.deepStrictEqual(DP.summarizeHandoff({}), {
-    bars: 0, sections: 0, melodyNotes: 0, lyricsLines: 0, audioTracks: 0, stems: 0, midiFileName: '', notesFileName: ''
+    bars: 0, sections: 0, melodyNotes: 0, lyricsLines: 0, audioTracks: 0, synthTracks: 0, stems: 0, midiFileName: '', notesFileName: ''
   });
+  assert.deepStrictEqual(notes.synthTracks, []);
 });
 
 check('buildDawPackageFileName 清理非法字符并带可选后缀', function () {

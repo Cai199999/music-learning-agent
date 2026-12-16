@@ -39,6 +39,7 @@
         mix: project.mix || null,
         mastering: project.mastering || null,
         audioTracks: Array.isArray(project.audioTracks) ? project.audioTracks : [],
+        synthTracks: Array.isArray(project.synthTracks) ? project.synthTracks : [],
         versions: project.versions || [],
         updatedAt: project.updatedAt || null
       };
