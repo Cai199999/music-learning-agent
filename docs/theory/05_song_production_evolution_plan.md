@@ -3,6 +3,7 @@
 > 日期：2026-12-16
 > 依据：`docs/theory/02_evolution_plan.md`、`docs/theory/04_pre_engineering_readiness.md` 与当前原型实现（2026-12-16）
 > 定位：面向“完成一首歌的最基础流程”的专项演进路线。与总纲 `02_evolution_plan.md` 并行；在不改变“AI 只教不做、不生成音频、不绑定 DAW”原则的前提下，补齐 **词曲 → 编曲 → 录音 → 混音 → 母带** 五个阶段的可操作学习闭环。
+> **平台定位（2026-12-16，v1.0）**：本计划的五阶段 8 小节闭环是“音乐灵感捕获器 + 多邻国式学习平台”中的核心练习场，详见 `docs/theory/06_platform_positioning_v1.md`。
 
 ---
 

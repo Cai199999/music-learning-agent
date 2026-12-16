@@ -1,14 +1,17 @@
-# 音乐表达教学平台（调研 / 原型）
+# 音乐灵感捕获与学习平台（调研 / 原型）
 
-面向零基础用户的音乐创作学习平台：**学习中心**提供系统课程与能力数据；**AI 路线规划**是其中一个功能，把情感/想说的话变成一首歌。严格不提供 AI 生成/合成音频。
+**第一版平台定位（v1.0，2026-12-16）**：面向零基础音乐创作的音乐灵感捕获器和学习平台（类似多邻国）。先捕获灵感（一句话、画面、哼唱/录音、参考音频、真实歌曲案例），再用小步闯关式学习路径与 8 小节实验室，带零基础用户走过词曲 → 编曲 → 录音 → 混音 → 母带；AI 路线规划是其中一个功能，只做分析、规划与反馈，严格不提供 AI 生成/合成音频。
+
+> 正式定位文档：[平台定位 v1.0](docs/theory/06_platform_positioning_v1.md)
 
 ## 主入口
 
-**[学习中心](prototype/center.html)** — 系统学习平台：6 个基础阶段 + 1 个进阶轨道；有想表达的东西时，用其中的 AI 路线规划功能生成路线。
+**[需求 Demo（当前主原型）](prototype/demo.html)** — 灵感捕获/音频分析 + 学习路线 + 8 小节实验室（词曲/编曲/录音/混音/母带）+ 个人中心。
+
+*(早期概念原型：[学习中心](prototype/center.html)、[课程播放器](prototype/journey.html)、[8 小节工作室](prototype/index.html)；后续按定位 v1.0 收拢。)*
 
 ## 现在有什么
 
-- [需求 Demo（推荐先看）](prototype/demo.html) — 学习中心 + AI 路线规划 + 学习面板 + 个人中心 + 本地真实音频分析
 - [真实歌曲案例拆解](docs/song-cases.md) — 《晴天》《海阔天空》《Love Song》与 4536251 二段式前奏如何映射到平台路径
 - [理论基础调研原文](docs/theory/00_theory_basis_user_input.md) — 非正式学习 / 建构主义 / 先声音后符号 / 4EX / 乐感多维量化
 - [平台理论基础与差距分析](docs/theory/01_platform_theory_and_gaps.md) — 理论如何约束平台设计、当前缺什么、P0/P1 路线
@@ -20,11 +23,12 @@
 - [最小后端契约与数据模型草案](docs/theory/03_backend_contract_draft.md) — Phase 3 预热：实体/API/事件映射/只读 AI 契约/隐私草案
 - [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单
 - [歌曲制作五阶段演进计划](docs/theory/05_song_production_evolution_plan.md) — 词曲→编曲→录音→混音→母带：8 小节学习闭环、现状差距与 Phase A/B/C 路线
+- [平台定位 v1.0](docs/theory/06_platform_positioning_v1.md) — 第一版正式定位：音乐灵感捕获器 + 多邻国式学习平台（2026-12-16）
 - [项目简报](docs/memory/00_project_brief.md)
 - [一页调研](docs/explainer.html)
-- [学习中心（主入口）](prototype/center.html) — 系统课程地图 + 零基础系统路线 + AI 路线规划功能
-- [课程播放器](prototype/journey.html) — 执行系统路线或 AI 路线
-- [8 小节工作室](prototype/index.html) — 写 8 小节 + AI 诊断 + 报告
+- [学习中心（早期原型）](prototype/center.html) — 课程地图 + 基础路线 + AI 路线规划（后续按定位 v1.0 收拢为学习路径/关卡）
+- [课程播放器（早期原型）](prototype/journey.html) — 执行系统路线或 AI 路线
+- [8 小节工作室（早期原型）](prototype/index.html) — 写 8 小节 + AI 诊断 + 报告
 - [原型说明](prototype/README.md)
 
 ## 测试
