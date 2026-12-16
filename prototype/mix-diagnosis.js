@@ -196,9 +196,86 @@
     };
   }
 
+  // 根据诊断结果生成“可选的下一步”候选项（只描述参数变化；由用户点击后应用，不自动修改）
+  function buildMixSuggestions(report, mix) {
+    const issues = report && Array.isArray(report.issues) ? report.issues : [];
+    const codes = issues.map(function (item) { return item.code; });
+    const tracks = mix && mix.tracks && typeof mix.tracks === 'object' ? mix.tracks : {};
+    const suggestions = [];
+    function num(value, fallback) {
+      const n = Number(value);
+      return isFinite(n) ? n : fallback;
+    }
+    function round2(v) { return Math.round(v * 100) / 100; }
+    function addGainSuggestion(id, track, ratio, reason) {
+      const current = tracks[track] ? num(tracks[track].gain, 1) : 1;
+      if (current <= 0) return;
+      const next = round2(Math.max(0, current * ratio));
+      if (next === current) return;
+      suggestions.push({
+        id: id,
+        track: track,
+        field: 'gain',
+        patch: { gain: next },
+        value: next,
+        label: (TRACK_LABELS_FOR_SUGGEST[track] || track) + '音量 ' + Math.round(current * 100) + '% → ' + Math.round(next * 100) + '%',
+        reason: reason
+      });
+    }
+    function addEqSuggestion(id, track, band, delta, reason) {
+      const current = tracks[track] && tracks[track].eq ? num(tracks[track].eq[band], 0) : 0;
+      const next = round2(Math.max(-12, Math.min(12, current + delta)));
+      if (next === current) return;
+      const bandLabel = { low: '低频', mid: '中频', high: '高频' }[band] || band;
+      suggestions.push({
+        id: id,
+        track: track,
+        field: 'eq.' + band,
+        patch: (function () { const eq = {}; eq[band] = next; return { eq: eq }; })(),
+        value: next,
+        label: (TRACK_LABELS_FOR_SUGGEST[track] || track) + bandLabel + ' EQ ' + (next > 0 ? '+' : '') + next + ' dB',
+        reason: reason
+      });
+    }
+    if (codes.indexOf('low_heavy') !== -1 || codes.indexOf('vocal_masking') !== -1) {
+      addGainSuggestion('bass_gain_down', 'bass', 0.8, '降低低频堆积，给主旋律/人声留空间；建议改后再跑一次混音诊断对比');
+      addGainSuggestion('drums_gain_down', 'drums', 0.85, '把鼓组力度收一点，降低低频与整体拥挤感');
+      addEqSuggestion('chords_low_cut', 'chords', 'low', -2, '给和弦低频做一点衰减，减少浑浊');
+    }
+    if (codes.indexOf('high_harsh') !== -1) {
+      addEqSuggestion('melody_high_cut', 'melody', 'high', -2, '收敛主旋律高频，降低刺耳感');
+      addEqSuggestion('chords_high_cut', 'chords', 'high', -2, '收敛和弦高频，让整体更耐听');
+    }
+    if (codes.indexOf('too_loud') !== -1) {
+      const masterGain = mix && mix.master ? num(mix.master.gain, 1) : 1;
+      const nextMaster = round2(Math.max(0, masterGain * Math.pow(10, -1 / 20)));
+      if (nextMaster !== masterGain) {
+        suggestions.push({
+          id: 'master_gain_down',
+          track: 'master',
+          field: 'master.gain',
+          patch: { gain: nextMaster },
+          value: nextMaster,
+          label: '总输出增益 ' + Math.round(masterGain * 100) + '% → ' + Math.round(nextMaster * 100) + '%（约 -1 dB）',
+          reason: '整体偏响时先留一点余量，再复查混音诊断'
+        });
+      }
+    }
+    return suggestions;
+  }
+
+  // 仅用于候选项文案的轨道名称表（与 mix-model 的轨道标签保持一致）
+  const TRACK_LABELS_FOR_SUGGEST = {
+    melody: '主旋律',
+    chords: '和弦',
+    bass: '贝斯',
+    drums: '鼓组'
+  };
+
   return {
     LIMITS: LIMITS,
     measureChannels: measureChannels,
-    diagnoseMix: diagnoseMix
+    diagnoseMix: diagnoseMix,
+    buildMixSuggestions: buildMixSuggestions
   };
 });

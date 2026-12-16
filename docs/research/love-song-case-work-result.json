@@ -22,7 +22,7 @@
       "progressionTemplate": "borrowed-cmajor"
     },
     "caseOpenedEvent": {
-      "routeId": "route-1797395059810",
+      "routeId": "route-1797395406081",
       "modeLabel": "真实歌曲案例",
       "lessons": [
         "intent-map",
@@ -35,7 +35,7 @@
     }
   },
   "project_initial": {
-    "projectId": "project-1797395060537",
+    "projectId": "project-1797395406839",
     "title": "案例：方大同《Love Song》",
     "bars": 8,
     "tempo": 68,
@@ -268,7 +268,7 @@
         "instrument": "electricPiano",
         "pattern": "arp",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T04:24:22.693Z"
+        "createdAt": "2026-12-16T04:30:09.495Z"
       },
       {
         "id": "synth-2",
@@ -276,7 +276,7 @@
         "instrument": "strings",
         "pattern": "sustain",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T04:24:22.700Z"
+        "createdAt": "2026-12-16T04:30:09.509Z"
       }
     ],
     "synthEvents": 2,
@@ -401,7 +401,7 @@
     "trackMixChangedEvents": 6,
     "mixerRows": 7,
     "diagnosisInput": {
-      "projectId": "project-1797395060537",
+      "projectId": "project-1797395406839",
       "bars": 8,
       "tempo": 68,
       "audioTrackCount": 0,
@@ -633,7 +633,7 @@
     },
     "loudnessCheckFirst": {
       "input": {
-        "projectId": "project-1797395060537",
+        "projectId": "project-1797395406839",
         "bars": 8,
         "tempo": 68,
         "mastering": {
@@ -696,7 +696,7 @@
     },
     "loudnessCheck": {
       "input": {
-        "projectId": "project-1797395060537",
+        "projectId": "project-1797395406839",
         "bars": 8,
         "tempo": 68,
         "mastering": {
@@ -810,6 +810,18 @@
         "midiFileName": "案例：方大同《Love-Song》.mid",
         "notesFileName": "案例：方大同《Love-Song》-daw-handoff.json"
       },
+      "packageFileName": "案例：方大同《Love-Song》-daw-handoff.zip",
+      "packageBytes": 31801595,
+      "packageEntries": [
+        "案例：方大同《Love-Song》.mid",
+        "案例：方大同《Love-Song》-daw-handoff.json",
+        "案例：方大同《Love-Song》-68bpm-stem-melody-主旋律.wav",
+        "案例：方大同《Love-Song》-68bpm-stem-chords-和弦.wav",
+        "案例：方大同《Love-Song》-68bpm-stem-bass-贝斯.wav",
+        "案例：方大同《Love-Song》-68bpm-stem-drums-鼓组.wav",
+        "案例：方大同《Love-Song》-68bpm-stem-synth-1-电钢分解.wav",
+        "案例：方大同《Love-Song》-68bpm-stem-synth-2-弦乐铺底.wav"
+      ],
       "midiFileName": "案例：方大同《Love-Song》.mid",
       "midiBytes": 1553,
       "notesFileName": "案例：方大同《Love-Song》-daw-handoff.json",
@@ -873,7 +885,7 @@
     }
   },
   "final_project": {
-    "id": "project-1797395060537",
+    "id": "project-1797395406839",
     "title": "案例：方大同《Love Song》",
     "bars": 8,
     "tempo": 68,
@@ -937,7 +949,7 @@
         "instrument": "electricPiano",
         "pattern": "arp",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T04:24:22.693Z"
+        "createdAt": "2026-12-16T04:30:09.495Z"
       },
       {
         "id": "synth-2",
@@ -945,7 +957,7 @@
         "instrument": "strings",
         "pattern": "sustain",
         "octaveOffset": 0,
-        "createdAt": "2026-12-16T04:24:22.700Z"
+        "createdAt": "2026-12-16T04:30:09.509Z"
       }
     ],
     "mastering": {

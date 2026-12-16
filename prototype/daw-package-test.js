@@ -112,5 +112,35 @@ check('buildDawPackageFileName 清理非法字符并带可选后缀', function (
   assert.strictEqual(DP.buildDawPackageFileName({ title: '' }), 'expression-project-daw-handoff.json');
 });
 
+check('buildZip 生成无压缩 ZIP：本地头/中央目录/EOCD/CRC32 正确', function () {
+  assert.strictEqual(DP.crc32(new TextEncoder().encode('hello')), 0x3610a686);
+  const zip = DP.buildZip([
+    { name: 'readme.txt', data: 'hello' },
+    { name: '分轨/melody.wav', data: new Uint8Array([82, 73, 70, 70]) }
+  ], { date: '2026-12-16T10:00:00.000Z' });
+  assert.ok(zip instanceof Uint8Array);
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  // 本地文件头
+  assert.strictEqual(view.getUint32(0, true), 0x04034b50);
+  assert.strictEqual(view.getUint16(8, true), 0); // store
+  assert.strictEqual(view.getUint32(14, true), 0x3610a686);
+  assert.strictEqual(view.getUint32(18, true), 5);
+  assert.strictEqual(view.getUint16(26, true), 10);
+  assert.strictEqual(String.fromCharCode.apply(null, Array.from(zip.slice(30, 40))), 'readme.txt');
+  assert.strictEqual(String.fromCharCode.apply(null, Array.from(zip.slice(40, 45))), 'hello');
+  // EOCD 位于末尾
+  const eocdPos = zip.length - 22;
+  assert.strictEqual(view.getUint32(eocdPos, true), 0x06054b50);
+  assert.strictEqual(view.getUint16(eocdPos + 10, true), 2);
+  assert.ok(view.getUint32(eocdPos + 12, true) > 0);
+  // 第二个文件数据位于本地头之后
+  const secondLocalOffset = 30 + 10 + 5;
+  assert.strictEqual(view.getUint32(secondLocalOffset, true), 0x04034b50);
+  assert.deepStrictEqual(Array.from(zip.slice(secondLocalOffset + 30 + view.getUint16(secondLocalOffset + 26, true),
+    secondLocalOffset + 30 + view.getUint16(secondLocalOffset + 26, true) + 4)), [82, 73, 70, 70]);
+  assert.strictEqual(DP.buildDawZipFileName({ title: 'Love Song' }), 'Love-Song-daw-handoff.zip');
+  assert.strictEqual(DP.buildDawZipFileName({ title: 'a/b c' }, { stamp: 'v2' }), 'a-b-c-daw-handoff-v2.zip');
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

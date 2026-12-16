@@ -3092,3 +3092,23 @@
 .audio-timeline-stack > .audio-track-row:last-child .audio-track-timeline {
   border-bottom: 0;
 }
+
+
+/* 手动候选项（混音诊断 / 换气建议；点击才应用） */
+.mix-diagnosis-suggestions,
+.vocal-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(140, 160, 200, 0.25);
+  font-size: 12px;
+}
+.mix-diagnosis-suggestions button,
+.vocal-suggestions button {
+  align-self: flex-start;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+}

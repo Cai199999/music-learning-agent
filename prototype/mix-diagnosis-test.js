@@ -109,5 +109,39 @@ check('整体过轻/过响与缺少分析特征时的波峰因数提示', functi
   assert.ok(Array.isArray(flat.limitations));
 });
 
+check('buildMixSuggestions 根据问题给出手动候选项（不自动修改）', function () {
+  const lowReport = {
+    issues: [{ code: 'low_heavy', level: 'warn' }]
+  };
+  const mix = {
+    tracks: {
+      melody: { gain: 0.85, eq: { low: 0, mid: 0, high: 0 } },
+      chords: { gain: 1, eq: { low: 0, mid: 0, high: 0 } },
+      bass: { gain: 1, eq: { low: 0, mid: 0, high: 0 } },
+      drums: { gain: 1, eq: { low: 0, mid: 0, high: 0 } }
+    },
+    master: { gain: 1 }
+  };
+  const sugg = MD.buildMixSuggestions(lowReport, mix);
+  assert.ok(sugg.length >= 3);
+  const bass = sugg.filter(function (s) { return s.id === 'bass_gain_down'; })[0];
+  assert.ok(bass);
+  assert.strictEqual(bass.track, 'bass');
+  assert.strictEqual(bass.field, 'gain');
+  assert.strictEqual(bass.patch.gain, 0.8);
+  assert.ok(bass.label.indexOf('贝斯音量 100% → 80%') !== -1);
+  const chordsLow = sugg.filter(function (s) { return s.id === 'chords_low_cut'; })[0];
+  assert.strictEqual(chordsLow.field, 'eq.low');
+  assert.strictEqual(chordsLow.patch.eq.low, -2);
+  // 原 mix 对象未被修改
+  assert.strictEqual(mix.tracks.bass.gain, 1);
+  assert.strictEqual(mix.tracks.chords.eq.low, 0);
+  // 没有问题时没有候选项
+  assert.deepStrictEqual(MD.buildMixSuggestions({ issues: [] }, mix), []);
+  // too_loud → master gain -1dB 候选项
+  const loudSugg = MD.buildMixSuggestions({ issues: [{ code: 'too_loud' }] }, mix);
+  assert.ok(loudSugg.some(function (s) { return s.id === 'master_gain_down' && s.track === 'master' && s.patch.gain < 1; }));
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

@@ -1077,3 +1077,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：工程条“乐段与配器”新增可编辑速度 BPM（30–240）与调性（大小调/多利亚）；母带面板新增“总输出增益”滑杆（0–150%）；响度检查改用与成品 WAV 相同的离线渲染参数（尾音 1.8s + 峰值保护 + includeChannels），在报告中给出可手动调整的总输出增益提示（不自动应用）。
 - 重新运行 Love Song 实战测试：第一次响度 `-17.85 LUFS`（偏轻 1.85 LU）→ 按提示手动把总输出增益调到 125% → 复检 `-16.09 LUFS`（目标 -16，差 -0.09 LU，status=ok），成品 WAV 均为 `-16.09 LUFS`、峰值 `-4.32 dBFS`，6 条分轨均有峰值；70 条事件可追溯、0 JS 错误。更新 `docs/research/love-song-case-work-result.json` 与 `love-song-case-work-test.md`。
 - 测试：`npm test`（单测 100 项 demo-data 等 + 全套）、`e2e_core_journey.py`（新增速度/调性编辑校验）、`e2e_love_song_work.py`、`e2e_smoke.py` 全部通过。
+
+
+### 2026-12-16 混音/换气手动候选项 + DAW 交接包 ZIP 打包
+
+- `mix-diagnosis.js` 新增 `buildMixSuggestions`：针对 low_heavy/vocal_masking/high_harsh/too_loud 生成具体参数候选项（贝斯 -20%、鼓组 -15%、和弦低频 -2dB、高频 -2dB、总输出增益约 -1dB 等）；`demo.js` 混音诊断面板显示候选项按钮，点击手动应用并写 `track_mix_changed`/`mastering_changed`（`source='mix_diagnosis_suggestion'`），不自动修改。
+- `vocal-check.js` 新增长乐句换气候选项 `breath.suggestions`（具体小节/格/音高）；`renderLyricsPanel` 显示“试试：删掉第 X 小节第 Y 格的音…”按钮，点击才删除该音并写 `note_removed`（`source='vocal_breath_suggestion'`）。
+- `daw-package.js` 新增纯 JS 无压缩 ZIP 实现 `buildZip` + `crc32` + `buildDawZipFileName`（UTF-8 文件名、store 模式、本地头/中央目录/EOCD）；`demo.js` 的 `exportDawHandoff` 改为单次导出 `*-daw-handoff.zip`（MIDI + 说明 JSON + 全部分轨 WAV，不再多次下载），事件补充 `packageFileName/packageBytes/packageEntries`；`renderProjectStems` 支持 `includeWav`。
+- 测试：mix-diagnosis 新增候选项测试；daw-package 新增 ZIP 结构与 CRC32 测试；核心 E2E 增加“点击混音诊断候选项降低贝斯音量并记录 source”与 ZIP 包元数据断言；重跑 Love Song 测试生成 31,801,595 字节 ZIP（8 个条目）并更新证据 JSON/报告；`npm test`、`e2e_core_journey.py`、`e2e_love_song_work.py`、`e2e_smoke.py` 全部通过。

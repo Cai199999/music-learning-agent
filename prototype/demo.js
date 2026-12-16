@@ -2773,6 +2773,41 @@
       });
       wrap.appendChild(list);
     }
+    const vocalSuggestions = (vocal.breath && vocal.breath.suggestions) || [];
+    if (vocalSuggestions.length) {
+      const sugBox = el('div', 'vocal-suggestions');
+      sugBox.appendChild(el('strong', '', '可选的下一步（点击才会应用，不自动修改）：'));
+      vocalSuggestions.forEach(function (suggestion) {
+        const btn = el('button', 'ghost small', '试试：' + suggestion.message);
+        btn.type = 'button';
+        btn.title = '手动删掉这个音，留出换气空间；删除后请再点“检查词曲”复查';
+        btn.addEventListener('click', function () {
+          const target = project.tracks.melody.filter(function (n) {
+            return n.bar === suggestion.bar && n.step === suggestion.step && Math.round(n.pitch) === Math.round(suggestion.pitch);
+          })[0];
+          if (!target) {
+            toast('这个音已不在原位置，请重新点“检查词曲”');
+            return;
+          }
+          const len = Math.max(1, Math.min(8, Math.round(target.len || 1)));
+          const result = DEMO.toggleProjectNote(project, {
+            bar: suggestion.bar,
+            step: suggestion.step,
+            pitch: suggestion.pitch,
+            len: len
+          });
+          logEvent('note_removed', {
+            input: { bar: suggestion.bar, step: suggestion.step, pitch: suggestion.pitch, len: len, source: 'vocal_breath_suggestion' },
+            output: { melodyCount: project.tracks.melody.length, added: result.added, note: result.note }
+          });
+          save();
+          renderActive();
+          toast('已手动删除该音，试听并点“检查词曲”复查换气');
+        });
+        sugBox.appendChild(btn);
+      });
+      wrap.appendChild(sugBox);
+    }
     return wrap;
   }
 
@@ -2839,10 +2874,12 @@
     wrap.appendChild(el('h4', '', '调音台（实时试听、离线 WAV 与混音诊断共用）'));
     wrap.appendChild(el('p', 'demo-fine', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。电平表需播放工程时查看。'));
 
-    function commitMix(track, patch, field, value, toastText) {
+    function commitMix(track, patch, field, value, toastText, source) {
       const res = DEMO.setProjectTrackMix(project, track, patch);
+      const input = { track: track, field: field, value: value };
+      if (source) input.source = source;
       logEvent('track_mix_changed', {
-        input: { track: track, field: field, value: value },
+        input: input,
         output: {
           changed: res.changed,
           before: res.before,
@@ -2854,6 +2891,23 @@
       save();
       renderActive();
       if (toastText && res.changed) toast(toastText);
+    }
+
+    function applyMixSuggestion(suggestion) {
+      if (!suggestion) return;
+      if (suggestion.track === 'master') {
+        const res = DEMO.setProjectMasterGain(project, suggestion.patch.gain);
+        logEvent('mastering_changed', {
+          input: { projectId: project.id, field: 'master.gain', value: suggestion.patch.gain, source: 'mix_diagnosis_suggestion' },
+          output: { changed: res.changed, before: res.before, after: res.after }
+        });
+        save();
+        renderActive();
+        if (res.changed) toast('已手动应用：' + suggestion.label + '；可再点“混音诊断”复查');
+        return;
+      }
+      commitMix(suggestion.track, suggestion.patch, suggestion.field, suggestion.value,
+        '已手动应用：' + suggestion.label + '；可再点“混音诊断”复查', 'mix_diagnosis_suggestion');
     }
 
     const trackIds = MIX_MODEL.allTrackIds(project.mix);
@@ -2980,6 +3034,19 @@
           list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
         });
         box.appendChild(list);
+      }
+      const suggestions = MIX_DIAGNOSIS.buildMixSuggestions(report, project.mix);
+      if (suggestions.length) {
+        const sugBox = el('div', 'mix-diagnosis-suggestions');
+        sugBox.appendChild(el('strong', '', '可选的下一步（点击才会应用，不自动修改）：'));
+        suggestions.forEach(function (suggestion) {
+          const btn = el('button', 'ghost small', suggestion.label);
+          btn.type = 'button';
+          btn.title = suggestion.reason || '';
+          btn.addEventListener('click', function () { applyMixSuggestion(suggestion); });
+          sugBox.appendChild(btn);
+        });
+        box.appendChild(sugBox);
       }
       box.appendChild(el('p', 'demo-fine', report.limitations.join(' ')));
       actions.appendChild(box);
@@ -5078,7 +5145,7 @@
             if (opts.download !== false) {
               downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
             }
-            results.push({
+            const item = {
               trackId: trackId,
               label: label,
               fileName: fileName,
@@ -5086,7 +5153,9 @@
               durationSec: result.meta.durationSec,
               peakBefore: result.meta.peakBefore,
               peakAfter: result.meta.peakAfter
-            });
+            };
+            if (opts.includeWav) item.wav = result.wav;
+            results.push(item);
           });
         });
       });
@@ -5378,20 +5447,38 @@
       toast('MIDI 模块未加载');
       return;
     }
-    toast('正在渲染 DAW 交接包（MIDI + 分轨 + 说明 JSON）…');
-    renderProjectStems(project, { download: true }).then(function (results) {
-      if (lesson) addFeedback(lesson, 'good', 'DAW 交接包：已导出 MIDI、' + results.length + ' 条分轨与工程说明 JSON。');
+    toast('正在渲染 DAW 交接包（ZIP：MIDI + 分轨 WAV + 说明 JSON）…');
+    renderProjectStems(project, { download: false, includeWav: true }).then(function (results) {
+      const stemsMeta = results.map(function (item) {
+        return {
+          trackId: item.trackId,
+          label: item.label,
+          fileName: item.fileName,
+          bytes: item.bytes,
+          durationSec: item.durationSec,
+          peakBefore: item.peakBefore,
+          peakAfter: item.peakAfter
+        };
+      });
       const midiFileName = DAW_PACKAGE.safeFilePart(project.title || 'expression-project') + '.mid';
       const notesFileName = DAW_PACKAGE.buildDawPackageFileName(project);
       const midiBytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(project));
       const notes = DAW_PACKAGE.buildProjectNotes(project, {
-        stems: results,
+        stems: stemsMeta,
         midiFileName: midiFileName,
         notesFileName: notesFileName
       });
       const notesText = JSON.stringify(notes, null, 2);
-      downloadBlob(midiFileName, new Blob([midiBytes], { type: 'audio/midi' }));
-      downloadBlob(notesFileName, new Blob([notesText], { type: 'application/json' }));
+      const entries = [
+        { name: midiFileName, data: midiBytes },
+        { name: notesFileName, data: notesText }
+      ];
+      results.forEach(function (item) {
+        if (item.wav) entries.push({ name: item.fileName, data: item.wav });
+      });
+      const zipBytes = DAW_PACKAGE.buildZip(entries);
+      const zipFileName = DAW_PACKAGE.buildDawZipFileName(project);
+      downloadBlob(zipFileName, new Blob([zipBytes], { type: 'application/zip' }));
       const summary = DAW_PACKAGE.summarizeHandoff(notes);
       logEvent('daw_package_exported', {
         input: {
@@ -5399,23 +5486,27 @@
           bars: project.bars,
           tempo: project.tempo,
           key: project.key,
-          formats: ['midi', 'stems', 'json'],
-          trackIds: results.map(function (r) { return r.trackId; }),
+          formats: ['midi', 'stems', 'json', 'zip'],
+          trackIds: stemsMeta.map(function (r) { return r.trackId; }),
           mastering: project.mastering
         },
         output: {
+          packageFileName: zipFileName,
+          packageBytes: zipBytes.length,
+          packageEntries: entries.map(function (entry) { return entry.name; }),
           midiFileName: midiFileName,
           midiBytes: midiBytes.length,
           notesFileName: notesFileName,
           notesBytes: notesText.length,
-          stemCount: results.length,
-          stems: results,
+          stemCount: stemsMeta.length,
+          stems: stemsMeta,
           summary: summary
         }
       });
+      if (lesson) addFeedback(lesson, 'good', 'DAW 交接包：已打包 ZIP（MIDI + ' + stemsMeta.length + ' 条分轨 + 工程说明 JSON）。');
       save();
       renderActive();
-      toast('已导出 DAW 交接包：MIDI + ' + results.length + ' 条分轨 + 工程说明 JSON');
+      toast('已导出 DAW 交接包 ZIP：' + zipFileName + '（MIDI + ' + stemsMeta.length + ' 条分轨 + 说明 JSON）');
     }).catch(function (err) {
       const message = err && err.message ? err.message : String(err || '未知错误');
       logEvent('daw_package_failed', {

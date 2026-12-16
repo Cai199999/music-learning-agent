@@ -29,12 +29,12 @@
 | 母带迭代 | 按提示手动把“总输出增益”从 100% 调到 125%（滑杆吸附）；再次点“检查响度与母带” | 第二次：`综合响度 -16.09 LUFS · 峰值 -4.32 dBFS · 目标 -16 LUFS（接近目标）`，目标差 -0.09 LU（status=ok，平台容差 ±1 LU） |
 | 成品 WAV | 点击“导出成品 WAV” | 实际元数据：`案例：方大同《Love-Song》-68bpm-final-master.wav`，`5,298,220` 字节，时长 `30.035s`（音乐 28.235s + 尾音 1.8s），44.1kHz 双声道，`peakBefore/After=0.6084`，未触发峰值保护，成品响度 `-16.09 LUFS`（与复检一致） |
 | MIDI / JSON | 点击“导出 MIDI”“导出 JSON” | `midi_exported` 实际 bytes=1553；`json_exported` 记录 versionCount=0（本次未保存版本快照）；页面无错误 |
-| DAW 交接包 | 点击“导出 DAW 交接包” | 实际 summary：`bars=8, sections=2, melodyNotes=29, lyricsLines=2, audioTracks=0, synthTracks=2, stems=6`；分轨峰值：melody 0.1423、chords 0.1152、bass 0.1500、drums 0.4506、synth-1 0.0538、synth-2 0.1388（均可听）；notes JSON 8539 字节 |
+| DAW 交接包 | 点击“导出 DAW 交接包” | 单次导出 ZIP：`案例：方大同《Love-Song》-daw-handoff.zip`，`31,801,595` 字节，包含 MIDI + 说明 JSON + 6 条分轨 WAV（共 8 个文件）；summary：`bars=8, sections=2, melodyNotes=29, lyricsLines=2, audioTracks=0, synthTracks=2, stems=6`；分轨峰值：melody 0.1423、chords 0.1152、bass 0.1500、drums 0.4506、synth-1 0.0538、synth-2 0.1388（均可听）；notes JSON 8539 字节 |
 | 过程数据 | 个人中心“导出全部本地数据” | 导出 `music-learning-data-local.json`；`70` 条事件可追溯（`allSeqSession=true`），页面 JS 错误 `0` |
 
 ## 3. 测试暴露的待改进点（未隐瞒）
 
-1. **混音低频仍偏多**：混音诊断显示低频占比 52%（warn `low_heavy`），本次测试没有继续做第二轮混音修正；平台目前只给提示，没有给出可直接点击的候选项参数。
+1. **混音低频仍偏多**：混音诊断显示低频占比 52%（warn `low_heavy`）；平台现已提供可点击的手动候选项（如“贝斯音量 100% → 80%”“鼓组音量 100% → 85%”“和弦低频 EQ -2 dB”，点击才会应用、不自动修改），但本次 Love Song 测试没有继续做第二轮混音修正。
 2. **旋律/歌词仍有教学提示**：`tooManyNotes`、`majorChordBias`、`long_phrase 21.5 拍`、`majorChordBias`、句尾字不同（欢 / 昧）；这些是合理的修改方向，但零基础用户可能需要更具体的“一次只改一个变量”的操作建议。
 3. **响度仍是近似教学值**：`-16.09 LUFS` 来自平台近似 BS.1770 估算，不是认证响度计/True Peak；成品 WAV 峰值 `-4.32 dBFS` 有足够余量，但对外发布前仍建议用独立工具/DAW 复核。
 4. **没有音频轨录音参与**：本次作品只使用平台内置合成器音色与软音源轨，未导入/录制音频轨（符合案例练习目标；录音/导入路径已有单独的 Phase B 测试）。
@@ -46,6 +46,9 @@
 - 工程条新增可编辑 **速度 BPM（30–240）** 与 **调性**（大小调/多利亚）；修改写入 `project_tempo_changed` / `project_key_changed` 事件并进入版本对比/快照。
 - 母带面板新增 **总输出增益** 滑杆（对应 `mix.master.gain`，0–150%），修改记录 `mastering_changed` 并进入版本对比摘要。
 - “检查响度与母带”与“导出成品 WAV”统一使用相同离线渲染参数（尾音 1.8 秒 + 峰值保护），复检结果与成品 WAV 的响度一致（均为 -16.09 LUFS）。
+- 混音诊断新增**手动候选项**（`MixDiagnosis.buildMixSuggestions`）：针对 `low_heavy` / `vocal_masking` / `high_harsh` / `too_loud` 给出具体参数改动按钮，点击才应用、不自动修改，并写 `track_mix_changed` / `mastering_changed` 事件（`input.source='mix_diagnosis_suggestion'`）。
+- 人声可唱性新增 **换气候选项**：最长乐句超标时给出“删掉第 X 小节第 Y 格的音留出休止”的具体建议与手动按钮（删音后写 `note_removed` 事件，`source='vocal_breath_suggestion'`）。
+- DAW 交接包改为**单个无压缩 ZIP**（纯 JS 实现 CRC32/本地头/中央目录/EOCD，无第三方依赖）：一次下载包含 MIDI + 工程说明 JSON + 全部分轨 WAV，不再触发多次文件下载。
 
 ## 5. 复跑命令
 

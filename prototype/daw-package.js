@@ -164,12 +164,146 @@
     };
   }
 
+
+  // ============================================================
+  // 纯 JS 无压缩 ZIP（store-only，无第三方依赖）：把 MIDI/分轨 WAV/说明 JSON 打成一个交接包
+  // ============================================================
+  const CRC_TABLE = (function () {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n += 1) {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) {
+        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i += 1) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function toBytes(data) {
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const text = data === undefined || data === null ? '' : String(data);
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text);
+    if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(text, 'utf8'));
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0xff;
+    return out;
+  }
+
+  function dosDateTime(dateValue) {
+    const date = dateValue ? new Date(dateValue) : new Date();
+    const year = Math.max(1980, Math.min(2107, date.getFullYear()));
+    const dosTime = ((date.getHours() & 0x1f) << 11) | ((date.getMinutes() & 0x3f) << 5) | (Math.floor(date.getSeconds() / 2) & 0x1f);
+    const dosDate = ((year - 1980) << 9) | (((date.getMonth() + 1) & 0x0f) << 5) | (date.getDate() & 0x1f);
+    return { time: dosTime, date: dosDate };
+  }
+
+  function buildZip(entries, options) {
+    const opts = options || {};
+    const list = Array.isArray(entries) ? entries.filter(function (entry) {
+      return entry && typeof entry.name === 'string' && entry.name.length > 0;
+    }) : [];
+    const stamp = dosDateTime(opts.date);
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    function writeU16(buf, pos, value) {
+      buf[pos] = value & 0xff;
+      buf[pos + 1] = (value >>> 8) & 0xff;
+    }
+    function writeU32(buf, pos, value) {
+      buf[pos] = value & 0xff;
+      buf[pos + 1] = (value >>> 8) & 0xff;
+      buf[pos + 2] = (value >>> 16) & 0xff;
+      buf[pos + 3] = (value >>> 24) & 0xff;
+    }
+    list.forEach(function (entry) {
+      const nameBytes = toBytes(entry.name);
+      const dataBytes = toBytes(entry.data);
+      const crc = crc32(dataBytes);
+      const local = new Uint8Array(30 + nameBytes.length);
+      writeU32(local, 0, 0x04034b50);
+      writeU16(local, 4, 20);
+      writeU16(local, 6, 0x0800); // UTF-8 文件名
+      writeU16(local, 8, 0); // store
+      writeU16(local, 10, stamp.time);
+      writeU16(local, 12, stamp.date);
+      writeU32(local, 14, crc);
+      writeU32(local, 18, dataBytes.length);
+      writeU32(local, 22, dataBytes.length);
+      writeU16(local, 26, nameBytes.length);
+      writeU16(local, 28, 0);
+      local.set(nameBytes, 30);
+      localParts.push(local, dataBytes);
+
+      const central = new Uint8Array(46 + nameBytes.length);
+      writeU32(central, 0, 0x02014b50);
+      writeU16(central, 4, 20);
+      writeU16(central, 6, 20);
+      writeU16(central, 8, 0x0800);
+      writeU16(central, 10, 0);
+      writeU16(central, 12, stamp.time);
+      writeU16(central, 14, stamp.date);
+      writeU32(central, 16, crc);
+      writeU32(central, 20, dataBytes.length);
+      writeU32(central, 24, dataBytes.length);
+      writeU16(central, 28, nameBytes.length);
+      writeU16(central, 30, 0);
+      writeU16(central, 32, 0);
+      writeU16(central, 34, 0);
+      writeU16(central, 36, 0);
+      writeU32(central, 38, 0);
+      writeU32(central, 42, offset);
+      central.set(nameBytes, 46);
+      centralParts.push(central);
+      offset += local.length + dataBytes.length;
+    });
+    const centralSize = centralParts.reduce(function (sum, part) { return sum + part.length; }, 0);
+    const eocd = new Uint8Array(22);
+    writeU32(eocd, 0, 0x06054b50);
+    writeU16(eocd, 4, 0);
+    writeU16(eocd, 6, 0);
+    writeU16(eocd, 8, list.length);
+    writeU16(eocd, 10, list.length);
+    writeU32(eocd, 12, centralSize);
+    writeU32(eocd, 16, offset);
+    writeU16(eocd, 20, 0);
+    const total = offset + centralSize + eocd.length;
+    const out = new Uint8Array(total);
+    let cursor = 0;
+    localParts.forEach(function (part) { out.set(part, cursor); cursor += part.length; });
+    centralParts.forEach(function (part) { out.set(part, cursor); cursor += part.length; });
+    out.set(eocd, cursor);
+    return out;
+  }
+
+  function buildDawZipFileName(project, options) {
+    const opts = options || {};
+    const p = project || {};
+    const title = safeFilePart(p.title) || 'expression-project';
+    const stamp = opts.stamp ? '-' + safeFilePart(opts.stamp) : '';
+    return title + '-daw-handoff' + stamp + '.zip';
+  }
+
   return {
     FORMAT: FORMAT,
     VERSION: VERSION,
     safeFilePart: safeFilePart,
     buildDawPackageFileName: buildDawPackageFileName,
+    buildDawZipFileName: buildDawZipFileName,
     buildProjectNotes: buildProjectNotes,
-    summarizeHandoff: summarizeHandoff
+    summarizeHandoff: summarizeHandoff,
+    crc32: crc32,
+    buildZip: buildZip
   };
 });

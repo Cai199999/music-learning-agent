@@ -71,7 +71,10 @@
         startBar: Math.floor(phrase.start / STEPS_PER_BAR) + 1,
         noteCount: phrase.notes.length,
         beats: beats,
-        startStep: phrase.start % STEPS_PER_BAR
+        startStep: phrase.start % STEPS_PER_BAR,
+        notePositions: phrase.notes.map(function (note) {
+          return { bar: Math.round(numberOr(note.bar, 0)), step: Math.round(numberOr(note.step, 0)), pitch: Math.round(Number(note.pitch)) };
+        })
       };
     });
   }
@@ -157,12 +160,24 @@
     phrases.forEach(function (phrase) {
       if (phrase.beats > longest) longest = phrase.beats;
     });
+    const breathSuggestions = [];
     if (longest > maxPhraseBeats) {
       issues.push({
         level: 'warn',
         code: 'long_phrase',
         message: '有一段连续 ' + longest + ' 拍的乐句（建议 ≤ ' + maxPhraseBeats + ' 拍），中间留半拍到一拍休止更方便换气。'
       });
+      const longestPhrase = phrases.filter(function (phrase) { return phrase.beats === longest; })[0];
+      if (longestPhrase && longestPhrase.notePositions && longestPhrase.notePositions.length >= 3) {
+        const middle = longestPhrase.notePositions[Math.floor(longestPhrase.notePositions.length / 2)];
+        breathSuggestions.push({
+          code: 'insert_rest',
+          bar: middle.bar,
+          step: middle.step,
+          pitch: middle.pitch,
+          message: '试试删掉第 ' + (middle.bar + 1) + ' 小节第 ' + (middle.step + 1) + ' 格的音，留出半拍到一拍休止再复查换气。'
+        });
+      }
     }
 
     const warnCount = issues.filter(function (item) { return item.level === 'warn'; }).length;
@@ -178,7 +193,7 @@
         outOfRange: outOfRange
       },
       leaps: { threshold: leapLimit, count: leapItems.length, items: leapItems },
-      breath: { maxPhraseBeats: maxPhraseBeats, longestBeats: longest, phrases: phrases },
+      breath: { maxPhraseBeats: maxPhraseBeats, longestBeats: longest, phrases: phrases, suggestions: breathSuggestions },
       issues: issues,
       warnCount: warnCount,
       summary: sorted.length + ' 个音 · 音域 ' + min + '–' + max +

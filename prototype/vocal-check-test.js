@@ -84,6 +84,11 @@ check('连续无休止乐句超拍数会提示换气', function () {
   assert.strictEqual(report.breath.longestBeats, 16);
   assert.ok(report.issues.some(function (i) { return i.code === 'long_phrase' && i.level === 'warn'; }));
   assert.strictEqual(report.ok, false);
+  assert.ok(Array.isArray(report.breath.suggestions));
+  assert.strictEqual(report.breath.suggestions.length, 1);
+  assert.strictEqual(report.breath.suggestions[0].code, 'insert_rest');
+  assert.ok(report.breath.suggestions[0].message.indexOf('留出半拍到一拍休止') !== -1);
+  assert.ok(report.breath.suggestions[0].bar >= 0 && report.breath.suggestions[0].bar < 4);
   // 中间加入休止后拆成短句
   const withRest = melody.filter(function (note) { return !(note.bar === 2); });
   const relaxed = VC.analyzeVocal(withRest);

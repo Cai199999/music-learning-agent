@@ -524,6 +524,9 @@ return {
             "json": exports["json"],
             "dawHandoff": {
                 "summary": daw["output"]["summary"],
+                "packageFileName": daw["output"].get("packageFileName", ""),
+                "packageBytes": daw["output"].get("packageBytes", 0),
+                "packageEntries": daw["output"].get("packageEntries", []),
                 "midiFileName": daw["output"]["midiFileName"],
                 "midiBytes": daw["output"]["midiBytes"],
                 "notesFileName": daw["output"]["notesFileName"],
@@ -572,6 +575,10 @@ return {
         silent = [s["trackId"] for s in stems if not (s.get("peakBefore", 0) > 0)]
         if silent:
             raise AssertionError("DAW 分轨存在静音轨（无音频）: %r" % (silent,))
+        handoff = result["exports"]["dawHandoff"]
+        if not (handoff["packageFileName"].endswith(".zip") and handoff["packageBytes"] > 10000
+                and len(handoff["packageEntries"]) == handoff["summary"]["stems"] + 2):
+            raise AssertionError("DAW ZIP 交接包元数据异常: %r" % (handoff,))
         return result
     finally:
         try:

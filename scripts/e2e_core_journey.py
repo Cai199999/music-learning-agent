@@ -638,12 +638,38 @@ return {
                 and "峰值" in dout.get("summary", "")
                 and dout.get("audioClipsRendered") == 1):
             raise AssertionError("混音诊断结果异常: %r" % (diagnosis,))
+        # 混音诊断候选项（点击才应用，不自动修改）
+        mix_suggestion = sync("""
+const box = document.querySelector('.mix-diagnosis-suggestions');
+if (!box) throw new Error('缺少混音诊断候选项区域');
+const btn = Array.from(box.querySelectorAll('button')).find(b => b.textContent.includes('贝斯音量'));
+if (!btn) throw new Error('缺少贝斯音量候选按钮');
+btn.click();
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const projects = st.projects || {};
+const keys = Object.keys(projects);
+const project = keys.length ? projects[keys[0]] : null;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'track_mix_changed' && e.input && e.input.source === 'mix_diagnosis_suggestion').slice(-1)[0] || null;
+return {
+  bassGain: project ? project.mix.tracks.bass.gain : null,
+  suggestionEvent: ev ? { input: ev.input, output: ev.output } : null,
+  stillDiagnosisVisible: !!document.querySelector('.mix-diagnosis')
+};
+""")
+        if not (mix_suggestion["bassGain"] is not None and mix_suggestion["bassGain"] < 1
+                and mix_suggestion["suggestionEvent"]
+                and mix_suggestion["suggestionEvent"]["input"].get("source") == "mix_diagnosis_suggestion"
+                and mix_suggestion["stillDiagnosisVisible"]):
+            raise AssertionError("混音诊断候选项应用异常: %r" % (mix_suggestion,))
         results["mix_stage"] = {
             "audioGain": audio_mix["audioGain"],
             "melodyEqLow": audio_mix["melodyEqLow"],
-            "diagnosisSummary": dout["summary"]
+            "diagnosisSummary": dout["summary"],
+            "suggestionApplied": mix_suggestion
         }
-        print("  ✓ 混音：调音台参数 + 混音诊断")
+        print("  ✓ 混音：调音台参数 + 混音诊断 + 手动应用候选项")
 
         # ------------------------------------------------------------
         # 7. 母带：参数 → 响度检查 → 成品 WAV
@@ -722,6 +748,9 @@ return {
                 and dout.get("summary", {}).get("audioTracks") == 1
                 and dout.get("summary", {}).get("synthTracks") == 1
                 and any(st.get("trackId") == "synth-1" and st.get("peakBefore", 0) > 0 for st in dout.get("stems", []))
+                and dout.get("packageFileName", "").endswith(".zip")
+                and dout.get("packageBytes", 0) > 10000
+                and len(dout.get("packageEntries", [])) == dout.get("stemCount", 0) + 2
                 and daw["input"].get("mastering", {}).get("enabled") is True):
             raise AssertionError("DAW 交接包异常: %r" % (daw,))
         results["daw_handoff"] = dout["summary"]
