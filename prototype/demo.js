@@ -33,6 +33,9 @@
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
   const AUDIO_MODEL_CLIENT = window.AudioModelClient || null;
+  const AGENT_CONTRACT = window.AgentContract || null;
+  const AGENT_TOOLS = window.AgentTools || null;
+  const AGENT_ORCHESTRATOR = window.AgentOrchestrator || null;
   const OFFLINE_RENDER = window.OfflineRender;
   const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
@@ -2503,6 +2506,403 @@
     return box;
   }
 
+  const AGENT_QUICK_PROMPTS = [
+    '这段音乐有哪些相似技法？其他音乐里怎么用？',
+    '给我一份具体练习步骤和验收标准',
+    '哪些歌用了借用和弦？我该怎么练？'
+  ];
+
+  function buildAgentContext(p) {
+    const route = p && p.route ? p.route : null;
+    const analysis = p && p.audioAnalysis ? p.audioAnalysis : null;
+    const routeTechs = route ? uniqueTechniques(route).map(function (t) {
+      return { id: t.id, name: t.name, confidence: 1 };
+    }) : [];
+    const detected = analysis && Array.isArray(analysis.techniques) && analysis.techniques.length
+      ? analysis.techniques.map(function (t) { return { id: t.id, name: t.name, confidence: t.confidence }; })
+      : routeTechs;
+    const techNames = detected.map(function (t) {
+      return t.name || (DEMO.TECHNIQUES[t.id] ? DEMO.TECHNIQUES[t.id].name : t.id);
+    });
+    return {
+      techniques: DEMO.TECHNIQUES,
+      lessons: DEMO.LESSONS,
+      techniqueLessons: DEMO.TECHNIQUE_LESSONS,
+      fragments: DEMO.FRAGMENTS,
+      songCases: window.SONG_CASES || [],
+      assetsManifest: TEACHING_ASSETS,
+      assetCatalog: ASSET_CATALOG,
+      similarMap: window.AudioAnalysis && window.AudioAnalysis.TECHNIQUE_SIMILAR ? window.AudioAnalysis.TECHNIQUE_SIMILAR : {},
+      analysis: {
+        source: analysis ? 'audio' : (route && route.case ? 'case' : (route ? 'route' : 'none')),
+        fileName: (p && (p.recordingName || p.fileName)) || '',
+        intentLabel: route && route.intentLabel ? route.intentLabel : '',
+        bpm: analysis && analysis.features ? analysis.features.bpm : null,
+        keyLabel: analysis && analysis.features && analysis.features.key ? analysis.features.key.label : '',
+        techniques: detected,
+        techniqueNames: techNames,
+        lowConfidenceBars: p && p.transcriptionDraft && Array.isArray(p.transcriptionDraft.lowConfidenceBars)
+          ? p.transcriptionDraft.lowConfidenceBars.slice()
+          : [],
+        melodySource: p && p.transcriptionDraft ? p.transcriptionDraft.melodySource : ''
+      }
+    };
+  }
+
+  function buildAgentContextSummary(p, context) {
+    const ctx = context || buildAgentContext(p);
+    const a = ctx.analysis || {};
+    const names = (a.techniques || []).map(function (t) {
+      return t.name || (DEMO.TECHNIQUES[t.id] ? DEMO.TECHNIQUES[t.id].name : t.id);
+    });
+    const parts = [];
+    if (a.intentLabel) parts.push('路线意图：' + a.intentLabel);
+    if (a.fileName) parts.push('当前音频：' + a.fileName);
+    if (a.keyLabel) parts.push('调性候选：' + a.keyLabel);
+    if (a.bpm) parts.push('速度：' + a.bpm + ' BPM');
+    parts.push('当前技法：' + (names.length ? names.join('、') : '暂无'));
+    if (a.lowConfidenceBars && a.lowConfidenceBars.length) {
+      parts.push('扒谱低置信度小节：第 ' + a.lowConfidenceBars.map(function (b) { return Number(b) + 1; }).join('、') + ' 小节');
+    }
+    return parts.join('；');
+  }
+
+  function summarizeAgentToolResult(tool, result) {
+    if (!result || typeof result !== 'object') return {};
+    if (tool === 'get_current_analysis_context') {
+      return {
+        source: result.source || 'none',
+        detectedTechniques: (result.detectedTechniques || []).map(function (t) { return t.name; })
+      };
+    }
+    if (tool === 'search_similar_techniques') {
+      return {
+        seeds: (result.seeds || []).map(function (s) { return s.name; }),
+        similar: (result.similar || []).map(function (s) { return s.name; }),
+        total: result.total || 0
+      };
+    }
+    if (tool === 'find_songs_with_technique') {
+      return {
+        songs: (result.songs || []).map(function (s) { return s.title; }),
+        total: result.total || 0
+      };
+    }
+    if (tool === 'search_lessons') {
+      return {
+        lessons: (result.lessons || []).map(function (l) { return l.title; }),
+        total: result.total || 0
+      };
+    }
+    if (tool === 'get_technique_learning_plan') {
+      return {
+        techniqueIds: result.techniqueIds || [],
+        techniques: (result.techniques || []).map(function (t) { return t.name; }),
+        lessonCount: (result.techniques || []).reduce(function (sum, t) { return sum + (t.lessons ? t.lessons.length : 0); }, 0)
+      };
+    }
+    return { total: result.total || 0 };
+  }
+
+  function runAgentForPlanner() {
+    if (!AGENT_TOOLS || !AGENT_ORCHESTRATOR || !AGENT_CONTRACT) {
+      toast('技法调度 Agent 模块未加载');
+      return;
+    }
+    const p = state.planner;
+    const input = document.querySelector('.agent-query-input');
+    const query = String((input ? input.value : p.agentQuery) || '').trim();
+    if (!query) {
+      toast('先写下你想问的技法问题，例如“有哪些相似技法？其他音乐里怎么用？我该怎么练？”');
+      return;
+    }
+    if (p.agentLoading) return;
+    p.agentQuery = query;
+    p.agentLoading = true;
+    p.agentRun = null;
+    renderActive();
+    save();
+    const context = buildAgentContext(p);
+    const tools = AGENT_TOOLS.createAgentTools(context);
+    const contextSummary = buildAgentContextSummary(p, context);
+    const useLlm = !!(llmStatus.available && LLM_CLIENT);
+    const callLlm = useLlm ? function (prompt) {
+      return LLM_CLIENT.callChat(prompt, {
+        endpoint: '/api/llm/chat',
+        model: llmStatus.model || 'deepseek-chat',
+        timeoutMs: 25000
+      });
+    } : null;
+    logEvent('agent_run_started', {
+      input: {
+        query: query,
+        llmAvailable: useLlm,
+        techniqueIds: (context.analysis.techniques || []).map(function (t) { return t.id; })
+      },
+      output: {}
+    });
+    AGENT_ORCHESTRATOR.run(query, {
+      tools: tools,
+      context: context,
+      contextSummary: contextSummary,
+      llmAvailable: useLlm,
+      callLlm: callLlm,
+      onToolCall: function (entry) {
+        logEvent('agent_tool_called', {
+          input: { tool: entry.tool, args: entry.args || {} },
+          output: entry.ok
+            ? { ok: true, summary: summarizeAgentToolResult(entry.tool, entry.result) }
+            : { ok: false, error: entry.error || '' }
+        });
+      }
+    }).then(function (run) {
+      const current = state.planner;
+      current.agentLoading = false;
+      if (current.agentQuery !== query) return;
+      current.agentRun = run;
+      logEvent('agent_run_completed', {
+        input: { query: query, llmRequested: run.llmRequested },
+        output: {
+          source: run.source,
+          answerSource: run.answerSource,
+          tools: (run.toolResults || []).map(function (r) { return { tool: r.tool, ok: r.ok }; }),
+          errors: (run.errors || []).slice(0, 4),
+          headline: run.answer ? run.answer.headline : ''
+        }
+      });
+      save();
+      renderActive();
+      toast('调度完成：' + (run.answer && run.answer.headline ? run.answer.headline : '已生成建议'));
+    }).catch(function (err) {
+      const current = state.planner;
+      current.agentLoading = false;
+      const message = err && err.message ? err.message : String(err);
+      logEvent('agent_run_failed', { input: { query: query }, output: { error: message } });
+      save();
+      renderActive();
+      toast('调度失败：' + message);
+    });
+  }
+
+  function renderAgentRun(run) {
+    const box = el('div', 'agent-run');
+    const sourceText = run.source === 'llm'
+      ? 'LLM 只读规划'
+      : (run.source === 'fallback' ? '规则回退调度（LLM 规划失败/未通过只读校验）' : '规则只读调度（LLM 未连接）');
+    const answerText = run.answerSource === 'llm' ? 'LLM 只读汇总' : '确定性汇总';
+    box.appendChild(el('p', 'demo-fine agent-run-source', '调度来源：' + sourceText + ' · 回答来源：' + answerText + ' · 全程只读'));
+    if (run.errors && run.errors.length) {
+      box.appendChild(el('p', 'demo-fine agent-errors', '回退/校验记录：' + run.errors.slice(0, 3).join('；')));
+    }
+    const answer = run.answer || {};
+    box.appendChild(el('h5', 'agent-answer-headline', answer.headline || '调度结果'));
+    box.appendChild(el('p', 'agent-answer-explanation', answer.explanation || ''));
+    if (answer.practiceSteps && answer.practiceSteps.length) {
+      box.appendChild(el('h5', '', '具体练习步骤（需要你自己动手完成）'));
+      const ol = document.createElement('ol');
+      ol.className = 'agent-practice-steps';
+      answer.practiceSteps.forEach(function (step) { ol.appendChild(el('li', '', step)); });
+      box.appendChild(ol);
+    }
+    if (answer.cautions && answer.cautions.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'agent-cautions';
+      answer.cautions.forEach(function (line) { ul.appendChild(el('li', '', line)); });
+      box.appendChild(ul);
+    }
+    if (answer.citations && answer.citations.length) {
+      const cites = el('div', 'keyword-row agent-citations');
+      answer.citations.forEach(function (cite) {
+        cites.appendChild(el('span', 'keyword', cite.type + '：' + cite.name));
+      });
+      box.appendChild(cites);
+    }
+
+    const results = run.toolResults || [];
+    const contextRes = results.filter(function (r) { return r.tool === 'get_current_analysis_context' && r.ok; })[0];
+    const similarRes = results.filter(function (r) { return r.tool === 'search_similar_techniques' && r.ok; })[0];
+    const songRes = results.filter(function (r) { return r.tool === 'find_songs_with_technique' && r.ok; })[0];
+    const planRes = results.filter(function (r) { return r.tool === 'get_technique_learning_plan' && r.ok; })[0];
+    const lessonRes = results.filter(function (r) { return r.tool === 'search_lessons' && r.ok; })[0];
+
+    if (contextRes && contextRes.result.detectedTechniques && contextRes.result.detectedTechniques.length) {
+      const row = el('div', 'keyword-row agent-context-row');
+      row.appendChild(el('span', 'demo-muted', '当前上下文技法：'));
+      contextRes.result.detectedTechniques.forEach(function (t) {
+        row.appendChild(el('span', 'keyword', t.name + (t.confidence !== null && t.confidence !== undefined ? ' ' + Math.round(t.confidence * 100) + '%' : '')));
+      });
+      box.appendChild(row);
+    }
+
+    if (similarRes) {
+      const sec = el('div', 'agent-section');
+      sec.appendChild(el('h5', '', '相似 / 可替换技法（平台技法库）'));
+      const list = el('div', 'agent-similar-list');
+      (similarRes.result.similar || []).forEach(function (item) {
+        const row = el('div', 'agent-similar-item');
+        row.appendChild(el('p', 'agent-item-title', item.name + ' · ' + item.relation + (item.from ? '（来自「' + item.from + '」）' : '')));
+        row.appendChild(el('p', 'demo-fine', item.why + ' · ' + item.use));
+        if (item.lessons && item.lessons.length) {
+          row.appendChild(el('p', 'demo-fine', '对应课程：' + item.lessons.map(function (l) { return l.title; }).join('、')));
+        }
+        if (item.songCases && item.songCases.length) {
+          row.appendChild(el('p', 'demo-fine', '其他音乐：' + item.songCases.map(function (s) { return s.title; }).join('、')));
+        }
+        list.appendChild(row);
+      });
+      if (!list.children.length) list.appendChild(el('p', 'demo-fine', similarRes.result.note || '暂无相似技法'));
+      sec.appendChild(list);
+      box.appendChild(sec);
+    }
+
+    if (songRes) {
+      const sec = el('div', 'agent-section');
+      sec.appendChild(el('h5', '', '其他音乐里的相似用法（文字案例）'));
+      const list = el('div', 'agent-song-list');
+      (songRes.result.songs || []).forEach(function (song) {
+        const row = el('div', 'agent-song-item');
+        row.appendChild(el('p', 'agent-item-title', song.title + (song.source ? ' · ' + song.source : '') + (song.expression ? ' · ' + song.expression : '')));
+        if (song.matchedTechniques && song.matchedTechniques.length) {
+          row.appendChild(el('p', 'demo-fine', '命中技法：' + song.matchedTechniques.map(function (t) { return t.name; }).join('、')));
+        }
+        if (song.keyPoints && song.keyPoints.length) row.appendChild(el('p', 'demo-fine', '要点：' + song.keyPoints.join(' / ')));
+        if (song.practiceGoal) row.appendChild(el('p', 'demo-fine', '可练目标：' + song.practiceGoal));
+        if (song.productionNote) row.appendChild(el('p', 'demo-fine', '制作提示：' + song.productionNote));
+        list.appendChild(row);
+      });
+      if (!list.children.length) list.appendChild(el('p', 'demo-fine', songRes.result.note || '暂无匹配案例'));
+      sec.appendChild(list);
+      box.appendChild(sec);
+    }
+
+    function appendLessonCard(container, lesson) {
+      const card = el('div', 'agent-plan-lesson');
+      card.setAttribute('data-lesson-id', lesson.id || '');
+      card.appendChild(el('p', 'agent-item-title', lesson.title + (lesson.duration ? ' · ' + lesson.duration : '') + (lesson.outcome ? ' · 目标：' + lesson.outcome : '')));
+      if (lesson.why) card.appendChild(el('p', 'demo-fine', lesson.why));
+      if (lesson.steps && lesson.steps.length) {
+        const ol = document.createElement('ol');
+        ol.className = 'agent-lesson-steps';
+        lesson.steps.forEach(function (step) { ol.appendChild(el('li', '', step)); });
+        card.appendChild(ol);
+      }
+      if (lesson.listeningPrompt) card.appendChild(el('p', 'demo-fine', '聆听提示：' + lesson.listeningPrompt));
+      if (lesson.successCriteria) card.appendChild(el('p', 'demo-fine', '完成标准：' + lesson.successCriteria));
+      if (lesson.asset) {
+        const assetObj = findTeachingAsset(lesson.asset.id);
+        if (assetObj) {
+          const playBtn = el('button', 'ghost small agent-play-asset', '试听教学片段：' + lesson.asset.title);
+          playBtn.type = 'button';
+          playBtn.addEventListener('click', function () { playAssetClip(assetObj); });
+          card.appendChild(playBtn);
+        }
+      }
+      container.appendChild(card);
+    }
+
+    if (planRes && planRes.result.techniques && planRes.result.techniques.length) {
+      const sec = el('div', 'agent-section');
+      sec.appendChild(el('h5', '', '具体学习计划（课程步骤 + 聆听提示 + 验收标准）'));
+      planRes.result.techniques.forEach(function (tech) {
+        const item = el('div', 'agent-plan-technique');
+        item.setAttribute('data-technique-id', tech.id);
+        item.appendChild(el('p', 'agent-item-title', tech.name + ' · ' + tech.why));
+        item.appendChild(el('p', 'demo-fine', '做法：' + tech.use));
+        if (tech.refFragment) {
+          item.appendChild(el('p', 'demo-fine', '参考片段：' + tech.refFragment.title + (tech.refFragment.annotation ? ' · ' + tech.refFragment.annotation : '')));
+        }
+        if (tech.practiceSteps && tech.practiceSteps.length) {
+          const ol = document.createElement('ol');
+          ol.className = 'agent-practice-steps';
+          tech.practiceSteps.forEach(function (step) { ol.appendChild(el('li', '', step)); });
+          item.appendChild(ol);
+        }
+        if (tech.listeningPrompt) item.appendChild(el('p', 'demo-fine', '聆听提示：' + tech.listeningPrompt));
+        if (tech.successCriteria) item.appendChild(el('p', 'demo-fine', '完成标准：' + tech.successCriteria));
+        (tech.lessons || []).forEach(function (lesson) { appendLessonCard(item, lesson); });
+        if (tech.songCases && tech.songCases.length) {
+          item.appendChild(el('p', 'demo-fine', '其他音乐：' + tech.songCases.map(function (s) { return s.title; }).join('、')));
+        }
+        sec.appendChild(item);
+      });
+      box.appendChild(sec);
+    } else if (lessonRes && lessonRes.result.lessons && lessonRes.result.lessons.length) {
+      const sec = el('div', 'agent-section');
+      sec.appendChild(el('h5', '', '匹配到的课程'));
+      lessonRes.result.lessons.forEach(function (lesson) { appendLessonCard(sec, lesson); });
+      box.appendChild(sec);
+    }
+
+    const trace = document.createElement('details');
+    trace.className = 'agent-trace';
+    const summary = document.createElement('summary');
+    summary.textContent = '查看调度轨迹（' + results.length + ' 个只读工具调用）';
+    trace.appendChild(summary);
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify({
+      planSource: run.plan ? run.plan.source : run.source,
+      toolCalls: (run.plan ? run.plan.toolCalls : []).map(function (c) { return { tool: c.tool, args: c.args, reason: c.reason }; }),
+      toolResults: results.map(function (r) {
+        return {
+          tool: r.tool,
+          ok: r.ok,
+          error: r.error || '',
+          summary: r.ok ? summarizeAgentToolResult(r.tool, r.result) : null
+        };
+      }),
+      errors: run.errors || []
+    }, null, 2);
+    trace.appendChild(pre);
+    box.appendChild(trace);
+    return box;
+  }
+
+  function renderAgentPanel(p) {
+    const box = el('div', 'agent-panel');
+    box.appendChild(el('h4', 'agent-title', '技法学习调度 Agent（只读工具调度）'));
+    box.appendChild(el('p', 'demo-fine', '把当前音频/路线检测到的技法作为起点：查询其他音乐里的相似技法，并调度平台课程步骤、聆听提示、验收标准和教学片段。所有工具只读，不会修改工程/参数或生成音频。'));
+    const loaded = !!(AGENT_CONTRACT && AGENT_TOOLS && AGENT_ORCHESTRATOR);
+    const modeText = !loaded
+      ? '调度 Agent 模块未加载'
+      : (llmStatus.available
+        ? '调度模式：LLM 只读规划（只能选择白名单只读工具；越权/失败自动回退规则调度）'
+        : '调度模式：规则只读调度（LLM 未连接；同一组只读工具，结果可追溯）');
+    box.appendChild(el('p', 'demo-fine agent-mode-status ' + (llmStatus.available && loaded ? 'llm-on' : 'llm-off'), modeText));
+    const prompts = el('div', 'keyword-row agent-quick-prompts');
+    AGENT_QUICK_PROMPTS.forEach(function (text) {
+      const chip = el('button', 'candidate-chip', text);
+      chip.type = 'button';
+      chip.addEventListener('click', function () {
+        p.agentQuery = text;
+        const input = document.querySelector('.agent-query-input');
+        if (input) input.value = text;
+        save();
+      });
+      prompts.appendChild(chip);
+    });
+    box.appendChild(prompts);
+    const row = el('div', 'agent-query-row');
+    const textarea = document.createElement('textarea');
+    textarea.className = 'agent-query-input';
+    textarea.rows = 2;
+    textarea.placeholder = '例如：这段音乐有哪些相似技法？其他音乐里怎么用？我具体该怎么练？';
+    textarea.value = p.agentQuery || '';
+    textarea.addEventListener('input', function () {
+      p.agentQuery = textarea.value;
+      save();
+    });
+    row.appendChild(textarea);
+    const runBtn = el('button', 'primary small agent-run-btn', p.agentLoading ? '调度中…' : '调度技法助手');
+    runBtn.type = 'button';
+    runBtn.disabled = !loaded || !!p.agentLoading;
+    runBtn.addEventListener('click', function () { runAgentForPlanner(); });
+    row.appendChild(runBtn);
+    box.appendChild(row);
+    if (p.agentLoading) box.appendChild(el('p', 'demo-fine agent-loading', '正在调度只读工具…'));
+    if (p.agentRun) box.appendChild(renderAgentRun(p.agentRun));
+    return box;
+  }
+
   function renderPlannerForm(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card planner-form');
@@ -2920,6 +3320,9 @@
         onExportAnalysis: exportAudioAnalysisReport
       }));
       card.appendChild(renderTranscriptionBlock(p));
+    }
+    if (AGENT_CONTRACT && AGENT_TOOLS && AGENT_ORCHESTRATOR) {
+      card.appendChild(renderAgentPanel(p));
     }
 
     const footer = el('div', 'planner-footer');

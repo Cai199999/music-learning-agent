@@ -78,6 +78,9 @@
         guidedGuesses: {},
         guidedRevealedBars: {},
         guidedDecisions: {},
+        agentQuery: '',
+        agentRun: null,
+        agentLoading: false,
         routeSource: 'text',
         caseId: '',
         route: null,
@@ -112,6 +115,8 @@
     merged.planner.guidedGuesses = {};
     merged.planner.guidedRevealedBars = {};
     merged.planner.guidedDecisions = {};
+    merged.planner.agentLoading = false;
+    if (!merged.planner.agentQuery) merged.planner.agentQuery = '';
     if (merged.planner.route && merged.planner.route.mode === 'audio') {
       // 路线结果本身可以保留，但刷新后音频文件不在内存里
       merged.planner.routeSource = 'text';

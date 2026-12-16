@@ -133,6 +133,14 @@
 - 与扒谱衔接：`transcription-model.js` 在 `analysis.modelTranscription.notes` 可用时用 `extractTopLineNotes` 提取复音顶线作为单音旋律来源（仍只写入一条旋律轨，不自动写多轨总谱），否则回退 DSP；草稿记录 `melodySource`、`melodyEngine`、`polyphonicNoteCount` 与 `beatTracking` 摘要；速度按 手动覆盖 > DSP BPM（置信度更高时） > 模型节拍 BPM（`bpm.provider='model_beat'`，置信度 <0.35 时提示手动确认） > 默认 72 BPM 选择；和弦/调性仍来自本地 DSP，需人工确认。事件 `audio_model_analyzed`（analysis，input 含 engine/model/durationSec，output 含 noteCount/notesTruncated/前 32 个音符/beatTracking 摘要）与 `audio_model_failed` 可追溯。
 - 环境变量：`AUDIO_MODEL_PYTHON`、`AUDIO_MODEL_PATH`、`AUDIO_MODEL_TIMEOUT_MS`；依赖见 `scripts/requirements-audio-model.txt`，模型许可 Apache-2.0 见 `scripts/audio_model/`。
 
+### 4.2 技法学习调度 Agent 契约（只读工具调度，2026-12-16）
+
+- 编排：`prototype/agent-orchestrator.js` 按“问题 + 当前上下文 → 规划工具调用 → 本地执行只读工具 → 组织回答”运行；有 LLM 时两次调用现有 `/api/llm/chat`（服务端固定模型/Key 注入、不新增接口），无 LLM 或校验失败时回退本地规则调度与确定性回答。
+- 工具白名单（`prototype/agent-tools.js`，纯只读）：`get_current_analysis_context`、`search_similar_techniques`、`find_songs_with_technique`、`search_lessons`、`get_technique_learning_plan`；读取平台技法库/`AudioAnalysis.TECHNIQUE_SIMILAR`/课程步骤/教学资产/歌曲文字案例/当前分析摘要，不写工程、不改参数、不生成音频。
+- 契约（`prototype/agent-contract.js`）：规划响应 `{toolCalls:[{tool,args,reason}],note}` 必须通过工具白名单、1–4 调用、参数类型、递归禁止字段（`patch/project/write/apply/renderAudio/generateAudio/...`）与必需工具检查（相似→`search_similar_techniques`，其他音乐/案例→`find_songs_with_technique`，怎么练/步骤→`get_technique_learning_plan`）；回答响应 `{headline,explanation,practiceSteps,cautions,citations}` 同样校验并拒绝越权字段。
+- 事件：`agent_run_started`（analysis，input 含 query/llmAvailable/techniqueIds）、`agent_tool_called`（input 含 tool/args，output 含 ok/result summary）、`agent_run_completed`（output 含 source/answerSource/tools/errors/headline）、`agent_run_failed`（output 含 error）；事件只存摘要，不存原始音频/完整长文本。
+- 隐私与边界：工具结果来自本机平台数据；LLM 只看到上下文摘要与只读工具结果，不需要、也不应上传原始音频；所有建议需用户自己动手确认，详见 `docs/theory/08_skill_agent_orchestration.md`。
+
 ## 5. 同步、冲突与迁移
 
 - 本地优先：原型阶段 localStorage 是主存储；接入后端后采用“本地草稿 + 后台同步”。

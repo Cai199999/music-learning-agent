@@ -3351,3 +3351,95 @@
   color: var(--muted, #93a4c3);
 }
 .analysis-answer-details summary { cursor: pointer; }
+
+/* 技法学习调度 Agent（只读工具调度） */
+.agent-panel {
+  border: 1px solid rgba(140, 160, 200, 0.28);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agent-title { margin: 0; }
+.agent-mode-status { margin: 0; font-size: 12px; }
+.agent-query-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.agent-query-input {
+  flex: 1;
+  min-width: 220px;
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+  resize: vertical;
+}
+.agent-run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(140, 160, 200, 0.2);
+  padding-top: 8px;
+}
+.agent-run-source { margin: 0; }
+.agent-errors { color: #f2b56b; margin: 0; }
+.agent-answer-headline { margin: 0; }
+.agent-answer-explanation { margin: 0; line-height: 1.5; }
+.agent-practice-steps,
+.agent-cautions,
+.agent-lesson-steps {
+  margin: 4px 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.agent-cautions { color: var(--muted, #93a4c3); }
+.agent-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px dashed rgba(140, 160, 200, 0.2);
+  padding-top: 8px;
+}
+.agent-section h5 { margin: 0; }
+.agent-similar-list,
+.agent-song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agent-similar-item,
+.agent-song-item,
+.agent-plan-technique,
+.agent-plan-lesson {
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.agent-plan-lesson { background: rgba(10, 16, 30, 0.4); }
+.agent-item-title { margin: 0; font-size: 13px; font-weight: 600; }
+.agent-trace {
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+}
+.agent-trace summary { cursor: pointer; }
+.agent-trace pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(10, 16, 30, 0.5);
+  border-radius: 6px;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+}

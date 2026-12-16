@@ -1172,3 +1172,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 录音验证：新增 `scripts/e2e_planner_recording.py`（`npm run e2e:recording`）：用 Mock MediaRecorder/getUserMedia 注入示例 WAV，验证未授权勾选时录音被阻止并记 `consent_blocked`、授权后 `开始录音→停止录音` 生成“录音 …”名称与 blob、自动本地 DSP + Basic Pitch + 节拍分析并生成引导草稿；真实麦克风仍需浏览器授权（无头测试不覆盖真实硬件）。
 - 测试：`e2e_transcription.py` 改测默认引导模式（不提前显示全部答案、逐节揭示/自定义/确认/跳过、仅采用 2 个小节、事件与未选小节保持不变、手动速度覆盖后重置引导进度）并保留快速模式与模型/节拍断言；`transcription-model-test.js` 11 项、`demo-test.js` 101 项、`state-model-test.js` 7 项通过；README/03 同步。
 
+### 2026-12-16 接入只读技法学习调度 Agent（相似技法查询 + 具体学习计划）
+
+- 新增 `prototype/agent-tools.js`：5 个纯只读工具（`get_current_analysis_context`、`search_similar_techniques`、`find_songs_with_technique`、`search_lessons`、`get_technique_learning_plan`），读取现有技法库、`AudioAnalysis.TECHNIQUE_SIMILAR`、课程步骤/聆听提示/验收标准、教学资产、歌曲文字案例与当前分析/路线上下文；支持按关键词/技法查询同族、其他音乐案例、具体练习步骤与教学片段。
+- 新增 `prototype/agent-contract.js`：调度提示词/响应校验（1–4 个白名单只读工具、参数类型、递归拒绝写工程/生成音频字段、检查必需工具）、回答提示词/响应校验（规范化 headline/explanation/practiceSteps/cautions/citations）；非法/越权响应拒绝并回退。
+- 新增 `prototype/agent-orchestrator.js`：LLM 只读规划 → 执行工具 → LLM 组织回答（两次调用现有 `/api/llm/chat`，服务端 Key 仍不外泄）；无 LLM/失败/校验拒绝时按规则调度同一组工具并生成确定性回答；隔离工具异常、记录调度轨迹与错误。
+- 新增 UI 面板（路线规划第 3 步）：快捷问题、问题输入、调度来源（LLM 只读规划/规则回退/规则只读）、练习步骤、注意事项、引用、相似技法、其他音乐案例、学习计划（课程步骤/聆听提示/验收标准/参考片段/教学资产试听按钮）、调度轨迹逐项展示；事件 `agent_run_started` / `agent_tool_called` / `agent_run_completed` / `agent_run_failed` 可追溯。
+- 配置/文档：`prototype/demo.html` 加载顺序与 `check_project.js`、`state-model.js` planner agent 字段、README、`docs/theory/03_backend_contract_draft.md`、新增 `docs/theory/08_skill_agent_orchestration.md`。
+- 测试：`agent-tools-test.js`（6 项）、`agent-contract-test.js`（4 项）、`agent-orchestrator-test.js`（7 项，含 LLM 成功/越权回退/遗漏必需工具回退/回答失败回退/空问题）、`e2e_skill_agent.py`（规则路径两轮：相似技法→4 工具→面板渲染，借用和弦→命中《Love Song》+ 借用和弦学习计划+事件）；真实 DeepSeek 实测 `source=llm, answerSource=llm`（第一轮规划 3 工具；第二轮“具体练习步骤”规划 `get_current_analysis_context` + `get_technique_learning_plan` 并生成 8 条练习步骤）；`npm test`、`npm run check`、全部 7 个 E2E 通过。
+
