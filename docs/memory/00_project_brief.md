@@ -1038,3 +1038,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 音频轨面板新增 `.audio-timeline-board`：工具条（▶ 从竖线处播放 / ⏹ 停止 / ↺ 回到开头 / ＋ 添加音轨 / 时间与小节拍读数和）、小节标尺与可拖动竖线播放头（标尺或手柄 pointer 拖动吸附 1/8 格，写入 `timeline_playhead_moved`），每条音频轨泳道共用同一竖线；播放时用 requestAnimationFrame 跟随 AudioContext 时间更新竖线、时间读数和 `data-playhead-sec`；工程播放/循环均从竖线位置开始；重置/清空同步重置播放头。
 - 事件：新增 `timeline_playhead_moved`（project 分类）。
 - 测试：`audio-engine-test` 新增 startOffsetSec 排程测试（旋律/和弦裁剪、鼓点跳过、音频片段源偏移/时长裁剪、返回 remaining）；核心 E2E 新增时间轴/标尺/竖线拖动定位/回到开头/按钮与事件断言；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+
+### 2026-12-16 “＋ 添加音轨”改为内置软音源轨（轻量，无插件）
+
+- 新增 `prototype/soft-synth-model.js`：内置软音源列表（钢琴/电钢/吉他/失真吉他/弦乐/铺底/风琴/合成主音/贝斯/合成贝斯/拨弦贝斯）、4 种轻量伴奏音型（长音铺底/柱式和弦/八分分解/根音脉冲）、一键组合 presets、规范化/增删改/diff、`buildSynthEvents` 跟随工程和弦生成事件（最多 6 条软音源轨）。
+- 工程模型：`synthTracks` 纳入 `demo-data.js` ensure/播放配置（`synthLayers` 全曲/乐段/单小节切片 + 乐段与静音独奏过滤）/版本对比/快照/JSON 导入；`logic.js` MIDI 导出把软音源写入独立通道 3+；`daw-package.js` 说明 JSON 增加 `synthTracks` 与分轨映射；`data-export.js` 导出 `synthTracks`；`journey-audio.js` 复用合成器/通道条排程 `synthLayers`；`mix-model.js` 自动注册软音源调音通道与乐段开关。
+- UI：时间轴“＋ 添加音轨”不再触发文件导入，改为滚动到“软音源轨（内置音色 + 自动伴奏）”面板；提供 5 个 `＋ 一键添加`（钢琴和弦/电钢分解/弦乐铺底/合成分解/贝斯脉冲）与自定义音色/音型/八度/名称添加，已有软音源轨可改名/换音色/换音型/换八度/删除；导入音频仍保留上方“导入音频文件”按钮。
+- 事件：新增 `synth_track_added/edited/removed`；核心 E2E 新增一键添加弦乐铺底→改音型 arp/音色 synth 校验，并更新 DAW 交接包含 synthTracks=1 与 6 条分轨；`npm test`（单测 287 项，含资产 5 项共 292）、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
