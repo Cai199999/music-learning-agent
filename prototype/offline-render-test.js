@@ -117,9 +117,11 @@ function readAscii(bytes, offset, length) {
       tailSec: 0,
       sampleRate: 44100,
       channels: 2,
-      peakCeiling: 0.9
+      peakCeiling: 0.9,
+      includeChannels: true
     });
     assert.deepStrictEqual(calls[0], ['init', 16 * 44100, true]);
+    assert.ok(Array.isArray(result.channels) && result.channels.length === 2);
     assert.deepStrictEqual(calls[1], ['schedule', 8, 0]);
     assert.strictEqual(calls[2], 'startRendering');
     assert.strictEqual(result.meta.bars, 8);

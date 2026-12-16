@@ -343,3 +343,14 @@ project = {
 - **验证**：`npm test` 全量通过（66 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 268 项；新增 audio-track-model 5 / audio-store 4 / mix-diagnosis 5 / audio-engine +2 / offline-render +1 与 demo-data 集成 3）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖真实文件导入音频轨（IndexedDB 持久化）、音频轨对齐/裁剪/淡入、调音台音频轨音量 + 主旋律 EQ/压缩/延迟发送、带音频轨混音 WAV 导出（`audioClipsRendered=1`）以及混音诊断事件/UI 校验。
 
 **下一步**：进入 Phase C（P2）——轻量母带总线（限制器/近似 LUFS 响度反馈/参考匹配）、成品 WAV 与 DAW 交接包（MIDI + 分轨 + 工程说明 JSON）；继续复用 `mix-model`、`journey-audio` 共用建图与 `offline-render` 渲染链路。
+
+### 2026-12-16 · Phase C（P2）首版落地：轻量母带、成品 WAV 与 DAW 交接包
+
+- **C1 轻量母带总线与响度反馈**：新增 `prototype/mastering-model.js`（母带参数规范化/增删改/版本 diff；近似 ITU-R BS.1770 响度测量 `measureLoudness`：K-weighting 高架 + 高通、400ms 块/100ms 步进、-70 LUFS 绝对门限与 -10 LU 相对门限、采样峰值/削波、近似响度范围；`compareToTarget` / `compareToReference` / `diagnoseMastering` 输出目标差值、参考对比与局限说明）。`journey-audio.js` 主链路升级为 master → 母带三段 EQ → 母带压缩 → 限制器 → destination，实时与离线共用；未启用母带时 EQ 归零、压缩回默认安全参数、限制器 ratio=1 透明，保持 Phase B 行为。
+- **母带面板与参考/外部音频分析**：`demo.js` 工程条新增“母带”面板：母带总线开关、目标响度、限制器（开关/阈值/释放）、母带 EQ/压缩折叠区；支持“检查响度与母带”（离线渲染 PCM → 近似 LUFS → 报告，写 `loudness_checked` 事件）、“载入参考音频”（本地解码分析响度/频段，写 `reference_audio_loaded`，不保存音频）、“分析外部成品音频”（本地响度/频段/目标/参考对比，写 `external_audio_analyzed`）。
+- **C2 成品 WAV 导出**：`offline-render.js` 增加 `includeChannels` 返回最终声道供响度测量；“导出成品 WAV”走完整母带链与音频轨，生成近似 LUFS 响度报告并写 `project_final_wav_exported`（含 mastering 参数、loudness metrics、masteringReport target/reference/issues、audioClipsRendered；失败写 `project_final_wav_failed`）。
+- **C3 DAW 交接包**：新增 `prototype/daw-package.js`（`buildProjectNotes` 生成 `music-learning-daw-handoff` v1 JSON：速度/调性/拍号/小节结构/和弦贝斯鼓组/歌词/配器开关/混音与母带参数/音频轨元数据/分轨与 MIDI 文件清单/交接说明；`buildDawPackageFileName` / `summarizeHandoff`）；“导出 DAW 交接包”复用 `renderProjectStems`（分轨默认不含母带总线）+ MIDI + 工程说明 JSON 一次导出，写 `daw_package_exported` / `daw_package_failed`；支持外部成品音频导回本地分析与响度对比。
+- **C4 课程、事件与契约**：`finish` 课程步骤改为母带限制器/目标响度检查/成品 WAV/DAW 交接包；新增 Phase C 事件标签与分类；`data-export.js` 导出 `mastering`；同步 `docs/theory/03_backend_contract_draft.md` 第 9 节字段与事件、`docs/research/user-test-v0.md` 可选观察项、`README.md`。
+- **验证**：`npm test` 全量通过（70 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 278 项；新增 mastering-model 5 / daw-package 3 / audio-engine +1 / offline-render +1 与 demo-data 集成 1）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖母带参数交互（开关/目标 -16 LUFS/限制器阈值 -2 dB/母带压缩/低频 EQ +1）、参考音频与外部成品音频本地分析、响度检查（近似 LUFS/目标/参考对比/报告 UI）、成品 WAV 导出（final-master、母带参数、响度报告、audioClipsRendered=1）、DAW 交接包导出（MIDI + 5 条分轨 + 说明 JSON）校验。
+
+**Phase A–C 学习闭环已按 8 小节主线首版贯通**：词曲（歌词/可唱性）→ 编曲（配器/层次）→ 录音/音频轨 → 混音（调音台/诊断）→ 母带（轻量总线/响度/成品）→ DAW 交接。后续按计划进入 Phase D/用户验证：真实用户测试、8 小节积木拼完整歌与云端/账号按需推进，不在学习主线继续堆重功能。

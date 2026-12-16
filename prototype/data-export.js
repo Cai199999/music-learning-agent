@@ -37,6 +37,7 @@
         instruments: project.instruments || null,
         lyrics: project.lyrics || { lines: [] },
         mix: project.mix || null,
+        mastering: project.mastering || null,
         audioTracks: Array.isArray(project.audioTracks) ? project.audioTracks : [],
         versions: project.versions || [],
         updatedAt: project.updatedAt || null

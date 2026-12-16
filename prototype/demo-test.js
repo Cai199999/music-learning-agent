@@ -10,6 +10,7 @@ global.window.LyricsModel = require('./lyrics-model.js');
 global.window.VocalCheck = require('./vocal-check.js');
 global.window.MixModel = require('./mix-model.js');
 global.window.AudioTrackModel = require('./audio-track-model.js');
+global.window.MasteringModel = require('./mastering-model.js');
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
 const SONG_CASES = require('./song-cases-data.js');
@@ -1937,6 +1938,53 @@ test('音频轨进入版本对比、快照恢复与 JSON 导入', function () {
   assert.strictEqual(imported.audioTracks[0].name, '导入人声');
   assert.strictEqual(imported.mix.tracks['audio-9'].gain, 0.7);
   assert.strictEqual(imported.mix.tracks['audio-9'].pan, 0.2);
+});
+
+
+console.log('\n[23] Phase C：母带参数、快照与播放配置');
+
+test('工程默认母带参数，setProjectMastering 进入播放配置/版本对比/快照/JSON 导入', function () {
+  const project = DEMO.createProject(null);
+  const defaultMastering = global.window.MasteringModel.createDefaultMastering();
+  assert.deepStrictEqual(project.mastering, defaultMastering);
+  assert.deepStrictEqual(DEMO.projectToLoopConfig(project).mastering, defaultMastering);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  const res = DEMO.setProjectMastering(project, {
+    enabled: true,
+    eq: { high: 2 },
+    comp: { enabled: true, threshold: -14, ratio: 2.5 },
+    limiter: { threshold: -1.5, release: 0.2 },
+    targetLufs: -12
+  });
+  assert.strictEqual(res.changed, true);
+  assert.strictEqual(project.mastering.enabled, true);
+  assert.strictEqual(project.mastering.eq.high, 2);
+  assert.strictEqual(project.mastering.limiter.threshold, -1.5);
+  assert.strictEqual(project.mastering.targetLufs, -12);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.mastering.enabled, true);
+  assert.strictEqual(loop.mastering.limiter.release, 0.2);
+  const sec = DEMO.projectSectionConfig(project, 0);
+  assert.strictEqual(sec.mastering.targetLufs, -12);
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.mastering.changed, true);
+  assert.ok(diff.summary.indexOf('母带参数变了') !== -1);
+  assert.ok(diff.summary.indexOf('母带总线开启') !== -1);
+
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.deepStrictEqual(project.mastering, defaultMastering);
+  assert.strictEqual(DEMO.compareProjects(project, snapshot).same, true);
+
+  const imported = DEMO.importProjectJson(JSON.stringify({
+    title: '带母带',
+    tracks: { melody: [], chords: ['C'], bass: ['C3'], drums: ['none'] },
+    mastering: { enabled: true, targetLufs: -16, limiter: { enabled: true, threshold: -2 } }
+  }));
+  assert.strictEqual(imported.mastering.enabled, true);
+  assert.strictEqual(imported.mastering.targetLufs, -16);
+  assert.strictEqual(imported.mastering.limiter.threshold, -2);
+  assert.strictEqual(imported.mastering.limiter.enabled, true);
+  assert.strictEqual(imported.mastering.eq.low, 0);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

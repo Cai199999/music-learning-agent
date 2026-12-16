@@ -25,6 +25,8 @@
   const AUDIO_TRACK_MODEL = window.AudioTrackModel;
   const MIX_DIAGNOSIS = window.MixDiagnosis;
   const AUDIO_STORE_MODULE = window.AudioStore;
+  const MASTERING_MODEL = window.MasteringModel;
+  const DAW_PACKAGE = window.DawPackage;
   const OFFLINE_RENDER = window.OfflineRender;
   const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
@@ -44,8 +46,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !OFFLINE_RENDER) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、MixDiagnosis、AudioStore 或 OfflineRender 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、MixDiagnosis、AudioStore、MasteringModel、DawPackage 或 OfflineRender 未加载');
     return;
   }
 
@@ -108,6 +110,10 @@
   // Phase B：混音诊断结果（按工程 id 临时保存在内存）与电平表定时器
   let mixDiagnosisState = null;
   let mixMeterTimer = null;
+  // Phase C：母带响度报告、参考音频与外部成品音频分析（仅内存，不存音频二进制）
+  let masteringReportState = null;
+  let masteringReference = null;
+  let externalAudioState = null;
   // Phase B：工程音频轨录音/解码临时状态
   let projectRecorder = null;
   let projectRecordStream = null;
@@ -124,7 +130,7 @@
     return decodeAudioCtx;
   }
 
-  function decodeAudioBlob(blob) {
+  function decodeAudioBufferFromBlob(blob) {
     if (!blob) return Promise.reject(new Error('缺少音频数据'));
     let ctx;
     try {
@@ -158,7 +164,7 @@
       if (!clip || !clip.blobKey) return Promise.resolve(null);
       return AUDIO_STORE.get(clip.blobKey).then(function (blob) {
         if (!blob) return null;
-        return decodeAudioBlob(blob).then(function (buffer) {
+        return decodeAudioBufferFromBlob(blob).then(function (buffer) {
           return Object.assign({}, clip, { buffer: buffer });
         });
       }).catch(function () {
@@ -2742,7 +2748,7 @@
   }
 
   function finishRecordedBlob(project, blob, elapsedSec, mimeType) {
-    decodeAudioBlob(blob).then(function (buffer) {
+    decodeAudioBufferFromBlob(blob).then(function (buffer) {
       return buffer.duration || elapsedSec;
     }).catch(function () {
       return elapsedSec || 1;
@@ -2861,7 +2867,7 @@
     fileInput.addEventListener('change', function () {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
-      decodeAudioBlob(file).then(function (buffer) {
+      decodeAudioBufferFromBlob(file).then(function (buffer) {
         const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, buffer.duration || 1));
         const blobKey = AUDIO_STORE_MODULE.createBlobKey('import');
         return AUDIO_STORE.put(blobKey, file).then(function () {
@@ -3437,6 +3443,7 @@
     strip.appendChild(renderLyricsPanel(project, lesson));
     strip.appendChild(renderAudioTracksPanel(project, lesson));
     strip.appendChild(renderMixPanel(project, lesson));
+    strip.appendChild(renderMasteringPanel(project, lesson));
 
     if (offKeyCount > 0) {
       strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
@@ -3662,6 +3669,8 @@
         project.instruments = imported.instruments;
         project.lyrics = imported.lyrics || { lines: [] };
         project.mix = imported.mix || null;
+        project.mastering = imported.mastering || null;
+        project.audioTracks = imported.audioTracks || [];
         project.tempo = imported.tempo;
         project.key = imported.key;
         project.source = imported.source;
@@ -3677,6 +3686,8 @@
             bass: imported.tracks.bass.slice(),
             lyricsLines: imported.lyrics && imported.lyrics.lines ? imported.lyrics.lines.length : 0,
             hasMix: !!imported.mix,
+            hasMastering: !!imported.mastering,
+            audioTracks: (imported.audioTracks || []).length,
             tempo: imported.tempo,
             key: imported.key,
             effects: imported.effects
@@ -3989,24 +4000,20 @@
   }
 
   // 导出分轨：每条轨道单独离线渲染（保留 Section 开关与轨道参数，不受当前静音/独奏影响）
-  function exportProjectStems(project) {
-    if (!OFFLINE_RENDER) {
-      toast('离线导出模块未加载');
-      return;
-    }
+  // 逐轨离线渲染分轨（保留乐段配器与轨道参数，不受当前静音/独奏影响；默认不含母带总线）
+  function renderProjectStems(project, options) {
+    const opts = options || {};
+    if (!OFFLINE_RENDER) return Promise.reject(new Error('离线导出模块未加载'));
     DEMO.applyParams(project, state.practice.settings || {});
     const baseConfig = DEMO.projectToLoopConfig(project);
     const audioIds = (project.audioTracks || []).map(function (track) { return track.id; });
     const clipTrackIds = {};
     (baseConfig.audioClips || []).forEach(function (clip) { clipTrackIds[clip.trackId] = true; });
-    const stemIds = MIX_MODEL.TRACKS.filter(function (track) { return track !== 'drums' || (project.tracks.drums || []).some(function (p) { return p && p !== 'none'; }); })
-      .concat(audioIds.filter(function (id) { return clipTrackIds[id]; }));
-    if (!stemIds.length) {
-      toast('当前工程没有可导出的分轨');
-      return;
-    }
-    toast('正在离线渲染分轨（' + stemIds.length + ' 条）…');
-    attachAudioBuffers(baseConfig).then(function (prepared) {
+    const stemIds = MIX_MODEL.TRACKS.filter(function (track) {
+      return track !== 'drums' || (project.tracks.drums || []).some(function (p) { return p && p !== 'none'; });
+    }).concat(audioIds.filter(function (id) { return clipTrackIds[id]; }));
+    if (!stemIds.length) return Promise.resolve([]);
+    return attachAudioBuffers(baseConfig).then(function (prepared) {
       const results = [];
       let chain = Promise.resolve();
       stemIds.forEach(function (trackId) {
@@ -4027,6 +4034,7 @@
           });
           const stemConfig = Object.assign({}, prepared, {
             mix: mixClone,
+            mastering: Object.assign({}, prepared.mastering || {}, { enabled: false }),
             barTracks: stemBarTracks,
             audioClips: audioIds.indexOf(trackId) !== -1
               ? prepared.audioClips.filter(function (clip) { return clip.trackId === trackId; })
@@ -4039,7 +4047,9 @@
           }).then(function (result) {
             const label = mixTrackLabelForProject(project, trackId).replace(/[\\/:*?"<>|\s]+/g, '-');
             const fileName = OFFLINE_RENDER.buildWavFileName(project, { stamp: 'stem-' + trackId + '-' + label });
-            downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
+            if (opts.download !== false) {
+              downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
+            }
             results.push({
               trackId: trackId,
               label: label,
@@ -4052,21 +4062,531 @@
           });
         });
       });
-      return chain.then(function () {
-        logEvent('project_stems_exported', {
-          input: { projectId: project.id, bars: project.bars, tempo: project.tempo, trackIds: stemIds, mix: baseConfig.mix },
-          output: { count: results.length, stems: results }
-        });
-        toast('已导出 ' + results.length + ' 条分轨 WAV');
+      return chain.then(function () { return results; });
+    });
+  }
+
+  function exportProjectStems(project) {
+    toast('正在离线渲染分轨…');
+    renderProjectStems(project, { download: true }).then(function (results) {
+      if (!results.length) {
+        toast('当前工程没有可导出的分轨');
+        return;
+      }
+      logEvent('project_stems_exported', {
+        input: { projectId: project.id, bars: project.bars, tempo: project.tempo, trackIds: results.map(function (r) { return r.trackId; }), mix: DEMO.projectToLoopConfig(project).mix },
+        output: { count: results.length, stems: results }
       });
+      toast('已导出 ' + results.length + ' 条分轨 WAV');
     }).catch(function (err) {
       const message = err && err.message ? err.message : String(err || '未知错误');
       logEvent('project_stems_export_failed', {
-        input: { projectId: project.id, trackIds: stemIds },
+        input: { projectId: project.id },
         output: { error: message }
       });
       toast('分轨导出失败：' + message);
     });
+  }
+
+  function referenceForProject(project) {
+    if (!masteringReference) return null;
+    return masteringReference.projectId === project.id ? masteringReference : null;
+  }
+
+  function runLoudnessCheck(project, lesson) {
+    DEMO.applyParams(project, state.practice.settings || {});
+    const baseConfig = DEMO.projectToLoopConfig(project);
+    const reference = referenceForProject(project);
+    toast('正在离线渲染并检查响度…');
+    let renderedClipCount = 0;
+    attachAudioBuffers(baseConfig).then(function (prepared) {
+      renderedClipCount = (prepared.audioClips || []).length;
+      return OFFLINE_RENDER.renderPcm(prepared, {
+        sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+        tailSec: 0.5,
+        channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+      });
+    }).then(function (rendered) {
+      const metrics = MASTERING_MODEL.measureLoudness(rendered.channels, rendered.meta.sampleRate);
+      const report = MASTERING_MODEL.diagnoseMastering(metrics, project.mastering, reference ? reference.metrics : null);
+      masteringReportState = { projectId: project.id, report: report, createdAt: new Date().toISOString() };
+      logEvent('loudness_checked', {
+        input: {
+          projectId: project.id,
+          bars: project.bars,
+          tempo: project.tempo,
+          mastering: baseConfig.mastering,
+          audioTrackCount: (project.audioTracks || []).length,
+          audioClipCount: (baseConfig.audioClips || []).length,
+          reference: reference ? { fileName: reference.fileName, integratedLufs: reference.metrics.integratedLufs } : null
+        },
+        output: {
+          ok: report.ok,
+          level: report.level,
+          warnCount: report.warnCount,
+          summary: report.summary,
+          metrics: metrics,
+          target: report.target,
+          reference: report.reference,
+          issues: report.issues,
+          audioClipsRendered: renderedClipCount
+        }
+      });
+      if (lesson) addFeedback(lesson, report.ok ? 'good' : 'warn', '响度检查：' + report.summary + (report.issues.length ? '；' + report.issues[0].message : ''));
+      save();
+      renderActive();
+      toast('响度检查完成：' + report.summary);
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('loudness_check_failed', {
+        input: { projectId: project.id },
+        output: { error: message }
+      });
+      toast('响度检查失败：' + message);
+    });
+  }
+
+  function exportProjectFinalWav(project, lesson) {
+    DEMO.applyParams(project, state.practice.settings || {});
+    const baseConfig = DEMO.projectToLoopConfig(project);
+    const reference = referenceForProject(project);
+    const inputSummary = {
+      projectId: project.id,
+      bars: baseConfig.bars,
+      tempo: baseConfig.tempo,
+      key: project.key,
+      melodyCount: baseConfig.melody.length,
+      mastering: baseConfig.mastering,
+      mix: baseConfig.mix,
+      audioTrackCount: (project.audioTracks || []).length,
+      audioClipCount: (baseConfig.audioClips || []).length
+    };
+    toast('正在离线渲染成品 WAV…');
+    let renderedClipCount = 0;
+    attachAudioBuffers(baseConfig).then(function (prepared) {
+      renderedClipCount = (prepared.audioClips || []).length;
+      return OFFLINE_RENDER.renderWav(prepared, {
+        sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+        tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
+        channels: OFFLINE_RENDER.DEFAULT_CHANNELS,
+        includeChannels: true
+      });
+    }).then(function (result) {
+      const metrics = MASTERING_MODEL.measureLoudness(result.channels, result.meta.sampleRate);
+      const report = MASTERING_MODEL.diagnoseMastering(metrics, project.mastering, reference ? reference.metrics : null);
+      masteringReportState = { projectId: project.id, report: report, createdAt: new Date().toISOString() };
+      const mastered = !!(project.mastering && project.mastering.enabled);
+      const fileName = OFFLINE_RENDER.buildWavFileName(project, { stamp: mastered ? 'final-master' : 'final' });
+      downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
+      logEvent('project_final_wav_exported', {
+        input: inputSummary,
+        output: {
+          fileName: fileName,
+          bytes: result.meta.bytes,
+          durationSec: result.meta.durationSec,
+          musicSec: result.meta.musicSec,
+          tailSec: result.meta.tailSec,
+          sampleRate: result.meta.sampleRate,
+          channels: result.meta.channels,
+          frames: result.meta.frames,
+          peakBefore: result.meta.peakBefore,
+          peakAfter: result.meta.peakAfter,
+          peakGuardApplied: result.meta.peakGuardApplied,
+          audioClipsRendered: renderedClipCount,
+          loudness: metrics,
+          masteringReport: {
+            ok: report.ok,
+            level: report.level,
+            warnCount: report.warnCount,
+            summary: report.summary,
+            target: report.target,
+            reference: report.reference,
+            issues: report.issues
+          }
+        }
+      });
+      if (lesson) addFeedback(lesson, report.ok ? 'good' : 'warn', '成品导出：' + report.summary);
+      save();
+      renderActive();
+      toast('已导出成品 WAV：' + fileName + '（' + metrics.integratedLufs + ' LUFS）');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('project_final_wav_failed', { input: inputSummary, output: { error: message } });
+      toast('成品 WAV 导出失败：' + message);
+    });
+  }
+
+  function loadMasteringReference(project, file) {
+    decodeAudioBufferFromBlob(file).then(function (buffer) {
+      const channels = [];
+      const count = Math.min(2, buffer.numberOfChannels || 1);
+      for (let ch = 0; ch < count; ch += 1) channels.push(buffer.getChannelData(ch));
+      const metrics = MASTERING_MODEL.measureLoudness(channels, buffer.sampleRate);
+      let features = null;
+      if (window.AudioAnalysis) {
+        const mono = new Float32Array(channels[0].length);
+        for (let i = 0; i < mono.length; i += 1) {
+          let sum = 0;
+          for (let ch = 0; ch < channels.length; ch += 1) sum += channels[ch][i] || 0;
+          mono[i] = sum / channels.length;
+        }
+        const analysis = window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
+        features = {
+          lowEnergyRatio: analysis.features.lowEnergyRatio,
+          highEnergyRatio: analysis.features.highEnergyRatio,
+          dynamicRangeDb: analysis.features.dynamicRangeDb,
+          rmsDb: analysis.features.rmsDb,
+          bpm: analysis.features.bpm,
+          keyLabel: analysis.features.key ? analysis.features.key.label : null
+        };
+      }
+      masteringReference = {
+        projectId: project.id,
+        fileName: file.name,
+        metrics: metrics,
+        features: features,
+        createdAt: new Date().toISOString()
+      };
+      logEvent('reference_audio_loaded', {
+        input: { projectId: project.id, fileName: file.name, sizeBytes: file.size },
+        output: {
+          integratedLufs: metrics.integratedLufs,
+          peakDb: metrics.peakDb,
+          durationSec: metrics.durationSec,
+          lowEnergyRatio: features ? features.lowEnergyRatio : null,
+          highEnergyRatio: features ? features.highEnergyRatio : null,
+          dynamicRangeDb: features ? features.dynamicRangeDb : null,
+          persisted: false
+        }
+      });
+      renderActive();
+      toast('参考音频已载入（仅本地分析）：' + file.name + ' · ' + metrics.integratedLufs + ' LUFS');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : '参考音频读取失败';
+      logEvent('reference_audio_load_failed', {
+        input: { projectId: project.id, fileName: file.name, sizeBytes: file.size },
+        output: { error: message }
+      });
+      toast('参考音频加载失败：' + message);
+    });
+  }
+
+  function analyzeExternalAudio(project, file) {
+    decodeAudioBufferFromBlob(file).then(function (buffer) {
+      const channels = [];
+      const count = Math.min(2, buffer.numberOfChannels || 1);
+      for (let ch = 0; ch < count; ch += 1) channels.push(buffer.getChannelData(ch));
+      const metrics = MASTERING_MODEL.measureLoudness(channels, buffer.sampleRate);
+      let features = null;
+      if (window.AudioAnalysis) {
+        const mono = new Float32Array(channels[0].length);
+        for (let i = 0; i < mono.length; i += 1) {
+          let sum = 0;
+          for (let ch = 0; ch < channels.length; ch += 1) sum += channels[ch][i] || 0;
+          mono[i] = sum / channels.length;
+        }
+        const analysis = window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
+        features = {
+          lowEnergyRatio: analysis.features.lowEnergyRatio,
+          highEnergyRatio: analysis.features.highEnergyRatio,
+          dynamicRangeDb: analysis.features.dynamicRangeDb,
+          rmsDb: analysis.features.rmsDb,
+          bpm: analysis.features.bpm,
+          keyLabel: analysis.features.key ? analysis.features.key.label : null
+        };
+      }
+      const reference = referenceForProject(project);
+      const target = MASTERING_MODEL.compareToTarget(metrics, project.mastering.targetLufs);
+      const referenceCompare = MASTERING_MODEL.compareToReference(metrics, reference ? reference.metrics : null);
+      externalAudioState = {
+        projectId: project.id,
+        fileName: file.name,
+        metrics: metrics,
+        features: features,
+        target: target,
+        reference: referenceCompare,
+        createdAt: new Date().toISOString()
+      };
+      logEvent('external_audio_analyzed', {
+        input: { projectId: project.id, fileName: file.name, sizeBytes: file.size },
+        output: {
+          durationSec: metrics.durationSec,
+          loudness: {
+            integratedLufs: metrics.integratedLufs,
+            peakDb: metrics.peakDb,
+            rmsDb: metrics.rmsDb,
+            clippingFrames: metrics.clippingFrames,
+            loudnessRangeApproxLu: metrics.loudnessRangeApproxLu
+          },
+          target: target,
+          reference: referenceCompare,
+          features: features
+        }
+      });
+      renderActive();
+      toast('外部音频分析完成：' + metrics.integratedLufs + ' LUFS');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : '外部音频读取失败';
+      logEvent('external_audio_analysis_failed', {
+        input: { projectId: project.id, fileName: file.name, sizeBytes: file.size },
+        output: { error: message }
+      });
+      toast('外部音频分析失败：' + message);
+    });
+  }
+
+  function exportDawHandoff(project, lesson) {
+    if (!window.MusicLogic) {
+      toast('MIDI 模块未加载');
+      return;
+    }
+    toast('正在渲染 DAW 交接包（MIDI + 分轨 + 说明 JSON）…');
+    renderProjectStems(project, { download: true }).then(function (results) {
+      if (lesson) addFeedback(lesson, 'good', 'DAW 交接包：已导出 MIDI、' + results.length + ' 条分轨与工程说明 JSON。');
+      const midiFileName = DAW_PACKAGE.safeFilePart(project.title || 'expression-project') + '.mid';
+      const notesFileName = DAW_PACKAGE.buildDawPackageFileName(project);
+      const midiBytes = window.MusicLogic.buildMidi(DEMO.projectToMidiProject(project));
+      const notes = DAW_PACKAGE.buildProjectNotes(project, {
+        stems: results,
+        midiFileName: midiFileName,
+        notesFileName: notesFileName
+      });
+      const notesText = JSON.stringify(notes, null, 2);
+      downloadBlob(midiFileName, new Blob([midiBytes], { type: 'audio/midi' }));
+      downloadBlob(notesFileName, new Blob([notesText], { type: 'application/json' }));
+      const summary = DAW_PACKAGE.summarizeHandoff(notes);
+      logEvent('daw_package_exported', {
+        input: {
+          projectId: project.id,
+          bars: project.bars,
+          tempo: project.tempo,
+          key: project.key,
+          formats: ['midi', 'stems', 'json'],
+          trackIds: results.map(function (r) { return r.trackId; }),
+          mastering: project.mastering
+        },
+        output: {
+          midiFileName: midiFileName,
+          midiBytes: midiBytes.length,
+          notesFileName: notesFileName,
+          notesBytes: notesText.length,
+          stemCount: results.length,
+          stems: results,
+          summary: summary
+        }
+      });
+      save();
+      renderActive();
+      toast('已导出 DAW 交接包：MIDI + ' + results.length + ' 条分轨 + 工程说明 JSON');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('daw_package_failed', {
+        input: { projectId: project.id, bars: project.bars },
+        output: { error: message }
+      });
+      toast('DAW 交接包导出失败：' + message);
+    });
+  }
+
+  function makeHiddenAudioInput(className) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'audio/*';
+    input.className = className;
+    input.style.position = 'absolute';
+    input.style.left = '-9999px';
+    input.style.width = '1px';
+    input.style.height = '1px';
+    input.style.opacity = '0';
+    return input;
+  }
+
+  // 母带面板（Phase C）：轻量母带总线、响度检查、参考匹配、成品 WAV 与 DAW 交接包
+  function renderMasteringPanel(project, lesson) {
+    const wrap = el('div', 'project-mastering');
+    wrap.appendChild(el('h4', '', '母带（轻量总线与响度反馈）'));
+    wrap.appendChild(el('p', 'demo-fine', '母带总线默认关闭；开启后实时试听与导出成品 WAV 生效。响度为近似 BS.1770 教学估算（非认证响度计），只给方向性提示，不自动调参。'));
+
+    function commitMastering(patch, field, value, toastText) {
+      const res = DEMO.setProjectMastering(project, patch);
+      logEvent('mastering_changed', {
+        input: { projectId: project.id, field: field, value: value },
+        output: { changed: res.changed, before: res.before, after: res.after }
+      });
+      save();
+      renderActive();
+      if (toastText && res.changed) toast(toastText);
+    }
+
+    const current = project.mastering;
+    const row = el('div', 'project-mix-row mastering-row');
+    appendToggleControl(row, {
+      label: '启用母带总线', ariaLabel: '母带总线开关', checked: current.enabled,
+      title: '开启母带 EQ/压缩/限制器（关闭时保持普通混音导出链路）',
+      onChange: function (checked) {
+        commitMastering({ enabled: checked }, 'enabled', checked, '母带总线' + (checked ? '开启' : '关闭'));
+      }
+    });
+    appendRangeControl(row, {
+      label: '目标响度', ariaLabel: '目标响度',
+      min: MASTERING_MODEL.LIMITS.targetLufsMin, max: MASTERING_MODEL.LIMITS.targetLufsMax, step: 1,
+      value: current.targetLufs, format: function (v) { return Math.round(v) + ' LUFS'; },
+      onChange: function (value) {
+        commitMastering({ targetLufs: value }, 'targetLufs', value, '目标响度：' + value + ' LUFS');
+      }
+    });
+    appendToggleControl(row, {
+      label: '限制器', ariaLabel: '限制器开关', checked: current.limiter.enabled,
+      title: '母带总线限制器（防止峰值越界）',
+      onChange: function (checked) {
+        commitMastering({ limiter: { enabled: checked } }, 'limiter.enabled', checked, '限制器' + (checked ? '开启' : '关闭'));
+      }
+    });
+    appendRangeControl(row, {
+      label: '阈值', ariaLabel: '限制器阈值',
+      min: MASTERING_MODEL.LIMITS.limiterThresholdMin, max: MASTERING_MODEL.LIMITS.limiterThresholdMax, step: 0.5,
+      value: current.limiter.threshold, format: function (v) { return v + ' dB'; },
+      onChange: function (value) {
+        commitMastering({ limiter: { threshold: value } }, 'limiter.threshold', value, '限制器阈值：' + value + ' dB');
+      }
+    });
+    appendRangeControl(row, {
+      label: '释放', ariaLabel: '限制器释放',
+      min: MASTERING_MODEL.LIMITS.limiterReleaseMin, max: MASTERING_MODEL.LIMITS.limiterReleaseMax, step: 0.01,
+      value: current.limiter.release, format: function (v) { return v + ' 秒'; },
+      onChange: function (value) {
+        commitMastering({ limiter: { release: value } }, 'limiter.release', value, '限制器释放：' + value + ' 秒');
+      }
+    });
+    wrap.appendChild(row);
+
+    const more = document.createElement('details');
+    more.className = 'project-mix-more';
+    const summary = document.createElement('summary');
+    summary.textContent = '母带 EQ / 压缩';
+    more.appendChild(summary);
+    ['low', 'mid', 'high'].forEach(function (band) {
+      const bandLabel = { low: '低频', mid: '中频', high: '高频' }[band];
+      appendRangeControl(more, {
+        label: '母带' + bandLabel + ' EQ', ariaLabel: '母带' + bandLabel + 'EQ',
+        min: MASTERING_MODEL.LIMITS.eqMin, max: MASTERING_MODEL.LIMITS.eqMax, step: 1,
+        value: current.eq[band], format: function (v) { return (v > 0 ? '+' : '') + v + ' dB'; },
+        onChange: function (value) {
+          const patch = { eq: {} };
+          patch.eq[band] = value;
+          commitMastering(patch, 'eq.' + band, value, '母带' + bandLabel + ' EQ：' + value + ' dB');
+        }
+      });
+    });
+    appendToggleControl(more, {
+      label: '启用母带压缩', ariaLabel: '母带压缩开关', checked: current.comp.enabled,
+      title: '母带总线压缩（混合胶水感）',
+      onChange: function (checked) {
+        commitMastering({ comp: { enabled: checked } }, 'comp.enabled', checked, '母带压缩' + (checked ? '开启' : '关闭'));
+      }
+    });
+    appendRangeControl(more, {
+      label: '压缩阈值', ariaLabel: '母带压缩阈值',
+      min: MASTERING_MODEL.LIMITS.compThresholdMin, max: MASTERING_MODEL.LIMITS.compThresholdMax, step: 1,
+      value: current.comp.threshold, format: function (v) { return Math.round(v) + ' dB'; },
+      onChange: function (value) {
+        commitMastering({ comp: { threshold: value } }, 'comp.threshold', value, '母带压缩阈值：' + value + ' dB');
+      }
+    });
+    appendRangeControl(more, {
+      label: '压缩比', ariaLabel: '母带压缩比',
+      min: MASTERING_MODEL.LIMITS.compRatioMin, max: MASTERING_MODEL.LIMITS.compRatioMax, step: 0.5,
+      value: current.comp.ratio, format: function (v) { return v + ':1'; },
+      onChange: function (value) {
+        commitMastering({ comp: { ratio: value } }, 'comp.ratio', value, '母带压缩比：' + value + ':1');
+      }
+    });
+    wrap.appendChild(more);
+
+    const actions = el('div', 'project-mastering-actions');
+    const checkBtn = el('button', 'ghost small', '检查响度与母带');
+    checkBtn.type = 'button';
+    checkBtn.addEventListener('click', function () { runLoudnessCheck(project, lesson); });
+    const finalBtn = el('button', 'primary small', '导出成品 WAV');
+    finalBtn.type = 'button';
+    finalBtn.title = '离线渲染成品 WAV（含母带设置与音频轨），并生成近似 LUFS 响度报告';
+    finalBtn.addEventListener('click', function () { exportProjectFinalWav(project, lesson); });
+    const dawBtn = el('button', 'ghost small', '导出 DAW 交接包');
+    dawBtn.type = 'button';
+    dawBtn.title = '导出 MIDI + 分轨 WAV + 工程说明 JSON，便于在外部 DAW 继续重录/混音/母带';
+    dawBtn.addEventListener('click', function () { exportDawHandoff(project, lesson); });
+
+    const referenceInput = makeHiddenAudioInput('mastering-reference-input');
+    referenceInput.addEventListener('change', function () {
+      const file = referenceInput.files && referenceInput.files[0];
+      if (file) loadMasteringReference(project, file);
+      referenceInput.value = '';
+    });
+    const referenceBtn = el('button', 'ghost small', '载入参考音频');
+    referenceBtn.type = 'button';
+    referenceBtn.title = '仅在浏览器本地分析参考音频响度/频段，不上传';
+    referenceBtn.addEventListener('click', function () { referenceInput.value = ''; referenceInput.click(); });
+
+    const externalInput = makeHiddenAudioInput('external-audio-input');
+    externalInput.addEventListener('change', function () {
+      const file = externalInput.files && externalInput.files[0];
+      if (file) analyzeExternalAudio(project, file);
+      externalInput.value = '';
+    });
+    const externalBtn = el('button', 'ghost small', '分析外部成品音频');
+    externalBtn.type = 'button';
+    externalBtn.title = '导回外部 DAW 成品音频做本地分析/响度对比，不上传';
+    externalBtn.addEventListener('click', function () { externalInput.value = ''; externalInput.click(); });
+
+    actions.append(checkBtn, finalBtn, dawBtn, referenceBtn, externalBtn, referenceInput, externalInput);
+    wrap.appendChild(actions);
+
+    const reference = referenceForProject(project);
+    if (reference) {
+      wrap.appendChild(el('div', 'mastering-reference-info',
+        '参考音频（本地分析）：' + reference.fileName + ' · ' + reference.metrics.integratedLufs + ' LUFS · 峰值 ' +
+        reference.metrics.peakDb + ' dBFS · ' + reference.metrics.durationSec + ' 秒' +
+        (reference.features
+          ? ' · 低频 ' + Math.round(reference.features.lowEnergyRatio * 100) + '% · 高频 ' + Math.round(reference.features.highEnergyRatio * 100) + '%'
+          : '')));
+    }
+
+    if (masteringReportState && masteringReportState.projectId === project.id) {
+      const report = masteringReportState.report;
+      const box = el('div', 'mastering-report' + (report.ok ? '' : ' warn'));
+      box.appendChild(el('strong', '', '母带/响度报告：'));
+      box.appendChild(document.createTextNode(report.summary));
+      box.appendChild(el('div', 'demo-fine', report.target.message));
+      if (report.reference && report.reference.available) {
+        box.appendChild(el('div', 'demo-fine', report.reference.message));
+      }
+      if (report.issues && report.issues.length) {
+        const list = el('ul', 'check-issues');
+        report.issues.forEach(function (item) {
+          list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
+        });
+        box.appendChild(list);
+      }
+      box.appendChild(el('p', 'demo-fine', report.limitations.join(' ')));
+      wrap.appendChild(box);
+    }
+
+    if (externalAudioState && externalAudioState.projectId === project.id) {
+      const ext = externalAudioState;
+      const box = el('div', 'external-audio-report');
+      box.appendChild(el('strong', '', '外部音频分析：'));
+      box.appendChild(document.createTextNode(ext.fileName + ' · ' + ext.metrics.integratedLufs + ' LUFS · 峰值 ' + ext.metrics.peakDb + ' dBFS · ' + ext.metrics.durationSec + ' 秒'));
+      box.appendChild(el('div', 'demo-fine', ext.target.message));
+      if (ext.reference && ext.reference.available) box.appendChild(el('div', 'demo-fine', ext.reference.message));
+      if (ext.features) {
+        box.appendChild(el('div', 'demo-fine',
+          '低频 ' + Math.round(ext.features.lowEnergyRatio * 100) + '% · 高频 ' + Math.round(ext.features.highEnergyRatio * 100) + '% · 动态范围 ' + ext.features.dynamicRangeDb + ' dB' +
+          (ext.features.bpm ? ' · 约 ' + ext.features.bpm + ' BPM' : '') +
+          (ext.features.keyLabel ? ' · ' + ext.features.keyLabel : '')));
+      }
+      wrap.appendChild(box);
+    }
+    return wrap;
   }
 
   function resetProject(project) {
@@ -4734,6 +5254,9 @@
     audio.stopMetronome();
     audio.stopTapTask();
     mixDiagnosisState = null;
+    masteringReportState = null;
+    masteringReference = null;
+    externalAudioState = null;
     audioJobId += 1;
     state = defaultState();
     showView('center');
@@ -5591,6 +6114,9 @@
       STORAGE.clear();
       if (AUDIO_STORE) AUDIO_STORE.clear().catch(function () { /* 清理失败不影响重置 */ });
       mixDiagnosisState = null;
+      masteringReportState = null;
+      masteringReference = null;
+      externalAudioState = null;
       audioJobId += 1;
       state = defaultState();
       showView('center');

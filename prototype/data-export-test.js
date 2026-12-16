@@ -34,6 +34,7 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
     lyrics: { lines: [{ id: 'line-1', text: '夏天的风', startBar: 0, bars: 4 }] },
     mix: { tracks: { melody: { gain: 0.8, pan: 0, mute: false, solo: false } } },
+    mastering: { enabled: true, targetLufs: -14 },
     audioTracks: [{ id: 'audio-1', name: '人声', blobKey: 'blob-1', startBar: 0, durationSec: 4 }],
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z',
@@ -70,6 +71,7 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
     lyrics: { lines: [{ id: 'line-1', text: '夏天的风', startBar: 0, bars: 4 }] },
     mix: { tracks: { melody: { gain: 0.8, pan: 0, mute: false, solo: false } } },
+    mastering: { enabled: true, targetLufs: -14 },
     audioTracks: [{ id: 'audio-1', name: '人声', blobKey: 'blob-1', startBar: 0, durationSec: 4 }],
     versions: [{ id: 'v1' }],
     updatedAt: '2026-12-15T00:00:00.000Z'

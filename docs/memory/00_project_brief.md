@@ -978,3 +978,14 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 事件：新增 `audio_track_record_started/recorded/failed`、`audio_track_imported/import_failed`、`audio_track_edited`、`audio_track_removed`、`mix_diagnosis_run/failed`、`project_stems_exported/failed` 并接入事件分类与测试。
 - 测试：项目完整性 66 个 JS 文件；单测 268 项（33+19+95+5+6+5+7+5+5+4+5+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E 通过，新增真实 WAV 文件导入→IndexedDB 持久化→音频轨对齐/淡入→调音台参数（音频轨音量 0.5、主旋律 EQ 低频 -3 dB、压缩开启、延迟发送 0.1）→带音频轨混音 WAV（audioClipsRendered=1）→混音诊断（metrics/issues/UI）校验。
 - 文档同步：README、`03_backend_contract_draft.md`、`user-test-v0.md`、`05_song_production_evolution_plan.md` 第 11 节进度。
+
+### 2026-12-16 Phase C（P2）落地：轻量母带、响度检查、成品 WAV 与 DAW 交接包
+
+- 新增 `prototype/mastering-model.js`：母带参数规范化/`setProjectMastering`/`diffMastering`；近似 BS.1770 响度测量 `measureLoudness`（K-weighting 高架+高通、400ms 块/100ms 步进、-70 LUFS 绝对门限与 -10 LU 相对门限、峰值/削波/近似响度范围）；`compareToTarget` / `compareToReference` / `diagnoseMastering`。
+- 新增 `prototype/daw-package.js`：`buildProjectNotes`（`music-learning-daw-handoff` v1，含工程/小节/和弦贝斯鼓组/歌词/混音/母带/音频轨元数据/分轨与 MIDI 清单/交接说明，不含音频二进制与 blobKey）、`buildDawPackageFileName`、`summarizeHandoff`。
+- `journey-audio.js` 主链路：master → 母带三段 EQ → 母带压缩 → 限制器 → destination；`configureMastering` 按 `config.mastering` 配置，关闭时 EQ 0 dB/压缩默认/限制器 ratio=1 透明；实时与离线共用。
+- `offline-render.js` `renderWav` 支持 `includeChannels` 返回最终声道；`demo-data.js` 工程纳入 `mastering`（ensure/播放配置/版本对比/快照/JSON 导入），`data-export.js` 导出 `mastering`。
+- `demo.js` 新增母带面板：母带开关/EQ/压缩/限制器/目标响度；“检查响度与母带”“导出成品 WAV”“导出 DAW 交接包”“载入参考音频”“分析外部成品音频”；参考音频与外部音频仅在本地解码分析（不保存 Blob/不上传）；修复 Phase B 中 `decodeAudioBlob` 名称冲突（原音频分析函数保留，新增原始解码 `decodeAudioBufferFromBlob` 供音频轨/参考/外部音频使用）。
+- 事件：新增 `mastering_changed`、`loudness_checked/failed`、`project_final_wav_exported/failed`、`reference_audio_loaded/load_failed`、`external_audio_analyzed/analysis_failed`、`daw_package_exported/failed`；`finish` 课程步骤更新为母带/成品/DAW 交接。
+- 测试：项目完整性 70 个 JS 文件；单测 278 项（33+19+96+5+6+5+7+6+5+4+5+5+3+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E 通过，新增母带参数、参考/外部音频本地分析、响度检查、成品 WAV（final-master + 响度报告）、DAW 交接包（MIDI+5 分轨+说明 JSON）校验。
+- 文档同步：README、`03_backend_contract_draft.md`、`user-test-v0.md`、`05_song_production_evolution_plan.md` 第 11 节进度。

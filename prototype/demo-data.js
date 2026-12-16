@@ -638,9 +638,9 @@
       successCriteria: '8 小节能听出进入、停留、离开，而不是从头到尾一模一样。'
     },
     finish: {
-      steps: ['听一遍完整工程，只记下最想改的 1 件事', '保存版本后导出 MIDI / JSON / 混音 WAV（需要给 DAW 时再导出分轨）', '写一句创作说明发给一个朋友听'],
+      steps: ['听一遍完整工程，只记下最想改的 1 件事', '保存版本；在“母带”面板开启限制器与目标响度，点“检查响度与母带”再导出成品 WAV', '需要外部 DAW 继续处理时导出“DAW 交接包”（MIDI + 分轨 + 说明 JSON），最后写一句创作说明'],
       listeningPrompt: '把自己当第一次听的听众：你会记住哪一句？',
-      successCriteria: '有一个保存/导出的版本（含混音 WAV）和一句能说清意图的创作说明。'
+      successCriteria: '有一个保存/导出的版本（含成品 WAV 与响度报告）和一句能说清意图的创作说明；需要时已导出 DAW 交接包。'
     },
     apology: {
       steps: ['听片段，注意句尾是怎么停住的', '写 3 个下行音', '最后一句留半拍，不要填满'],
@@ -1211,6 +1211,11 @@
     project.audioTracks = root.AudioTrackModel
       ? root.AudioTrackModel.normalizeAudioTracks(project.audioTracks, bars)
       : (Array.isArray(project.audioTracks) ? project.audioTracks : []);
+    if (root.MasteringModel) {
+      project.mastering = root.MasteringModel.normalizeMastering(project.mastering);
+    } else if (!project.mastering) {
+      project.mastering = { enabled: false, eq: { low: 0, mid: 0, high: 0 }, comp: { enabled: false, threshold: -18, ratio: 2 }, limiter: { enabled: true, threshold: -1, release: 0.1 }, targetLufs: -14 };
+    }
     if (root.MixModel) root.MixModel.ensureProjectMix(project);
     if (root.LyricsModel) {
       project.lyrics = root.LyricsModel.normalizeLyrics(project.lyrics, bars);
@@ -1289,6 +1294,13 @@
       after: res.after,
       audioTracks: project.audioTracks
     };
+  }
+
+  function setProjectMastering(project, patch) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.MasteringModel) return { changed: false, reason: '母带模型未加载' };
+    return root.MasteringModel.setProjectMastering(project, patch);
   }
 
   function removeProjectAudioTrack(project, trackId) {
@@ -1739,6 +1751,7 @@
       drums: project.tracks.drums.slice(),
       instruments: Object.assign({}, project.instruments),
       mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null,
+      mastering: project.mastering ? JSON.parse(JSON.stringify(project.mastering)) : null,
       barTracks: barTracks,
       audioClips: audioClipsForRange(project, 0, project.bars || 8)
     };
@@ -2121,6 +2134,12 @@
     if (audioTrackDiff.changed) {
       parts.push('音频轨变了：' + audioTrackDiff.summary);
     }
+    const masteringDiff = root.MasteringModel
+      ? root.MasteringModel.diffMastering(cur.mastering, old.mastering)
+      : { changed: false, changes: [], summary: '' };
+    if (masteringDiff.changed) {
+      parts.push('母带参数变了：' + masteringDiff.summary);
+    }
     const same = !parts.length;
     return {
       same: same,
@@ -2145,7 +2164,8 @@
         changedLines: lyricsChangedLines
       },
       mix: mixDiff,
-      audioTracks: audioTrackDiff
+      audioTracks: audioTrackDiff,
+      mastering: masteringDiff
     };
   }
 
@@ -2157,6 +2177,7 @@
     if (snapshot.instruments) project.instruments = JSON.parse(JSON.stringify(snapshot.instruments));
     if (snapshot.lyrics) project.lyrics = JSON.parse(JSON.stringify(snapshot.lyrics));
     if (snapshot.mix) project.mix = JSON.parse(JSON.stringify(snapshot.mix));
+    if (snapshot.mastering) project.mastering = JSON.parse(JSON.stringify(snapshot.mastering));
     if (snapshot.audioTracks) project.audioTracks = JSON.parse(JSON.stringify(snapshot.audioTracks));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
@@ -2279,6 +2300,7 @@
       instruments: normalizeInstruments(raw.instruments),
       lyrics: raw.lyrics,
       mix: raw.mix,
+      mastering: raw.mastering,
       audioTracks: raw.audioTracks,
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
@@ -2604,6 +2626,7 @@
     addProjectAudioTrack: addProjectAudioTrack,
     updateProjectAudioTrack: updateProjectAudioTrack,
     removeProjectAudioTrack: removeProjectAudioTrack,
+    setProjectMastering: setProjectMastering,
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,
     setProjectBars: setProjectBars,

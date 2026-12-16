@@ -169,18 +169,19 @@
 | `lyrics` | `{lines: array<{id,text,startBar,bars}>}` | 歌词轨：句文本（≤80 字）、起始小节、持续小节；仅存文本与对齐，不自动生成/改写 |
 | `mix` | `{tracks: {<trackId>: {gain,pan,mute,solo,eq:{low,mid,high},comp:{enabled,threshold,ratio},reverbSend,delaySend}}, master:{gain}}` | 轨道混音参数（Phase A/B）：基础四轨 + 动态音频轨 id；gain 0–1.5、pan -1–1、eq -12..12 dB（默认 0）、comp threshold -60..0 dB / ratio 1–20（默认关闭）、reverbSend/delaySend 0–1；Solo 时其它轨自动静音（`buildBarTracks` 合并乐段开关与 Mute/Solo） |
 | `audioTracks` | `array<{id,name,kind,source,blobKey,mimeType,fileName,sourceDurationSec,offsetSec,durationSec,startBar,fadeInSec,fadeOutSec,createdAt}>` | 录音/导入音频轨元数据（最多 4 条）；`blobKey` 指向浏览器本地 IndexedDB 音频 Blob，**工程 JSON/数据库只存元数据，不存音频二进制**；`source` ∈ recording/import，`kind` ∈ vocal/instrument |
+| `mastering` | `{enabled,eq:{low,mid,high},comp:{enabled,threshold,ratio},limiter:{enabled,threshold,release},targetLufs}` | 母带总线参数（Phase C）：EQ -12..12 dB、压缩阈值 -60..0 dB / 压缩比 1–20、限制器阈值 -12..0 dB / 释放 0.02–1 秒、目标响度 -24..-8 LUFS（默认 -14）；默认 `enabled=false`，关闭时播放/导出保持普通混音链路 |
 | `tracks.drums` | array<patternId> 长度 = bars | 每小节鼓组：none/basic/halfTime/fourOnFloor/fill/syncopated |
 | `tracks.melody[]` | `{bar,step,pitch,len?}` | 沿用原格式；bars 缩小时丢弃 `bar >= bars` 的音符 |
 | `tracks.chords[]` | 和弦名 | 支持三和弦、`maj7/m7/7` 七和弦与常用斜杠转位（如 `C/E`、`C/G`、`Am/E`） |
 | `tracks.bass[]` | 贝斯音名 | 斜杠和弦的贝斯跟随斜杠低音（如 C/E → E3） |
 
 新增事件（`events.name`）：
-- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_removed`
-- `check`：`lyric_check_run`、`vocal_check_run`、`mix_diagnosis_run`、`mix_diagnosis_failed`
-- `io`：`project_wav_exported`、`project_wav_export_failed`、`project_stems_exported`、`project_stems_export_failed`
+- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_removed`
+- `check`：`lyric_check_run`、`vocal_check_run`、`mix_diagnosis_run`、`mix_diagnosis_failed`、`loudness_checked`、`loudness_check_failed`、`external_audio_analyzed`、`external_audio_analysis_failed`
+- `io`：`project_wav_exported`、`project_wav_export_failed`、`project_stems_exported`、`project_stems_export_failed`、`project_final_wav_exported`、`project_final_wav_failed`、`reference_audio_loaded`、`reference_audio_load_failed`、`daw_package_exported`、`daw_package_failed`
 
-事件 `input/output` 仅存摘要，不存音频二进制；`project_wav_exported` 记录 bars/tempo/mix/barTracks/audioTrackCount/audioClipCount 与 fileName/bytes/durationSec/sampleRate/channels/peakBefore/peakAfter/peakGuardApplied/audioClipsRendered；`project_stems_exported` 记录 trackIds 与每条分轨的 fileName/bytes/durationSec/peak；`mix_diagnosis_run` 记录 metrics（peakDb/rmsDb/crestFactorDb/clippingFrames/lowEnergyRatio/highEnergyRatio/dynamicRangeDb/audioTrackCount）、issues 与 audioClipsRendered。
+事件 `input/output` 仅存摘要，不存音频二进制；`project_wav_exported` 记录 bars/tempo/mix/barTracks/audioTrackCount/audioClipCount 与 fileName/bytes/durationSec/sampleRate/channels/peakBefore/peakAfter/peakGuardApplied/audioClipsRendered；`project_stems_exported` 记录 trackIds 与每条分轨的 fileName/bytes/durationSec/peak；`mix_diagnosis_run` 记录 metrics（peakDb/rmsDb/crestFactorDb/clippingFrames/lowEnergyRatio/highEnergyRatio/dynamicRangeDb/audioTrackCount）、issues 与 audioClipsRendered。 `loudness_checked` 与 `project_final_wav_exported` 记录近似响度 metrics（integratedLufs/peakDb/rmsDb/clippingFrames/loudnessRangeApproxLu 等）、目标差值 target 与参考对比 reference；`daw_package_exported` 记录 midiFileName/midiBytes/notesFileName/notesBytes/stemCount/stems/summary（工程说明 JSON 格式 `music-learning-daw-handoff` v1，见 `prototype/daw-package.js`）；参考音频与外部成品音频仅在浏览器本地分析，事件只存摘要，不存音频二进制。
 
-版本对比：`compareProjects` 增加总小节数 / 乐段 / 乐器音色 / 乐段配器开关 / 歌词 / 轨道参数（含 EQ/压缩/发送）/ 音频轨元数据差异摘要；`applyProjectSnapshot` 需同时恢复 `bars/sections/instruments/tracks.drums/lyrics/mix/audioTracks`（已有旧快照缺字段时按默认补齐）。音频 Blob 不进入版本快照，只保存 `blobKey` 引用。
+版本对比：`compareProjects` 增加总小节数 / 乐段 / 乐器音色 / 乐段配器开关 / 歌词 / 轨道参数（含 EQ/压缩/发送）/ 母带参数 / 音频轨元数据差异摘要；`applyProjectSnapshot` 需同时恢复 `bars/sections/instruments/tracks.drums/lyrics/mix/mastering/audioTracks`（已有旧快照缺字段时按默认补齐）。音频 Blob 不进入版本快照，只保存 `blobKey` 引用。
 
 > 工程 JSON 与后端 `projects` 表只以逻辑 ID 关联，遵守项目原则：数据库不使用物理外键；`lyrics` 与 `mix` 可作为 `projects` 的 JSON 列或子表扩展，均需版本迁移。

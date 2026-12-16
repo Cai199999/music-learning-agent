@@ -222,13 +222,10 @@ check('通道条包含三段 EQ/压缩/声像/混响发送/延迟发送，并产
   // melody 轨 3 个 EQ 滤波器（lowshelf / peaking / highshelf）
   assert.ok(filters.length >= 3);
   const eqNodes = filters.filter(function (node) { return node.type === 'lowshelf' || node.type === 'peaking' || node.type === 'highshelf'; });
-  const low = eqNodes.filter(function (n) { return n.type === 'lowshelf'; })[0];
-  const mid = eqNodes.filter(function (n) { return n.type === 'peaking'; })[0];
-  const high = eqNodes.filter(function (n) { return n.type === 'highshelf'; })[0];
+  const low = eqNodes.filter(function (n) { return n.type === 'lowshelf' && n.gain.value === -3; })[0];
+  const mid = eqNodes.filter(function (n) { return n.type === 'peaking' && n.gain.value === 2; })[0];
+  const high = eqNodes.filter(function (n) { return n.type === 'highshelf' && n.gain.value === 4; })[0];
   assert.ok(low && mid && high);
-  assert.strictEqual(low.gain.value, -3);
-  assert.strictEqual(mid.gain.value, 2);
-  assert.strictEqual(high.gain.value, 4);
   // 压缩节点（注意 buildGraph 的 master compressor 也存在）
   const comps = ctx.nodes.filter(function (node) { return node.kind === 'compressor'; });
   assert.ok(comps.some(function (c) { return c.threshold.value === -20 && c.ratio.value === 4; }));
@@ -277,6 +274,40 @@ check('scheduleAudioClips 按开始时间/源偏移/时长/淡入淡出排程音
   assert.ok(mixerGains.length >= 1);
   const sendGains = ctx.nodes.filter(function (node) { return node.kind === 'gain' && node.gain.value === 0.5; });
   assert.ok(sendGains.length >= 1);
+});
+
+check('configureMastering 配置母带 EQ/压缩/限制器，关闭时恢复默认主链路', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: true });
+  assert.strictEqual(engine.masterEq.length, 3);
+  assert.ok(engine.limiter);
+  engine.scheduleLoop(baseConfig({
+    mastering: {
+      enabled: true,
+      eq: { low: 2, mid: -1, high: 3 },
+      comp: { enabled: true, threshold: -10, ratio: 4 },
+      limiter: { enabled: true, threshold: -2, release: 0.2 },
+      targetLufs: -14
+    }
+  }), 0);
+  assert.strictEqual(engine.masterEq[0].gain.value, 2);
+  assert.strictEqual(engine.masterEq[1].gain.value, -1);
+  assert.strictEqual(engine.masterEq[2].gain.value, 3);
+  assert.strictEqual(engine.comp.threshold.value, -10);
+  assert.strictEqual(engine.comp.ratio.value, 4);
+  assert.strictEqual(engine.limiter.threshold.value, -2);
+  assert.strictEqual(engine.limiter.ratio.value, 20);
+  assert.strictEqual(engine.limiter.release.value, 0.2);
+  // 关闭母带后：EQ 归零、主压缩默认参数、限制器 ratio=1 透明
+  engine.scheduleLoop(baseConfig({}), 0);
+  assert.strictEqual(engine.masterEq[0].gain.value, 0);
+  assert.strictEqual(engine.masterEq[1].gain.value, 0);
+  assert.strictEqual(engine.masterEq[2].gain.value, 0);
+  assert.strictEqual(engine.comp.threshold.value, -18);
+  assert.strictEqual(engine.comp.ratio.value, 3);
+  assert.strictEqual(engine.limiter.threshold.value, 0);
+  assert.strictEqual(engine.limiter.ratio.value, 1);
 });
 
 console.log('\n共 ' + passed + ' 项通过');

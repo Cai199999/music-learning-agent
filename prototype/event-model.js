@@ -47,6 +47,17 @@
     audio_track_removed: '删除音频轨',
     mix_diagnosis_run: '运行混音诊断',
     mix_diagnosis_failed: '混音诊断失败',
+    mastering_changed: '调整母带参数',
+    loudness_checked: '检查响度与母带',
+    loudness_check_failed: '响度检查失败',
+    project_final_wav_exported: '导出成品 WAV',
+    project_final_wav_failed: '导出成品 WAV 失败',
+    reference_audio_loaded: '载入参考音频（本地）',
+    reference_audio_load_failed: '载入参考音频失败',
+    external_audio_analyzed: '分析外部成品音频（本地）',
+    external_audio_analysis_failed: '分析外部音频失败',
+    daw_package_exported: '导出 DAW 交接包',
+    daw_package_failed: '导出 DAW 交接包失败',
     section_auditioned: '试听乐段',
     section_looped: '循环乐段',
     section_duplicated: '复制乐段',
@@ -121,14 +132,14 @@ const EVENT_CATEGORIES = [
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
       'project_drums_changed', 'project_bars_changed', 'lyrics_edited', 'section_instruments_changed',
-      'track_mix_changed', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
+      'track_mix_changed', 'mastering_changed', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
       'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_removed',
       'section_auditioned', 'section_looped',
       'section_duplicated', 'scale_snapped', 'project_played',
       'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
       'project_reset'].indexOf(name) !== -1) return 'project';
-    if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'mix_diagnosis_run', 'mix_diagnosis_failed', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
-    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed'].indexOf(name) !== -1) return 'io';
+    if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'mix_diagnosis_run', 'mix_diagnosis_failed', 'loudness_checked', 'loudness_check_failed', 'external_audio_analyzed', 'external_audio_analysis_failed', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
+    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed', 'project_final_wav_exported', 'project_final_wav_failed', 'reference_audio_loaded', 'reference_audio_load_failed', 'daw_package_exported', 'daw_package_failed'].indexOf(name) !== -1) return 'io';
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
       'ear_test_answered'].indexOf(name) !== -1) return 'assessment';

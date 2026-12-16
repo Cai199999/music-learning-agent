@@ -16,6 +16,8 @@
     this.delay = null;
     this.delayFeedback = null;
     this.delayWet = null;
+    this.masterEq = [];
+    this.limiter = null;
     this.sources = [];
     this.activeBuses = [];
     this.trackAnalysers = {};
@@ -50,15 +52,44 @@
     this.master = ctx.createGain();
     this.master.gain.value = 0.8;
 
+    // 母带总线前段：master → 母带三段 EQ → 母带压缩 → 限制器 → destination
+    // 未启用 mastering 时 EQ 为 0 dB、压缩回到默认安全参数、限制器 ratio=1（透明）
+    this.masterEq = [];
+    let masterNode = this.master;
+    if (ctx.createBiquadFilter) {
+      const eqSpecs = [
+        { type: 'lowshelf', frequency: 250 },
+        { type: 'peaking', frequency: 1000 },
+        { type: 'highshelf', frequency: 4000 }
+      ];
+      eqSpecs.forEach((spec) => {
+        const filter = ctx.createBiquadFilter();
+        filter.type = spec.type;
+        filter.frequency.value = spec.frequency;
+        filter.gain.value = 0;
+        if (spec.type === 'peaking') filter.Q.value = 0.8;
+        masterNode.connect(filter);
+        masterNode = filter;
+        this.masterEq.push(filter);
+      });
+    }
+
     this.comp = ctx.createDynamicsCompressor();
     this.comp.threshold.value = -18;
     this.comp.knee.value = 18;
     this.comp.ratio.value = 3;
     this.comp.attack.value = 0.01;
     this.comp.release.value = 0.25;
+    masterNode.connect(this.comp);
 
-    this.master.connect(this.comp);
-    this.comp.connect(ctx.destination);
+    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = 0;
+    this.limiter.knee.value = 0;
+    this.limiter.ratio.value = 1;
+    this.limiter.attack.value = 0.003;
+    this.limiter.release.value = 0.1;
+    this.comp.connect(this.limiter);
+    this.limiter.connect(ctx.destination);
 
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.makeImpulse(2.4, 2.8);
@@ -453,6 +484,51 @@
     return out;
   };
 
+  // 配置母带总线（Phase C）：未启用时保持与 Phase B 相同的默认主链路行为
+  JourneyAudio.prototype.configureMastering = function (mastering, start) {
+    const cfg = mastering && typeof mastering === 'object' ? mastering : null;
+    const enabled = !!(cfg && cfg.enabled);
+    if (this.masterEq && this.masterEq.length) {
+      const eq = enabled && cfg.eq && typeof cfg.eq === 'object' ? cfg.eq : {};
+      const bands = ['low', 'mid', 'high'];
+      this.masterEq.forEach((filter, index) => {
+        const value = clampNumber(eq[bands[index]], -12, 12, 0);
+        if (filter && filter.gain) filter.gain.setValueAtTime(value, start);
+      });
+    }
+    if (this.comp && this.comp.threshold) {
+      if (enabled && cfg.comp && cfg.comp.enabled) {
+        this.comp.threshold.setValueAtTime(clampNumber(cfg.comp.threshold, -60, 0, -18), start);
+        this.comp.ratio.setValueAtTime(clampNumber(cfg.comp.ratio, 1, 20, 2), start);
+        this.comp.knee.setValueAtTime(12, start);
+        this.comp.attack.setValueAtTime(0.01, start);
+        this.comp.release.setValueAtTime(0.2, start);
+      } else {
+        this.comp.threshold.setValueAtTime(-18, start);
+        this.comp.ratio.setValueAtTime(3, start);
+        this.comp.knee.setValueAtTime(18, start);
+        this.comp.attack.setValueAtTime(0.01, start);
+        this.comp.release.setValueAtTime(0.25, start);
+      }
+    }
+    if (this.limiter && this.limiter.threshold) {
+      if (enabled && (!cfg.limiter || cfg.limiter.enabled !== false)) {
+        const limiter = cfg.limiter && typeof cfg.limiter === 'object' ? cfg.limiter : {};
+        this.limiter.threshold.setValueAtTime(clampNumber(limiter.threshold, -12, 0, -1), start);
+        this.limiter.ratio.setValueAtTime(20, start);
+        this.limiter.knee.setValueAtTime(0, start);
+        this.limiter.attack.setValueAtTime(0.003, start);
+        this.limiter.release.setValueAtTime(clampNumber(limiter.release, 0.02, 1, 0.1), start);
+      } else {
+        this.limiter.threshold.setValueAtTime(0, start);
+        this.limiter.ratio.setValueAtTime(1, start);
+        this.limiter.knee.setValueAtTime(0, start);
+        this.limiter.attack.setValueAtTime(0.003, start);
+        this.limiter.release.setValueAtTime(0.1, start);
+      }
+    }
+  };
+
   // 乐段级配器开关：config.barTracks[bar][track] === false 时该小节不排程该轨
   function barTrackEnabled(config, bar, track) {
     if (!config || !Array.isArray(config.barTracks)) return true;
@@ -480,6 +556,7 @@
       const masterScale = mixMaster ? clampNumber(mixMaster.gain, 0, 1.5, 1) : 1;
       this.master.gain.setValueAtTime(clampNumber(0.8 * masterScale, 0, 1.5, 0.8), start);
     }
+    this.configureMastering(config.mastering, start);
     const buses = this.createTrackBuses(config);
 
     const instruments = config.instruments || {};

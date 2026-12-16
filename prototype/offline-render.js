@@ -217,7 +217,9 @@
         peakAfter: Math.round(guarded.peakAfter * 10000) / 10000,
         peakGuardApplied: guarded.applied
       });
-      return { wav: wav, meta: meta };
+      const result = { wav: wav, meta: meta };
+      if (opts.includeChannels) result.channels = guarded.channels;
+      return result;
     });
   }
 

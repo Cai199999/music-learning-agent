@@ -630,6 +630,229 @@ return {
             raise AssertionError("混音诊断结果异常: %r" % (diagnosis,))
         results["phase_b_diagnosis"] = diagnosis
 
+        # 2.16 Phase C：母带面板参数与参考/外部音频本地分析
+        mastering_params = sync("""
+function q(sel) { const n = document.querySelector(sel); if (!n) throw new Error('找不到 ' + sel); return n; }
+function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
+if (!document.querySelector('.project-mastering')) throw new Error('缺少母带面板');
+const enabled = q('input[aria-label="母带总线开关"]');
+enabled.checked = true;
+fire(enabled, 'change');
+const target = q('input[aria-label="目标响度"]');
+target.value = '-16';
+fire(target, 'input');
+fire(target, 'change');
+const limiterThreshold = q('input[aria-label="限制器阈值"]');
+limiterThreshold.value = '-2';
+fire(limiterThreshold, 'input');
+fire(limiterThreshold, 'change');
+const comp = q('input[aria-label="母带压缩开关"]');
+comp.checked = true;
+fire(comp, 'change');
+const eqLow = q('input[aria-label="母带低频EQ"]');
+eqLow.value = '1';
+fire(eqLow, 'input');
+fire(eqLow, 'change');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const events = (st.events || []).filter(e => e.name === 'mastering_changed');
+return {
+  mastering: project ? project.mastering : null,
+  changeEvents: events.length,
+  hasReferenceBtn: !!Array.from(document.querySelectorAll('.project-mastering button')).find(b => b.textContent.trim() === '载入参考音频'),
+  hasExternalBtn: !!Array.from(document.querySelectorAll('.project-mastering button')).find(b => b.textContent.trim() === '分析外部成品音频'),
+  hasDawBtn: !!Array.from(document.querySelectorAll('.project-mastering button')).find(b => b.textContent.trim() === '导出 DAW 交接包')
+};
+""")
+        if not (mastering_params["mastering"]["enabled"] is True
+                and mastering_params["mastering"]["targetLufs"] == -16
+                and mastering_params["mastering"]["limiter"]["threshold"] == -2
+                and mastering_params["mastering"]["comp"]["enabled"] is True
+                and mastering_params["mastering"]["eq"]["low"] == 1
+                and mastering_params["changeEvents"] >= 4
+                and mastering_params["hasReferenceBtn"] and mastering_params["hasExternalBtn"] and mastering_params["hasDawBtn"]):
+            raise AssertionError("母带参数交互异常: %r" % (mastering_params,))
+        results["phase_c_mastering"] = mastering_params
+
+        # 2.17 载入参考音频（本地分析）+ 外部成品音频分析
+        upload_file(".mastering-reference-input", str(ROOT / "prototype" / "assets" / "audio" / "interval-major-third.wav"))
+        reference_event = None
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            ref_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'reference_audio_loaded').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'reference_audio_load_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null, hasInfo: !!document.querySelector('.mastering-reference-info') };
+""")
+            if ref_state["fail"]:
+                raise AssertionError("参考音频载入失败: %r" % (ref_state["fail"],))
+            if ref_state["ok"]:
+                reference_event = ref_state
+                break
+            time.sleep(0.3)
+        if not reference_event:
+            raise AssertionError("参考音频载入超时")
+        if not (reference_event["hasInfo"]
+                and isinstance(reference_event["ok"]["output"]["integratedLufs"], (int, float))
+                and reference_event["ok"]["output"]["integratedLufs"] > -60
+                and reference_event["ok"]["output"]["persisted"] is False):
+            raise AssertionError("参考音频载入结果异常: %r" % (reference_event,))
+        results["phase_c_reference"] = reference_event
+
+        upload_file(".external-audio-input", str(ROOT / "prototype" / "assets" / "audio" / "interval-major-third.wav"))
+        external_event = None
+        deadline = time.time() + 25
+        while time.time() < deadline:
+            ext_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'external_audio_analyzed').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'external_audio_analysis_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null, hasBox: !!document.querySelector('.external-audio-report') };
+""")
+            if ext_state["fail"]:
+                raise AssertionError("外部音频分析失败: %r" % (ext_state["fail"],))
+            if ext_state["ok"]:
+                external_event = ext_state
+                break
+            time.sleep(0.4)
+        if not external_event:
+            raise AssertionError("外部音频分析超时")
+        eout = external_event["ok"]["output"]
+        if not (external_event["hasBox"]
+                and isinstance(eout["loudness"]["integratedLufs"], (int, float))
+                and eout["target"]["targetLufs"] == -16
+                and eout["reference"]["available"] is True
+                and abs(eout["reference"]["deltaLu"]) < 0.01
+                and isinstance(eout["features"]["lowEnergyRatio"], (int, float))):
+            raise AssertionError("外部音频分析结果异常: %r" % (external_event,))
+        results["phase_c_external"] = external_event
+
+        # 2.18 响度检查 → 导出成品 WAV（含母带与响度报告）
+        sync("""
+const b = Array.from(document.querySelectorAll('.project-mastering button')).find(x => x.textContent.trim() === '检查响度与母带');
+if (!b) throw new Error('找不到“检查响度与母带”');
+b.click();
+""")
+        loudness_event = None
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            lstate = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'loudness_checked').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'loudness_check_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null, hasReport: !!document.querySelector('.mastering-report') };
+""")
+            if lstate["fail"]:
+                raise AssertionError("响度检查失败: %r" % (lstate["fail"],))
+            if lstate["ok"]:
+                loudness_event = lstate
+                break
+            time.sleep(0.5)
+        if not loudness_event:
+            raise AssertionError("响度检查超时")
+        lout = loudness_event["ok"]["output"]
+        if not (loudness_event["hasReport"]
+                and isinstance(lout["metrics"]["integratedLufs"], (int, float))
+                and isinstance(lout["metrics"]["peakDb"], (int, float))
+                and lout["target"]["targetLufs"] == -16
+                and lout["reference"]["available"] is True
+                and isinstance(lout["reference"]["deltaLu"], (int, float))
+                and lout["reference"]["referenceLufs"] == reference_event["ok"]["output"]["integratedLufs"]
+                and loudness_event["ok"]["input"]["mastering"]["enabled"] is True
+                and lout["audioClipsRendered"] == 1):
+            raise AssertionError("响度检查结果异常: %r" % (loudness_event,))
+        results["phase_c_loudness"] = loudness_event
+
+        sync("""
+const b = Array.from(document.querySelectorAll('.project-mastering button')).find(x => x.textContent.trim() === '导出成品 WAV');
+if (!b) throw new Error('找不到“导出成品 WAV”');
+b.click();
+""")
+        final_event = None
+        final_fail = None
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            fstate = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'project_final_wav_exported').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'project_final_wav_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null };
+""")
+            if fstate["fail"]:
+                final_fail = fstate["fail"]
+                break
+            if fstate["ok"]:
+                final_event = fstate["ok"]
+                break
+            time.sleep(0.5)
+        if final_fail:
+            raise AssertionError("成品 WAV 导出失败: %r" % (final_fail,))
+        if not final_event:
+            raise AssertionError("成品 WAV 导出超时")
+        fout = final_event["output"]
+        if not (fout["bytes"] > 44 and fout["fileName"].endswith(".wav") and "final-master" in fout["fileName"]
+                and isinstance(fout["loudness"]["integratedLufs"], (int, float))
+                and fout["masteringReport"]["target"]["targetLufs"] == -16
+                and fout["audioClipsRendered"] == 1
+                and fout["peakAfter"] <= 0.98 + 1e-4
+                and final_event["input"]["mastering"]["enabled"] is True
+                and final_event["input"]["mastering"]["limiter"]["threshold"] == -2
+                and final_event["input"]["mastering"]["eq"]["low"] == 1
+                and final_event["input"]["mastering"]["comp"]["enabled"] is True):
+            raise AssertionError("成品 WAV 导出元数据异常: %r" % (final_event,))
+        results["phase_c_final_wav"] = final_event
+
+        # 2.19 导出 DAW 交接包（MIDI + 分轨 + 说明 JSON）
+        sync("""
+const b = Array.from(document.querySelectorAll('.project-mastering button')).find(x => x.textContent.trim() === '导出 DAW 交接包');
+if (!b) throw new Error('找不到“导出 DAW 交接包”');
+b.click();
+""")
+        daw_event = None
+        daw_fail = None
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            dstate = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'daw_package_exported').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'daw_package_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null };
+""")
+            if dstate["fail"]:
+                daw_fail = dstate["fail"]
+                break
+            if dstate["ok"]:
+                daw_event = dstate["ok"]
+                break
+            time.sleep(0.5)
+        if daw_fail:
+            raise AssertionError("DAW 交接包导出失败: %r" % (daw_fail,))
+        if not daw_event:
+            raise AssertionError("DAW 交接包导出超时")
+        dout = daw_event["output"]
+        if not (dout["midiFileName"].endswith(".mid") and dout["midiBytes"] > 0
+                and dout["notesFileName"].endswith(".json") and dout["notesBytes"] > 100
+                and dout["stemCount"] >= 1 and len(dout["stems"]) == dout["stemCount"]
+                and dout["summary"]["audioTracks"] == 1
+                and dout["summary"]["stems"] == dout["stemCount"]
+                and daw_event["input"]["mastering"]["enabled"] is True
+                and "midi" in daw_event["input"]["formats"]):
+            raise AssertionError("DAW 交接包结果异常: %r" % (daw_event,))
+        results["phase_c_daw"] = daw_event
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
@@ -848,6 +1071,17 @@ def main():
                 "mixEvents": results["phase_b_mix"]["mixEvents"],
                 "wavClipsRendered": results["phase_b_wav"]["output"]["audioClipsRendered"],
                 "diagnosisSummary": results["phase_b_diagnosis"]["ok"]["output"]["summary"]
+            },
+            "phase_c": {
+                "mastering": results["phase_c_mastering"]["mastering"],
+                "referenceLufs": results["phase_c_reference"]["ok"]["output"]["integratedLufs"],
+                "loudnessSummary": results["phase_c_loudness"]["ok"]["output"]["summary"],
+                "finalWav": {
+                    "fileName": results["phase_c_final_wav"]["output"]["fileName"],
+                    "lufs": results["phase_c_final_wav"]["output"]["loudness"]["integratedLufs"],
+                    "peakAfter": results["phase_c_final_wav"]["output"]["peakAfter"]
+                },
+                "dawPackage": results["phase_c_daw"]["output"]["summary"]
             },
             "events": results["events"],
             "asset_library": results["asset_library"]
