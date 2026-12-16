@@ -67,9 +67,9 @@
       subtitle: '把草稿变成作品',
       lessons: [
         { id: 'finish', title: '把草稿变成作品', duration: '4 分钟', outcome: '导出、写说明、发给一个人听' },
-        { id: 'recording', title: '录音基础', duration: '10 分钟', outcome: '录一条干净的人声或乐器' },
-        { id: 'mixing', title: '混音：EQ / 压缩 / 混响', duration: '12 分钟', outcome: '让每个声音有自己的位置' },
-        { id: 'mastering', title: '母带与响度', duration: '8 分钟', outcome: '让作品在不同设备上都能听' },
+        { id: 'recording', title: '录音基础：录下一条干净的声音', duration: '8 分钟', outcome: '一条干净、位置正确的录音/导入音频轨' },
+        { id: 'mixing', title: '混音基础：EQ 与压缩', duration: '8 分钟', outcome: '一次有依据的 EQ/压缩/发送调整与混音诊断' },
+        { id: 'mastering', title: '母带与参考响度', duration: '7 分钟', outcome: '设置目标响度与限制器并完成一次响度检查/成品导出' },
         { id: 'release', title: '发行与版权', duration: '6 分钟', outcome: '知道怎么把歌发出去' }
       ]
     },
@@ -90,7 +90,7 @@
         { id: 'vocal-recording', title: '人声录音与 comping', duration: '12 分钟', outcome: '录一条可用的人声主唱' },
 
         // DAW 实操
-        { id: 'daw-project', title: 'DAW：工程与轨道管理', duration: '12 分钟', outcome: '建立不乱的工程结构' },
+        { id: 'daw-project', title: 'DAW 工程与交接包', duration: '7 分钟', outcome: '一份可在 DAW 中继续处理的 MIDI + 分轨 + 说明 JSON ZIP' },
         { id: 'daw-midi', title: 'DAW：MIDI 编辑与自动化', duration: '12 分钟', outcome: '用自动化做出变化' },
         { id: 'daw-audio', title: 'DAW：音频剪辑与人声修音', duration: '14 分钟', outcome: '剪出干净的段落与人声' },
         { id: 'daw-bus', title: 'DAW：总线与导出', duration: '10 分钟', outcome: '知道总线、发送和导出怎么设' },

@@ -63,7 +63,7 @@
   }
 
   const $ = function (id) { return document.getElementById(id); };
-  const SYSTEM_IDS = ['emotion-map', 'space', 'low-pulse', 'motif', 'structure', 'arrangement', 'feedback', 'finish'];
+  const SYSTEM_IDS = ['emotion-map', 'space', 'low-pulse', 'motif', 'structure', 'arrangement', 'recording', 'mixing', 'mastering', 'daw-project', 'feedback', 'finish'];
   const TEMPLATE_MAP = { 'emotion-map': 'intent-map', 'space': 'space-descending' };
   const SYSTEM_MINUTES = SYSTEM_IDS.reduce(function (sum, id) {
     const template = DEMO.LESSONS[TEMPLATE_MAP[id] || id];
@@ -85,6 +85,7 @@
       steps: template.steps || [],
       listeningPrompt: template.listeningPrompt || '',
       successCriteria: template.successCriteria || '',
+      checklist: Array.isArray(template.checklist) ? template.checklist : null,
       order: index + 1
     };
   });
@@ -8147,11 +8148,17 @@
 
   function renderChecklist(lesson) {
     const wrap = el('div');
-    const items = [
+    const defaultItems = [
       ['export', '导出/保存一版草稿。'],
       ['note', '写一句创作说明：这首想表达什么？'],
       ['share', '发给一个朋友听，问他听到了什么。']
     ];
+    const customItems = lesson && Array.isArray(lesson.checklist) && lesson.checklist.length
+      ? lesson.checklist.map(function (item) {
+        return Array.isArray(item) ? item : [item.id, item.label || item.id];
+      })
+      : null;
+    const items = customItems || defaultItems;
     items.forEach(function (item) {
       const label = document.createElement('label');
       label.className = 'checklist-row';

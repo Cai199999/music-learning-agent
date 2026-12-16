@@ -1214,3 +1214,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 测试：`learning-model-test.js` 增至 9 项（协议 4 阶段齐全、课程内容优先、缺失课程技能协议与实验区动作）；`e2e_learning_path.py` 增至校验技能卡 15 个协议详情、打开课程后四步卡 listen/imitate/create/accept 与技能检查项、返回学习中心正常；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
 - 下一步（Phase 1 继续）：补齐录音基础、混音 EQ/压缩、母带参考、DAW 工程等独立课程模板与更多示例练习素材。
 
+### 2026-12-16 系统学习 Phase 1 继续：补齐录音/混音/母带/DAW 四节系统实践课
+
+- `demo-data.js` / `center-data.js`：新增 4 个可交互课程模板并加入系统路线（`SYSTEM_IDS` 由 8 节扩为 12 节，学习中心完整课程地图对应卡片变为可点击系统课）：`recording` 录音基础：录下一条干净的声音、`mixing` 混音基础：EQ 与压缩、`mastering` 母带与参考响度、`daw-project` DAW 工程与交接包；均含 `steps/listeningPrompt/successCriteria/checklist`（每课 3 项可勾选验收项），`renderChecklist` 支持课程自定义 checklist 项（缺省回退原 finish 清单）。
+- `learning-model.js`：`LESSON_PRIMARY_SKILL` 扩为 19（新增 recording→audio_capture、mixing→mix_balance、mastering→mastering_loudness、daw-project→final_export）；技能检查项增至 38：`audio_capture` 增加完成 recording 课检查、`mix_balance` 接受 mix/mixing、`mastering_loudness` 增加 mastering 课检查、`final_export` 增加 daw-project 课检查；四步协议继续覆盖 19 个课程模板。
+- 测试：`learning-model-test.js` 9 项同步（19 课程映射、4 个新课程四步协议、混合证据含新课程完成）；`e2e_learning_path.py` 扩展为从完整课程地图点击新增“混音基础：EQ 与压缩”课程 → 进入学习面板 → 校验四步协议与 3 项 checklist、对应技能显示、0 JS 错误；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
+

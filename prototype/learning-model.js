@@ -169,6 +169,7 @@
       objective: '能录制或导入一条音频轨，并保存在本机 IndexedDB。',
       prerequisites: ['arrangement_layers'],
       checks: [
+        { id: 'lesson', type: 'lessonAny', lessons: ['recording'], label: '完成课程：录音基础：录下一条干净的声音' },
         { id: 'capture', type: 'eventAny', events: ['audio_track_recorded', 'audio_track_imported'], min: 1, label: '录制或导入过一条音频轨', action: { view: 'learn', selector: '.project-audio-tracks', label: '去录制或导入音频轨' } },
         { id: 'track', type: 'projectCheck', check: 'hasAudioTrack', label: '工程中有至少 1 条音频轨', action: { view: 'learn', selector: '.project-audio-tracks', label: '去录制/导入音频轨' } }
       ]
@@ -192,7 +193,7 @@
       objective: '能调整轨道音量/声像/静音独奏/EQ/压缩/发送，让各声部有位置。',
       prerequisites: ['arrangement_layers'],
       checks: [
-        { id: 'lesson', type: 'lessonAny', lessons: ['mix'], label: '完成课程：让每个声音有自己的位置' },
+        { id: 'lesson', type: 'lessonAny', lessons: ['mix', 'mixing'], label: '完成课程：让每个声音有自己的位置 / 混音基础：EQ 与压缩' },
         { id: 'mix', type: 'event', event: 'track_mix_changed', min: 1, label: '调整过至少 1 次轨道混音参数', action: { view: 'learn', selector: '.project-mix', label: '去调音台调整轨道参数' } }
       ]
     },
@@ -215,6 +216,7 @@
       objective: '能设置母带总线/目标 LUFS/限制器，并理解响度检查的偏差提示。',
       prerequisites: ['mix_diagnosis'],
       checks: [
+        { id: 'lesson', type: 'lessonAny', lessons: ['mastering'], label: '完成课程：母带与参考响度' },
         { id: 'params', type: 'event', event: 'mastering_changed', min: 1, label: '调整过母带参数', action: { view: 'learn', selector: '.project-mastering', label: '去母带面板调整参数' } },
         { id: 'loudness', type: 'event', event: 'loudness_checked', min: 1, label: '运行过响度与母带检查', action: { view: 'learn', selector: '.project-mastering', label: '去检查响度与母带' } }
       ]
@@ -226,6 +228,7 @@
       objective: '能导出成品 WAV 与 DAW 交接包（含分轨与工程说明）。',
       prerequisites: ['mastering_loudness'],
       checks: [
+        { id: 'lesson', type: 'lessonAny', lessons: ['daw-project'], label: '完成课程：DAW 工程与交接包' },
         { id: 'wav', type: 'eventAny', events: ['project_final_wav_exported', 'project_wav_exported'], min: 1, label: '导出过成品或混音 WAV', action: { view: 'learn', selector: '.project-mastering', label: '去导出成品 WAV' } },
         { id: 'daw', type: 'event', event: 'daw_package_exported', min: 1, label: '导出过 DAW 交接包（ZIP）', action: { view: 'learn', selector: '.project-mastering', label: '去导出 DAW 交接包' } }
       ]
@@ -352,7 +355,11 @@
     apology: 'lyrics_vocal',
     fedup: 'rhythm_groove',
     summer: 'song_sections',
-    borrowed: 'harmony_skeleton'
+    borrowed: 'harmony_skeleton',
+    recording: 'audio_capture',
+    mixing: 'mix_balance',
+    mastering: 'mastering_loudness',
+    'daw-project': 'final_export'
   };
 
   const PROTOCOL_PHASES = [

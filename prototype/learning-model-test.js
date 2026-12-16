@@ -141,7 +141,7 @@ check('项目/事件混合证据：歌词与可唱性、录音轨、混音与母
     { name: 'mastering_changed' }, { name: 'loudness_checked' }, { name: 'project_final_wav_exported' }, { name: 'daw_package_exported' },
     { name: 'version_saved' }
   ];
-  state.system.completed = ['lyrics-hook', 'mix', 'feedback'];
+  state.system.completed = ['lyrics-hook', 'mix', 'mixing', 'recording', 'mastering', 'daw-project', 'feedback'];
   const profile = LM.buildLearningProfile(state);
   const byId = {};
   profile.skills.forEach(function (s) { byId[s.id] = s; });
@@ -231,7 +231,11 @@ check('缺失课程的技能（录音/混音/母带等）也有四步协议与�
     const skill = LM.SKILLS.filter(function (s) { return s.id === id; })[0];
     assert.ok(skill && skill.checks.some(function (c) { return c.action && c.action.selector && c.action.selector.indexOf('.project-') === 0; }), id + ' 缺少实验区动作');
   });
-  assert.ok(Object.keys(LM.LESSON_PRIMARY_SKILL).length === 15);
+  assert.strictEqual(Object.keys(LM.LESSON_PRIMARY_SKILL).length, 19);
+  ['recording', 'mixing', 'mastering', 'daw-project'].forEach(function (lid) {
+    const lp = LM.buildLessonProtocol({ id: lid, title: lid, steps: ['步骤一', '步骤二'], listeningPrompt: '听', successCriteria: '达标' });
+    assert.ok(lp && lp.phases.length === 4, '新课程四步协议缺失: ' + lid);
+  });
 });
 
 console.log('\n共 ' + passed + ' 项通过');

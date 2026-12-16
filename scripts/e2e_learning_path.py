@@ -118,6 +118,39 @@ return {
                 and back["protocolDetails"] == 15 and not back["errors"]):
             raise AssertionError("返回学习中心后学习路径面板异常: %r" % (back,))
 
+        # 新补齐的系统课程：从学习中心完整课程地图点击“混音”课程 → 可交互 checklist + 四步协议
+        sync("""
+const cards = Array.from(document.querySelectorAll('.demo-lesson'));
+const card = cards.find(c => c.textContent.includes('混音基础'));
+if (!card) throw new Error('找不到混音课程卡片');
+if (!card.classList.contains('clickable')) throw new Error('混音课程卡片不是可点击系统课');
+card.click();
+return true;
+""")
+        time.sleep(0.5)
+        new_lesson = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return {
+  view: st.view,
+  activeLessonId: st.activeLessonId,
+  title: (document.querySelector('#view-learn h2') || {}).textContent || '',
+  protocolPhases: Array.from(document.querySelectorAll('.lesson-protocol .lesson-protocol-phase')).map(x => x.getAttribute('data-phase')),
+  checklistItems: document.querySelectorAll('.practice-box .checklist-row').length,
+  checklistLabels: Array.from(document.querySelectorAll('.practice-box .checklist-row')).map(x => x.textContent),
+  skillText: (document.querySelector('.lesson-protocol-skill') || {}).textContent || '',
+  errors: window.__errors || []
+};
+""")
+        if not (new_lesson["view"] == "learn" and new_lesson["activeLessonId"] == "mixing"
+                and "混音基础" in new_lesson["title"]
+                and new_lesson["protocolPhases"] == ["listen", "imitate", "create", "accept"]
+                and new_lesson["checklistItems"] == 3
+                and any("EQ" in x for x in new_lesson["checklistLabels"])
+                and "本课对应技能：" in new_lesson["skillText"]
+                and not new_lesson["errors"]):
+            raise AssertionError("新增混音课程交互/协议异常: %r" % (new_lesson,))
+
         print("PASS: learning path E2E")
         print(json.dumps({
             "initial": {
@@ -129,7 +162,8 @@ return {
             "nextAction": initial["nextText"].strip()[:120],
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
-            "errors": after["errors"] + back["errors"]
+            "newLesson": new_lesson,
+            "errors": after["errors"] + back["errors"] + new_lesson["errors"]
         }, ensure_ascii=False, indent=2))
         return 0
     except Exception as err:

@@ -570,6 +570,46 @@
       techniques: ['borrowedChord', 'warm', 'openEnd'],
       ref: 'summer-end',
       why: '大调也可以借同主音小调的和弦。副歌前放 ♭VI → ♭III，像推开门看见另一种颜色；但用一次就够。'
+    },
+    recording: {
+      id: 'recording',
+      title: '录音基础：录下一条干净的声音',
+      duration: '8 分钟',
+      outcome: '一条干净、位置正确的录音/导入音频轨',
+      type: 'checklist',
+      techniques: ['softTimbre', 'space'],
+      ref: 'warm-step',
+      why: '干净的录音先来自环境与距离，不是靠后期补救。先听清、再录好、最后只做必要裁剪。'
+    },
+    mixing: {
+      id: 'mixing',
+      title: '混音基础：EQ 与压缩',
+      duration: '8 分钟',
+      outcome: '一次有依据的 EQ/压缩/发送调整与混音诊断',
+      type: 'checklist',
+      techniques: ['warm', 'lowPulse'],
+      ref: 'warm-step',
+      why: '混音先做减法：低频不打架、主旋律让出来，再用压缩与空间把动态和距离稳住。'
+    },
+    mastering: {
+      id: 'mastering',
+      title: '母带与参考响度',
+      duration: '7 分钟',
+      outcome: '设置目标响度与限制器并完成一次响度检查/成品导出',
+      type: 'checklist',
+      techniques: ['warm', 'softTimbre'],
+      ref: 'hope-lift',
+      why: '母带不是把歌变响，而是在响度与动态之间做取舍，让作品在不同设备上保持一致。'
+    },
+    'daw-project': {
+      id: 'daw-project',
+      title: 'DAW 工程与交接包',
+      duration: '7 分钟',
+      outcome: '一份可在 DAW 中继续处理的 MIDI + 分轨 + 说明 JSON ZIP',
+      type: 'checklist',
+      techniques: ['layer', 'stepwise'],
+      ref: 'summer-end',
+      why: '平台负责 8 小节结构与草稿，外部 DAW 负责精修；能把工程完整交接出去，才算真正掌握工作流。'
     }
   };
 
@@ -686,6 +726,46 @@
       steps: ['把 v1 保存成版本', '找人听，收集具体的“哪里像什么”', '只改 1–2 个点，保存 v2 并对比'],
       listeningPrompt: '听自己的 v1，尽量用具体描述而不是“好听/不好听”。',
       successCriteria: '有 v1 与 v2 两个版本，并能说出改了什么、为什么。'
+    },
+    recording: {
+      steps: ['在“录音 / 导入音频轨”区域选择安静环境并开始录音，或导入你有权使用的音频', '检查波形与起始位置，拖动裁剪并调整淡入淡出', '播放对比：确认声音清楚、没有削波或明显底噪干扰'],
+      listeningPrompt: '先听一段干净的人声/乐器录音：它离你近还是远？有没有底噪、爆音或突然的空白？',
+      successCriteria: '工程里有一条录音/导入音频轨，能听清、起始位置正确且保存到本机。',
+      checklist: [
+        { id: 'recorded', label: '已录制或导入一条音频轨，并保存在本机 IndexedDB。' },
+        { id: 'trimmed', label: '已在时间轴检查/移动或裁剪音频轨，让起点对齐小节。' },
+        { id: 'clean', label: '播放对比：没有明显削波、底噪干扰或突然中断。' }
+      ]
+    },
+    mixing: {
+      steps: ['先听工程，找出最靠前与最靠后的声音', '在调音台选择一轨：调一点 EQ 低频/高频、压缩阈值/压缩比或混响发送量', '点“混音诊断”看提示，手动改一轨后再导出混音 WAV 对比前后'],
+      listeningPrompt: '先只听低频与主旋律，判断它们有没有打架；再听高频是否刺耳或发闷。',
+      successCriteria: '至少改过一轨 EQ/压缩/发送参数并运行过混音诊断，能说出具体的声音变化。',
+      checklist: [
+        { id: 'balance', label: '已在调音台调整至少一轨音量/声像，让主旋律有位置。' },
+        { id: 'dq', label: '已在一轨上调整 EQ 或压缩/发送，并播放对比前后差别。' },
+        { id: 'diag', label: '已运行混音诊断，按提示手动改了一处并导出混音 WAV。' }
+      ]
+    },
+    mastering: {
+      steps: ['播放参考音频/成品，注意整体响度与峰值', '在母带面板开启母带总线，设置目标响度（如 -16 LUFS）与限制器阈值', '点“检查响度与母带”，根据偏差提示手动调总输出增益后复查并导出成品 WAV'],
+      listeningPrompt: '对比两段同样旋律但不同响度的片段：更响的那段真的更清楚吗？动态有没有被压扁？',
+      successCriteria: '母带参数已设置并运行过响度检查，成品 WAV 与检查口径一致。',
+      checklist: [
+        { id: 'params', label: '已开启母带总线并设置目标 LUFS 与限制器阈值。' },
+        { id: 'loudness', label: '已运行“检查响度与母带”，并按偏差提示手动调整后复查。' },
+        { id: 'export', label: '已导出成品 WAV 并确认与响度检查使用同一渲染口径。' }
+      ]
+    },
+    'daw-project': {
+      steps: ['在工程动作区导出 MIDI 与工程 JSON 备份', '在母带面板点击“导出 DAW 交接包”（含分轨 WAV + 说明 JSON）', '解压 ZIP：按说明 JSON 的速度/调性/小节数把分轨对齐到常用 DAW 工程'],
+      listeningPrompt: '想象把分轨导入 DAW：如果它们都从第 1 小节 0 秒开始，层次与平台播放是否一致？',
+      successCriteria: '导出过 DAW 交接包，并知道 MIDI、说明 JSON 与各分轨 WAV 各自的作用。',
+      checklist: [
+        { id: 'midi_json', label: '已导出 MIDI 与工程 JSON 备份。' },
+        { id: 'package', label: '已导出 DAW 交接包 ZIP，并确认包含分轨 WAV 与说明 JSON。' },
+        { id: 'understand', label: '已读懂说明 JSON 的速度/调性/小节结构，知道如何在 DAW 对齐分轨。' }
+      ]
     }
   };
   Object.keys(LESSON_CONTENT).forEach(function (id) {
