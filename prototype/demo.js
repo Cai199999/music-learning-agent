@@ -121,6 +121,8 @@
   let projectRecordStartedAt = 0;
   let decodeAudioCtx = null;
   const audioWaveformCache = {};
+  // 时间轴播放头状态：positionSec 为停止/拖动位置；播放时由 requestAnimationFrame 更新 DOM
+  let timelinePlayhead = { positionSec: 0, playing: false, rafId: null };
 
   function getDecodeAudioContext() {
     if (!decodeAudioCtx) {
@@ -177,15 +179,142 @@
     });
   }
 
-  function playPreparedConfig(config, looping) {
-    return attachAudioBuffers(config).then(function (prepared) {
-      if (looping) audio.playLooping(prepared);
-      else audio.playLoop(prepared);
+  function getProjectTotalSec(project) {
+    const tempo = Math.max(30, Math.min(240, Number(project && project.tempo) || 72));
+    const bars = Math.max(1, Math.round(Number(project && project.bars) || 8));
+    return (bars * 4 * 60) / tempo;
+  }
+
+  function formatTimelineClock(sec) {
+    const value = Math.max(0, Number(sec) || 0);
+    const minutes = Math.floor(value / 60);
+    const rest = value - minutes * 60;
+    return (minutes < 10 ? '0' : '') + minutes + ':' + (rest < 10 ? '0' : '') + rest.toFixed(1);
+  }
+
+  function timelineBarBeatLabel(project, sec) {
+    const tempo = Math.max(30, Math.min(240, Number(project && project.tempo) || 72));
+    const bars = Math.max(1, Math.round(Number(project && project.bars) || 8));
+    const barSec = 240 / tempo;
+    const beatSec = 60 / tempo;
+    const total = (bars * 4 * 60) / tempo;
+    const clamped = Math.max(0, Math.min(total - 0.001, Number(sec) || 0));
+    const bar = Math.min(bars - 1, Math.floor(clamped / barSec));
+    const inBar = clamped - bar * barSec;
+    const beatIndex = Math.min(4, Math.floor(inBar / beatSec) + 1);
+    const stepIndex = Math.min(8, Math.floor(inBar / (beatSec / 2)) + 1);
+    return '第 ' + (bar + 1) + ' 小节 · 第 ' + beatIndex + ' 拍（格 ' + stepIndex + '）';
+  }
+
+  function updateTimelinePlayheadDom(project) {
+    const total = project ? getProjectTotalSec(project) : 1;
+    const pos = Math.max(0, Math.min(total, timelinePlayhead.positionSec || 0));
+    const pct = total > 0 ? Math.max(0, Math.min(100, (pos / total) * 100)) : 0;
+    document.querySelectorAll('.timeline-playhead').forEach(function (node) {
+      node.style.left = pct + '%';
+    });
+    document.querySelectorAll('.timeline-time-readout').forEach(function (node) {
+      node.textContent = formatTimelineClock(pos) + ' / ' + formatTimelineClock(total) +
+        ' · ' + timelineBarBeatLabel(project || {}, pos);
+    });
+    document.querySelectorAll('.audio-timeline-board').forEach(function (node) {
+      node.setAttribute('data-playhead-sec', String(Math.round(pos * 1000) / 1000));
+    });
+  }
+
+  function stopTimelinePlayhead(project) {
+    timelinePlayhead.playing = false;
+    if (timelinePlayhead.rafId) {
+      cancelAnimationFrame(timelinePlayhead.rafId);
+      timelinePlayhead.rafId = null;
+    }
+    if (project) updateTimelinePlayheadDom(project);
+  }
+
+  function setTimelinePlayhead(project, sec) {
+    const total = getProjectTotalSec(project);
+    timelinePlayhead.positionSec = Math.max(0, Math.min(Math.max(0, total - 0.005), Number(sec) || 0));
+    updateTimelinePlayheadDom(project);
+  }
+
+  function startTimelinePlayhead(project, info, looping) {
+    if (!info) return;
+    stopTimelinePlayhead(null);
+    timelinePlayhead.playing = true;
+    const total = info.total || getProjectTotalSec(project);
+    const offset = info.offsetSec || 0;
+    const startCtx = info.start || 0;
+    function frame() {
+      if (!timelinePlayhead.playing) return;
+      const ctx = audio.ctx;
+      if (!ctx) return;
+      const elapsed = Math.max(0, ctx.currentTime - startCtx);
+      let pos;
+      if (looping) {
+        pos = (offset + elapsed) % total;
+      } else {
+        pos = offset + elapsed;
+        if (pos >= total) {
+          timelinePlayhead.playing = false;
+          timelinePlayhead.rafId = null;
+          timelinePlayhead.positionSec = 0;
+          updateTimelinePlayheadDom(project);
+          return;
+        }
+      }
+      timelinePlayhead.positionSec = pos;
+      updateTimelinePlayheadDom(project);
+      timelinePlayhead.rafId = requestAnimationFrame(frame);
+    }
+    timelinePlayhead.rafId = requestAnimationFrame(frame);
+    updateTimelinePlayheadDom(project);
+  }
+
+  function playPreparedConfig(config, looping, options) {
+    const opts = options || {};
+    let runConfig = config;
+    if (opts.fromPlayhead && opts.project) {
+      const total = getProjectTotalSec(opts.project);
+      let pos = Number(timelinePlayhead.positionSec) || 0;
+      if (pos >= total - 0.02 || pos < 0) pos = 0;
+      timelinePlayhead.positionSec = pos;
+      if (pos > 0.005) {
+        runConfig = Object.assign({}, config, { startOffsetSec: pos });
+      }
+    } else {
+      stopTimelinePlayhead(opts.project || null);
+    }
+    return attachAudioBuffers(runConfig).then(function (prepared) {
+      const info = looping ? audio.playLooping(prepared) : audio.playLoop(prepared);
+      if (opts.fromPlayhead && opts.project && info) {
+        startTimelinePlayhead(opts.project, info, !!looping);
+      }
       return prepared;
     }).catch(function (err) {
       toast('播放失败：' + (err && err.message ? err.message : '未知错误'));
       return null;
     });
+  }
+
+  // 播放当前工程（可选从时间轴竖线处开始）；页面底部播放/循环与时间轴工具条共用
+  function triggerProjectPlay(project, looping) {
+    DEMO.applyParams(project, state.practice.settings || {});
+    save();
+    const cfg = DEMO.projectToLoopConfig(project);
+    const startOffsetSec = Math.max(0, Number(timelinePlayhead.positionSec) || 0);
+    playPreparedConfig(cfg, looping, { project: project, fromPlayhead: true });
+    if (looping) {
+      logEvent('loop_toggled', {
+        input: { on: true },
+        output: { tempo: project.tempo, bars: project.bars, audioClipCount: (cfg.audioClips || []).length, startOffsetSec: startOffsetSec }
+      });
+    } else {
+      logEvent('project_played', {
+        input: { tempo: project.tempo, key: project.key, bars: project.bars, startOffsetSec: startOffsetSec },
+        output: { config: cfg, audioClipCount: (cfg.audioClips || []).length }
+      });
+    }
+    return cfg;
   }
 
   function mixTrackLabelForProject(project, track) {
@@ -3178,6 +3307,51 @@
     });
   }
 
+  // 拖动时间轴标尺/竖线手柄调整播放位置（吸附到 1/8 格；拖动时停止播放，之后可从竖线处播放）
+  function attachTimelineScrub(project, ruler, handleEl) {
+    function positionFromEvent(ev) {
+      const rect = ruler.getBoundingClientRect();
+      const ratio = rect.width > 0 ? (ev.clientX - rect.left) / rect.width : 0;
+      const total = getProjectTotalSec(project);
+      const tempo = Math.max(30, Math.min(240, Number(project.tempo) || 72));
+      const stepSec = (240 / tempo) / 8;
+      const raw = Math.max(0, Math.min(1, ratio)) * total;
+      const snapped = Math.round(raw / stepSec) * stepSec;
+      return Math.max(0, Math.min(Math.max(0, total - 0.005), snapped));
+    }
+    function begin(ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (timelinePlayhead.playing) {
+        audio.stop();
+        stopTimelinePlayhead(project);
+      }
+      setTimelinePlayhead(project, positionFromEvent(ev));
+      function onMove(e) {
+        setTimelinePlayhead(project, positionFromEvent(e));
+      }
+      function onUp() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        logEvent('timeline_playhead_moved', {
+          input: { projectId: project.id, positionSec: Math.round(timelinePlayhead.positionSec * 1000) / 1000 },
+          output: { barBeat: timelineBarBeatLabel(project, timelinePlayhead.positionSec) }
+        });
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+    ruler.addEventListener('pointerdown', begin);
+    if (handleEl) handleEl.addEventListener('pointerdown', begin);
+    // 兼容只派发鼠标事件的旧浏览器/测试环境
+    ruler.addEventListener('mousedown', function (ev) {
+      if (typeof PointerEvent === 'undefined') begin(ev);
+    });
+  }
+
   // 录音 / 导入音频轨面板（Phase B / B1 + 时间轴自由度增强）
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
@@ -3263,6 +3437,56 @@
       ? '存储：IndexedDB（本机） · 最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条'
       : '存储：内存（刷新会丢失） · 最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条'));
     wrap.appendChild(actions);
+
+    // 多轨时间轴工具条 + 标尺 + 可拖动播放头（竖线）：所有音频轨共用一条竖线，横向排列各自轨道
+    const board = el('div', 'audio-timeline-board');
+    const toolbar = el('div', 'audio-timeline-toolbar');
+    const playHeadBtn = el('button', 'primary small', '▶ 从竖线处播放');
+    playHeadBtn.type = 'button';
+    playHeadBtn.title = '从竖线当前位置开始播放当前工程（一次性播放到结尾）';
+    playHeadBtn.addEventListener('click', function () {
+      triggerProjectPlay(project, false);
+      toast('从竖线位置播放工程');
+    });
+    const stopHeadBtn = el('button', 'ghost small', '⏹ 停止');
+    stopHeadBtn.type = 'button';
+    stopHeadBtn.addEventListener('click', function () {
+      audio.stop();
+      audio.stopMetronome();
+      stopTimelinePlayhead(project);
+      toast('已停止播放');
+    });
+    const homeBtn = el('button', 'ghost small', '↺ 回到开头');
+    homeBtn.type = 'button';
+    homeBtn.title = '把竖线/播放头移回第 1 小节第 1 拍';
+    homeBtn.addEventListener('click', function () {
+      setTimelinePlayhead(project, 0);
+    });
+    const addLaneBtn = el('button', 'ghost small', '＋ 添加音轨');
+    addLaneBtn.type = 'button';
+    addLaneBtn.title = '导入音频文件并水平新增一条音轨（最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条）';
+    addLaneBtn.addEventListener('click', function () { importBtn.click(); });
+    const readout = el('span', 'timeline-time-readout', '');
+    toolbar.append(playHeadBtn, stopHeadBtn, homeBtn, addLaneBtn, readout);
+    toolbar.appendChild(el('span', 'demo-fine', '拖动标尺或竖线手柄调整播放位置（吸附 1/8 格）'));
+    board.appendChild(toolbar);
+
+    const ruler = el('div', 'audio-timeline-ruler');
+    for (let b = 0; b < project.bars; b += 1) {
+      const mark = el('span', 'audio-timeline-ruler-mark', '小节 ' + (b + 1));
+      mark.style.left = ((b / project.bars) * 100) + '%';
+      mark.style.width = (100 / project.bars) + '%';
+      ruler.appendChild(mark);
+    }
+    const rulerPlayhead = el('span', 'timeline-playhead ruler-playhead');
+    const rulerHandle = el('span', 'timeline-playhead-handle');
+    rulerHandle.title = '拖动竖线调整当前位置（吸附 1/8 格）';
+    rulerHandle.setAttribute('aria-label', '时间轴播放头手柄');
+    rulerPlayhead.appendChild(rulerHandle);
+    ruler.appendChild(rulerPlayhead);
+    board.appendChild(ruler);
+    attachTimelineScrub(project, ruler, rulerHandle);
+    wrap.appendChild(board);
 
     const list = project.audioTracks || [];
     if (!list.length) {
@@ -3498,6 +3722,8 @@
       handleR.title = '拖动裁剪右边界（修改播放时长）';
       clip.append(canvas, clipLabel, handleL, handleR);
       lane.appendChild(clip);
+      const lanePlayhead = el('span', 'timeline-playhead lane-playhead');
+      lane.appendChild(lanePlayhead);
       row.appendChild(lane);
       getAudioTrackWaveform(track.blobKey).then(function (info) {
         if (info) drawAudioClipWaveform(canvas, info, track.offsetSec, track.durationSec);
@@ -3505,6 +3731,7 @@
       attachAudioClipDrag(clip, handleL, handleR, project, track, barSec, stepSec, totalSec);
       wrap.appendChild(row);
     });
+    updateTimelinePlayheadDom(project);
     return wrap;
   }
 
@@ -3927,33 +4154,24 @@
     const actions = el('div', 'project-actions');
     const play = el('button', 'primary small', '播放工程');
     play.type = 'button';
+    play.title = '从时间轴竖线当前位置开始播放当前工程';
     play.addEventListener('click', function () {
-      DEMO.applyParams(project, state.practice.settings || {});
-      save();
-      const cfg = DEMO.projectToLoopConfig(project);
-      playPreparedConfig(cfg, false);
-      logEvent('project_played', {
-        input: { tempo: project.tempo, key: project.key, bars: project.bars },
-        output: { config: cfg, audioClipCount: (cfg.audioClips || []).length }
-      });
+      triggerProjectPlay(project, false);
       loopPlay.textContent = '循环播放';
-      toast('播放你的工程');
+      toast('从竖线位置播放工程');
     });
     const loopPlay = el('button', 'ghost small', '循环播放');
     loopPlay.type = 'button';
     loopPlay.addEventListener('click', function () {
       if (audio.isLooping()) {
         audio.stop();
+        stopTimelinePlayhead(project);
         logEvent('loop_toggled', { input: { on: false }, output: {} });
         loopPlay.textContent = '循环播放';
         toast('已停止循环播放');
         return;
       }
-      DEMO.applyParams(project, state.practice.settings || {});
-      save();
-      const cfg = DEMO.projectToLoopConfig(project);
-      playPreparedConfig(cfg, true);
-      logEvent('loop_toggled', { input: { on: true }, output: { tempo: project.tempo, bars: project.bars, audioClipCount: (cfg.audioClips || []).length } });
+      triggerProjectPlay(project, true);
       loopPlay.textContent = '停止循环';
       toast('循环播放 8 小节工程（再点停止）');
     });
@@ -3962,6 +4180,7 @@
     stop.addEventListener('click', function () {
       audio.stop();
       audio.stopMetronome();
+      stopTimelinePlayhead(project);
       loopPlay.textContent = '循环播放';
       metro.textContent = '节拍器';
     });
@@ -5070,6 +5289,9 @@
     const context = activeContext();
     projectEditor = null;
     projectVersionsOpen = null;
+    audio.stop();
+    stopTimelinePlayhead(null);
+    timelinePlayhead.positionSec = 0;
     state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
     logEvent('project_reset', { input: { key: key }, output: {} });
     save();
@@ -5732,6 +5954,8 @@
     masteringReportState = null;
     masteringReference = null;
     externalAudioState = null;
+    stopTimelinePlayhead(null);
+    timelinePlayhead.positionSec = 0;
     audioJobId += 1;
     state = defaultState();
     showView('center');
@@ -6598,6 +6822,8 @@
       masteringReportState = null;
       masteringReference = null;
       externalAudioState = null;
+      stopTimelinePlayhead(null);
+      timelinePlayhead.positionSec = 0;
       audioJobId += 1;
       state = defaultState();
       showView('center');

@@ -176,7 +176,7 @@
 | `tracks.bass[]` | 贝斯音名 | 斜杠和弦的贝斯跟随斜杠低音（如 C/E → E3） |
 
 新增事件（`events.name`）：
-- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`（乐段级音频轨启用复用 `section_instruments_changed`，`input.track` 为音频轨 id）
+- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`、`timeline_playhead_moved`（拖动播放头竖线；input 记 positionSec，output 记 barBeat；乐段级音频轨启用复用 `section_instruments_changed`，`input.track` 为音频轨 id）
 - `check`：`lyric_check_run`、`vocal_check_run`、`mix_diagnosis_run`、`mix_diagnosis_failed`、`loudness_checked`、`loudness_check_failed`、`external_audio_analyzed`、`external_audio_analysis_failed`
 - `io`：`project_wav_exported`、`project_wav_export_failed`、`project_stems_exported`、`project_stems_export_failed`、`project_final_wav_exported`、`project_final_wav_failed`、`reference_audio_loaded`、`reference_audio_load_failed`、`daw_package_exported`、`daw_package_failed`
 

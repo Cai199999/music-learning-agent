@@ -410,22 +410,37 @@
   };
 
   // 排程音频轨片段（录音/导入）：需要事先把 decoded AudioBuffer 挂在 clip.buffer 上
-  JourneyAudio.prototype.scheduleAudioClips = function (config, buses, start) {
+  // offsetSec：从工程第 offsetSec 秒开始播放（时间轴竖线/播放头位置），片段按时间轴裁剪
+  JourneyAudio.prototype.scheduleAudioClips = function (config, buses, start, offsetSec) {
     const clips = config && Array.isArray(config.audioClips) ? config.audioClips : [];
     const ctx = this.ctx;
+    const timelineOffset = Math.max(0, Number(offsetSec) || 0);
     clips.forEach((clip) => {
       if (!clip || !clip.buffer || !clip.buffer.duration) return;
       const trackId = clip.trackId || clip.id || 'audio-clip';
       const bus = buses[trackId];
       if (!bus) return;
       const bufferDuration = Number(clip.buffer.duration) || 0;
-      const offsetSec = clampNumber(clip.sourceOffsetSec, 0, Math.max(0, bufferDuration - 0.01), 0);
-      const maxDuration = Math.max(0, bufferDuration - offsetSec);
+      let sourceOffset = clampNumber(clip.sourceOffsetSec, 0, Math.max(0, bufferDuration - 0.01), 0);
+      const maxDuration = Math.max(0, bufferDuration - sourceOffset);
       const requestedDuration = isFinite(Number(clip.durationSec)) ? Number(clip.durationSec) : maxDuration;
-      const durationSec = Math.min(requestedDuration, maxDuration);
+      let durationSec = Math.min(requestedDuration, maxDuration);
       if (durationSec <= 0.01) return;
-      const when = start + Math.max(0, clampNumber(clip.startSec, 0, 3600, 0));
-      const fadeIn = clampNumber(clip.fadeInSec, 0, durationSec / 2, 0);
+      let clipStart = Math.max(0, clampNumber(clip.startSec, 0, 3600, 0));
+      let clipEnd = clipStart + durationSec;
+      if (clipEnd <= timelineOffset + 0.005) return;
+      let cutLeft = 0;
+      if (clipStart < timelineOffset) {
+        cutLeft = timelineOffset - clipStart;
+        clipStart = timelineOffset;
+        sourceOffset += cutLeft;
+        durationSec = clipEnd - clipStart;
+      }
+      const remainingBuffer = bufferDuration - sourceOffset;
+      durationSec = Math.min(durationSec, remainingBuffer);
+      if (durationSec <= 0.01) return;
+      const when = start + (clipStart - timelineOffset);
+      const fadeIn = cutLeft > 0 ? 0 : clampNumber(clip.fadeInSec, 0, durationSec / 2, 0);
       const fadeOut = clampNumber(clip.fadeOutSec, 0, durationSec / 2, 0);
 
       const source = ctx.createBufferSource();
@@ -446,7 +461,7 @@
       }
       source.connect(envelope);
       envelope.connect(bus);
-      source.start(when, offsetSec, durationSec);
+      source.start(when, sourceOffset, durationSec);
       source.stop(when + durationSec + 0.02);
       this.sources.push(source);
       source.onended = () => {
@@ -537,13 +552,15 @@
     return row[track] !== false;
   }
 
-  // 在指定的 AudioContext 时间点开始排程一次循环内容，返回 { start, total }
+  // 在指定的 AudioContext 时间点开始排程一次循环内容，返回 { start, total, offsetSec, remaining }
+  // startOffsetSec：从工程第 N 秒开始播放（用于时间轴播放头/拖动竖线后从此处播放）
   JourneyAudio.prototype.scheduleLoop = function (config, start) {
     const bars = config.bars || 4;
     const tempo = Math.max(30, Math.min(240, config.tempo || 72));
     const beat = 60 / tempo;
     const stepSec = beat / 2;
     const total = bars * 4 * beat;
+    const offsetSec = clampNumber(config.startOffsetSec, 0, Math.max(0, total - 0.02), 0);
 
     if (this.wet) {
       const space = typeof config.space === 'number' ? config.space : 0.3;
@@ -559,6 +576,17 @@
     this.configureMastering(config.mastering, start);
     const buses = this.createTrackBuses(config);
 
+    // 把绝对时间点（从工程 0 秒算起）映射到本次排程；与播放头相交的持续音/和弦做裁剪
+    function scheduleSegment(absStart, absDur) {
+      const segStart = Math.max(absStart, offsetSec);
+      const segEnd = absStart + absDur;
+      if (segEnd <= offsetSec + 0.005) return null;
+      return {
+        when: start + (segStart - offsetSec),
+        duration: Math.max(0.02, segEnd - segStart)
+      };
+    }
+
     const instruments = config.instruments || {};
     const melodyType = config.melodyType || 'triangle';
     const melodyFilter = config.melodyFilter || 1800;
@@ -566,11 +594,12 @@
     const melodyPeak = config.melodyPeak || 0.14;
     (config.melody || []).forEach((note) => {
       if (!barTrackEnabled(config, note.bar, 'melody')) return;
-      const when = start + (note.bar * 8 + note.step) * stepSec;
       // len = 时值格数（1 格 = 八分音符）；未设置 len 时保持原来的默认音长
       const len = Math.max(1, Math.min(8, Math.round(note.len || 1)));
       const duration = note.len ? stepSec * len * 0.92 : stepSec * melodyDuration;
-      this.scheduleVoice(note.pitch, when, duration, melodyType, melodyPeak, melodyFilter, 0.12, instruments.melody || null, buses.melody);
+      const seg = scheduleSegment((note.bar * 8 + note.step) * stepSec, duration);
+      if (!seg) return;
+      this.scheduleVoice(note.pitch, seg.when, seg.duration, melodyType, melodyPeak, melodyFilter, 0.12, instruments.melody || null, buses.melody);
     });
 
     (config.chords || []).forEach((name, bar) => {
@@ -578,9 +607,10 @@
       if (!barTrackEnabled(config, bar, 'chords')) return;
       const chord = window.MusicLogic && window.MusicLogic.CHORDS ? window.MusicLogic.CHORDS[name] : null;
       if (!chord) return;
-      const when = start + bar * 4 * beat;
+      const seg = scheduleSegment(bar * 4 * beat, beat * 4 * 0.96);
+      if (!seg) return;
       chord.intervals.forEach((interval) => {
-        this.scheduleVoice(chord.root + interval, when, beat * 4 * 0.96, 'sawtooth', 0.04, 900, -0.12, instruments.chords || null, buses.chords);
+        this.scheduleVoice(chord.root + interval, seg.when, seg.duration, 'sawtooth', 0.04, 900, -0.12, instruments.chords || null, buses.chords);
       });
     });
 
@@ -594,8 +624,9 @@
       const peak = 0.06 + bassLevel * 0.16;
       const noteDur = (4 / pulse) * beat;
       for (let i = 0; i < pulse; i += 1) {
-        const when = start + bar * 4 * beat + i * noteDur;
-        this.scheduleVoice(pitch, when, noteDur * 0.92, 'sine', peak, 400, 0, instruments.bass || null, buses.bass);
+        const seg = scheduleSegment(bar * 4 * beat + i * noteDur, noteDur * 0.92);
+        if (!seg) continue;
+        this.scheduleVoice(pitch, seg.when, seg.duration, 'sine', peak, 400, 0, instruments.bass || null, buses.bass);
       }
     });
 
@@ -615,16 +646,17 @@
       ['kick', 'snare', 'hat'].forEach((kind) => {
         (pattern[kind] || []).forEach((step) => {
           if (step >= 8) return;
-          const when = start + bar * 4 * beat + step * stepSec;
-          this.scheduleDrum(kind, when, 1, buses.drums);
+          const absStart = bar * 4 * beat + step * stepSec;
+          if (absStart < offsetSec - 1e-6) return;
+          this.scheduleDrum(kind, start + (absStart - offsetSec), 1, buses.drums);
         });
       });
     });
 
     // 音频轨片段（录音/导入；buffer 由调用方预解码后挂到 audioClips[].buffer）
-    this.scheduleAudioClips(config, buses, start);
+    this.scheduleAudioClips(config, buses, start, offsetSec);
 
-    return { start: start, total: total };
+    return { start: start, total: total, offsetSec: offsetSec, remaining: Math.max(0, total - offsetSec) };
   };
 
   JourneyAudio.prototype.playLoop = function (config) {
@@ -637,22 +669,30 @@
     return info;
   };
 
-  // 循环播放：每次提前排好下一轮，直到 stop() 被调用
+  // 循环播放：每次提前排好下一轮，直到 stop() 被调用；带 startOffsetSec 时首轮从该位置播到结尾后循环整段
   JourneyAudio.prototype.playLooping = function (config) {
     this.stop();
     this.ensure();
     this.looping = true;
     this.loopConfig = config;
+    let pendingOffset = clampNumber(config.startOffsetSec, 0, 3600, 0);
+    let firstInfo = null;
     const tick = () => {
       if (!this.looping) return;
       const start = this.ctx.currentTime + 0.06;
-      const info = this.scheduleLoop(this.loopConfig, start);
+      const runConfig = pendingOffset > 0
+        ? Object.assign({}, this.loopConfig, { startOffsetSec: pendingOffset })
+        : this.loopConfig;
+      const info = this.scheduleLoop(runConfig, start);
+      if (!firstInfo) firstInfo = info;
+      pendingOffset = 0;
       // 每一轮开头重新对齐节拍器，保证整段循环与单小节循环都在第 1 拍起拍
       if (this.metronome && this.metronome.active) this.alignMetronome(start);
-      const waitMs = Math.max(120, (info.total - 0.06) * 1000);
+      const waitMs = Math.max(120, (info.remaining - 0.06) * 1000);
       this.loopTimer = setTimeout(tick, waitMs);
     };
     tick();
+    return firstInfo;
   };
 
   JourneyAudio.prototype.isLooping = function () {

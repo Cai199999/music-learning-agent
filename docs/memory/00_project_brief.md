@@ -1030,3 +1030,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `mix-model.js`：`normalizeSectionTracks` 支持基础四轨 + 动态音频轨 id（按当前 `audioTracks` 严格同步并清理孤立键），`setProjectSectionTrack` 放开音频轨 id，`diffSectionTracks` 纳入音频轨并支持标签；`ensureProjectMix` 为乐段补齐音频轨开关，删除音频轨时自动清理。
 - `audio-track-model.js`：`clipsForConfig` 新增 `isBarTrackEnabled(bar, trackId)`，按小节/乐段开关把音频片段切成连续可播段并重算相对起点/源偏移/淡入淡出；`demo-data.js` 在播放/乐段/单小节/导出配置中传入乐段开关；`demo.js` 乐段行复选框扩展到音频轨（如在副歌才打开某条人声）。
 - 测试：新增 `audio-track-model` 乐段开关切片、`mix-model` 音频轨乐段开关、`demo-data` 乐段开关播放/对比集成测试；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+
+### 2026-12-16 多轨时间轴 + 可拖动竖线播放头
+
+- `journey-audio.js`：`scheduleLoop` / `playLoop` / `playLooping` 支持 `config.startOffsetSec`（从工程第 N 秒播放）：旋律/和弦/贝斯按与播放头交集裁剪，鼓点跳过之前事件，音频片段按播放头裁剪源偏移/时长；`playLooping` 首轮从偏移播到结尾后循环整段；返回值新增 `offsetSec/remaining`。
+- `demo.js` 音频轨面板新增 `.audio-timeline-board`：工具条（▶ 从竖线处播放 / ⏹ 停止 / ↺ 回到开头 / ＋ 添加音轨 / 时间与小节拍读数和）、小节标尺与可拖动竖线播放头（标尺或手柄 pointer 拖动吸附 1/8 格，写入 `timeline_playhead_moved`），每条音频轨泳道共用同一竖线；播放时用 requestAnimationFrame 跟随 AudioContext 时间更新竖线、时间读数和 `data-playhead-sec`；工程播放/循环均从竖线位置开始；重置/清空同步重置播放头。
+- 事件：新增 `timeline_playhead_moved`（project 分类）。
+- 测试：`audio-engine-test` 新增 startOffsetSec 排程测试（旋律/和弦裁剪、鼓点跳过、音频片段源偏移/时长裁剪、返回 remaining）；核心 E2E 新增时间轴/标尺/竖线拖动定位/回到开头/按钮与事件断言；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。

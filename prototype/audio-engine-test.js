@@ -310,5 +310,70 @@ check('configureMastering 配置母带 EQ/压缩/限制器，关闭时恢复默�
   assert.strictEqual(engine.limiter.ratio.value, 1);
 });
 
+check('startOffsetSec 从指定时间开始排程：跳过早于位置的事件，跨位置持续音/音频轨裁剪', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: true });
+  const calls = [];
+  const origVoice = engine.scheduleVoice.bind(engine);
+  engine.scheduleVoice = function (pitch, start, duration, type, peak, filter, pan, instrument, dest) {
+    calls.push({ kind: 'voice', pitch: pitch, start: start, duration: duration });
+    return origVoice(pitch, start, duration, type, peak, filter, pan, instrument, dest);
+  };
+  const origDrum = engine.scheduleDrum.bind(engine);
+  const drumCalls = [];
+  engine.scheduleDrum = function (kind, start, level, dest) {
+    drumCalls.push({ kind: kind, start: start });
+    return origDrum(kind, start, level, dest);
+  };
+  const clipBuffer = { duration: 2 };
+  const config = {
+    bars: 2, tempo: 120, space: 0.3, bassLevel: 0.5, pulse: 1,
+    startOffsetSec: 1.5, // 2 小节=4s；从 1.5s 开始（第 1 小节中段）
+    melody: [
+      { bar: 0, step: 0, pitch: 60, len: 2 }, // 0s 起，完全被跳过
+      { bar: 1, step: 0, pitch: 64, len: 2 }  // 2s 起 → when = start + 0.5
+    ],
+    chords: ['C', 'Am'], // 0s 起时长 1.92s → 被裁成 0.42s；bar1 完整
+    bass: ['C3', 'A2'],
+    drums: ['basic', 'none'],
+    audioClips: [
+      { trackId: 'audio-1', startSec: 0, sourceOffsetSec: 0.1, durationSec: 2, fadeInSec: 0.2, fadeOutSec: 0.2, buffer: clipBuffer },
+      { trackId: 'audio-1', startSec: 0, sourceOffsetSec: 0, durationSec: 1, buffer: clipBuffer } // 1s 结束 < 1.5s 被跳过
+    ],
+    mix: { tracks: { 'audio-1': { gain: 1, pan: 0, reverbSend: 0, delaySend: 0 } } }
+  };
+  const info = engine.scheduleLoop(config, 10);
+  assert.strictEqual(info.total, 4);
+  assert.strictEqual(info.offsetSec, 1.5);
+  assert.ok(Math.abs(info.remaining - 2.5) < 1e-9);
+  // 旋律：只排了第二小节的音，从 start + 0.5 开始
+  const melodyCalls = calls.filter(function (c) {
+    return c.pitch === 64 && Math.abs(c.duration - 0.46) < 0.02;
+  });
+  assert.strictEqual(melodyCalls.length, 1);
+  assert.ok(Math.abs(melodyCalls[0].start - 10.5) < 1e-6);
+  assert.ok(!calls.some(function (c) { return c.pitch === 60 && Math.abs(c.duration - 0.46) < 0.02; }));
+  // 和弦：C 三和弦 3 个声部在位置处被裁剪到 0.42s；Am 完整在 10.5 开始
+  const cCalls = calls.filter(function (c) { return c.pitch === 60; });
+  // 注意 60 也可能来自其他轨，这里只看和弦根音 C4=60 的 first chord 调用：至少有 duration≈0.42 的声部
+  const shortCalls = calls.filter(function (c) { return Math.abs(c.duration - 0.42) < 1e-6; });
+  assert.ok(shortCalls.length >= 3, 'chord should be clipped to 0.42s, got ' + JSON.stringify(shortCalls));
+  // 鼓组：第一小节 basic 的敲击全部在 0–2s 区间，均早于 1.5s 的格子跳过；1.5s 之后的鼓点保留
+  assert.ok(drumCalls.length > 0);
+  assert.ok(drumCalls.every(function (c) { return c.start >= 10 - 1e-9; }));
+  assert.ok(drumCalls.some(function (c) { return Math.abs(c.start - 10) < 1e-6; })); // bar0 step6 = 1.5s → start 10
+  // 音频片段：第一个从 0.5s 偏移开始播 1.5s，第二个早于位置被跳过
+  // （鼓组噪声源也用 bufferSource，这里按 3 参数 start(when, offset, duration) 区分音频片段）
+  const clipSources = ctx.nodes.filter(function (n) {
+    return n.kind === 'bufferSource' && n.startArgs && n.startArgs.length === 3;
+  });
+  assert.strictEqual(clipSources.length, 1);
+  // clip: startSec 0 + buffer offset 0.1; 播放头 1.5s 落在片段内部 → 源偏移 0.1+1.5=1.6，剩余 0.4s
+  assert.ok(Math.abs(clipSources[0].startArgs[0] - 10) < 1e-6);
+  assert.ok(Math.abs(clipSources[0].startArgs[1] - 1.6) < 1e-6);
+  assert.ok(Math.abs(clipSources[0].startArgs[2] - 0.4) < 1e-6);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

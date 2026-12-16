@@ -453,6 +453,48 @@ return Object.assign(dupInfo, {
         }
         print("  ✓ 录音/音频轨：导入 WAV（IndexedDB）、拍内对齐、拖动控件、复制/删除、替换音频")
 
+        # 2.20 多轨时间轴：竖线播放头 + 拖动竖线定位 + 添加音轨/从竖线播放按钮
+        timeline = sync("""
+const board = document.querySelector('.audio-timeline-board');
+const ruler = document.querySelector('.audio-timeline-ruler');
+if (!board || !ruler) throw new Error('缺少多轨时间轴/标尺');
+const buttons = Array.from(board.querySelectorAll('button')).map(b => b.textContent.trim());
+const hasPlayBtn = buttons.includes('▶ 从竖线处播放');
+const hasAddBtn = buttons.includes('＋ 添加音轨');
+const hasHomeBtn = buttons.includes('↺ 回到开头');
+const playheadCount = document.querySelectorAll('.timeline-playhead').length;
+const lanes = document.querySelectorAll('.audio-track-timeline').length;
+const rect = ruler.getBoundingClientRect();
+const x = rect.left + rect.width * 0.5;
+const y = rect.top + rect.height / 2;
+function firePointer(type, target, cx, cy) {
+  target.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, cancelable: true, clientX: cx, clientY: cy,
+    button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, pointerType: 'mouse', isPrimary: true
+  }));
+}
+firePointer('pointerdown', ruler, x, y);
+firePointer('pointermove', window, x, y);
+firePointer('pointerup', window, x, y);
+const posAfterDrag = Number(board.getAttribute('data-playhead-sec'));
+const readoutAfterDrag = (document.querySelector('.timeline-time-readout') || {}).textContent || '';
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const movedEvent = (st.events || []).some(e => e.name === 'timeline_playhead_moved');
+const homeBtn = Array.from(board.querySelectorAll('button')).find(b => b.textContent.trim() === '↺ 回到开头');
+homeBtn.click();
+const posAfterHome = Number(document.querySelector('.audio-timeline-board').getAttribute('data-playhead-sec'));
+return { hasPlayBtn, hasAddBtn, hasHomeBtn, playheadCount, lanes, posAfterDrag, readoutAfterDrag, movedEvent, posAfterHome };
+""")
+        if not (timeline["hasPlayBtn"] and timeline["hasAddBtn"] and timeline["hasHomeBtn"]
+                and timeline["playheadCount"] >= 2 and timeline["lanes"] == 1
+                and timeline["posAfterDrag"] > 5 and "/" in timeline["readoutAfterDrag"]
+                and "小节" in timeline["readoutAfterDrag"] and timeline["movedEvent"]
+                and timeline["posAfterHome"] == 0):
+            raise AssertionError("多轨时间轴/竖线播放头交互异常: %r" % (timeline,))
+        results["timeline_stage"] = timeline
+        print("  ✓ 多轨时间轴：竖线播放头可拖动定位、回到开头、添加音轨/从竖线播放按钮")
+
         # ------------------------------------------------------------
         # 6. 混音：调音台参数 + 混音诊断
         # ------------------------------------------------------------
@@ -597,7 +639,7 @@ const keyEvents = [
   'project_created', 'note_added', 'progression_applied', 'lyrics_edited',
   'lyric_check_run', 'vocal_check_run', 'project_drums_changed',
   'section_instruments_changed', 'track_mix_changed', 'audio_track_imported',
-  'audio_track_edited', 'mix_diagnosis_run', 'mastering_changed',
+  'audio_track_edited', 'timeline_playhead_moved', 'mix_diagnosis_run', 'mastering_changed',
   'loudness_checked', 'project_final_wav_exported', 'daw_package_exported',
   'user_data_exported'
 ];
