@@ -48,6 +48,10 @@
       sessionId: 'sess-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
       assessment: emptyAssessment(),
       exploration: { notes: [] },
+      learning: {
+        reviewRecords: {},
+        quizResults: {}
+      },
       showcase: null,
       participantId: '',
       consents: ConsentModel ? ConsentModel.createDefaultConsents() : {
@@ -121,6 +125,18 @@
       // 路线结果本身可以保留，但刷新后音频文件不在内存里
       merged.planner.routeSource = 'text';
     }
+
+    const savedLearning = saved.learning && typeof saved.learning === 'object' && !Array.isArray(saved.learning)
+      ? saved.learning
+      : {};
+    merged.learning = {
+      reviewRecords: savedLearning.reviewRecords && typeof savedLearning.reviewRecords === 'object' && !Array.isArray(savedLearning.reviewRecords)
+        ? savedLearning.reviewRecords
+        : {},
+      quizResults: savedLearning.quizResults && typeof savedLearning.quizResults === 'object' && !Array.isArray(savedLearning.quizResults)
+        ? savedLearning.quizResults
+        : {}
+    };
 
     merged.practice = Object.assign({}, defaults.practice, saved.practice || {});
     merged.system = Object.assign({}, defaults.system, saved.system || {});

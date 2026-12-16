@@ -1226,3 +1226,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：学习中心新增“今日复习队列（X 项到期）”卡片（到期原因 + “去复习”按钮，事件 `learning_next_action_opened` 带 source='review'）、五阶段“阶段通关测评”卡片（达标项/得分/缺失原因/“运行阶段测评”按钮/去补第一项）；运行测评由 `runStageAssessment` 记录 `learning_stage_assessed`（assessment 分类）并显示本次结果；新增事件模型标签/分类测试。
 - 测试：`learning-model-test.js` 增至 12 项（复习队列到期/upcoming、低置信与响度偏离加权、空状态/全达标阶段测评）；`e2e_learning_path.py` 增加复习队列/5 个测评卡校验与点击词曲阶段测评验证未通过原因/事件；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
 
+### 2026-12-16 系统学习 Phase 2 继续：间隔复习记录、随堂测验与自适应下一步
+
+- `learning-model.js`：新增 `REVIEW_RECORD_CONFIG`（ease/间隔 1/3/7/14/30 天）、`QUIZ_QUESTIONS`（10 题五阶段各 2 题，含选项/答案/解析）、`updateReviewRecord`（记住了/有点模糊/还不熟，返回新 records 不修改入参）、`buildQuizSet`（每阶段先出 1 题共 5 题，错题优先、不返回答案）、`gradeQuizAnswer`、`recordQuizAnswer`、`summarizeQuizResults`；`buildReviewQueue` 支持读取 `state.learning.reviewRecords.nextDueAt`（未到期不入 due，到期按记录原因）；下一步推荐改为先修满足的未达标技能中按 `weaknessScore` 自适应选择；`STAGE_ASSESSMENTS`/复习队列/阶段测评继续有效。
+- `state-model.js`：新增 `state.learning = {reviewRecords:{}, quizResults:{}}` 默认与迁移（忽略损坏数据），同步 `state-model-test.js`（8 项）。
+- `demo.js`：学习中心“今日复习队列”条目新增“记住了/有点模糊/还不熟”按钮调用 `rateLearningReview` 写 `state.learning.reviewRecords` 并记录 `learning_review_rated`；新增“随堂测验与错题回顾”区（每组 5 题，点击选项调用 `answerLearningQuiz`，显示对/错、正确答案与解析，答错优先留在下一组，记录 `learning_quiz_answered`）；事件模型新增两事件及分类测试。
+- 文档：`docs/theory/09_systematic_learning_plan.md` 标记 Phase 2 完成；README、`docs/theory/03_backend_contract_draft.md` 新增 4.3 学习路径/复习/测验状态与事件契约。
+- 测试：`learning-model-test.js` 16 项（含间隔复习递增/忘记/模糊、队列读取记录、测验 5 题/错题优先/解析、自适应下一步）；`e2e_learning_path.py` 扩展随堂测验先答错后答对与复习/测评断言；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
+

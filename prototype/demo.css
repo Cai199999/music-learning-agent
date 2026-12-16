@@ -3611,3 +3611,34 @@
 .learning-assessment-result { margin: 0; font-size: 12px; }
 .learning-assessment-result.passed { color: #9be7b0; }
 .learning-assessment-result.failed { color: #f2b56b; }
+
+/* Phase 2：间隔复习评分与随堂测验 */
+.learning-review-rate { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.learning-quiz { display: flex; flex-direction: column; gap: 8px; }
+.learning-quiz-list { display: flex; flex-direction: column; gap: 8px; }
+.learning-quiz-item {
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.learning-quiz-prompt { margin: 0; font-size: 13px; font-weight: 600; }
+.learning-quiz-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.learning-quiz-option {
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  background: rgba(10, 16, 30, 0.4);
+  color: inherit;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.learning-quiz-option.selected.correct { border-color: rgba(155, 231, 176, 0.6); color: #9be7b0; background: rgba(155, 231, 176, 0.1); }
+.learning-quiz-option.selected.wrong { border-color: rgba(242, 181, 107, 0.6); color: #f2b56b; background: rgba(242, 181, 107, 0.08); }
+.learning-quiz-result { margin: 0; font-size: 12px; line-height: 1.5; }
+.learning-quiz-result.correct { color: #9be7b0; }
+.learning-quiz-result.wrong { color: #f2b56b; }

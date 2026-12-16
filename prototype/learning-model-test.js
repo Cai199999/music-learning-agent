@@ -309,5 +309,111 @@ check('阶段通关测评：空状态 5 个阶段均未通过并给出缺失原�
   });
 });
 
+check('间隔复习记录：记住了间隔递增，模糊/忘记缩短间隔并累计 lapses，不修改入参', function () {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const empty = {};
+  const r1 = LM.updateReviewRecord(empty, 'melody_motif', 'remembered', { now: now });
+  assert.strictEqual(r1.changed, true);
+  assert.strictEqual(r1.after.reps, 1);
+  assert.strictEqual(r1.after.intervalDays, 1);
+  assert.strictEqual(r1.after.lastOutcome, 'remembered');
+  assert.strictEqual(r1.after.nextDueAt, new Date(now + 86400000).toISOString());
+  assert.deepStrictEqual(empty, {});
+  const r2 = LM.updateReviewRecord(r1.records, 'melody_motif', 'remembered', { now: now });
+  assert.strictEqual(r2.after.reps, 2);
+  assert.strictEqual(r2.after.intervalDays, 3);
+  assert.ok(r2.after.ease > r1.after.ease);
+  const rForget = LM.updateReviewRecord(r2.records, 'melody_motif', 'forgot', { now: now });
+  assert.strictEqual(rForget.after.reps, 0);
+  assert.strictEqual(rForget.after.intervalDays, 1);
+  assert.strictEqual(rForget.after.lapses, 1);
+  assert.ok(rForget.after.ease < r2.after.ease);
+  const rFuzzy = LM.updateReviewRecord(rForget.records, 'melody_motif', 'fuzzy', { now: now });
+  assert.strictEqual(rFuzzy.after.intervalDays, 1);
+  assert.strictEqual(rFuzzy.after.lastOutcome, 'fuzzy');
+  assert.strictEqual(rFuzzy.after.lapses, 1);
+  const invalid = LM.updateReviewRecord(r1.records, 'melody_motif', 'unknown', { now: now });
+  assert.strictEqual(invalid.changed, false);
+});
+
+check('复习队列读取复习记录：未到 nextDueAt 不进到期队列，到期的按记录原因出现', function () {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const state = emptyState();
+  state.system.completed = ['emotion-map'];
+  state.events = [
+    { name: 'route_generated', ts: '2026-12-16T09:00:00.000Z' },
+    { name: 'analysis_finished', ts: '2026-12-16T09:01:00.000Z' }
+  ];
+  state.learning = {
+    reviewRecords: {
+      inspiration_route: {
+        reps: 1, ease: 2.6, intervalDays: 3, lastReviewedAt: '2026-12-16T10:00:00.000Z',
+        nextDueAt: '2026-12-19T10:00:00.000Z', lastOutcome: 'remembered', lapses: 0
+      }
+    }
+  };
+  const profile = LM.buildLearningProfile(state, { now: now });
+  assert.strictEqual(profile.reviewQueue.due.length, 0);
+  assert.ok(profile.reviewQueue.upcoming.some(function (x) { return x.skillId === 'inspiration_route'; }));
+  // 把记录改到已到期（忘记后 1 天），应进入 due 且说明原因
+  state.learning.reviewRecords.inspiration_route.nextDueAt = '2026-12-15T10:00:00.000Z';
+  state.learning.reviewRecords.inspiration_route.lastOutcome = 'forgot';
+  const p2 = LM.buildLearningProfile(state, { now: now });
+  const due = p2.reviewQueue.due.filter(function (x) { return x.skillId === 'inspiration_route'; })[0];
+  assert.ok(due);
+  assert.ok(due.reason.indexOf('还不熟') !== -1);
+  assert.strictEqual(due.intervalDays, 3);
+});
+
+check('随堂测验：5 阶段各出 1 题、不泄露答案、答错进入错题优先与统计', function () {
+  assert.strictEqual(LM.QUIZ_QUESTIONS.length, 10);
+  const state = emptyState();
+  const set = LM.buildQuizSet(state);
+  assert.strictEqual(set.length, 5);
+  assert.deepStrictEqual(set.map(function (q) { return q.stage; }).sort(), ['arrangement', 'mastering', 'mixing', 'recording', 'songwriting']);
+  assert.ok(set.every(function (q) { return !('answerIndex' in q) && !('explanation' in q); }));
+  const first = set[0];
+  const graded = LM.gradeQuizAnswer(first.id, 0);
+  assert.strictEqual(graded.ok, true);
+  assert.strictEqual(typeof graded.correct, 'boolean');
+  assert.ok(graded.explanation.length > 0);
+  assert.strictEqual(LM.gradeQuizAnswer('none', 0).ok, false);
+  assert.strictEqual(LM.gradeQuizAnswer(first.id, 99).ok, false);
+  // 找出该题正确/错误选项，记录一次答错
+  const correctIdx = LM.gradeQuizAnswer(first.id, LM.QUIZ_QUESTIONS.filter(function (q) { return q.id === first.id; })[0].answerIndex).correctIndex;
+  const wrongIdx = correctIdx === 0 ? 1 : 0;
+  const wrong = LM.recordQuizAnswer({}, first.id, wrongIdx, { now: Date.parse('2026-12-16T12:00:00.000Z') });
+  assert.strictEqual(wrong.changed, true);
+  assert.strictEqual(wrong.after.lastCorrect, false);
+  assert.strictEqual(wrong.after.wrongCount, 1);
+  state.learning = { quizResults: wrong.results };
+  const set2 = LM.buildQuizSet(state);
+  assert.strictEqual(set2[0].id, first.id, '错题应优先出现在下一组测验');
+  assert.strictEqual(set2[0].lastResult.lastCorrect, false);
+  const right = LM.recordQuizAnswer(wrong.results, first.id, correctIdx);
+  assert.strictEqual(right.after.lastCorrect, true);
+  assert.strictEqual(right.after.wrongCount, 1);
+  assert.strictEqual(right.after.attempts, 2);
+  const summary = LM.summarizeQuizResults(wrong.results);
+  assert.strictEqual(summary.answered, 1);
+  assert.strictEqual(summary.wrong, 1);
+});
+
+check('自适应下一步：有练习中的已解锁技能时优先于未开始的后续技能', function () {
+  const state = emptyState();
+  state.system.completed = ['emotion-map'];
+  state.events = [
+    { name: 'route_generated' }, { name: 'analysis_finished' },
+    { name: 'transcription_generated' }, { name: 'transcription_hint_revealed' }
+  ];
+  state.projects = { p1: projectWith() };
+  const profile = LM.buildLearningProfile(state);
+  const listening = profile.skills.filter(function (s) { return s.id === 'listening_transcription'; })[0];
+  assert.strictEqual(listening.level, 'practicing');
+  assert.strictEqual(listening.prerequisitesMet, true);
+  assert.strictEqual(profile.nextSkill.id, 'listening_transcription');
+  assert.strictEqual(profile.nextAction.skillId, 'listening_transcription');
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

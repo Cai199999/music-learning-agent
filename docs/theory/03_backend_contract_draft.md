@@ -142,6 +142,15 @@
 - 事件：`agent_run_started`（analysis，input 含 query/llmAvailable/techniqueIds）、`agent_tool_called`（input 含 tool/args，output 含 ok/result summary）、`agent_run_completed`（output 含 source/answerSource/tools/errors/headline）、`agent_run_failed`（output 含 error）；事件只存摘要，不存原始音频/完整长文本。
 - 隐私与边界：工具结果来自本机平台数据；LLM 只看到上下文摘要与只读工具结果，不需要、也不应上传原始音频；所有建议需用户自己动手确认，详见 `docs/theory/08_skill_agent_orchestration.md`。
 
+### 4.3 系统学习路径 / 复习与测验契约（2026-12-16）
+
+- 纯逻辑模型 `prototype/learning-model.js`：五阶段 15 技能 / 38 检查项、四步学习协议、复习队列与阶段测评；证据只读自课程完成、工程状态与事件。
+- 本地状态新增 `state.learning`（需随用户数据导出/备份）：
+  - `reviewRecords[skillId] = {reps, ease, intervalDays, lastReviewedAt, nextDueAt, lastOutcome, lapses}`：间隔复习记录（SM-2-lite：记住了间隔按 1/3/7/14/30 天递增且受 ease 影响，模糊/忘记回到 1 天）
+  - `quizResults[questionId] = {attempts, lastAnswerIndex, lastCorrect, wrongCount, lastAnsweredAt}`：随堂测验结果与错题回顾（当前 10 题五阶段题库）
+- 事件补充：`learning_next_action_opened`（lesson，从学习路径/复习/测评打开课程或实验区，input 含 skillId/view/lessonId/selector/source）、`learning_stage_assessed`（assessment，阶段通关测评，output 含 passed/score/missing）、`learning_review_rated`（lesson，记录复习评分，output 含 reps/intervalDays/nextDueAt/ease/lapses）、`learning_quiz_answered`（assessment，input 含 questionId/skillId/stage/answerIndex/selectedOption，output 含 correct/attempts/wrongCount）。事件只存摘要，不存音频/原始长文本。
+- 所有学习路径/测评动作只读判定或以用户点击写入本地状态，不自动修改工程/音频。
+
 ## 5. 同步、冲突与迁移
 
 - 本地优先：原型阶段 localStorage 是主存储；接入后端后采用“本地草稿 + 后台同步”。

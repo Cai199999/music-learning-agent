@@ -830,6 +830,75 @@
     }
   }
 
+  function ensureLearningState() {
+    if (!state.learning || typeof state.learning !== 'object' || Array.isArray(state.learning)) {
+      state.learning = { reviewRecords: {}, quizResults: {} };
+    }
+    if (!state.learning.reviewRecords || typeof state.learning.reviewRecords !== 'object' || Array.isArray(state.learning.reviewRecords)) {
+      state.learning.reviewRecords = {};
+    }
+    if (!state.learning.quizResults || typeof state.learning.quizResults !== 'object' || Array.isArray(state.learning.quizResults)) {
+      state.learning.quizResults = {};
+    }
+    return state.learning;
+  }
+
+  function rateLearningReview(skillId, outcome) {
+    if (!LEARNING_MODEL) return;
+    const learning = ensureLearningState();
+    const res = LEARNING_MODEL.updateReviewRecord(learning.reviewRecords, skillId, outcome);
+    if (!res.changed && !res.after) {
+      toast('复习记录无效');
+      return;
+    }
+    learning.reviewRecords = res.records;
+    logEvent('learning_review_rated', {
+      input: { skillId: skillId, outcome: outcome },
+      output: {
+        reps: res.after.reps,
+        intervalDays: res.after.intervalDays,
+        nextDueAt: res.after.nextDueAt,
+        ease: res.after.ease,
+        lapses: res.after.lapses
+      }
+    });
+    save();
+    renderActive();
+    const label = outcome === 'remembered' ? '已记住，下次复习间隔 ' + res.after.intervalDays + ' 天'
+      : (outcome === 'fuzzy' ? '有点模糊，明天再巩固' : '还不熟，明天再复习');
+    toast(label);
+  }
+
+  function answerLearningQuiz(questionId, answerIndex) {
+    if (!LEARNING_MODEL) return;
+    const learning = ensureLearningState();
+    const res = LEARNING_MODEL.recordQuizAnswer(learning.quizResults, questionId, answerIndex);
+    if (!res.changed) {
+      toast(res.graded && res.graded.error ? res.graded.error : '题目无效');
+      return;
+    }
+    learning.quizResults = res.results;
+    const graded = res.graded;
+    logEvent('learning_quiz_answered', {
+      input: {
+        questionId: questionId,
+        skillId: graded.question.skillId,
+        stage: graded.question.stage,
+        answerIndex: graded.answerIndex,
+        selectedOption: graded.question.options[graded.answerIndex]
+      },
+      output: {
+        correct: graded.correct,
+        correctIndex: graded.correctIndex,
+        attempts: res.after.attempts,
+        wrongCount: res.after.wrongCount
+      }
+    });
+    save();
+    renderActive();
+    toast(graded.correct ? '回答正确：' + graded.explanation : '回答错误，已加入错题回顾');
+  }
+
   function runStageAssessment(assessment) {
     if (!LEARNING_MODEL || !assessment) return;
     const freshProfile = LEARNING_MODEL.buildLearningProfile(state);
@@ -937,6 +1006,15 @@
           btn.addEventListener('click', function () { handleLearningAction(item.action, item.skillId, 'review'); });
           row.appendChild(btn);
         }
+        const rateRow = el('span', 'learning-review-rate');
+        [['remembered', '记住了'], ['fuzzy', '有点模糊'], ['forgot', '还不熟']].forEach(function (pair) {
+          const rateBtn = el('button', 'ghost small learning-review-rate-btn', pair[1]);
+          rateBtn.type = 'button';
+          rateBtn.setAttribute('data-outcome', pair[0]);
+          rateBtn.addEventListener('click', function () { rateLearningReview(item.skillId, pair[0]); });
+          rateRow.appendChild(rateBtn);
+        });
+        row.appendChild(rateRow);
         list.appendChild(row);
       });
       reviewBox.appendChild(list);
@@ -1050,6 +1128,45 @@
       });
       assessBox.appendChild(assessGrid);
       card.appendChild(assessBox);
+    }
+
+    const learningState = ensureLearningState();
+    const quizSet = LEARNING_MODEL.buildQuizSet ? LEARNING_MODEL.buildQuizSet(state, { profile: profile }) : [];
+    if (quizSet.length) {
+      const quizSummary = LEARNING_MODEL.summarizeQuizResults ? LEARNING_MODEL.summarizeQuizResults(learningState.quizResults) : { answered: 0, wrong: 0, totalQuestions: 0 };
+      const quizBox = el('div', 'learning-quiz');
+      quizBox.appendChild(el('h4', '', '随堂测验与错题回顾（已完成 ' + quizSummary.answered + ' / ' + quizSummary.totalQuestions +
+        ' · 错题 ' + quizSummary.wrong + '）'));
+      quizBox.appendChild(el('p', 'demo-fine', '每组 5 题覆盖五个阶段；答错的题会优先进入下一组测验，答对后从错题回顾移除。'));
+      const quizList = el('div', 'learning-quiz-list');
+      quizSet.forEach(function (question) {
+        const item = el('div', 'learning-quiz-item');
+        item.setAttribute('data-question-id', question.id);
+        item.setAttribute('data-stage', question.stage);
+        item.appendChild(el('p', 'learning-quiz-prompt', question.question));
+        const optionRow = el('div', 'learning-quiz-options');
+        const lastResult = question.lastResult;
+        question.options.forEach(function (optionText, index) {
+          const btn = el('button', 'learning-quiz-option' +
+            (lastResult && lastResult.lastAnswerIndex === index ? (lastResult.lastCorrect ? ' selected correct' : ' selected wrong') : ''),
+            String.fromCharCode(65 + index) + '. ' + optionText);
+          btn.type = 'button';
+          btn.setAttribute('data-index', String(index));
+          btn.addEventListener('click', function () { answerLearningQuiz(question.id, index); });
+          optionRow.appendChild(btn);
+        });
+        item.appendChild(optionRow);
+        if (lastResult) {
+          const graded = LEARNING_MODEL.gradeQuizAnswer(question.id, lastResult.lastAnswerIndex);
+          const resultText = lastResult.lastCorrect
+            ? '✓ 回答正确：' + graded.explanation
+            : '✗ 回答错误，正确答案：' + (graded.question ? graded.question.options[graded.correctIndex] : '') + '。' + graded.explanation;
+          item.appendChild(el('p', 'learning-quiz-result ' + (lastResult.lastCorrect ? 'correct' : 'wrong'), resultText));
+        }
+        quizList.appendChild(item);
+      });
+      quizBox.appendChild(quizList);
+      card.appendChild(quizBox);
     }
     return card;
   }

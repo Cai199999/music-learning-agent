@@ -55,6 +55,9 @@ return {
   reviewBox: !!document.querySelector('.learning-review-box'),
   assessmentCards: document.querySelectorAll('.learning-assessment-card').length,
   hasAssessBtn: !!document.querySelector('.learning-assessment-btn'),
+  quizItems: document.querySelectorAll('.learning-quiz-item').length,
+  quizStages: Array.from(document.querySelectorAll('.learning-quiz-item')).map(x => x.getAttribute('data-stage')).sort(),
+  quizHeader: (document.querySelector('.learning-quiz h4') || {}).textContent || '',
   levelLabels: Array.from(document.querySelectorAll('.learning-path .learning-skill-level')).map(x => x.textContent),
   errors: window.__errors || []
 };
@@ -65,6 +68,9 @@ return {
                 and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
                 and initial["protocolDetails"] == 15
                 and initial["reviewBox"] and initial["assessmentCards"] == 5 and initial["hasAssessBtn"]
+                and initial["quizItems"] == 5
+                and initial["quizStages"] == ["arrangement", "mastering", "mixing", "recording", "songwriting"]
+                and "错题 0" in initial["quizHeader"]
                 and any("待先修" in x for x in initial["levelLabels"])
                 and not initial["errors"]):
             raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
@@ -102,6 +108,78 @@ return {
                 and assessed["missingItems"] >= 1 and assessed["hasNextBtn"]
                 and not assessed["errors"]):
             raise AssertionError("阶段通关测评运行异常: %r" % (assessed,))
+
+        # 随堂测验：先答错 → 错题回顾优先 + 显示解析；再答对 → 从错题回顾移除
+        quiz_wrong = sync("""
+const item = document.querySelector('.learning-quiz-item');
+if (!item) throw new Error('找不到随堂测验题');
+const qid = item.getAttribute('data-question-id');
+const q = window.LearningModel.QUIZ_QUESTIONS.find(x => x.id === qid);
+if (!q) throw new Error('找不到题目配置: ' + qid);
+const wrongIndex = q.answerIndex === 0 ? 1 : 0;
+const btn = item.querySelector('.learning-quiz-option[data-index="' + wrongIndex + '"]');
+if (!btn) throw new Error('找不到错误选项按钮');
+btn.click();
+return { qid, wrongIndex, correctIndex: q.answerIndex };
+""")
+        time.sleep(0.4)
+        wrong_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'learning_quiz_answered').slice(-1)[0] || null;
+const targetQid = %s;
+const item = Array.from(document.querySelectorAll('.learning-quiz-item')).find(x => x.getAttribute('data-question-id') === targetQid);
+return {
+  record: st.learning && st.learning.quizResults ? st.learning.quizResults[%s] || null : null,
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  resultText: item ? (item.querySelector('.learning-quiz-result') || {}).textContent || '' : '',
+  resultClass: item && item.querySelector('.learning-quiz-result') ? item.querySelector('.learning-quiz-result').className : '',
+  header: (document.querySelector('.learning-quiz h4') || {}).textContent || '',
+  firstQuestionId: (document.querySelector('.learning-quiz-item') || {}).getAttribute ? document.querySelector('.learning-quiz-item').getAttribute('data-question-id') : '',
+  errors: window.__errors || []
+};
+""" % (json.dumps(quiz_wrong["qid"]), json.dumps(quiz_wrong["qid"])))
+        if not (wrong_state["record"] and wrong_state["record"]["lastCorrect"] is False
+                and wrong_state["event"] and wrong_state["event"]["output"].get("correct") is False
+                and wrong_state["event"]["input"].get("questionId") == quiz_wrong["qid"]
+                and wrong_state["firstQuestionId"] == quiz_wrong["qid"]
+                and "回答错误" in wrong_state["resultText"] and "正确答案" in wrong_state["resultText"]
+                and "wrong" in wrong_state["resultClass"]
+                and "错题 1" in wrong_state["header"]
+                and not wrong_state["errors"]):
+            raise AssertionError("随堂测验答错/错题回顾异常: %r" % (wrong_state,))
+
+        sync("""
+const targetQid = %s;
+const item = Array.from(document.querySelectorAll('.learning-quiz-item')).find(x => x.getAttribute('data-question-id') === targetQid);
+if (!item) throw new Error('错题未保留在测验中');
+const btn = item.querySelector('.learning-quiz-option[data-index="%s"]');
+if (!btn) throw new Error('找不到正确选项按钮');
+btn.click();
+return true;
+""" % (json.dumps(quiz_wrong["qid"]), json.dumps(quiz_wrong["correctIndex"])))
+        time.sleep(0.4)
+        right_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const list = evs.filter(e => e.name === 'learning_quiz_answered');
+return {
+  record: st.learning && st.learning.quizResults ? st.learning.quizResults[%s] || null : null,
+  eventCount: list.length,
+  lastEvent: list.length ? { input: list[list.length - 1].input, output: list[list.length - 1].output } : null,
+  header: (document.querySelector('.learning-quiz h4') || {}).textContent || '',
+  errors: window.__errors || []
+};
+""" % json.dumps(quiz_wrong["qid"]))
+        if not (right_state["record"] and right_state["record"]["lastCorrect"] is True
+                and right_state["record"]["attempts"] == 2
+                and right_state["eventCount"] >= 2
+                and right_state["lastEvent"] and right_state["lastEvent"]["output"].get("correct") is True
+                and "错题 0" in right_state["header"]
+                and not right_state["errors"]):
+            raise AssertionError("随堂测验答对/错题移除异常: %r" % (right_state,))
 
         # 点击下一步推荐 → 打开对应系统课程（intent-map 模板映射到 emotion-map 系统课）
         sync("document.querySelector('.learning-next-action').click(); return true;")
@@ -199,6 +277,7 @@ return {
             },
             "nextAction": initial["nextText"].strip()[:120],
             "stageAssessment": assessed,
+            "quiz": {"questionId": quiz_wrong["qid"], "wrongResult": wrong_state["resultText"][:80], "afterCorrect": right_state["record"], "eventCount": right_state["eventCount"]},
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
             "newLesson": new_lesson,
