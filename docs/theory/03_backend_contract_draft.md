@@ -121,6 +121,7 @@
 - `toRouteInput(value, baseInput)`：转为 `DEMO.buildRoute` 输入，不包含任何工程写入字段。
 - 回退：任何校验失败 → 调用现有规则分类（`DEMO.classify` / `buildRoute`）。
 - 服务端实现 LLM 时必须在返回前走同一校验逻辑；不能用提示词代替验证。
+- **运行时接入（2026-12-16）**：`scripts/llm_server.py`（Python 标准库）同时提供静态原型与两个接口：`GET /api/llm/health`（返回是否配置 Key/模型，不泄露 Key）与 `POST /api/llm/chat`（服务端读取 `.env` 的 `DEEPSEEK_API_KEY`/`LLM_API_KEY`，固定 `LLM_ENDPOINT`/`LLM_MODEL` 后转发 OpenAI 兼容 Chat Completions，禁止客户端覆盖模型/Key）。浏览器端 `demo.html` 加载 `llm-contract.js` + `llm-client.js`：文字入口点击分析时调用 `/api/llm/chat`，响应必须通过 `validateIntentResponse` 才进入路线（2–4 候选、技法过滤到允许集合、拒绝只写字段），否则回退规则 `DEMO.buildRoute`；`route.ai.source` 记录 `llm|fallback|rules|error`，写入 `llm_analysis_run` 与 `route_generated` 事件。其他音频/歌词/混音/母带检查仍为本地规则/启发式，不调用 LLM。
 
 ## 5. 同步、冲突与迁移
 

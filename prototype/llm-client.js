@@ -20,7 +20,12 @@
   function normalizeConfig(config) {
     const c = config || {};
     const env = (typeof process !== 'undefined' && process.env) ? process.env : {};
-    const fetchImpl = c.fetchImpl || (typeof fetch !== 'undefined' ? fetch : null);
+    let fetchImpl = c.fetchImpl || null;
+    if (!fetchImpl && typeof fetch === 'function') {
+      // 浏览器里 window.fetch 需要绑定 this，避免 Illegal invocation
+      const host = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+      fetchImpl = host ? fetch.bind(host) : fetch;
+    }
     return {
       endpoint: c.endpoint || env.LLM_ENDPOINT || 'https://api.deepseek.com/chat/completions',
       apiKey: c.apiKey !== undefined ? c.apiKey : (env.LLM_API_KEY || env.DEEPSEEK_API_KEY || ''),

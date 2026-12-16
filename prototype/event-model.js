@@ -96,6 +96,7 @@
     view_changed: '切换视图',
     planner_text_committed: '填写规划文本',
     route_adjusted: '调整路线感受',
+    llm_analysis_run: 'LLM 只读分析尝试',
     adjust_text_reclassified: '重新识别调整文本',
     practice_params_changed: '调整练习参数',
     practice_params_played: '播放练习参数',
@@ -134,7 +135,7 @@ const EVENT_CATEGORIES = [
 
   function eventCategory(name) {
     if (['analysis_started', 'analysis_finished', 'analysis_failed', 'case_opened',
-      'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted',
+      'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
       'draft_saved', 'teaching_asset_played'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';

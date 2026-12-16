@@ -1085,3 +1085,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `vocal-check.js` 新增长乐句换气候选项 `breath.suggestions`（具体小节/格/音高）；`renderLyricsPanel` 显示“试试：删掉第 X 小节第 Y 格的音…”按钮，点击才删除该音并写 `note_removed`（`source='vocal_breath_suggestion'`）。
 - `daw-package.js` 新增纯 JS 无压缩 ZIP 实现 `buildZip` + `crc32` + `buildDawZipFileName`（UTF-8 文件名、store 模式、本地头/中央目录/EOCD）；`demo.js` 的 `exportDawHandoff` 改为单次导出 `*-daw-handoff.zip`（MIDI + 说明 JSON + 全部分轨 WAV，不再多次下载），事件补充 `packageFileName/packageBytes/packageEntries`；`renderProjectStems` 支持 `includeWav`。
 - 测试：mix-diagnosis 新增候选项测试；daw-package 新增 ZIP 结构与 CRC32 测试；核心 E2E 增加“点击混音诊断候选项降低贝斯音量并记录 source”与 ZIP 包元数据断言；重跑 Love Song 测试生成 31,801,595 字节 ZIP（8 个条目）并更新证据 JSON/报告；`npm test`、`e2e_core_journey.py`、`e2e_love_song_work.py`、`e2e_smoke.py` 全部通过。
+
+
+### 2026-12-16 运行时接入 LLM 只读路线分析（轻量本地代理）
+
+- 新增 `scripts/llm_server.py`（Python 标准库）：静态服务 `prototype/` + `GET /api/llm/health` + `POST /api/llm/chat`（从 `.env` 读取 `DEEPSEEK_API_KEY`/`LLM_API_KEY`，固定 `LLM_ENDPOINT`/`LLM_MODEL` 转发，Key 不下发浏览器）。
+- `demo.html` 加载 `llm-contract.js`/`llm-client.js`；`demo.js` 增加 LLM 健康探测与状态徽标（`AI：LLM 只读已连接（模型）` / `规则模式`）；文字入口“分析我的意图”优先调用 LLM 并走 `LLMContract.validateIntentResponse` 只读校验（2–4 候选、技法过滤、拒绝写工程/音频字段），失败/超时/未配置自动回退规则；新增 `routeFromLlmValue` / `analyzePlannerText`，事件新增 `llm_analysis_run`（analysis 分类），`route_generated` 写入 `aiSource`/`ai` 摘要；分析页/路线页显示 LLM 来源与只读说明。
+- 修复 `llm-client.js` 浏览器默认 `fetch` 未绑定 `this` 导致的 Illegal invocation（改为绑定 window/globalThis）。
+- 测试：新增 `scripts/test_llm_server.py`（mock 上游验证 health 不泄露 Key、固定模型/注入 Authorization、503/502 行为，纳入 `npm test`）；新增 `scripts/e2e_llm_intent.py`（mock 上游 + llm_server + 无头 Firefox 走通 LLM 路线并校验候选/技法过滤/事件/0 JS 错误）；真实 Key 下通过本地代理实测 `/api/llm/chat` HTTP 200（0.64s）并在浏览器实测路线 `route.ai.source=llm`、3 个候选（warm 45 / uncertain 30 / hope 25）、791ms、只读徽标展示正常。
+- 当前 AI 参与边界：运行时 LLM 只接在“文字灵感→路线规划”的只读意图分析；音频分析、歌词/可唱性、混音诊断、母带响度仍为确定性规则/DSP；无生成式音频模型。

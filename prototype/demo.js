@@ -28,6 +28,8 @@
   const AUDIO_STORE_MODULE = window.AudioStore;
   const MASTERING_MODEL = window.MasteringModel;
   const DAW_PACKAGE = window.DawPackage;
+  const LLM_CONTRACT = window.LLMContract || null;
+  const LLM_CLIENT = window.LLMClient || null;
   const OFFLINE_RENDER = window.OfflineRender;
   const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
@@ -124,6 +126,54 @@
   const audioWaveformCache = {};
   // 时间轴播放头状态：positionSec 为停止/拖动位置；播放时由 requestAnimationFrame 更新 DOM
   let timelinePlayhead = { positionSec: 0, playing: false, rafId: null };
+  // LLM 只读分析状态（由本地 /api/llm/health 探测；未连接时自动使用规则分类）
+  let llmStatus = { checked: false, available: false, model: '', mode: 'rules', error: '' };
+
+  function llmStatusText() {
+    if (!llmStatus.checked) return 'AI：检测 LLM 服务中…';
+    if (llmStatus.available) return 'AI：LLM 只读已连接' + (llmStatus.model ? '（' + llmStatus.model + '）' : '');
+    return 'AI：规则模式（LLM 未连接/未配置，自动回退规则）';
+  }
+
+  function updateLlmStatusDom() {
+    document.querySelectorAll('.llm-status').forEach(function (node) {
+      node.textContent = llmStatusText();
+      node.className = 'llm-status ' + (llmStatus.available ? 'llm-on' : 'llm-off');
+      node.title = llmStatus.available
+        ? 'LLM 只做灵感/路线只读分析；提示词与响应受 LLMContract 校验，不生成音频、不写工程'
+        : '当前使用本地规则分析；启动 scripts/llm_server.py 并配置 Key 后自动启用 LLM 只读分析';
+    });
+  }
+
+  function checkLlmHealth() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('llm') === 'off') {
+      llmStatus = { checked: true, available: false, model: '', mode: 'rules', error: 'llm disabled by query' };
+      updateLlmStatusDom();
+      return;
+    }
+    if (typeof fetch !== 'function') {
+      llmStatus.checked = true;
+      updateLlmStatusDom();
+      return;
+    }
+    fetch('/api/llm/health', { cache: 'no-store' }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    }).then(function (data) {
+      llmStatus = {
+        checked: true,
+        available: !!(data && data.available),
+        model: data && data.model ? String(data.model) : '',
+        mode: data && data.mode ? String(data.mode) : 'rules',
+        error: ''
+      };
+    }).catch(function (err) {
+      llmStatus = { checked: true, available: false, model: '', mode: 'rules', error: err && err.message ? err.message : 'health check failed' };
+    }).then(function () {
+      updateLlmStatusDom();
+    });
+  }
 
   function getDecodeAudioContext() {
     if (!decodeAudioCtx) {
@@ -884,6 +934,7 @@
     back.type = 'button';
     back.addEventListener('click', function () { showView('center'); });
     headActions.appendChild(back);
+    headActions.appendChild(el('span', 'llm-status ' + (llmStatus.available ? 'llm-on' : 'llm-off'), llmStatusText()));
     head.appendChild(headActions);
     shell.appendChild(head);
 
@@ -1147,6 +1198,145 @@
   // 只保留能存进 localStorage 的紧凑音频摘要（挂在 route.audio 上）
   function compactAudioSummary(analysis, fileName) {
     return AUDIO_REPORT.compactSummary(analysis, fileName);
+  }
+
+  function collectRouteTechniqueIds(route) {
+    return (route && route.lessons ? route.lessons.reduce(function (list, lesson) {
+      return list.concat((lesson.techniques || []).map(function (t) { return t.id; }));
+    }, []) : []).filter(function (id, index, arr) { return arr.indexOf(id) === index; });
+  }
+
+  // 把 LLMContract 校验后的只读结果转为可展示路线（不写工程、不生成音频）
+  function routeFromLlmValue(value, baseInput) {
+    const safe = baseInput || {};
+    const routeInput = LLM_CONTRACT.toRouteInput(value, {
+      mode: safe.mode || 'express',
+      text: safe.text || '',
+      level: safe.level || '完全零基础',
+      target: safe.target || '8 小节草稿'
+    });
+    const route = DEMO.buildRoute(routeInput);
+    const candidates = Array.isArray(value.candidates) && value.candidates.length ? value.candidates : route.candidates;
+    const labelOf = {};
+    candidates.forEach(function (cand) {
+      labelOf[cand.key] = cand.label || (DEMO.INTENTS[cand.key] && DEMO.INTENTS[cand.key].label) || cand.key;
+    });
+    const keys = candidates.map(function (cand) { return cand.key; });
+    route.candidates = candidates;
+    route.selectedIntents = keys;
+    route.intentKey = keys[0] || route.intentKey;
+    route.intentLabel = keys.map(function (key) { return labelOf[key] || key; }).join(' + ');
+    if (Array.isArray(value.keywords) && value.keywords.length) route.keywords = value.keywords.slice();
+    if (value.axes && typeof value.axes === 'object') route.axes = value.axes;
+    if (typeof value.summary === 'string' && value.summary.trim()) {
+      route.summary = 'LLM 只读分析（仅供参考，可改可多选）：' + value.summary.trim();
+    }
+    route.ai = {
+      source: 'llm',
+      model: llmStatus.model || 'llm',
+      candidates: JSON.parse(JSON.stringify(candidates)),
+      summary: value.summary || '',
+      techniques: Array.isArray(value.techniques) ? value.techniques.slice() : [],
+      readOnly: true
+    };
+    return route;
+  }
+
+  // 文字入口分析：LLM 可用时走只读 LLM（失败/超时/非法响应自动回退规则）；所有结果写事件日志
+  function analyzePlannerText() {
+    const p = state.planner;
+    const input = {
+      mode: p.mode || 'express',
+      text: p.text,
+      level: p.level,
+      target: p.target
+    };
+    const startedAt = Date.now();
+    function useRules(sourceLabel, errors) {
+      const route = DEMO.buildRoute(p);
+      route.ai = {
+        source: sourceLabel,
+        model: llmStatus.model || '',
+        errors: Array.isArray(errors) ? errors.slice(0, 4) : [],
+        readOnly: true
+      };
+      p.route = route;
+      p.selectedIntents = [route.intentKey];
+      p.route.progress = { completed: [], active: null };
+      p.step = 3;
+      p.analyzing = false;
+      logEvent('llm_analysis_run', {
+        input: { text: p.text, model: llmStatus.model || '', available: !!llmStatus.available },
+        output: { source: sourceLabel, errors: route.ai.errors, candidateKeys: (route.candidates || []).map(function (c) { return c.key; }) }
+      });
+      logEvent('route_generated', {
+        input: { source: 'text', text: p.text, mode: p.mode, level: p.level, target: p.target, aiSource: sourceLabel, model: llmStatus.model || '' },
+        output: {
+          routeId: route.id,
+          intentLabel: route.intentLabel,
+          selectedIntents: p.selectedIntents.slice(),
+          candidates: route.candidates,
+          lessons: route.lessons.map(function (l) { return l.id; }),
+          techniques: collectRouteTechniqueIds(route),
+          ai: route.ai
+        }
+      });
+      renderActive();
+      save();
+      if (sourceLabel === 'fallback' || sourceLabel === 'error') toast('LLM 未返回有效结果，已自动回退到规则分析');
+    }
+    if (!llmStatus.available || !LLM_CLIENT || !LLM_CONTRACT) {
+      useRules('rules', llmStatus.error ? [llmStatus.error] : []);
+      return;
+    }
+    p.analyzing = true;
+    renderActive();
+    const config = {
+      endpoint: '/api/llm/chat',
+      model: llmStatus.model || 'deepseek-chat',
+      timeoutMs: 20000
+    };
+    LLM_CLIENT.analyzeIntent(input, { intents: DEMO.INTENTS, techniques: DEMO.TECHNIQUES }, config).then(function (result) {
+      const durationMs = Date.now() - startedAt;
+      if (result && result.source === 'llm' && result.value) {
+        const route = routeFromLlmValue(result.value, input);
+        route.ai.durationMs = durationMs;
+        p.route = route;
+        p.selectedIntents = route.selectedIntents.slice();
+        p.route.progress = { completed: [], active: null };
+        p.step = 3;
+        p.analyzing = false;
+        logEvent('llm_analysis_run', {
+          input: { text: p.text, model: llmStatus.model || '' },
+          output: {
+            source: 'llm',
+            durationMs: durationMs,
+            candidateKeys: route.candidates.map(function (c) { return c.key; }),
+            techniques: route.ai.techniques,
+            errors: []
+          }
+        });
+        logEvent('route_generated', {
+          input: { source: 'text', text: p.text, mode: p.mode, level: p.level, target: p.target, aiSource: 'llm', model: llmStatus.model || '' },
+          output: {
+            routeId: route.id,
+            intentLabel: route.intentLabel,
+            selectedIntents: p.selectedIntents.slice(),
+            candidates: route.candidates,
+            lessons: route.lessons.map(function (l) { return l.id; }),
+            techniques: collectRouteTechniqueIds(route),
+            ai: { source: route.ai.source, model: route.ai.model, durationMs: durationMs, candidateKeys: route.candidates.map(function (c) { return c.key; }) }
+          }
+        });
+        renderActive();
+        save();
+        toast('LLM 只读分析完成：可修改/多选候选，决定仍由你确认');
+      } else {
+        useRules('fallback', result && result.errors ? result.errors : ['LLM 响应未通过只读契约校验']);
+      }
+    }).catch(function (err) {
+      useRules('error', [err && err.message ? err.message : String(err)]);
+    });
   }
 
   // 统一路线构造：音频来源路线带实测技法/候选/摘要，案例路线带案例拆解，文字来源走原有分类
@@ -1519,9 +1709,14 @@
     const back = el('button', 'ghost small', '上一步');
     back.type = 'button';
     back.addEventListener('click', function () { p.step = 1; renderActive(); save(); });
-    const analyze = el('button', p.audioAnalysis ? 'ghost small' : 'primary', '分析我的意图');
+    const analyzeLabel = p.analyzing
+      ? 'AI 分析中…'
+      : (llmStatus.available && !p.audioAnalysis ? '分析我的意图（LLM 只读）' : '分析我的意图');
+    const analyze = el('button', p.audioAnalysis ? 'ghost small' : 'primary', analyzeLabel);
     analyze.type = 'button';
+    analyze.disabled = !!p.analyzing;
     analyze.addEventListener('click', function () {
+      if (p.analyzing) return;
       if (p.text.trim().length < 4) {
         toast('先写一句话，哪怕只有几个字');
         textarea.focus();
@@ -1530,25 +1725,7 @@
       p.text = textarea.value.trim();
       p.routeSource = 'text';
       p.caseId = '';
-      p.route = DEMO.buildRoute(p);
-      p.selectedIntents = [p.route.intentKey];
-      p.route.progress = { completed: [], active: null };
-      p.step = 3;
-      logEvent('route_generated', {
-        input: { source: 'text', text: p.text, mode: p.mode, level: p.level, target: p.target },
-        output: {
-          routeId: p.route.id,
-          intentLabel: p.route.intentLabel,
-          selectedIntents: p.selectedIntents.slice(),
-          candidates: p.route.candidates,
-          lessons: p.route.lessons.map(function (l) { return l.id; }),
-          techniques: p.route.lessons.reduce(function (list, l) {
-            return list.concat(l.techniques.map(function (t) { return t.id; }));
-          }, []).filter(function (id, i, arr) { return arr.indexOf(id) === i; })
-        }
-      });
-      renderActive();
-      save();
+      analyzePlannerText();
     });
     footer.appendChild(back);
     footer.appendChild(analyze);
@@ -1625,7 +1802,14 @@
     title.appendChild(el('span', 'eyebrow', '我先猜一猜'));
     title.appendChild(el('h2', '', route.intentLabel));
     head.appendChild(title);
-    head.appendChild(el('span', 'demo-muted', route.modeLabel));
+    const headMeta = el('div', 'analysis-head-meta');
+    headMeta.appendChild(el('span', 'demo-muted', route.modeLabel));
+    if (route.ai && route.ai.source === 'llm') {
+      headMeta.appendChild(el('span', 'llm-badge llm-on', 'LLM 只读分析' + (route.ai.model ? ' · ' + route.ai.model : '')));
+    } else if (route.ai && route.ai.source) {
+      headMeta.appendChild(el('span', 'llm-badge llm-off', '规则分析（' + (route.ai.source === 'rules' ? 'LLM 未连接' : 'LLM 回退') + '）'));
+    }
+    head.appendChild(headMeta);
     card.appendChild(head);
 
     if (route.case) {
@@ -1824,6 +2008,13 @@
     meta.appendChild(el('span', '', route.target));
     meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
     card.appendChild(meta);
+    if (route.ai && route.ai.source === 'llm') {
+      card.appendChild(el('p', 'demo-fine', '本路线由 LLM 只读分析生成（模型：' + (route.ai.model || 'LLM') +
+        '；只给候选/解释/技法建议，不写工程、不生成音频；最终选择由你确认）。'));
+    } else if (route.ai && route.ai.source) {
+      card.appendChild(el('p', 'demo-fine', '本路线使用本地规则分析' +
+        (route.ai.errors && route.ai.errors.length ? '（LLM 回退原因：' + route.ai.errors[0] + '）' : '') + '。'));
+    }
 
     if (route.audio) {
       const audioParts = [];
@@ -7339,6 +7530,7 @@
 
   function init() {
     bind();
+    checkLlmHealth();
     logEvent('session_started', {
       input: {
         view: state.view,

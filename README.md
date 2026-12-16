@@ -18,7 +18,7 @@
 - [平台演进计划](docs/theory/02_evolution_plan.md) — 整合理论、真实歌曲案例与差距的分阶段路线图与评估设计
 - [用户测试 v0 执行包](docs/research/user-test-v0.md) — 知情同意、前测/后测、任务脚本、访谈提纲、成功标准与记录模板
 - [教学音频资产库与素材路线评估](docs/assets/README.md) — 自建 Layer A/B 片段（23 个：WAV + MIDI + 元数据，已接入学习中心与课程聆听任务）与 CC0/CC-BY 使用规则
-- **LLM Key 配置**：复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（或 `LLM_API_KEY`），再运行 `npm run eval:intent:llm -- --limit 10`
+- **LLM 配置与运行时只读接入**：复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（或 `LLM_API_KEY`）；运行 `npm run serve:llm`（`scripts/llm_server.py`，Python 标准库，静态服务 + `/api/llm/health` + `/api/llm/chat` 代理，Key 只在服务端注入、不暴露给浏览器）后，打开 `http://127.0.0.1:5183/demo.html`：灵感/路线规划的文字分析会优先调用 LLM，并经 `LLMContract` 做只读校验（2–4 候选、拒绝写工程/音频字段），失败/超时/未配置时自动回退本地规则；页面路线规划页显示 `LLM 只读已连接` 或 `规则模式` 状态；其他检查（音频/歌词/混音/母带）仍使用确定性规则。离线对比评估仍可运行 `npm run eval:intent:llm -- --limit 10`
 - [评估基线（Phase 2 起步）](docs/eval/README.md) — 音频合成样本基线 + 46 条文本意图规则分类基线
 - [最小后端契约与数据模型草案](docs/theory/03_backend_contract_draft.md) — Phase 3 预热：实体/API/事件映射/只读 AI 契约/隐私草案
 - [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单

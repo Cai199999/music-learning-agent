@@ -119,7 +119,7 @@ return true;
         # ------------------------------------------------------------
         # 0. 打开页面、清空本地存储、记录 JS 错误
         # ------------------------------------------------------------
-        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html"})
+        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?llm=off"})
         time.sleep(1.0)
         sync("localStorage.clear(); location.reload();")
         time.sleep(1.5)

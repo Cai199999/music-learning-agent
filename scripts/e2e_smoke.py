@@ -111,7 +111,7 @@ def run_checks(base_url):
                 raise AssertionError("找不到文件输入元素: %s (%r)" % (selector, res))
             wd(wd_base, "POST", "/element/%s/value" % element_id, {"text": str(path), "value": list(str(path))})
 
-        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?demo=audio"})
+        wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?demo=audio&llm=off"})
         time.sleep(1.0)
         sync("localStorage.clear(); location.reload();")
         time.sleep(2.0)
