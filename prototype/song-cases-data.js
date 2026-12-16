@@ -42,6 +42,7 @@
       intents: ['warm'],
       techniques: ['warm', 'softTimbre', 'stepwise', 'openEnd', 'borrowedChord'],
       keyPoints: ['C 大调', '副歌前 ♭VI → ♭III（Ab → Eb）', '同主音小调借用 / 调式交替'],
+      key: 'C major',
       practiceGoal: '在 8 小节工程里把第 7–8 小节和弦改成 C 大调中的 Ab → Eb，保留前 6 小节的常规进行，听“转弯”的效果。',
       productionNote: '借用和弦来自同主音小调（C 小调）；常见还有 iv 小六、♭VII、V7♭9；用一次就够。',
       progressionTemplate: 'borrowed-cmajor'

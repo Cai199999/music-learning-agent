@@ -690,6 +690,8 @@ return {
                 and dout.get("notesFileName", "").endswith(".json") and dout.get("notesBytes", 0) > 100
                 and dout.get("stemCount", 0) >= 1 and len(dout.get("stems", [])) == dout["stemCount"]
                 and dout.get("summary", {}).get("audioTracks") == 1
+                and dout.get("summary", {}).get("synthTracks") == 1
+                and any(st.get("trackId") == "synth-1" and st.get("peakBefore", 0) > 0 for st in dout.get("stems", []))
                 and daw["input"].get("mastering", {}).get("enabled") is True):
             raise AssertionError("DAW 交接包异常: %r" % (daw,))
         results["daw_handoff"] = dout["summary"]

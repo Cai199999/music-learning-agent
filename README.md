@@ -48,6 +48,8 @@ node prototype/event-model-test.js
 
 **v1.0 定位核心旅程 E2E**：`python3 scripts/e2e_core_journey.py --server-cmd`（或 `npm run e2e:journey`）— 从“灵感捕获/文字入口”开始，走通学习路线 → 8 小节实验室（词曲/编曲/录音音频轨/混音诊断/母带响度）→ 成品 WAV 与 DAW 交接包 → 数据导出与事件可追溯校验。
 
+**案例作品实战测试**：`python3 scripts/e2e_love_song_work.py --server-cmd`（或 `npm run e2e:love-song`）— 以方大同《Love Song》案例为输入，通过真实 UI 完成 8 小节作品（借用和弦 Ab→Eb/旋律/歌词/软音源/混音诊断/母带/成品 WAV/DAW 交接），测试记录见 [docs/research/love-song-case-work-test.md](docs/research/love-song-case-work-test.md)。
+
 ## 边界
 
 - 所有音乐决定由用户做；AI 只给只读建议。

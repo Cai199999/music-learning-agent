@@ -71,6 +71,7 @@
         expression: data.expression,
         keyPoints: data.keyPoints,
         techniques: data.techniques,
+        key: data.key || null,
         practiceGoal: data.practiceGoal,
         productionNote: data.productionNote,
         progressionTemplate: data.progressionTemplate || null,

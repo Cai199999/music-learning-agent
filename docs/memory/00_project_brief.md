@@ -1062,3 +1062,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - `demo.js`：标尺与所有音频轨/软音源轨泳道放入同一个 `.audio-timeline-stack` 容器；标尺行与轨道行采用同一左右两列网格（左列轨道参数、右列时间轴），标尺与泳道左右边界完全对齐、上下零间距，竖线播放头在标尺与各泳道之间连续无断开。
 - `demo.css`：移除标尺/泳道之间的横线与上下间隙，统一堆叠背景与左右分隔；E2E 新增几何断言：标尺底边与首个泳道顶边距离 ≤1.5px、左右/宽度对齐 ≤1.5px、多个泳道上下相邻无缝隙；`npm test`、`e2e_core_journey.py`、`e2e_smoke.py` 全部通过。
+
+### 2026-12-16 方大同《Love Song》案例作品端到端实战测试
+
+- 新增 `scripts/e2e_love_song_work.py`（npm script `e2e:love-song`）：以案例库 Love Song 为入口，通过真实 UI 操作完成 8 小节作品全流程（案例路线→借用和弦课→borrowed-cmajor 进行→钢琴卷帘逐格写入 29 音→2 句歌词与检查→配器/内置软音源→调音台与混音诊断→母带/响度检查→成品 WAV/MIDI/JSON/DAW 交接包→个人中心导出）；不注入 localStorage/不伪造状态，结果来自真实浏览器状态与事件日志。
+- 测试中发现并修复：① Love Song 案例补 `key:'C major'` 并让 `createProject` 案例工程采用案例调性（原先默认 A minor）；② `renderProjectStems` 使用含全部动态通道的默认 mix 构建 `barTracks`，修复软音源轨分轨静音（峰值 0）问题，6 条分轨现在均有音频。
+- 实测结果：和弦 `C Am F G C Am Ab Eb`、贝斯 `C3 A2 F2 G2 C3 A2 Ab2 Eb3`、29 个旋律音、2 句歌词 18 音节、2 条软音源轨（弦乐仅 B 段）、混音诊断 `低频 52%` 提示、响度 `-17.85 LUFS`（目标 -16，偏轻 1.85 LU）、成品 WAV 5,298,220 字节/30.035s、DAW 交接 6 分轨均有峰值、67–68 条事件可追溯、页面 0 JS 错误。
+- 证据：`docs/research/love-song-case-work-result.json`、`docs/research/love-song-case-work-test.md`（含未解决提示与待改进点，不隐瞒）；`npm test`、两套 E2E 与 Love Song 测试全部通过。

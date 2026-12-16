@@ -82,6 +82,7 @@ check('案例路线输入：默认水平/目标与案例意图回退，显式意
   assert.strictEqual(input.caseMeta.id, 'borrowed-case');
   assert.strictEqual(input.caseMeta.progressionTemplate, 'borrowed-cmajor');
   assert.strictEqual(input.caseMeta.sampleAudio, null);
+  assert.strictEqual(input.caseMeta.key, null);
   const custom = PM.buildCaseRouteInput({ level: '有一些基础', target: '16 小节' }, caseData, ['hope']);
   assert.strictEqual(custom.level, '有一些基础');
   assert.strictEqual(custom.target, '16 小节');

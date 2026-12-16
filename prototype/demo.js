@@ -4984,7 +4984,8 @@
             mixClone.tracks[id].solo = false;
           });
           const allExtraIds = audioIds.concat(synthIds);
-          const sectionRows = MIX_MODEL.buildBarTracks(project.sections, MIX_MODEL.createDefaultMix(), project.bars, allExtraIds);
+          const sectionMix = MIX_MODEL.syncMixChannels(MIX_MODEL.createDefaultMix(), allExtraIds);
+          const sectionRows = MIX_MODEL.buildBarTracks(project.sections, sectionMix, project.bars, allExtraIds);
           const stemBarTracks = sectionRows.map(function (row) {
             const next = {};
             MIX_MODEL.TRACKS.forEach(function (baseTrack) {

@@ -1765,12 +1765,13 @@
     }
     const chords = reference && reference.chords ? repeatTo8(reference.chords) : ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
     const bass = reference && reference.bass ? repeatTo8(reference.bass) : ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3'];
+    const caseKey = route && route.case && route.case.key ? normalizeProjectKey(route.case.key) : 'A minor';
     return ensureProjectDesign({
       id: 'project-' + Date.now(),
       title: route ? route.title : '系统学习工程',
       bars: 8,
       tempo: reference && reference.tempo ? reference.tempo : 70,
-      key: 'A minor',
+      key: caseKey,
       tracks: {
         melody: [],
         chords: chords,

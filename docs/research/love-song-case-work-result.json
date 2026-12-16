@@ -1,0 +1,993 @@
+{
+  "case_selection": {
+    "routeTitle": "案例：方大同《Love Song》",
+    "intentLabel": "温柔 / 怀念",
+    "lessons": [
+      "intent-map",
+      "mix",
+      "apology",
+      "borrowed",
+      "structure",
+      "finish"
+    ],
+    "caseMeta": {
+      "id": "love-song",
+      "title": "方大同《Love Song》",
+      "keyPoints": [
+        "C 大调",
+        "副歌前 ♭VI → ♭III（Ab → Eb）",
+        "同主音小调借用 / 调式交替"
+      ],
+      "practiceGoal": "在 8 小节工程里把第 7–8 小节和弦改成 C 大调中的 Ab → Eb，保留前 6 小节的常规进行，听“转弯”的效果。",
+      "progressionTemplate": "borrowed-cmajor"
+    },
+    "caseOpenedEvent": {
+      "routeId": "route-1797392917317",
+      "modeLabel": "真实歌曲案例",
+      "lessons": [
+        "intent-map",
+        "mix",
+        "apology",
+        "borrowed",
+        "structure",
+        "finish"
+      ]
+    }
+  },
+  "project_initial": {
+    "projectId": "project-1797392918045",
+    "title": "案例：方大同《Love Song》",
+    "bars": 8,
+    "tempo": 68,
+    "key": "C major",
+    "chords": [
+      "F",
+      "C",
+      "Dm",
+      "Am",
+      "F",
+      "C",
+      "Dm",
+      "Am"
+    ],
+    "bass": [
+      "F2",
+      "C3",
+      "D3",
+      "A2",
+      "F2",
+      "C3",
+      "D3",
+      "A2"
+    ],
+    "melodyCount": 0,
+    "activeLessonId": "borrowed",
+    "routeConfirmed": true,
+    "lessonOpened": [
+      "intent-map",
+      "borrowed"
+    ]
+  },
+  "progression": {
+    "template": "borrowed-cmajor",
+    "chords": [
+      "C",
+      "Am",
+      "F",
+      "G",
+      "C",
+      "Am",
+      "Ab",
+      "Eb"
+    ],
+    "bass": [
+      "C3",
+      "A2",
+      "F2",
+      "G2",
+      "C3",
+      "A2",
+      "Ab2",
+      "Eb3"
+    ],
+    "event": {
+      "input": {
+        "templateId": "borrowed-cmajor"
+      },
+      "output": {
+        "chords": [
+          "C",
+          "Am",
+          "F",
+          "G",
+          "C",
+          "Am",
+          "Ab",
+          "Eb"
+        ],
+        "bass": [
+          "C3",
+          "A2",
+          "F2",
+          "G2",
+          "C3",
+          "A2",
+          "Ab2",
+          "Eb3"
+        ],
+        "melodyPreserved": 0
+      }
+    }
+  },
+  "melody": {
+    "clickedNotes": 29,
+    "melodyCount": 29,
+    "noteAddedEvents": 29,
+    "firstNotes": [
+      {
+        "bar": 0,
+        "step": 0,
+        "pitch": 64
+      },
+      {
+        "bar": 0,
+        "step": 2,
+        "pitch": 67
+      },
+      {
+        "bar": 0,
+        "step": 4,
+        "pitch": 69
+      },
+      {
+        "bar": 0,
+        "step": 6,
+        "pitch": 67
+      },
+      {
+        "bar": 1,
+        "step": 0,
+        "pitch": 64
+      },
+      {
+        "bar": 1,
+        "step": 2,
+        "pitch": 62
+      }
+    ],
+    "projectAnalysis": {
+      "level": "warn",
+      "message": "音符有点满，试试删掉一半，留出空间。 大和弦偏多；想要更收，可以换 2 个小和弦。",
+      "issues": [
+        "tooManyNotes",
+        "majorChordBias"
+      ]
+    }
+  },
+  "lyrics": {
+    "lines": [
+      {
+        "id": "line-1",
+        "text": "想温柔地表达喜欢",
+        "startBar": 0,
+        "bars": 4
+      },
+      {
+        "id": "line-2",
+        "text": "在转身之前留一点暧昧",
+        "startBar": 4,
+        "bars": 4
+      }
+    ],
+    "summary": "歌词：2 句 · 18 音节 · 对应 29 个旋律音",
+    "vocalBox": "人声可唱性：29 个音 · 音域 60–72 · 音域合适 · 最长乐句 21.5 拍（舒适音域 A3–E5）",
+    "issues": [
+      "句尾字不同（欢 / 昧）；押韵请朗读确认，或让两句句尾形成呼应。",
+      "有一段连续 21.5 拍的乐句（建议 ≤ 8 拍），中间留半拍到一拍休止更方便换气。"
+    ],
+    "editedEvents": 4,
+    "lyricCheck": {
+      "level": "ok",
+      "warnCount": 0,
+      "summary": "2 句 · 18 音节 · 对应 29 个旋律音",
+      "issues": [
+        {
+          "level": "info",
+          "code": "check_rhyme",
+          "lineId": null,
+          "message": "句尾字不同（欢 / 昧）；押韵请朗读确认，或让两句句尾形成呼应。"
+        }
+      ]
+    },
+    "vocalCheck": {
+      "ok": false,
+      "warnCount": 1,
+      "summary": "29 个音 · 音域 60–72 · 音域合适 · 最长乐句 21.5 拍",
+      "range": {
+        "low": 57,
+        "high": 76,
+        "min": 60,
+        "max": 72,
+        "within": true
+      },
+      "leaps": 0,
+      "longestBeats": 21.5,
+      "issues": [
+        {
+          "level": "warn",
+          "code": "long_phrase",
+          "message": "有一段连续 21.5 拍的乐句（建议 ≤ 8 拍），中间留半拍到一拍休止更方便换气。"
+        }
+      ]
+    }
+  },
+  "arrangement": {
+    "instruments": {
+      "melody": "electricPiano",
+      "chords": "electricPiano",
+      "bass": "pickedBass"
+    },
+    "drums": [
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime"
+    ],
+    "sections": [
+      {
+        "name": "A 段",
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        }
+      },
+      {
+        "name": "B 段",
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        }
+      }
+    ],
+    "synthTracks": [
+      {
+        "id": "synth-1",
+        "name": "电钢分解",
+        "instrument": "electricPiano",
+        "pattern": "arp",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T03:48:40.059Z"
+      },
+      {
+        "id": "synth-2",
+        "name": "弦乐铺底",
+        "instrument": "strings",
+        "pattern": "sustain",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T03:48:40.065Z"
+      }
+    ],
+    "synthEvents": 2,
+    "sectionEvents": 1
+  },
+  "mixing": {
+    "mix": {
+      "tracks": {
+        "melody": {
+          "gain": 0.85,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.35,
+          "delaySend": 0
+        },
+        "chords": {
+          "gain": 0.8,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 1,
+          "delaySend": 0
+        },
+        "bass": {
+          "gain": 1,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 1,
+          "delaySend": 0
+        },
+        "drums": {
+          "gain": 1,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0,
+          "delaySend": 0
+        },
+        "synth-1": {
+          "gain": 0.75,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.5,
+          "delaySend": 0
+        },
+        "synth-2": {
+          "gain": 0.65,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.4,
+          "delaySend": 0
+        }
+      },
+      "master": {
+        "gain": 1
+      }
+    },
+    "trackMixChangedEvents": 6,
+    "mixerRows": 7,
+    "diagnosisInput": {
+      "projectId": "project-1797392918045",
+      "bars": 8,
+      "tempo": 68,
+      "audioTrackCount": 0,
+      "audioClipCount": 0,
+      "mix": {
+        "tracks": {
+          "melody": {
+            "gain": 0.85,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 0.35,
+            "delaySend": 0
+          },
+          "chords": {
+            "gain": 0.8,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 1,
+            "delaySend": 0
+          },
+          "bass": {
+            "gain": 1,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 1,
+            "delaySend": 0
+          },
+          "drums": {
+            "gain": 1,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 0,
+            "delaySend": 0
+          },
+          "synth-1": {
+            "gain": 0.75,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 0.5,
+            "delaySend": 0
+          },
+          "synth-2": {
+            "gain": 0.65,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "eq": {
+              "low": 0,
+              "mid": 0,
+              "high": 0
+            },
+            "comp": {
+              "enabled": false,
+              "threshold": -18,
+              "ratio": 3
+            },
+            "reverbSend": 0.4,
+            "delaySend": 0
+          }
+        },
+        "master": {
+          "gain": 1
+        }
+      },
+      "barTracks": [
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        },
+        {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        }
+      ]
+    },
+    "diagnosisSummary": "峰值 -6.41 dBFS · RMS -20.69 dBFS · 低频 52% · 高频 1% · 1 条提示（1 条需注意）",
+    "diagnosisMetrics": {
+      "durationSec": 28.74,
+      "sampleRate": 44100,
+      "channels": 2,
+      "peakDb": -6.41,
+      "rmsDb": -20.69,
+      "crestFactorDb": 14.28,
+      "clippingFrames": 0,
+      "lowEnergyRatio": 0.52,
+      "highEnergyRatio": 0.01,
+      "dynamicRangeDb": 12.34,
+      "audioTrackCount": 0
+    },
+    "diagnosisIssues": [
+      {
+        "level": "warn",
+        "code": "low_heavy",
+        "value": 0.52,
+        "message": "低频能量占 52%，偏多，容易浑浊；可适当降低贝斯/底鼓音量或给其它轨做低切。"
+      }
+    ]
+  },
+  "mastering": {
+    "masteringParams": {
+      "enabled": true,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      },
+      "comp": {
+        "enabled": false,
+        "threshold": -18,
+        "ratio": 2
+      },
+      "limiter": {
+        "enabled": true,
+        "threshold": -1.5,
+        "release": 0.1
+      },
+      "targetLufs": -16
+    },
+    "loudnessCheck": {
+      "input": {
+        "projectId": "project-1797392918045",
+        "bars": 8,
+        "tempo": 68,
+        "mastering": {
+          "enabled": true,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 2
+          },
+          "limiter": {
+            "enabled": true,
+            "threshold": -1.5,
+            "release": 0.1
+          },
+          "targetLufs": -16
+        },
+        "audioTrackCount": 0,
+        "audioClipCount": 0,
+        "reference": null
+      },
+      "summary": "综合响度 -17.85 LUFS · 峰值 -5.55 dBFS · 目标 -16 LUFS（偏轻）",
+      "metrics": {
+        "integratedLufs": -17.85,
+        "peakDb": -5.55,
+        "rmsDb": -19.84,
+        "momentaryMaxLufs": -14.9,
+        "loudnessRangeApproxLu": 30.79,
+        "clippingFrames": 0,
+        "durationSec": 28.74,
+        "blockCount": 284,
+        "gatedBlockCount": 273,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "target": {
+        "status": "quiet",
+        "deltaLu": -1.85,
+        "targetLufs": -16,
+        "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
+      },
+      "issues": [
+        {
+          "level": "warn",
+          "code": "too_quiet",
+          "value": -1.85,
+          "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
+        }
+      ]
+    },
+    "finalWav": {
+      "fileName": "案例：方大同《Love-Song》-68bpm-final-master.wav",
+      "bytes": 5298220,
+      "durationSec": 30.035,
+      "musicSec": 28.235,
+      "tailSec": 1.8,
+      "sampleRate": 44100,
+      "channels": 2,
+      "frames": 1324544,
+      "peakBefore": 0.5277,
+      "peakAfter": 0.5277,
+      "peakGuardApplied": false,
+      "audioClipsRendered": 0,
+      "loudness": {
+        "integratedLufs": -17.85,
+        "peakDb": -5.55,
+        "rmsDb": -20.04,
+        "momentaryMaxLufs": -14.9,
+        "loudnessRangeApproxLu": 52.31,
+        "clippingFrames": 0,
+        "durationSec": 30.04,
+        "blockCount": 297,
+        "gatedBlockCount": 273,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "masteringReport": {
+        "ok": false,
+        "level": "warn",
+        "warnCount": 1,
+        "summary": "综合响度 -17.85 LUFS · 峰值 -5.55 dBFS · 目标 -16 LUFS（偏轻）",
+        "target": {
+          "status": "quiet",
+          "deltaLu": -1.85,
+          "targetLufs": -16,
+          "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
+        },
+        "reference": {
+          "available": false,
+          "deltaLu": null,
+          "within": null,
+          "message": "还没有参考音频或被分析音频的响度读数。"
+        },
+        "issues": [
+          {
+            "level": "warn",
+            "code": "too_quiet",
+            "value": -1.85,
+            "message": "比目标 -16 LUFS 低 1.85 LU；可以适当提高整体音量或母带增益。"
+          }
+        ]
+      }
+    }
+  },
+  "exports": {
+    "midi": {
+      "bytes": 1553
+    },
+    "json": {
+      "versionCount": 0
+    },
+    "dawHandoff": {
+      "summary": {
+        "bars": 8,
+        "sections": 2,
+        "melodyNotes": 29,
+        "lyricsLines": 2,
+        "audioTracks": 0,
+        "synthTracks": 2,
+        "stems": 6,
+        "midiFileName": "案例：方大同《Love-Song》.mid",
+        "notesFileName": "案例：方大同《Love-Song》-daw-handoff.json"
+      },
+      "midiFileName": "案例：方大同《Love-Song》.mid",
+      "midiBytes": 1553,
+      "notesFileName": "案例：方大同《Love-Song》-daw-handoff.json",
+      "notesBytes": 8539,
+      "stems": [
+        {
+          "trackId": "melody",
+          "label": "主旋律",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-melody-主旋律.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.1138,
+          "peakAfter": 0.1138
+        },
+        {
+          "trackId": "chords",
+          "label": "和弦",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-chords-和弦.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.0921,
+          "peakAfter": 0.0921
+        },
+        {
+          "trackId": "bass",
+          "label": "贝斯",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-bass-贝斯.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.12,
+          "peakAfter": 0.12
+        },
+        {
+          "trackId": "drums",
+          "label": "鼓组",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-drums-鼓组.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.3885,
+          "peakAfter": 0.3885
+        },
+        {
+          "trackId": "synth-1",
+          "label": "电钢分解",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-synth-1-电钢分解.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.0431,
+          "peakAfter": 0.0431
+        },
+        {
+          "trackId": "synth-2",
+          "label": "弦乐铺底",
+          "fileName": "案例：方大同《Love-Song》-68bpm-stem-synth-2-弦乐铺底.wav",
+          "bytes": 5298220,
+          "durationSec": 30.035,
+          "peakBefore": 0.1111,
+          "peakAfter": 0.1111
+        }
+      ]
+    }
+  },
+  "final_project": {
+    "id": "project-1797392918045",
+    "title": "案例：方大同《Love Song》",
+    "bars": 8,
+    "tempo": 68,
+    "key": "C major",
+    "chords": [
+      "C",
+      "Am",
+      "F",
+      "G",
+      "C",
+      "Am",
+      "Ab",
+      "Eb"
+    ],
+    "bass": [
+      "C3",
+      "A2",
+      "F2",
+      "G2",
+      "C3",
+      "A2",
+      "Ab2",
+      "Eb3"
+    ],
+    "melodyCount": 29,
+    "lyrics": {
+      "lines": [
+        {
+          "id": "line-1",
+          "text": "想温柔地表达喜欢",
+          "startBar": 0,
+          "bars": 4
+        },
+        {
+          "id": "line-2",
+          "text": "在转身之前留一点暧昧",
+          "startBar": 4,
+          "bars": 4
+        }
+      ]
+    },
+    "instruments": {
+      "melody": "electricPiano",
+      "chords": "electricPiano",
+      "bass": "pickedBass"
+    },
+    "drums": [
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime"
+    ],
+    "synthTracks": [
+      {
+        "id": "synth-1",
+        "name": "电钢分解",
+        "instrument": "electricPiano",
+        "pattern": "arp",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T03:48:40.059Z"
+      },
+      {
+        "id": "synth-2",
+        "name": "弦乐铺底",
+        "instrument": "strings",
+        "pattern": "sustain",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T03:48:40.065Z"
+      }
+    ],
+    "mastering": {
+      "enabled": true,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      },
+      "comp": {
+        "enabled": false,
+        "threshold": -18,
+        "ratio": 2
+      },
+      "limiter": {
+        "enabled": true,
+        "threshold": -1.5,
+        "release": 0.1
+      },
+      "targetLufs": -16
+    },
+    "sections": [
+      {
+        "name": "A 段",
+        "bars": 4,
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": false
+        }
+      },
+      {
+        "name": "B 段",
+        "bars": 4,
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "synth-1": true,
+          "synth-2": true
+        }
+      }
+    ]
+  },
+  "traceability": {
+    "eventCount": 68,
+    "eventNames": [
+      "session_started",
+      "view_changed",
+      "case_opened",
+      "route_confirmed",
+      "lesson_opened",
+      "project_created",
+      "progression_applied",
+      "note_added",
+      "lyrics_edited",
+      "lyric_check_run",
+      "vocal_check_run",
+      "project_instrument_changed",
+      "project_drums_changed",
+      "synth_track_added",
+      "section_instruments_changed",
+      "track_mix_changed",
+      "mix_diagnosis_run",
+      "mastering_changed",
+      "loudness_checked",
+      "project_final_wav_exported",
+      "midi_exported",
+      "json_exported",
+      "daw_package_exported",
+      "user_data_exported"
+    ],
+    "allSeqSession": true,
+    "exportEvent": {
+      "input": {
+        "participantId": null
+      },
+      "output": {
+        "fileName": "music-learning-data-local.json",
+        "events": 67,
+        "routes": 1,
+        "projects": 1,
+        "works": 0,
+        "feedback": 1,
+        "hasShowcase": false
+      }
+    },
+    "jsErrors": []
+  }
+}
