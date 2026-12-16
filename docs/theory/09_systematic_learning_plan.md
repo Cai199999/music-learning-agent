@@ -1,7 +1,7 @@
 # 从“能走通流程”到“系统学会创作”：推进计划
 
 日期：2026-12-16
-状态：Phase 0/1/2 已完成；Phase 3 已完成（教学资产 31 个 + 风格/技能元数据 + 每技能≥2 素材 + 30 道五阶段测验题 + 3 个平台学习案例）；下一步 Phase 4
+状态：Phase 0/1/2/3 已完成；Phase 4 核心已落地（曲式规划器 8 小节→30 秒副歌→3 分钟完整歌 + 64 小节支持 + 阶段作品里程碑），可继续深化 DAW 交接与长曲导出验证；Phase 5 待开始
 关联：`prototype/learning-model.js`、`prototype/demo.js`、`docs/theory/05_song_production_evolution_plan.md`、`docs/theory/06_platform_positioning_v1.md`、`docs/theory/08_skill_agent_orchestration.md`
 
 ## 1. 现状判断
@@ -97,11 +97,18 @@
 - 继续坚持 CC0 / 原创合成 / 已授权音频边界，不内置未授权商业歌曲音频
 - 验收标准：每个技能至少 2 个练习素材；素材元数据包含难度/风格/许可/对应技能
 
-### Phase 4：从 8 小节到完整作品
+### Phase 4：从 8 小节到完整作品（核心已落地）
+
+- 新增 `prototype/song-form-model.js`（纯逻辑）：`FORMS` 定义 8 小节草稿 / 30 秒副歌（16 小节 4 乐段：副歌 A1/A2/B + 尾句）/ 3 分钟完整歌曲（64 小节 8 乐段：主歌1/预副歌/副歌1/主歌2/副歌2/桥段/副歌3/尾奏）；`expandProject` 按模板循环现有和弦/贝斯/鼓组/旋律并生成乐段配器（高能量段开启软音源轨，主歌/尾奏关闭鼓组与软音源）；`estimateDurationSec/formatDuration/analyzeProjectForm/suggestNextForm/energyCurve`
+- 工程数据：`MAX_PROJECT_BARS` 16→64（离线渲染/混音/音频轨/歌词模型原本已支持 64）；`applySongForm(project, formId)` 写入 `formId/formTitle`、乐段 `energy` 与 tracks 配器；`normalizeSections` 保留 `energy`
+- UI：8 小节实验室“曲式规划器（作品阶段）”显示当前曲式/小节/时长、3 个曲式模板按钮、下一阶段建议与乐段能量曲线；套用前自动保存“套用曲式「…」前”版本快照并记录 `project_form_applied`
+- 学习模型：`workStages` 作品进阶里程碑（8 小节草稿 → 30 秒副歌 → 3 分钟完整歌曲，按真实工程 bars/sections/duration/melody 判定），学习中心展示 3/3 阶段作品清单
+- 测试：`song-form-model-test.js` 4 项、`demo-test.js` 102 项、`e2e_song_form_work.py`（真实 UI 套用副歌与完整歌曲曲式、版本/事件、学习中心里程碑）；仍可继续深化：长曲 DAW 交接/混音母带导出端到端实测与更多曲式模板
+
 
 - 8 小节毕业后依次进入：30 秒副歌（16 小节左右）→ 完整 3 分钟歌曲（主歌/副歌/桥段/尾奏）
 - 增加曲式规划器、乐段复制/重排、编曲能量曲线、DAW 交接深化
-- 验收标准：能在同一工程体系内完成 30 秒副歌与 3 分钟结构，并有阶段作品清单
+- 验收标准（已达成）：能在同一工程体系内完成 30 秒副歌与 3 分钟结构，并有阶段作品清单
 
 ### Phase 5：真实用户学习验证
 

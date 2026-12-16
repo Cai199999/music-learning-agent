@@ -749,6 +749,33 @@
     audio_model_failed: 'listening_transcription'
   };
 
+  const WORK_STAGES_CONFIG = [
+    {
+      id: 'draft-8',
+      label: '8 小节草稿',
+      barsRequired: 8,
+      minSections: 1,
+      minDurationSec: 0,
+      description: '完成 8 小节草稿（旋律/和弦/歌词可继续迭代）'
+    },
+    {
+      id: 'chorus-30s',
+      label: '30 秒副歌',
+      barsRequired: 16,
+      minSections: 3,
+      minDurationSec: 20,
+      description: '在曲式规划器展开为 16 小节副歌结构（约 30 秒）'
+    },
+    {
+      id: 'full-song',
+      label: '3 分钟完整歌曲',
+      barsRequired: 56,
+      minSections: 5,
+      minDurationSec: 120,
+      description: '主歌/预副歌/副歌/桥段/尾奏完整曲式（64 小节模板）'
+    }
+  ];
+
   const STAGE_ASSESSMENTS = [
     {
       id: 'assessment-songwriting',
@@ -1299,6 +1326,45 @@
     return { answered: answered, wrong: wrong, totalQuestions: QUIZ_QUESTIONS.length };
   }
 
+  function buildWorkStages(evidence) {
+    const projects = evidence.projects.map(function (p) {
+      const bars = Math.max(1, Math.round(Number(p && p.bars) || 8));
+      const tempo = Math.max(30, Math.min(240, Number(p && p.tempo) || 72));
+      const sections = Array.isArray(p && p.sections) ? p.sections.length : 1;
+      const melodyCount = p && p.tracks && Array.isArray(p.tracks.melody) ? p.tracks.melody.length : 0;
+      return {
+        title: p && p.title ? String(p.title).slice(0, 60) : '',
+        bars: bars,
+        tempo: tempo,
+        durationSec: Math.round((bars * 4 * 60 / tempo) * 100) / 100,
+        sections: sections,
+        melodyCount: melodyCount
+      };
+    });
+    return WORK_STAGES_CONFIG.map(function (stage) {
+      const candidates = projects.filter(function (p) {
+        return p.bars >= stage.barsRequired && p.sections >= stage.minSections &&
+          p.durationSec >= stage.minDurationSec && p.melodyCount >= 4;
+      });
+      const best = candidates.sort(function (a, b) { return b.bars - a.bars || b.melodyCount - a.melodyCount; })[0] || null;
+      const closest = projects.slice().sort(function (a, b) { return b.bars - a.bars || b.melodyCount - a.melodyCount; })[0] || null;
+      return {
+        id: stage.id,
+        label: stage.label,
+        description: stage.description,
+        barsRequired: stage.barsRequired,
+        achieved: candidates.length > 0,
+        bestProject: best,
+        closestProject: closest,
+        action: candidates.length > 0 ? null : {
+          view: 'learn',
+          selector: '.project-form-planner',
+          label: '去 8 小节实验室的曲式规划器'
+        }
+      };
+    });
+  }
+
   function buildLearningProfile(state, options) {
     const opts = options && typeof options === 'object' ? options : {};
     const evidence = collectEvidence(state);
@@ -1395,6 +1461,7 @@
       ? state.learning.reviewRecords : {};
     const reviewQueue = buildReviewQueue(skills, evidence, Object.assign({}, opts, { reviewRecords: reviewRecords }));
     const assessments = buildAssessments(skills);
+    const workStages = buildWorkStages(evidence);
     const masteredCount = skills.filter(function (s) { return s.level === 'mastered'; }).length;
     const practicingCount = skills.filter(function (s) { return s.level === 'practicing'; }).length;
     const lockedCount = skills.filter(function (s) { return s.level === 'locked'; }).length;
@@ -1402,6 +1469,7 @@
     const completedChecks = skills.reduce(function (sum, s) { return sum + s.doneCount; }, 0);
     const totalChecks = skills.reduce(function (sum, s) { return sum + s.totalChecks; }, 0);
     const assessmentsPassed = assessments.filter(function (a) { return a.passed; }).length;
+    const workStagesAchieved = workStages.filter(function (w) { return w.achieved; }).length;
     return {
       schemaVersion: 1,
       stages: stageList,
@@ -1419,6 +1487,8 @@
         reviewsDue: reviewQueue.totalDue,
         assessmentsPassed: assessmentsPassed,
         assessmentsTotal: assessments.length,
+        workStagesAchieved: workStagesAchieved,
+        workStagesTotal: workStages.length,
         allMastered: masteredCount === skills.length && skills.length > 0
       },
       nextSkill: nextSkill ? { id: nextSkill.id, title: nextSkill.title, stage: nextSkill.stage } : null,
@@ -1426,6 +1496,7 @@
       weakSkills: weakSkills,
       reviewQueue: reviewQueue,
       assessments: assessments,
+      workStages: workStages,
       milestones: stageList.map(function (stage) {
         return {
           id: 'stage-' + stage.id,
@@ -1451,6 +1522,7 @@
     REVIEW_RECORD_CONFIG: REVIEW_RECORD_CONFIG,
     WEAKNESS_CONFIG: WEAKNESS_CONFIG,
     STAGE_ASSESSMENTS: STAGE_ASSESSMENTS,
+    WORK_STAGES_CONFIG: WORK_STAGES_CONFIG,
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
     collectEvidence: collectEvidence,
     evaluateCheck: evaluateCheck,
@@ -1466,6 +1538,7 @@
     recordQuizAnswer: recordQuizAnswer,
     summarizeQuizResults: summarizeQuizResults,
     buildAssessments: buildAssessments,
+    buildWorkStages: buildWorkStages,
     buildLearningProfile: buildLearningProfile
   };
 });

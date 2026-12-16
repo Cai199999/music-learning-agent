@@ -30,7 +30,7 @@ check('事件标签覆盖所有实验/评估/会话事件', function () {
     'self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
     'showcase_saved', 'exploration_note', 'view_changed', 'session_started', 'consent_changed', 'consent_blocked',
     'micro_theory_opened', 'user_data_exported', 'analysis_exported', 'teaching_asset_played',
-    'project_section_changed', 'project_instrument_changed', 'project_drums_changed', 'project_bars_changed',
+    'project_section_changed', 'project_instrument_changed', 'project_drums_changed', 'project_bars_changed', 'project_form_applied',
     'lyrics_edited', 'lyric_check_run', 'vocal_check_run', 'section_instruments_changed', 'track_mix_changed',
     'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed',
     'llm_analysis_run', 'project_tempo_changed', 'project_key_changed',
@@ -104,6 +104,7 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('learning_review_rated'), 'lesson');
   assert.strictEqual(M.eventCategory('learning_quiz_answered'), 'assessment');
   assert.strictEqual(M.eventCategory('project_tempo_changed'), 'project');
+  assert.strictEqual(M.eventCategory('project_form_applied'), 'project');
   assert.strictEqual(M.eventCategory('project_key_changed'), 'project');
   assert.strictEqual(M.eventCategory('loudness_checked'), 'check');
   assert.strictEqual(M.eventCategory('external_audio_analyzed'), 'check');

@@ -30,6 +30,7 @@
   const DAW_PACKAGE = window.DawPackage;
   const TRANSCRIPTION_MODEL = window.TranscriptionModel || null;
   const LEARNING_MODEL = window.LearningModel || null;
+  const SONG_FORM_MODEL = window.SongFormModel || null;
   const CONSENT_MODEL = window.ConsentModel || null;
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
@@ -1028,6 +1029,34 @@
       }).join('；')));
     }
     card.appendChild(reviewBox);
+
+    const workStages = profile.workStages || [];
+    if (workStages.length) {
+      const workBox = el('div', 'learning-work-stages');
+      workBox.appendChild(el('h4', '', '作品进阶里程碑（' + profile.summary.workStagesAchieved + ' / ' + profile.summary.workStagesTotal + '）'));
+      workBox.appendChild(el('p', 'demo-fine', '从 8 小节草稿 → 30 秒副歌 → 3 分钟完整歌曲：在 8 小节实验室的“曲式规划器”里展开，套用前自动保留版本快照。'));
+      const workGrid = el('div', 'learning-work-stage-grid');
+      workStages.forEach(function (stage) {
+        const item = el('div', 'learning-work-stage' + (stage.achieved ? ' achieved' : ''));
+        item.setAttribute('data-stage-id', stage.id);
+        item.setAttribute('data-achieved', String(stage.achieved));
+        item.appendChild(el('h5', '', (stage.achieved ? '✓ ' : '') + stage.label));
+        item.appendChild(el('p', 'demo-fine', stage.description));
+        if (stage.bestProject) {
+          item.appendChild(el('p', 'demo-fine', '已达成工程：' + stage.bestProject.bars + ' 小节 · ' + stage.bestProject.sections +
+            ' 乐段 · 约 ' + (SONG_FORM_MODEL ? SONG_FORM_MODEL.formatDuration(stage.bestProject.durationSec) : stage.bestProject.durationSec + 's')));
+        }
+        if (!stage.achieved && stage.action) {
+          const btn = el('button', 'ghost small learning-work-stage-action', stage.action.label || '去曲式规划器');
+          btn.type = 'button';
+          btn.addEventListener('click', function () { handleLearningAction(stage.action, 'work-' + stage.id, 'work-stage'); });
+          item.appendChild(btn);
+        }
+        workGrid.appendChild(item);
+      });
+      workBox.appendChild(workGrid);
+      card.appendChild(workBox);
+    }
 
     const grid = el('div', 'learning-stage-grid');
     profile.stages.forEach(function (stage) {
@@ -6309,6 +6338,90 @@
     return input;
   }
 
+  function applyProjectSongForm(project, formId) {
+    if (!SONG_FORM_MODEL || !DEMO.applySongForm) {
+      toast('曲式模型未加载');
+      return;
+    }
+    const form = SONG_FORM_MODEL.getForm(formId);
+    if (!form) {
+      toast('未知曲式模板');
+      return;
+    }
+    const snapshot = JSON.parse(JSON.stringify(project));
+    const res = DEMO.applySongForm(project, formId);
+    if (!res.changed) {
+      toast(res.reason || '无法套用曲式模板');
+      return;
+    }
+    project.versions.unshift({
+      id: 'ver-' + Date.now(),
+      note: '套用曲式「' + form.title + '」前',
+      snapshot: snapshot,
+      createdAt: new Date().toISOString()
+    });
+    logEvent('project_form_applied', {
+      input: { projectId: project.id, formId: formId, fromBars: snapshot.bars, tempo: project.tempo },
+      output: {
+        changed: true,
+        formId: res.formId,
+        formTitle: res.formTitle,
+        bars: res.bars,
+        durationSec: res.durationSec,
+        sections: res.sections,
+        versionNote: '套用曲式「' + form.title + '」前'
+      }
+    });
+    save();
+    renderActive();
+    toast('已套用曲式模板：' + form.title + '（' + res.bars + ' 小节 · 约 ' + SONG_FORM_MODEL.formatDuration(res.durationSec) + '，已保留套用前版本）');
+  }
+
+  function renderProjectFormPlanner(project) {
+    if (!SONG_FORM_MODEL) return null;
+    const analyze = SONG_FORM_MODEL.analyzeProjectForm(project);
+    const wrap = el('div', 'project-form-planner');
+    wrap.appendChild(el('h4', '', '曲式规划器（作品阶段）'));
+    wrap.appendChild(el('p', 'demo-fine project-form-status', '当前：' + analyze.formTitle + ' · ' + analyze.bars +
+      ' 小节 · 约 ' + analyze.durationLabel + '（' + analyze.tempo + ' BPM）' +
+      (analyze.matchesTemplate ? '' : ' · 自定义小节数')));
+    wrap.appendChild(el('p', 'demo-fine', '套用曲式模板会按当前素材展开/循环和弦、贝斯、鼓组、旋律与乐段配器，并自动保留“套用曲式前”版本快照；之后仍可手动编辑每个小节。'));
+    const options = el('div', 'project-form-options');
+    SONG_FORM_MODEL.listForms().forEach(function (form) {
+      const sec = SONG_FORM_MODEL.estimateDurationSec(form.bars, project.tempo);
+      const active = analyze.formId === form.id && analyze.matchesTemplate;
+      const btn = el('button', 'ghost small project-form-btn' + (active ? ' active' : ''), form.title + '（' + form.bars + ' 小节 · 约 ' + SONG_FORM_MODEL.formatDuration(sec) + '）');
+      btn.type = 'button';
+      btn.setAttribute('data-form-id', form.id);
+      btn.title = form.description;
+      btn.addEventListener('click', function () { applyProjectSongForm(project, form.id); });
+      options.appendChild(btn);
+    });
+    wrap.appendChild(options);
+    const suggested = SONG_FORM_MODEL.suggestNextForm(project);
+    if (suggested) {
+      wrap.appendChild(el('p', 'demo-fine project-form-suggest', '建议下一阶段：' + suggested.title + '（' + suggested.bars + ' 小节，约 ' +
+        SONG_FORM_MODEL.formatDuration(SONG_FORM_MODEL.estimateDurationSec(suggested.bars, project.tempo)) + '）—— 点击上方按钮即可展开。'));
+    } else {
+      wrap.appendChild(el('p', 'demo-fine project-form-suggest', '已达到完整歌曲曲式长度，可以继续精修编曲、歌词、混音与母带。'));
+    }
+    const curve = SONG_FORM_MODEL.energyCurve(project);
+    if (curve.length) {
+      const curveBox = el('div', 'project-energy-curve');
+      curveBox.appendChild(el('span', 'demo-muted', '乐段能量曲线：'));
+      curve.forEach(function (point) {
+        const bar = el('span', 'project-energy-bar');
+        bar.style.setProperty('--energy', String(Math.max(0.12, point.energy)));
+        bar.title = point.name + '（第 ' + (point.startBar + 1) + '–' + (point.startBar + point.bars) + ' 小节）· 能量 ' +
+          Math.round(point.energy * 100) + '%';
+        bar.appendChild(el('i', '', point.name));
+        curveBox.appendChild(bar);
+      });
+      wrap.appendChild(curveBox);
+    }
+    return wrap;
+  }
+
   function renderProjectStrip(lesson, context) {
     const project = getProject();
     DEMO.ensureProjectDesign(project);
@@ -6502,6 +6615,9 @@
     });
     barsField.appendChild(totalBarsInput);
     arrange.appendChild(barsField);
+
+    const formPlanner = renderProjectFormPlanner(project);
+    if (formPlanner) arrange.appendChild(formPlanner);
 
     const sectionsRow = el('div', 'project-sections');
     project.sections.forEach(function (sec, index) {

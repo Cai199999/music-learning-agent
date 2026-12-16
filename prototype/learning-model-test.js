@@ -419,5 +419,39 @@ check('自适应下一步：有练习中的已解锁技能时优先于未开始�
   assert.strictEqual(profile.nextAction.skillId, 'listening_transcription');
 });
 
+check('作品进阶里程碑：8 小节草稿 → 30 秒副歌 → 3 分钟完整歌按工程真实进度判定', function () {
+  const state = emptyState();
+  const emptyProfile = LM.buildLearningProfile(state);
+  assert.strictEqual(emptyProfile.workStages.length, 3);
+  assert.strictEqual(emptyProfile.summary.workStagesAchieved, 0);
+  assert.ok(emptyProfile.workStages.every(function (w) { return w.achieved === false && w.action; }));
+
+  state.projects = {
+    p1: projectWith({
+      bars: 8,
+      tempo: 100,
+      tracks: { melody: [{ bar: 0 }, { bar: 1 }, { bar: 2 }, { bar: 3 }], chords: [], bass: [] },
+      sections: [{ name: 'A', bars: 4 }, { name: 'B', bars: 4 }]
+    })
+  };
+  let profile = LM.buildLearningProfile(state);
+  assert.strictEqual(profile.workStages.filter(function (w) { return w.achieved; }).map(function (w) { return w.id; }).join(','), 'draft-8');
+
+  state.projects.p1.bars = 16;
+  state.projects.p1.sections = [{ name: '副歌 A1', bars: 4 }, { name: '副歌 A2', bars: 4 }, { name: '副歌 B', bars: 4 }, { name: '尾句', bars: 4 }];
+  profile = LM.buildLearningProfile(state);
+  assert.ok(profile.workStages.filter(function (w) { return w.id === 'chorus-30s'; })[0].achieved);
+  assert.strictEqual(profile.summary.workStagesAchieved, 2);
+
+  state.projects.p1.bars = 64;
+  state.projects.p1.tempo = 84;
+  state.projects.p1.sections = ['主歌 1', '预副歌', '副歌 1', '主歌 2', '副歌 2', '桥段', '副歌 3', '尾奏'].map(function (name, i) {
+    return { name: name, bars: [8, 4, 8, 8, 8, 8, 8, 12][i] };
+  });
+  profile = LM.buildLearningProfile(state);
+  assert.strictEqual(profile.summary.workStagesAchieved, 3);
+  assert.ok(profile.workStages.every(function (w) { return w.achieved; }));
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

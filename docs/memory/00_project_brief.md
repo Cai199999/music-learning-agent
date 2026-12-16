@@ -1248,3 +1248,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 文档：`docs/theory/03_backend_contract_draft.md` 题库数量、README、`docs/theory/09_systematic_learning_plan.md`（Phase 3 标记完成，下一步 Phase 4）。
 - 测试：`npm test`、`npm run check`、9 个 E2E 通过。
 
+### 2026-12-16 系统学习 Phase 4 核心：曲式规划器（8 小节 → 30 秒副歌 → 3 分钟完整歌）
+
+- 新增 `prototype/song-form-model.js`：`FORMS` 三阶段模板（draft-8 8 小节 / chorus-30s 16 小节 4 乐段 / full-song 64 小节 8 乐段），`expandProject`（纯函数，不修改入参）、`estimateDurationSec/formatDuration`、`analyzeProjectForm`、`suggestNextForm`、`energyCurve`。
+- `demo-data.js`：`MAX_PROJECT_BARS` 16→64；`normalizeSections` 保留 `energy`；新增 `applySongForm(project, formId)` 按模板展开和弦/贝斯/鼓组/旋律/乐段配器（高能量段开启软音源轨，主歌/尾奏关闭鼓组/软音源），写入 `formId/formTitle`；`importProjectJson` 保留 formId/formTitle；测试更新到 64 上限并新增 applySongForm 用例。
+- `demo.js`：8 小节实验室工程条新增“曲式规划器（作品阶段）”：当前曲式/小节/预计时长、3 个模板按钮（含预计时长）、下一阶段建议、乐段能量曲线；套用前自动保留“套用曲式「…」前”版本快照并记录 `project_form_applied`（project 分类）；学习中心“五阶段能力路径”新增“作品进阶里程碑”3 项（按真实工程 bars/sections/duration/melody 判定，含一键去曲式规划器）。
+- 测试/文档：`song-form-model-test.js` 4 项、`learning-model-test.js` 17 项、`demo-test.js` 102 项；新增 `scripts/e2e_song_form_work.py`（`npm run e2e:song-form`）真实 UI：写入 4 音符 → 套用 30 秒副歌（16 小节 4 乐段）→ 套用 3 分钟完整歌曲（64 小节 8 乐段）→ 校验版本快照/事件/能量曲线/学习中心里程碑 3/3，0 JS 错误；全量 `npm test` / `npm run check` / 10 个 E2E 通过；README/03/09 同步。
+

@@ -9,6 +9,8 @@
 (function (root) {
   'use strict';
 
+  const SongFormModel = (root && root.SongFormModel) || (typeof require === 'function' ? require('./song-form-model.js') : null);
+
   const TECHNIQUES = {
     space: {
       id: 'space',
@@ -1188,7 +1190,7 @@
   const DRUM_PATTERN_IDS = DRUM_PATTERNS.map(function (item) { return item.id; });
   const DEFAULT_INSTRUMENTS = { melody: 'piano', chords: 'guitar', bass: 'bass' };
   const MIN_PROJECT_BARS = 4;
-  const MAX_PROJECT_BARS = 16;
+  const MAX_PROJECT_BARS = 64;
 
   function instrumentLabel(track, id) {
     const list = INSTRUMENT_OPTIONS[track] || [];
@@ -1251,6 +1253,7 @@
       const name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim().slice(0, 16) : ('乐段 ' + (out.length + 1));
       const entry = { id: id, name: name, startBar: cursor, bars: len };
       if (item.tracks && typeof item.tracks === 'object') entry.tracks = Object.assign({}, item.tracks);
+      if (typeof item.energy === 'number' && isFinite(item.energy)) entry.energy = Math.max(0, Math.min(1, item.energy));
       out.push(entry);
       cursor += len;
     });
@@ -1517,6 +1520,43 @@
         melodyCount: project.tracks.melody.length
       },
       selectedBars: patchRes.selectedBars
+    };
+  }
+
+  // Phase 4：按曲式模板把当前工程展开为 30 秒副歌（16 小节）或 3 分钟完整歌曲（64 小节）
+  function applySongForm(project, formId) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    if (!SongFormModel) return { changed: false, reason: '曲式模型未加载' };
+    ensureProjectDesign(project);
+    const expanded = SongFormModel.expandProject(project, formId);
+    if (!expanded || !expanded.valid) {
+      return { changed: false, reason: expanded && expanded.reason ? expanded.reason : '无法展开曲式' };
+    }
+    const before = {
+      bars: project.bars,
+      formId: project.formId || null,
+      chordCount: project.tracks.chords.length,
+      melodyCount: project.tracks.melody.length,
+      sections: project.sections.map(function (s) { return { name: s.name, bars: s.bars }; })
+    };
+    project.bars = expanded.bars;
+    project.tracks.chords = expanded.tracks.chords.slice();
+    project.tracks.bass = expanded.tracks.bass.slice();
+    project.tracks.drums = expanded.tracks.drums.slice();
+    project.tracks.melody = expanded.tracks.melody.slice();
+    project.sections = expanded.sections.map(function (s) { return Object.assign({}, s, { tracks: Object.assign({}, s.tracks) }); });
+    project.formId = expanded.formId;
+    project.formTitle = expanded.formTitle;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      formId: expanded.formId,
+      formTitle: expanded.formTitle,
+      bars: expanded.bars,
+      durationSec: SongFormModel.estimateDurationSec(expanded.bars, project.tempo),
+      sections: project.sections.map(function (s) { return { name: s.name, bars: s.bars, startBar: s.startBar }; }),
+      before: before
     };
   }
 
@@ -2569,6 +2609,8 @@
       audioTracks: raw.audioTracks,
       synthTracks: raw.synthTracks,
       source: raw.source === 'audio' ? 'audio' : 'json',
+      formId: typeof raw.formId === 'string' ? raw.formId : undefined,
+      formTitle: typeof raw.formTitle === 'string' ? raw.formTitle : undefined,
       versions: []
     });
   }
@@ -2904,6 +2946,7 @@
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,
     setProjectBars: setProjectBars,
+    applySongForm: applySongForm,
     analyzeProject: analyzeProject,
     scalePitchClasses: scalePitchClasses,
     isPitchInScale: isPitchInScale,

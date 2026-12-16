@@ -3642,3 +3642,70 @@
 .learning-quiz-result { margin: 0; font-size: 12px; line-height: 1.5; }
 .learning-quiz-result.correct { color: #9be7b0; }
 .learning-quiz-result.wrong { color: #f2b56b; }
+
+/* Phase 4：曲式规划器、乐段能量曲线与作品进阶里程碑 */
+.project-form-planner {
+  border: 1px solid rgba(140, 160, 200, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.project-form-planner h4 { margin: 0; }
+.project-form-status { margin: 0; font-size: 12px; color: #9ecbff; }
+.project-form-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.project-form-btn.active { border-color: rgba(155, 231, 176, 0.55); color: #9be7b0; }
+.project-form-suggest { margin: 0; }
+.project-energy-curve {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.project-energy-bar {
+  --energy: 0.5;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 46px;
+  max-width: 110px;
+  flex: 1 1 46px;
+  height: 48px;
+  border-radius: 6px;
+  padding: 4px 3px;
+  background: linear-gradient(to top, rgba(158, 203, 255, calc(0.15 + var(--energy) * 0.65)), rgba(10, 16, 30, 0.2));
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  overflow: hidden;
+}
+.project-energy-bar i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--muted, #93a4c3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 100%;
+}
+.learning-work-stages h4 { margin: 4px 0; }
+.learning-work-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.learning-work-stage {
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.learning-work-stage.achieved { border-color: rgba(155, 231, 176, 0.45); }
+.learning-work-stage h5 { margin: 0; }
+.learning-work-stage.achieved h5 { color: #9be7b0; }

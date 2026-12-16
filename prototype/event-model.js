@@ -47,6 +47,7 @@
     project_instrument_changed: '切换乐器音色',
     project_drums_changed: '切换鼓组节奏',
     project_bars_changed: '调整工程总小节数',
+    project_form_applied: '套用曲式模板',
     lyrics_edited: '编辑歌词',
     lyric_check_run: '检查歌词对位',
     vocal_check_run: '检查人声可唱性',
@@ -162,7 +163,7 @@ const EVENT_CATEGORIES = [
       'draft_saved', 'teaching_asset_played', 'learning_next_action_opened', 'learning_review_rated'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
-      'project_drums_changed', 'project_bars_changed', 'lyrics_edited', 'section_instruments_changed',
+      'project_drums_changed', 'project_bars_changed', 'project_form_applied', 'lyrics_edited', 'section_instruments_changed',
       'track_mix_changed', 'mastering_changed', 'project_tempo_changed', 'project_key_changed', 'transcription_applied', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
       'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_duplicated',
       'audio_track_replaced', 'audio_track_replace_failed', 'audio_track_removed',
