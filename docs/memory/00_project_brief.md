@@ -942,3 +942,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo-data.js` 新增 `reorderProjectSections(project, fromIndex, toIndex)` 与 `moveProjectSection(project, index, delta)`：按乐段切分旋律/和弦/贝斯/鼓组并随乐段整体搬移，重建数组与 startBar（支持不同长度乐段互换），越界不变；工程条每段新增“上移/下移”按钮（首/尾禁用），事件复用 `project_section_changed`（action=move）。
 - 测试：`demo-test.js` 新增乐段重排 1 项（共 89 项，总单测 220 项）；E2E 乐段按钮断言加入上移/下移并通过。
 - 文档同步：`docs/research/user-test-v0.md` 补充新功能可选观察项与“4–16 小节（默认 8）”口径；`docs/theory/03_backend_contract_draft.md` 补充工程 JSON 扩展字段（bars/sections/instruments/tracks.drums、新事件）字段说明。
+
+### 2026-12-16 歌曲制作五阶段演进计划（8 小节学习闭环）
+
+- 新增 `docs/theory/05_song_production_evolution_plan.md`：以“词曲 → 编曲 → 录音 → 混音 → 母带”为五阶段目标，明确学习阶段固定 8 小节（默认 A/B 各 4 小节，4–16 仅进阶实验），同一工程贯穿五阶段、每课只改一个变量、版本快照 A/B 快速迭代。
+- 现状盘点：作词 L1（仅占位课）、作曲 L2、编曲 L2、录音 L0（仅测评录音）、混音 L0、母带 L1；缺口包括歌词轨与对位/可唱性检查、段落级配器开关与轨道基础参数、离线 WAV 导出、音频轨录音/导入、轻量调音台与混音诊断、母带总线/响度反馈与 DAW 交接包。
+- 路线：Phase A（P0）词曲+编曲 8 小节闭环与离线 WAV；Phase B（P1）音频轨录音/导入、轻量调音台、混音诊断与导出；Phase C（P2）轻量母带、成品 WAV 与 DAW 交接包；完整歌拼接、云端音频与专业母带放后续 Phase D。
+- 文档给出工程数据模型扩展（lyrics/audioTracks/mix/sections.role）、新纯函数模块划分（lyrics-model/vocal-check/mix-model/audio-track-model/offline-render/loudness）、教学模板、质量门禁、风险与里程碑；README 已加入入口链接。
