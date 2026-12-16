@@ -398,21 +398,30 @@
 
     const hero = el('section', 'demo-hero');
     const copy = el('div');
-    copy.appendChild(el('span', 'eyebrow', '学习中心'));
-    copy.appendChild(el('h1', '', '零基础，也能用音乐表达。'));
-    copy.appendChild(el('p', '', '学习中心提供完整创作课程；AI 路线规划根据“你想表达的东西”反推技法，选一条最短路径。'));
+    copy.appendChild(el('span', 'eyebrow', '音乐灵感捕获器 · 多邻国式闯关学习'));
+    copy.appendChild(el('h1', '', '抓住灵感，像闯关一样学创作。'));
+    copy.appendChild(el('p', '', '先捕获一句话、画面、哼唱或一段参考音频；再用 5–10 分钟小步关卡，在 8 小节实验室里从词曲 → 编曲 → 录音 → 混音 → 母带，一步步做出自己的作品。'));
     const actions = el('div', 'demo-actions');
-    const start = el('button', 'primary', '开始系统路线');
+    const plan = el('button', 'primary', '① 捕获灵感 / 生成学习路线');
+    plan.type = 'button';
+    plan.addEventListener('click', function () { showView('planner'); });
+    const start = el('button', 'ghost', '② 直接走系统路线');
     start.type = 'button';
     start.addEventListener('click', function () {
       openSystemLesson(SYSTEM_IDS[0]);
     });
-    const plan = el('button', 'ghost', 'AI 路线规划');
-    plan.type = 'button';
-    plan.addEventListener('click', function () { showView('planner'); });
-    actions.append(start, plan);
+    actions.append(plan, start);
+    if (state.activeLessonId) {
+      const resume = el('button', 'ghost', '继续上次：' + (activeLesson() ? activeLesson().title : state.activeLessonId));
+      resume.type = 'button';
+      resume.addEventListener('click', function () {
+        if (state.activeRouteId) showView('learn');
+        else showView('personal');
+      });
+      actions.appendChild(resume);
+    }
     copy.appendChild(actions);
-    copy.appendChild(el('p', 'demo-fine', 'AI 只做分析、规划、反馈；不生成音频。所有音乐决定由你做。'));
+    copy.appendChild(el('p', 'demo-fine', 'AI 只做分析、路线与反馈，不生成音频；所有音乐决定由你来做。'));
 
     const art = el('div', 'demo-hero-art');
     [
@@ -429,6 +438,47 @@
     });
     hero.append(copy, art);
     root.appendChild(hero);
+
+    // v1.0 新手 4 步路径：让“从哪里开始、下一步去哪”一眼可见
+    const starter = el('section', 'demo-card starter-guide');
+    starter.appendChild(el('div', 'demo-section-head'));
+    const starterTitle = starter.querySelector('.demo-section-head');
+    const starterTitleText = el('div');
+    starterTitleText.appendChild(el('span', 'eyebrow', '第一次用？按这 4 步走'));
+    starterTitleText.appendChild(el('h2', '', '从这里开始，不需要先懂乐理'));
+    starterTitle.appendChild(starterTitleText);
+    starter.appendChild(el('p', 'demo-muted', '平台 = 音乐灵感捕获器 + 像多邻国的闯关学习平台；8 小节实验室是核心练习场。每课只改一个变量，循环试听 + 版本对比。'));
+    const starterGrid = el('div', 'starter-steps');
+    [
+      {
+        n: '1', title: '捕获灵感', desc: '写一句话/一个画面，或上传音频、载入示例音频、选真实歌曲案例；AI 只给候选与方向。',
+        btn: '① 去捕获灵感', run: function () { showView('planner'); }
+      },
+      {
+        n: '2', title: '生成学习路线', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习路线（也可以直接走系统路线）。',
+        btn: '② 打开 AI 路线规划', run: function () { showView('planner'); }
+      },
+      {
+        n: '3', title: '进入 8 小节实验室', desc: '每课 5–10 分钟：听示例 → 在工程里动手（词曲/编曲/录音音频轨/混音/母带从上到下）→ 完成本课。',
+        btn: '③ 开始第一课', run: function () { openSystemLesson(SYSTEM_IDS[0]); }
+      },
+      {
+        n: '4', title: '试听、检查、导出', desc: '播放/循环试听 → 检查工程/词曲/混音诊断/响度 → 保存版本对比 → 导出 MIDI/JSON/WAV/分轨/DAW 交接包。',
+        btn: '④ 我的进度与导出', run: function () { showView('personal'); }
+      }
+    ].forEach(function (step) {
+      const card = el('div', 'starter-step');
+      card.appendChild(el('span', 'starter-num', step.n));
+      card.appendChild(el('h4', '', step.title));
+      card.appendChild(el('p', '', step.desc));
+      const btn = el('button', 'ghost small', step.btn);
+      btn.type = 'button';
+      btn.addEventListener('click', step.run);
+      card.appendChild(btn);
+      starterGrid.appendChild(card);
+    });
+    starter.appendChild(starterGrid);
+    root.appendChild(starter);
 
     const system = el('section', 'demo-card');
     const systemHead = el('div', 'demo-section-head');
@@ -674,8 +724,9 @@
     const shell = el('div', 'planner-shell');
     const head = el('div', 'demo-section-head');
     const title = el('div');
-    title.appendChild(el('span', 'eyebrow', 'AI 路线规划'));
+    title.appendChild(el('span', 'eyebrow', '① 灵感捕获 → ② 学习路线'));
     title.appendChild(el('h2', '', '从你想表达的东西出发'));
+    title.appendChild(el('p', 'demo-muted', '在这里捕获一次灵感并生成路线；下一步会进入 8 小节实验室。AI 只给候选与路线，不生成音频。'));
     head.appendChild(title);
     const back = el('button', 'ghost small', '回学习中心');
     back.type = 'button';
@@ -700,7 +751,19 @@
   function renderPlannerMode(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card');
-    card.appendChild(el('p', 'demo-muted', '先选一个入口。三种入口最后都会变成“想表达的东西 → 对应技法 → 学习路线”。'));
+    card.appendChild(el('p', 'demo-muted', '第 1 步：选一个灵感入口（三个都可以，点完在下一步写一句话）→ 分析意图 → 生成学习路线 → 进入 8 小节实验室。'));
+    const quickRow = el('div', 'planner-quick');
+    const quickSample = el('button', 'ghost small', '没灵感？用示例音频体验');
+    quickSample.type = 'button';
+    quickSample.addEventListener('click', function () {
+      p.mode = 'express';
+      p.step = 2;
+      renderActive();
+      loadSampleAudio();
+    });
+    const quickCase = el('span', 'demo-fine', '或者直接点下方任意一个真实歌曲案例。');
+    quickRow.append(quickSample, quickCase);
+    card.appendChild(quickRow);
     const grid = el('div', 'mode-grid');
     [
       { id: 'make', icon: '♪', title: '我想做一种音乐', desc: '描述你想要的音乐：氛围、场景、感觉。' },
@@ -1797,6 +1860,29 @@
       }
       stage.appendChild(stepsBox);
     }
+
+    // 学习路径提示：让用户知道本页从上到下的操作顺序与速跳入口
+    const learnGuide = el('div', 'learn-path-guide');
+    learnGuide.appendChild(el('p', 'demo-fine', '本页路径：① 听示例片段 → ② 在下方“当前工程（8 小节实验室）”从上到下动手（编曲 → 歌词 → 录音/音频轨 → 调音台混音 → 母带）→ ③ 点“完成本课”进入下一关。每课只改一个变量。'));
+    const jumps = el('div', 'learn-path-jumps');
+    [
+      ['跳到 8 小节实验室', '.project-strip'],
+      ['歌词与词曲对位', '.project-lyrics'],
+      ['录音 / 导入音频轨', '.project-audio-tracks'],
+      ['调音台 / 混音诊断', '.project-mix'],
+      ['母带 / 响度 / 导出', '.project-mastering']
+    ].forEach(function (pair) {
+      const btn = el('button', 'ghost small', pair[0]);
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        const target = document.querySelector(pair[1]);
+        if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else toast('这一课还没有这个区域，继续往下看');
+      });
+      jumps.appendChild(btn);
+    });
+    learnGuide.appendChild(jumps);
+    stage.appendChild(learnGuide);
 
     const fragment = el('div', 'fragment');
     const fragmentBody = el('div');
@@ -3084,6 +3170,7 @@
     if (project.source === 'audio') meta.appendChild(el('span', '', '音频转写'));
     head.appendChild(meta);
     strip.appendChild(head);
+    strip.appendChild(el('p', 'demo-fine project-guide', '8 小节实验室从上到下：编曲与乐段 → 歌词与词曲对位 → 录音/音频轨 → 调音台（EQ/压缩/发送/混音诊断）→ 母带（限制器/响度/成品 WAV/DAW 交接包）；底部是播放、检查与导出按钮。'));
 
     const offKeyCount = project.tracks.melody.filter(function (n) {
       return !DEMO.isPitchInScale(n.pitch, project.key);
