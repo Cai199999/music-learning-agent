@@ -22,7 +22,11 @@
   const LYRICS_MODEL = window.LyricsModel;
   const VOCAL_CHECK = window.VocalCheck;
   const MIX_MODEL = window.MixModel;
+  const AUDIO_TRACK_MODEL = window.AudioTrackModel;
+  const MIX_DIAGNOSIS = window.MixDiagnosis;
+  const AUDIO_STORE_MODULE = window.AudioStore;
   const OFFLINE_RENDER = window.OfflineRender;
+  const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
   const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
   const eventCategory = EVENT_MODEL.eventCategory;
@@ -40,8 +44,8 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !OFFLINE_RENDER) {
-    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel 或 OfflineRender 未加载');
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !OFFLINE_RENDER) {
+    console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、MixDiagnosis、AudioStore 或 OfflineRender 未加载');
     return;
   }
 
@@ -101,6 +105,87 @@
   let earCurrentQuestion = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
+  // Phase B：混音诊断结果（按工程 id 临时保存在内存）与电平表定时器
+  let mixDiagnosisState = null;
+  let mixMeterTimer = null;
+  // Phase B：工程音频轨录音/解码临时状态
+  let projectRecorder = null;
+  let projectRecordStream = null;
+  let projectRecordChunks = [];
+  let projectRecordStartedAt = 0;
+  let decodeAudioCtx = null;
+
+  function getDecodeAudioContext() {
+    if (!decodeAudioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error('浏览器不支持音频解码');
+      decodeAudioCtx = new Ctx();
+    }
+    return decodeAudioCtx;
+  }
+
+  function decodeAudioBlob(blob) {
+    if (!blob) return Promise.reject(new Error('缺少音频数据'));
+    let ctx;
+    try {
+      ctx = getDecodeAudioContext();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    return blob.arrayBuffer().then(function (arrayBuffer) {
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const ok = function (buffer) { if (!settled) { settled = true; resolve(buffer); } };
+        const fail = function (err) { if (!settled) { settled = true; reject(err || new Error('音频解码失败')); } };
+        try {
+          const maybe = ctx.decodeAudioData(arrayBuffer, ok, fail);
+          if (maybe && typeof maybe.then === 'function') maybe.then(ok, fail);
+        } catch (err) {
+          fail(err);
+        }
+      });
+    });
+  }
+
+  // 播放/离线渲染前，把音频轨的 IndexedDB Blob 解码并挂到 config.audioClips[].buffer
+  // 注意：带 buffer 的 config 只能传给音频引擎/离线渲染，绝不能写入事件日志或 localStorage
+  function attachAudioBuffers(config) {
+    const clips = Array.isArray(config.audioClips) ? config.audioClips : [];
+    if (!clips.length || !AUDIO_STORE) {
+      return Promise.resolve(Object.assign({}, config, { audioClips: [] }));
+    }
+    const tasks = clips.map(function (clip) {
+      if (!clip || !clip.blobKey) return Promise.resolve(null);
+      return AUDIO_STORE.get(clip.blobKey).then(function (blob) {
+        if (!blob) return null;
+        return decodeAudioBlob(blob).then(function (buffer) {
+          return Object.assign({}, clip, { buffer: buffer });
+        });
+      }).catch(function () {
+        return null;
+      });
+    });
+    return Promise.all(tasks).then(function (list) {
+      return Object.assign({}, config, { audioClips: list.filter(Boolean) });
+    });
+  }
+
+  function playPreparedConfig(config, looping) {
+    return attachAudioBuffers(config).then(function (prepared) {
+      if (looping) audio.playLooping(prepared);
+      else audio.playLoop(prepared);
+      return prepared;
+    }).catch(function (err) {
+      toast('播放失败：' + (err && err.message ? err.message : '未知错误'));
+      return null;
+    });
+  }
+
+  function mixTrackLabelForProject(project, track) {
+    if (MIX_MODEL.TRACK_LABELS[track]) return MIX_MODEL.TRACK_LABELS[track];
+    const found = (project.audioTracks || []).filter(function (item) { return item.id === track; })[0];
+    return found ? found.name : track;
+  }
 
   // ============================================================
   // 工具
@@ -2188,8 +2273,9 @@
     const audition = el('button', 'primary small', '试听本小节');
     audition.type = 'button';
     audition.addEventListener('click', function () {
-      audio.playLoop(DEMO.projectBarConfig(project, bar));
-      logEvent('bar_auditioned', { input: { bar: bar }, output: { config: DEMO.projectBarConfig(project, bar) } });
+      const cfg = DEMO.projectBarConfig(project, bar);
+      playPreparedConfig(cfg, false);
+      logEvent('bar_auditioned', { input: { bar: bar }, output: { config: cfg, audioClipCount: (cfg.audioClips || []).length } });
       loopBar.textContent = '循环本小节';
       toast('试听第 ' + (bar + 1) + ' 小节（只播放本小节）');
     });
@@ -2203,7 +2289,7 @@
         toast('已停止循环');
         return;
       }
-      audio.playLooping(DEMO.projectBarConfig(project, bar));
+      playPreparedConfig(DEMO.projectBarConfig(project, bar), true);
       logEvent('bar_loop_toggled', { input: { bar: bar, on: true }, output: {} });
       loopBar.textContent = '停止循环';
       toast('循环播放第 ' + (bar + 1) + ' 小节（再点停止）');
@@ -2437,113 +2523,530 @@
   }
 
   // 轨道基础参数（Phase A）：音量/声像/静音/独奏，实时试听与离线 WAV 共用
-  function renderMixPanel(project) {
+  function appendRangeControl(parent, options) {
+    const field = el('label', 'project-mix-field');
+    field.appendChild(el('span', '', options.label));
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(options.min);
+    input.max = String(options.max);
+    input.step = String(options.step);
+    input.value = String(options.value);
+    input.setAttribute('aria-label', options.ariaLabel);
+    const valueSpan = el('span', 'project-mix-value', options.format(Number(options.value)));
+    input.addEventListener('input', function () {
+      valueSpan.textContent = options.format(Number(input.value));
+    });
+    input.addEventListener('change', function () {
+      options.onChange(Number(input.value));
+    });
+    field.append(input, valueSpan);
+    parent.appendChild(field);
+    return input;
+  }
+
+  function appendToggleControl(parent, options) {
+    const label = el('label', 'project-mix-toggle');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = !!options.checked;
+    checkbox.title = options.title || '';
+    checkbox.setAttribute('aria-label', options.ariaLabel);
+    checkbox.addEventListener('change', function () {
+      options.onChange(checkbox.checked);
+    });
+    label.appendChild(checkbox);
+    label.appendChild(document.createTextNode(options.label));
+    parent.appendChild(label);
+    return checkbox;
+  }
+
+  function startMixMeterLoop() {
+    if (mixMeterTimer) return;
+    mixMeterTimer = setInterval(function () {
+      const fills = document.querySelectorAll('.project-mix-meter-fill');
+      if (!fills.length) {
+        clearInterval(mixMeterTimer);
+        mixMeterTimer = null;
+        return;
+      }
+      const levels = audio.getTrackLevels ? audio.getTrackLevels() : {};
+      Array.prototype.forEach.call(fills, function (fill) {
+        const track = fill.getAttribute('data-track');
+        const peak = levels[track] ? levels[track].peak : 0;
+        fill.style.width = Math.round(Math.max(0, Math.min(1, peak)) * 100) + '%';
+      });
+    }, 150);
+  }
+
+  // 轨道混音面板（Phase B）：每轨可调音量/声像/静音/独奏/三段 EQ/压缩/混响延迟发送 + 电平表 + 混音诊断
+  function renderMixPanel(project, lesson) {
     const wrap = el('div', 'project-mix');
-    wrap.appendChild(el('h4', '', '轨道基础参数（实时试听与导出 WAV 共用）'));
-    wrap.appendChild(el('p', 'demo-fine', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。'));
-    MIX_MODEL.TRACKS.forEach(function (track) {
+    wrap.appendChild(el('h4', '', '调音台（实时试听、离线 WAV 与混音诊断共用）'));
+    wrap.appendChild(el('p', 'demo-fine', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。电平表需播放工程时查看。'));
+
+    function commitMix(track, patch, field, value, toastText) {
+      const res = DEMO.setProjectTrackMix(project, track, patch);
+      logEvent('track_mix_changed', {
+        input: { track: track, field: field, value: value },
+        output: {
+          changed: res.changed,
+          before: res.before,
+          after: res.after,
+          audible: MIX_MODEL.isTrackAudible(project.mix, track),
+          barTracks: DEMO.projectBarTracks(project)
+        }
+      });
+      save();
+      renderActive();
+      if (toastText && res.changed) toast(toastText);
+    }
+
+    const trackIds = MIX_MODEL.allTrackIds(project.mix);
+    trackIds.forEach(function (track) {
       const current = MIX_MODEL.getTrackMix(project.mix, track);
+      const label = mixTrackLabelForProject(project, track);
       const row = el('div', 'project-mix-row');
-      row.appendChild(el('span', 'project-mix-track', MIX_MODEL.TRACK_LABELS[track]));
+      row.setAttribute('data-track', track);
+      row.appendChild(el('span', 'project-mix-track', label));
+      const meter = el('span', 'project-mix-meter');
+      meter.title = label + '实时电平（播放时显示）';
+      const meterFill = el('i', 'project-mix-meter-fill');
+      meterFill.setAttribute('data-track', track);
+      meter.appendChild(meterFill);
+      row.appendChild(meter);
 
-      const gainField = el('label', 'project-mix-field');
-      gainField.appendChild(el('span', '', '音量'));
-      const gainInput = document.createElement('input');
-      gainInput.type = 'range';
-      gainInput.min = String(MIX_MODEL.LIMITS.gainMin);
-      gainInput.max = String(MIX_MODEL.LIMITS.gainMax);
-      gainInput.step = '0.05';
-      gainInput.value = String(current.gain);
-      gainInput.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + '音量');
-      const gainValue = el('span', 'project-mix-value', MIX_MODEL.formatGainLabel(current.gain));
-      gainInput.addEventListener('input', function () {
-        gainValue.textContent = MIX_MODEL.formatGainLabel(Number(gainInput.value));
+      appendRangeControl(row, {
+        label: '音量', ariaLabel: label + '音量',
+        min: MIX_MODEL.LIMITS.gainMin, max: MIX_MODEL.LIMITS.gainMax, step: 0.05,
+        value: current.gain, format: MIX_MODEL.formatGainLabel,
+        onChange: function (value) {
+          commitMix(track, { gain: value }, 'gain', value, label + '音量：' + MIX_MODEL.formatGainLabel(value));
+        }
       });
-      gainInput.addEventListener('change', function () {
-        const res = DEMO.setProjectTrackMix(project, track, { gain: Number(gainInput.value) });
-        logEvent('track_mix_changed', {
-          input: { track: track, field: 'gain', value: Number(gainInput.value) },
+      appendRangeControl(row, {
+        label: '声像', ariaLabel: label + '声像',
+        min: MIX_MODEL.LIMITS.panMin, max: MIX_MODEL.LIMITS.panMax, step: 0.05,
+        value: current.pan, format: MIX_MODEL.formatPanLabel,
+        onChange: function (value) {
+          commitMix(track, { pan: value }, 'pan', value, label + '声像：' + MIX_MODEL.formatPanLabel(value));
+        }
+      });
+      appendRangeControl(row, {
+        label: '混响', ariaLabel: label + '混响发送',
+        min: MIX_MODEL.LIMITS.sendMin, max: MIX_MODEL.LIMITS.sendMax, step: 0.05,
+        value: current.reverbSend, format: MIX_MODEL.formatSendLabel,
+        onChange: function (value) {
+          commitMix(track, { reverbSend: value }, 'reverbSend', value, label + '混响发送：' + MIX_MODEL.formatSendLabel(value));
+        }
+      });
+      appendRangeControl(row, {
+        label: '延迟', ariaLabel: label + '延迟发送',
+        min: MIX_MODEL.LIMITS.sendMin, max: MIX_MODEL.LIMITS.sendMax, step: 0.05,
+        value: current.delaySend, format: MIX_MODEL.formatSendLabel,
+        onChange: function (value) {
+          commitMix(track, { delaySend: value }, 'delaySend', value, label + '延迟发送：' + MIX_MODEL.formatSendLabel(value));
+        }
+      });
+      appendToggleControl(row, {
+        label: '静音', ariaLabel: label + '静音', checked: current.mute,
+        title: '该轨静音（播放与导出都不发声）',
+        onChange: function (checked) {
+          commitMix(track, { mute: checked }, 'mute', checked, label + (checked ? '已静音' : '取消静音'));
+        }
+      });
+      appendToggleControl(row, {
+        label: '独奏', ariaLabel: label + '独奏', checked: current.solo,
+        title: '只播放独奏轨（其它轨自动静音）',
+        onChange: function (checked) {
+          commitMix(track, { solo: checked }, 'solo', checked, label + (checked ? '独奏' : '取消独奏'));
+        }
+      });
+
+      const more = document.createElement('details');
+      more.className = 'project-mix-more';
+      const summary = document.createElement('summary');
+      summary.textContent = 'EQ / 压缩';
+      more.appendChild(summary);
+      ['low', 'mid', 'high'].forEach(function (band) {
+        const bandLabel = { low: '低频', mid: '中频', high: '高频' }[band];
+        appendRangeControl(more, {
+          label: bandLabel + ' EQ', ariaLabel: label + bandLabel + 'EQ',
+          min: MIX_MODEL.LIMITS.eqMin, max: MIX_MODEL.LIMITS.eqMax, step: 1,
+          value: current.eq[band], format: MIX_MODEL.formatDbLabel,
+          onChange: function (value) {
+            const patch = { eq: {} };
+            patch.eq[band] = value;
+            commitMix(track, patch, 'eq.' + band, value, label + bandLabel + ' EQ：' + MIX_MODEL.formatDbLabel(value));
+          }
+        });
+      });
+      appendToggleControl(more, {
+        label: '启用压缩', ariaLabel: label + '压缩开关', checked: current.comp.enabled,
+        title: '对该轨启用压缩器',
+        onChange: function (checked) {
+          commitMix(track, { comp: { enabled: checked } }, 'comp.enabled', checked, label + '压缩' + (checked ? '开启' : '关闭'));
+        }
+      });
+      appendRangeControl(more, {
+        label: '压缩阈值', ariaLabel: label + '压缩阈值',
+        min: MIX_MODEL.LIMITS.compThresholdMin, max: MIX_MODEL.LIMITS.compThresholdMax, step: 1,
+        value: current.comp.threshold, format: function (v) { return Math.round(v) + ' dB'; },
+        onChange: function (value) {
+          commitMix(track, { comp: { threshold: value } }, 'comp.threshold', value, label + '压缩阈值：' + value + ' dB');
+        }
+      });
+      appendRangeControl(more, {
+        label: '压缩比', ariaLabel: label + '压缩比',
+        min: MIX_MODEL.LIMITS.compRatioMin, max: MIX_MODEL.LIMITS.compRatioMax, step: 0.5,
+        value: current.comp.ratio, format: function (v) { return v + ':1'; },
+        onChange: function (value) {
+          commitMix(track, { comp: { ratio: value } }, 'comp.ratio', value, label + '压缩比：' + value + ':1');
+        }
+      });
+      row.appendChild(more);
+      wrap.appendChild(row);
+    });
+
+    const actions = el('div', 'project-mix-actions');
+    const diagnoseBtn = el('button', 'ghost small', '混音诊断');
+    diagnoseBtn.type = 'button';
+    diagnoseBtn.title = '离线渲染当前混音，分析峰值/削波/响度/频段/动态并给出可操作提示';
+    diagnoseBtn.addEventListener('click', function () { runMixDiagnosis(project, lesson); });
+    actions.appendChild(diagnoseBtn);
+
+    if (mixDiagnosisState && mixDiagnosisState.projectId === project.id) {
+      const report = mixDiagnosisState.report;
+      const box = el('div', 'mix-diagnosis' + (report.ok ? '' : ' warn'));
+      box.appendChild(el('strong', '', '最近一次混音诊断：'));
+      box.appendChild(document.createTextNode(report.summary));
+      if (report.issues && report.issues.length) {
+        const list = el('ul', 'check-issues');
+        report.issues.forEach(function (item) {
+          list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
+        });
+        box.appendChild(list);
+      }
+      box.appendChild(el('p', 'demo-fine', report.limitations.join(' ')));
+      actions.appendChild(box);
+    }
+    wrap.appendChild(actions);
+    setTimeout(startMixMeterLoop, 0);
+    return wrap;
+  }
+
+  function stopProjectRecording() {
+    if (projectRecorder && projectRecorder.state === 'recording') {
+      try { projectRecorder.stop(); } catch (err) { /* 忽略 */ }
+    }
+  }
+
+  function finishRecordedBlob(project, blob, elapsedSec, mimeType) {
+    decodeAudioBlob(blob).then(function (buffer) {
+      return buffer.duration || elapsedSec;
+    }).catch(function () {
+      return elapsedSec || 1;
+    }).then(function (durationSec) {
+      const safeDuration = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, durationSec || 1));
+      const blobKey = AUDIO_STORE_MODULE.createBlobKey('rec');
+      return AUDIO_STORE.put(blobKey, blob).then(function () {
+        const res = DEMO.addProjectAudioTrack(project, {
+          name: '录音 ' + ((project.audioTracks ? project.audioTracks.length : 0) + 1),
+          kind: 'vocal',
+          source: 'recording',
+          blobKey: blobKey,
+          mimeType: mimeType,
+          sourceDurationSec: safeDuration,
+          durationSec: safeDuration,
+          startBar: 0
+        });
+        if (!res.changed) throw new Error(res.reason || '无法添加音频轨');
+        logEvent('audio_track_recorded', {
+          input: { projectId: project.id, durationSec: safeDuration, mimeType: mimeType, bytes: blob.size },
           output: {
-            changed: res.changed,
-            before: res.before,
-            after: res.after,
-            audible: MIX_MODEL.isTrackAudible(project.mix, track),
-            barTracks: DEMO.projectBarTracks(project)
+            trackId: res.track.id,
+            audioTrackCount: project.audioTracks.length,
+            blobKey: blobKey,
+            persisted: AUDIO_STORE.isPersistent()
           }
         });
         save();
         renderActive();
-        toast(MIX_MODEL.TRACK_LABELS[track] + '音量：' + MIX_MODEL.formatGainLabel(res.after.gain));
+        toast('录音已加入音频轨：' + safeDuration.toFixed(2) + ' 秒（本地保存）');
       });
-      gainField.append(gainInput, gainValue);
-      row.appendChild(gainField);
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '保存录音失败');
+      logEvent('audio_track_record_failed', {
+        input: { projectId: project.id, phase: 'save' },
+        output: { error: message }
+      });
+      toast('保存录音失败：' + message);
+    });
+  }
 
-      const panField = el('label', 'project-mix-field');
-      panField.appendChild(el('span', '', '声像'));
-      const panInput = document.createElement('input');
-      panInput.type = 'range';
-      panInput.min = String(MIX_MODEL.LIMITS.panMin);
-      panInput.max = String(MIX_MODEL.LIMITS.panMax);
-      panInput.step = '0.05';
-      panInput.value = String(current.pan);
-      panInput.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + '声像');
-      const panValue = el('span', 'project-mix-value', MIX_MODEL.formatPanLabel(current.pan));
-      panInput.addEventListener('input', function () {
-        panValue.textContent = MIX_MODEL.formatPanLabel(Number(panInput.value));
+  function startProjectRecording(project) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast('当前浏览器不支持录音；可以改用“导入音频文件”');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      projectRecordStream = stream;
+      const chunks = [];
+      projectRecordChunks = chunks;
+      const mr = new window.MediaRecorder(stream);
+      projectRecorder = mr;
+      projectRecordStartedAt = Date.now();
+      mr.ondataavailable = function (event) {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      mr.onstop = function () {
+        const elapsed = (Date.now() - projectRecordStartedAt) / 1000;
+        const mimeType = mr.mimeType || (chunks[0] && chunks[0].type) || 'audio/webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        projectRecordChunks = [];
+        projectRecorder = null;
+        if (projectRecordStream) {
+          try { projectRecordStream.getTracks().forEach(function (track) { track.stop(); }); } catch (err) { /* 忽略 */ }
+          projectRecordStream = null;
+        }
+        // 用户可能在录音期间切换了视图：以当前激活工程为准，找不到则仍写回原工程
+        finishRecordedBlob(project, blob, elapsed, mimeType);
+      };
+      mr.start();
+      logEvent('audio_track_record_started', {
+        input: { projectId: project.id, bars: project.bars, tempo: project.tempo },
+        output: { mimeType: mr.mimeType || '' }
       });
-      panInput.addEventListener('change', function () {
-        const res = DEMO.setProjectTrackMix(project, track, { pan: Number(panInput.value) });
-        logEvent('track_mix_changed', {
-          input: { track: track, field: 'pan', value: Number(panInput.value) },
-          output: {
-            changed: res.changed,
-            before: res.before,
-            after: res.after,
-            audible: MIX_MODEL.isTrackAudible(project.mix, track),
-            barTracks: DEMO.projectBarTracks(project)
-          }
-        });
-        save();
-        renderActive();
-        toast(MIX_MODEL.TRACK_LABELS[track] + '声像：' + MIX_MODEL.formatPanLabel(res.after.pan));
+      renderActive();
+      toast('开始录音（可点“循环播放”跟唱），再点“停止录音”');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : '无法访问麦克风';
+      logEvent('audio_track_record_failed', {
+        input: { projectId: project.id, phase: 'getUserMedia' },
+        output: { error: message }
       });
-      panField.append(panInput, panValue);
-      row.appendChild(panField);
+      toast('录音失败：' + message);
+    });
+  }
 
-      function appendToggle(fieldName, labelText, titleText) {
-        const label = el('label', 'project-mix-toggle');
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = !!current[fieldName];
-        checkbox.title = titleText;
-        checkbox.setAttribute('aria-label', MIX_MODEL.TRACK_LABELS[track] + labelText);
-        checkbox.addEventListener('change', function () {
-          const patch = {};
-          patch[fieldName] = checkbox.checked;
-          const res = DEMO.setProjectTrackMix(project, track, patch);
-          logEvent('track_mix_changed', {
-            input: { track: track, field: fieldName, value: checkbox.checked },
+  // 录音 / 导入音频轨面板（Phase B / B1）：音频只存 IndexedDB，工程内可裁剪/对齐/淡入淡出
+  function renderAudioTracksPanel(project, lesson) {
+    const wrap = el('div', 'project-audio-tracks');
+    wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存）'));
+    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录一条人声/乐器或导入外部音频，再对齐小节、裁剪、淡入淡出，并在调音台里混音。'));
+
+    const actions = el('div', 'project-audio-actions');
+    const recording = !!(projectRecorder && projectRecorder.state === 'recording');
+    const recordBtn = el('button', recording ? 'primary small' : 'ghost small', recording ? '停止录音' : '开始录音');
+    recordBtn.type = 'button';
+    recordBtn.title = '浏览器本地录音：开始后可先循环播放工程跟唱，再点停止';
+    recordBtn.addEventListener('click', function () {
+      if (projectRecorder && projectRecorder.state === 'recording') {
+        stopProjectRecording();
+      } else {
+        startProjectRecording(project);
+      }
+    });
+    actions.appendChild(recordBtn);
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'audio/*';
+    fileInput.className = 'project-audio-file-input';
+    fileInput.style.position = 'absolute';
+    fileInput.style.left = '-9999px';
+    fileInput.style.width = '1px';
+    fileInput.style.height = '1px';
+    fileInput.style.opacity = '0';
+    fileInput.addEventListener('change', function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      decodeAudioBlob(file).then(function (buffer) {
+        const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, buffer.duration || 1));
+        const blobKey = AUDIO_STORE_MODULE.createBlobKey('import');
+        return AUDIO_STORE.put(blobKey, file).then(function () {
+          const res = DEMO.addProjectAudioTrack(project, {
+            name: file.name.replace(/\.[^.]+$/, '').slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH) || '导入音频',
+            kind: 'instrument',
+            source: 'import',
+            blobKey: blobKey,
+            mimeType: file.type || 'audio/*',
+            fileName: file.name,
+            sourceDurationSec: durationSec,
+            durationSec: durationSec,
+            startBar: 0
+          });
+          if (!res.changed) throw new Error(res.reason || '无法添加音频轨');
+          logEvent('audio_track_imported', {
+            input: { projectId: project.id, fileName: file.name, sizeBytes: file.size, mimeType: file.type || '' },
             output: {
-              changed: res.changed,
-              before: res.before,
-              after: res.after,
-              audible: MIX_MODEL.isTrackAudible(project.mix, track),
-              barTracks: DEMO.projectBarTracks(project)
+              trackId: res.track.id,
+              durationSec: durationSec,
+              audioTrackCount: project.audioTracks.length,
+              blobKey: blobKey,
+              persisted: AUDIO_STORE.isPersistent()
             }
           });
           save();
           renderActive();
-          toast(MIX_MODEL.TRACK_LABELS[track] + (checkbox.checked ? '已' : '取消') + labelText);
+          toast('已导入音频轨：' + file.name + '（' + durationSec.toFixed(2) + ' 秒）');
         });
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(labelText));
-        return label;
+      }).catch(function (err) {
+        const message = err && err.message ? err.message : '音频导入失败';
+        logEvent('audio_track_import_failed', {
+          input: { projectId: project.id, fileName: file.name, sizeBytes: file.size },
+          output: { error: message }
+        });
+        toast('导入失败：' + message);
+      }).then(function () {
+        fileInput.value = '';
+      });
+    });
+    const importBtn = el('button', 'ghost small', '导入音频文件');
+    importBtn.type = 'button';
+    importBtn.addEventListener('click', function () {
+      fileInput.value = '';
+      fileInput.click();
+    });
+    actions.append(importBtn, fileInput);
+    actions.appendChild(el('span', 'demo-fine', AUDIO_STORE && AUDIO_STORE.isPersistent()
+      ? '存储：IndexedDB（本机）'
+      : '存储：内存（刷新会丢失）'));
+    wrap.appendChild(actions);
+
+    const list = project.audioTracks || [];
+    if (!list.length) {
+      wrap.appendChild(el('p', 'demo-fine', '还没有音频轨。可以先“开始录音”或“导入音频文件”；导入后会自动出现在调音台通道里。'));
+    }
+    list.forEach(function (track, index) {
+      const row = el('div', 'audio-track-row');
+      row.setAttribute('data-track-id', track.id);
+
+      function logEdit(field, value, res) {
+        logEvent('audio_track_edited', {
+          input: { trackId: track.id, field: field, value: value },
+          output: { changed: res.changed, before: res.before, after: res.after, audioTrackCount: project.audioTracks.length }
+        });
+        save();
+        renderActive();
+        if (res.changed) toast('已更新音频轨：' + track.name);
       }
-      row.appendChild(appendToggle('mute', '静音', '该轨静音（播放与导出都不发声）'));
-      row.appendChild(appendToggle('solo', '独奏', '只播放独奏轨（其它轨自动静音）'));
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'audio-track-name';
+      nameInput.value = track.name;
+      nameInput.maxLength = AUDIO_TRACK_MODEL.MAX_NAME_LENGTH;
+      nameInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨名称');
+      nameInput.addEventListener('change', function () {
+        const res = DEMO.updateProjectAudioTrack(project, track.id, { name: nameInput.value });
+        logEdit('name', nameInput.value, res);
+      });
+      row.appendChild(nameInput);
+
+      const kindSelect = document.createElement('select');
+      kindSelect.className = 'audio-track-kind';
+      kindSelect.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨类型');
+      AUDIO_TRACK_MODEL.KINDS.forEach(function (kind) {
+        const option = document.createElement('option');
+        option.value = kind.id;
+        option.textContent = kind.label;
+        kindSelect.appendChild(option);
+      });
+      kindSelect.value = track.kind;
+      kindSelect.addEventListener('change', function () {
+        const res = DEMO.updateProjectAudioTrack(project, track.id, { kind: kindSelect.value });
+        logEdit('kind', kindSelect.value, res);
+      });
+      row.appendChild(kindSelect);
+
+      appendAudioNumber(row, {
+        label: '起始小节', ariaLabel: '第 ' + (index + 1) + ' 条音频轨起始小节',
+        min: 1, max: project.bars, step: 1, value: track.startBar + 1,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { startBar: value - 1 });
+          logEdit('startBar', value - 1, res);
+        }
+      });
+      appendAudioNumber(row, {
+        label: '裁剪起点(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨裁剪起点',
+        min: 0, max: Math.max(0, track.sourceDurationSec - AUDIO_TRACK_MODEL.MIN_CLIP_SEC), step: 0.05, value: track.offsetSec,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { offsetSec: value });
+          logEdit('offsetSec', value, res);
+        }
+      });
+      appendAudioNumber(row, {
+        label: '时长(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨时长',
+        min: AUDIO_TRACK_MODEL.MIN_CLIP_SEC,
+        max: Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, track.sourceDurationSec - track.offsetSec),
+        step: 0.05, value: track.durationSec,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { durationSec: value });
+          logEdit('durationSec', value, res);
+        }
+      });
+      appendAudioNumber(row, {
+        label: '淡入(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡入',
+        min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeInSec,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { fadeInSec: value });
+          logEdit('fadeInSec', value, res);
+        }
+      });
+      appendAudioNumber(row, {
+        label: '淡出(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡出',
+        min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeOutSec,
+        onChange: function (value) {
+          const res = DEMO.updateProjectAudioTrack(project, track.id, { fadeOutSec: value });
+          logEdit('fadeOutSec', value, res);
+        }
+      });
+
+      const span = AUDIO_TRACK_MODEL.trackSpanBars(track, project.tempo);
+      row.appendChild(el('span', 'audio-track-meta',
+        AUDIO_TRACK_MODEL.kindLabel(track.kind) + ' · 第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) + ' 小节 · 源 ' +
+        AUDIO_TRACK_MODEL.formatSeconds(track.sourceDurationSec) + ' · ' + track.source));
+
+      const removeBtn = el('button', 'ghost small', '删除');
+      removeBtn.type = 'button';
+      removeBtn.addEventListener('click', function () {
+        const removed = DEMO.removeProjectAudioTrack(project, track.id);
+        if (!removed.changed) return;
+        if (track.blobKey && AUDIO_STORE) {
+          AUDIO_STORE.delete(track.blobKey).catch(function () { /* 删除 Blob 失败不影响元数据清理 */ });
+        }
+        logEvent('audio_track_removed', {
+          input: { trackId: track.id, name: track.name, blobKey: track.blobKey },
+          output: { audioTrackCount: project.audioTracks.length, mixChannels: Object.keys(project.mix.tracks) }
+        });
+        save();
+        renderActive();
+        toast('已删除音频轨：' + track.name);
+      });
+      row.appendChild(removeBtn);
       wrap.appendChild(row);
     });
     return wrap;
+  }
+
+  function appendAudioNumber(parent, options) {
+    const field = el('label', 'audio-track-field');
+    field.appendChild(el('span', '', options.label));
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = String(options.min);
+    input.max = String(options.max);
+    input.step = String(options.step);
+    input.value = String(options.value);
+    input.className = 'audio-track-number';
+    input.setAttribute('aria-label', options.ariaLabel);
+    input.addEventListener('change', function () {
+      options.onChange(Number(input.value));
+    });
+    field.appendChild(input);
+    parent.appendChild(field);
+    return input;
   }
 
   function renderProjectStrip(lesson, context) {
@@ -2619,6 +3122,14 @@
         drumTag.title = DEMO.drumPatternLabel(barDrum);
         cell.appendChild(drumTag);
       }
+      (project.audioTracks || []).forEach(function (audioTrack) {
+        if (audioTrack.startBar !== bar) return;
+        const span = AUDIO_TRACK_MODEL.trackSpanBars(audioTrack, project.tempo);
+        const audioTag = el('div', 'project-audio-tag', '♪ ' + audioTrack.name);
+        audioTag.title = AUDIO_TRACK_MODEL.kindLabel(audioTrack.kind) + ' · 第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) +
+          ' 小节 · ' + AUDIO_TRACK_MODEL.formatSeconds(audioTrack.durationSec);
+        cell.appendChild(audioTag);
+      });
       bars.appendChild(cell);
     }
     strip.appendChild(bars);
@@ -2748,10 +3259,10 @@
         const cfg = DEMO.projectSectionConfig(project, index);
         if (!cfg) return;
         DEMO.applyParams(project, state.practice.settings || {});
-        audio.playLoop(cfg);
+        playPreparedConfig(cfg, false);
         logEvent('section_auditioned', {
           input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
-          output: { bars: cfg.bars, melodyCount: cfg.melody.length, drums: cfg.drums }
+          output: { bars: cfg.bars, melodyCount: cfg.melody.length, drums: cfg.drums, audioClipCount: (cfg.audioClips || []).length }
         });
         toast('试听乐段：' + sec.name + '（' + sec.bars + ' 小节）');
       });
@@ -2763,10 +3274,10 @@
         const cfg = DEMO.projectSectionConfig(project, index);
         if (!cfg) return;
         DEMO.applyParams(project, state.practice.settings || {});
-        audio.playLooping(cfg);
+        playPreparedConfig(cfg, true);
         logEvent('section_looped', {
           input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
-          output: { bars: cfg.bars, melodyCount: cfg.melody.length }
+          output: { bars: cfg.bars, melodyCount: cfg.melody.length, audioClipCount: (cfg.audioClips || []).length }
         });
         toast('循环乐段：' + sec.name + '（点“停止”结束）');
       });
@@ -2924,7 +3435,8 @@
     arrange.appendChild(instRow);
     strip.appendChild(arrange);
     strip.appendChild(renderLyricsPanel(project, lesson));
-    strip.appendChild(renderMixPanel(project));
+    strip.appendChild(renderAudioTracksPanel(project, lesson));
+    strip.appendChild(renderMixPanel(project, lesson));
 
     if (offKeyCount > 0) {
       strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
@@ -2936,13 +3448,14 @@
     play.addEventListener('click', function () {
       DEMO.applyParams(project, state.practice.settings || {});
       save();
-      audio.playLoop(DEMO.projectToLoopConfig(project));
+      const cfg = DEMO.projectToLoopConfig(project);
+      playPreparedConfig(cfg, false);
       logEvent('project_played', {
         input: { tempo: project.tempo, key: project.key, bars: project.bars },
-        output: { config: DEMO.projectToLoopConfig(project) }
+        output: { config: cfg, audioClipCount: (cfg.audioClips || []).length }
       });
       loopPlay.textContent = '循环播放';
-      toast('播放你的 8 小节工程');
+      toast('播放你的工程');
     });
     const loopPlay = el('button', 'ghost small', '循环播放');
     loopPlay.type = 'button';
@@ -2956,8 +3469,9 @@
       }
       DEMO.applyParams(project, state.practice.settings || {});
       save();
-      audio.playLooping(DEMO.projectToLoopConfig(project));
-      logEvent('loop_toggled', { input: { on: true }, output: { tempo: project.tempo, bars: project.bars } });
+      const cfg = DEMO.projectToLoopConfig(project);
+      playPreparedConfig(cfg, true);
+      logEvent('loop_toggled', { input: { on: true }, output: { tempo: project.tempo, bars: project.bars, audioClipCount: (cfg.audioClips || []).length } });
       loopPlay.textContent = '停止循环';
       toast('循环播放 8 小节工程（再点停止）');
     });
@@ -3027,8 +3541,12 @@
     json.addEventListener('click', function () { exportProjectJson(project); });
     const wav = el('button', 'ghost small', '导出 WAV');
     wav.type = 'button';
-    wav.title = '离线渲染当前 8 小节工程为 WAV（含配器/轨道参数与尾音，浏览器本地生成）';
+    wav.title = '离线渲染当前工程为 WAV（含音频轨、调音台参数与尾音，浏览器本地生成）';
     wav.addEventListener('click', function () { exportProjectWav(project); });
+    const stems = el('button', 'ghost small', '导出分轨');
+    stems.type = 'button';
+    stems.title = '逐轨离线渲染为 WAV 分轨（保留乐段配器与轨道参数，不受静音/独奏影响）';
+    stems.addEventListener('click', function () { exportProjectStems(project); });
     const edit = el('button', (editing ? 'primary' : 'ghost') + ' small', editing ? '收起编辑' : '编辑旋律');
     edit.type = 'button';
     edit.addEventListener('click', function () {
@@ -3183,7 +3701,7 @@
     const reset = el('button', 'ghost small', '清空工程');
     reset.type = 'button';
     reset.addEventListener('click', function () { resetProject(project); });
-    actions.append(play, loopPlay, stop, metro, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json, wav);
+    actions.append(play, loopPlay, stop, metro, check, edit, saveVer, versionBtn, importMidi, importJson, midi, json, wav, stems);
     if (offKeyCount > 0) {
       const snap = el('button', 'ghost small', '把调外音移到调内');
       snap.type = 'button';
@@ -3204,8 +3722,8 @@
     strip.appendChild(midiInput);
     strip.appendChild(jsonInput);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
-      ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。轻量工程：8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 轨道基础参数，可导出 MIDI / JSON / WAV。'
-      : '轻量工程：8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 轨道基础参数；可导出 MIDI / JSON / WAV；不含录音、完整混音与母带。'));
+      ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 录音/导入音频轨 + 调音台（EQ/压缩/混响延迟/电平表/诊断），可导出 MIDI / JSON / 混音 WAV / 分轨。'
+      : '8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 录音/导入音频轨（本地 IndexedDB）+ 调音台（音量/声像/EQ/压缩/混响/延迟/电平表/混音诊断）；可导出 MIDI / JSON / 混音 WAV / 分轨；不含母带。'));
     if (editing) strip.appendChild(renderProjectEditor(project, editing));
     if (versionOpen) strip.appendChild(renderProjectVersions(project));
 
@@ -3351,14 +3869,20 @@
       tempo: config.tempo,
       key: project.key,
       melodyCount: config.melody.length,
+      audioTrackCount: (project.audioTracks || []).length,
+      audioClipCount: (config.audioClips || []).length,
       mix: config.mix,
       barTracks: config.barTracks
     };
-    toast('正在离线渲染 8 小节 WAV…');
-    OFFLINE_RENDER.renderWav(config, {
-      sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
-      tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
-      channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+    toast('正在离线渲染混音 WAV…');
+    let renderedClipCount = 0;
+    attachAudioBuffers(config).then(function (prepared) {
+      renderedClipCount = (prepared.audioClips || []).length;
+      return OFFLINE_RENDER.renderWav(prepared, {
+        sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+        tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
+        channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+      });
     }).then(function (result) {
       const fileName = OFFLINE_RENDER.buildWavFileName(project);
       downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
@@ -3375,7 +3899,8 @@
           frames: result.meta.frames,
           peakBefore: result.meta.peakBefore,
           peakAfter: result.meta.peakAfter,
-          peakGuardApplied: result.meta.peakGuardApplied
+          peakGuardApplied: result.meta.peakGuardApplied,
+          audioClipsRendered: renderedClipCount
         }
       });
       toast('已导出 WAV：' + fileName + '（' + result.meta.durationSec + ' 秒）');
@@ -3386,6 +3911,161 @@
         output: { error: message }
       });
       toast('WAV 导出失败：' + message);
+    });
+  }
+
+  // 混音诊断：离线渲染当前混音 → 复用 audio-analysis 特征 → MixDiagnosis 教学提示
+  function runMixDiagnosis(project, lesson) {
+    if (!window.AudioAnalysis) {
+      toast('音频分析模块未加载');
+      return;
+    }
+    DEMO.applyParams(project, state.practice.settings || {});
+    const baseConfig = DEMO.projectToLoopConfig(project);
+    const activeAudioCount = (project.audioTracks || []).filter(function (track) {
+      return MIX_MODEL.isTrackAudible(project.mix, track.id);
+    }).length;
+    toast('正在离线渲染并诊断混音…');
+    let renderedClipCount = 0;
+    attachAudioBuffers(baseConfig).then(function (prepared) {
+      renderedClipCount = (prepared.audioClips || []).length;
+      return OFFLINE_RENDER.renderPcm(prepared, {
+        sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+        tailSec: 0.5,
+        channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+      });
+    }).then(function (rendered) {
+      const channels = rendered.channels || [];
+      const frames = channels[0] ? channels[0].length : 0;
+      const mono = new Float32Array(frames);
+      const channelCount = Math.max(1, channels.length);
+      for (let i = 0; i < frames; i += 1) {
+        let sum = 0;
+        for (let ch = 0; ch < channels.length; ch += 1) sum += channels[ch][i] || 0;
+        mono[i] = sum / channelCount;
+      }
+      const analysis = window.AudioAnalysis.analyzePcm(mono, rendered.meta.sampleRate, { maxDurationSec: 60 });
+      const report = MIX_DIAGNOSIS.diagnoseMix({
+        channels: channels,
+        sampleRate: rendered.meta.sampleRate,
+        analysis: analysis,
+        audioTrackCount: activeAudioCount
+      });
+      mixDiagnosisState = { projectId: project.id, report: report, createdAt: new Date().toISOString() };
+      logEvent('mix_diagnosis_run', {
+        input: {
+          projectId: project.id,
+          bars: project.bars,
+          tempo: project.tempo,
+          audioTrackCount: activeAudioCount,
+          audioClipCount: (baseConfig.audioClips || []).length,
+          mix: baseConfig.mix,
+          barTracks: baseConfig.barTracks
+        },
+        output: {
+          level: report.level,
+          ok: report.ok,
+          warnCount: report.warnCount,
+          summary: report.summary,
+          metrics: report.metrics,
+          issues: report.issues,
+          audioClipsRendered: renderedClipCount
+        }
+      });
+      if (lesson) {
+        addFeedback(lesson, report.ok ? 'good' : 'warn', '混音诊断：' + report.summary + (report.issues.length ? '；' + report.issues[0].message : ''));
+      }
+      save();
+      renderActive();
+      toast('混音诊断完成：' + report.summary);
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('mix_diagnosis_failed', {
+        input: { projectId: project.id },
+        output: { error: message }
+      });
+      toast('混音诊断失败：' + message);
+    });
+  }
+
+  // 导出分轨：每条轨道单独离线渲染（保留 Section 开关与轨道参数，不受当前静音/独奏影响）
+  function exportProjectStems(project) {
+    if (!OFFLINE_RENDER) {
+      toast('离线导出模块未加载');
+      return;
+    }
+    DEMO.applyParams(project, state.practice.settings || {});
+    const baseConfig = DEMO.projectToLoopConfig(project);
+    const audioIds = (project.audioTracks || []).map(function (track) { return track.id; });
+    const clipTrackIds = {};
+    (baseConfig.audioClips || []).forEach(function (clip) { clipTrackIds[clip.trackId] = true; });
+    const stemIds = MIX_MODEL.TRACKS.filter(function (track) { return track !== 'drums' || (project.tracks.drums || []).some(function (p) { return p && p !== 'none'; }); })
+      .concat(audioIds.filter(function (id) { return clipTrackIds[id]; }));
+    if (!stemIds.length) {
+      toast('当前工程没有可导出的分轨');
+      return;
+    }
+    toast('正在离线渲染分轨（' + stemIds.length + ' 条）…');
+    attachAudioBuffers(baseConfig).then(function (prepared) {
+      const results = [];
+      let chain = Promise.resolve();
+      stemIds.forEach(function (trackId) {
+        chain = chain.then(function () {
+          const mixClone = JSON.parse(JSON.stringify(prepared.mix || MIX_MODEL.createDefaultMix()));
+          Object.keys(mixClone.tracks).forEach(function (id) {
+            mixClone.tracks[id].mute = id !== trackId;
+            mixClone.tracks[id].solo = false;
+          });
+          const sectionRows = MIX_MODEL.buildBarTracks(project.sections, MIX_MODEL.createDefaultMix(), project.bars, audioIds);
+          const stemBarTracks = sectionRows.map(function (row) {
+            const next = {};
+            MIX_MODEL.TRACKS.forEach(function (baseTrack) {
+              next[baseTrack] = baseTrack === trackId ? row[baseTrack] : false;
+            });
+            audioIds.forEach(function (id) { next[id] = false; });
+            return next;
+          });
+          const stemConfig = Object.assign({}, prepared, {
+            mix: mixClone,
+            barTracks: stemBarTracks,
+            audioClips: audioIds.indexOf(trackId) !== -1
+              ? prepared.audioClips.filter(function (clip) { return clip.trackId === trackId; })
+              : []
+          });
+          return OFFLINE_RENDER.renderWav(stemConfig, {
+            sampleRate: OFFLINE_RENDER.DEFAULT_SAMPLE_RATE,
+            tailSec: OFFLINE_RENDER.DEFAULT_TAIL_SEC,
+            channels: OFFLINE_RENDER.DEFAULT_CHANNELS
+          }).then(function (result) {
+            const label = mixTrackLabelForProject(project, trackId).replace(/[\\/:*?"<>|\s]+/g, '-');
+            const fileName = OFFLINE_RENDER.buildWavFileName(project, { stamp: 'stem-' + trackId + '-' + label });
+            downloadBlob(fileName, new Blob([result.wav], { type: 'audio/wav' }));
+            results.push({
+              trackId: trackId,
+              label: label,
+              fileName: fileName,
+              bytes: result.meta.bytes,
+              durationSec: result.meta.durationSec,
+              peakBefore: result.meta.peakBefore,
+              peakAfter: result.meta.peakAfter
+            });
+          });
+        });
+      });
+      return chain.then(function () {
+        logEvent('project_stems_exported', {
+          input: { projectId: project.id, bars: project.bars, tempo: project.tempo, trackIds: stemIds, mix: baseConfig.mix },
+          output: { count: results.length, stems: results }
+        });
+        toast('已导出 ' + results.length + ' 条分轨 WAV');
+      });
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err || '未知错误');
+      logEvent('project_stems_export_failed', {
+        input: { projectId: project.id, trackIds: stemIds },
+        output: { error: message }
+      });
+      toast('分轨导出失败：' + message);
     });
   }
 
@@ -4049,9 +4729,11 @@
   function clearAllData() {
     if (!window.confirm('清空本机全部 Demo 数据？路线、工程、版本、过程事件与评估结果都会删除，且无法恢复。')) return;
     STORAGE.clear();
+    if (AUDIO_STORE) AUDIO_STORE.clear().catch(function () { /* 清理失败不影响重置 */ });
     audio.stop();
     audio.stopMetronome();
     audio.stopTapTask();
+    mixDiagnosisState = null;
     audioJobId += 1;
     state = defaultState();
     showView('center');
@@ -4062,7 +4744,7 @@
     const card = el('section', 'demo-card personal-card privacy-card');
     card.appendChild(el('h2', '', '数据与隐私（本地）'));
     card.appendChild(el('p', 'demo-fine', STORAGE.isPersistent()
-      ? '当前 Demo 的全部数据只保存在本机浏览器本地存储（适配层：localStorage），不上传服务器；导出的 JSON 可用于用户测试复盘，清空后无法恢复。'
+      ? '当前 Demo 的路线/工程/事件等保存在本机 localStorage；录音/导入音频保存在本地 IndexedDB（' + (AUDIO_STORE && AUDIO_STORE.isPersistent() ? '持久化' : '当前仅内存') + '），均不上传服务器。导出的 JSON 只含音频轨元数据、不含音频二进制；清空后无法恢复。'
       : '当前浏览器本地存储不可用，数据仅保存在本页内存中，刷新会丢失；请先导出 JSON 保存复盘数据。'));
 
     const idField = el('label', 'field');
@@ -4346,7 +5028,7 @@
       const playBtn = el('button', 'primary small', '播放展示作品');
       playBtn.type = 'button';
       playBtn.addEventListener('click', function () {
-        audio.playLoop(DEMO.projectToLoopConfig(sc.snapshot));
+        playPreparedConfig(DEMO.projectToLoopConfig(sc.snapshot), false);
         toast('播放展示作品：' + sc.projectTitle);
       });
       const stopBtn = el('button', 'ghost small', '停止');
@@ -4907,6 +5589,8 @@
     els.reset.addEventListener('click', function () {
       if (!window.confirm('重置 Demo？所有路线、作品、反馈都会清空。')) return;
       STORAGE.clear();
+      if (AUDIO_STORE) AUDIO_STORE.clear().catch(function () { /* 清理失败不影响重置 */ });
+      mixDiagnosisState = null;
       audioJobId += 1;
       state = defaultState();
       showView('center');

@@ -148,6 +148,28 @@ function readAscii(bytes, offset, length) {
     assert.ok(rejected2 && rejected2.message.indexOf('OfflineAudioContext') !== -1);
   });
 
+  await check('renderPcm 返回未做峰值保护的原始声道，供混音诊断使用', async function () {
+    const left = new Float32Array([1.4, -1.2]);
+    const right = new Float32Array([0.8, -0.4]);
+    class FakeCtx {
+      constructor(channels, frames, sampleRate) { this.sampleRate = sampleRate; }
+      startRendering() {
+        return Promise.resolve({
+          numberOfChannels: 2,
+          getChannelData: function (ch) { return ch === 0 ? left : right; }
+        });
+      }
+    }
+    const engine = { initWithContext: function () {}, scheduleLoop: function () {} };
+    const result = await OR.renderPcm({ bars: 8, tempo: 120 }, {
+      OfflineContextCtor: FakeCtx, engine: engine, tailSec: 0, sampleRate: 44100, channels: 2
+    });
+    assert.strictEqual(result.channels.length, 2);
+    assert.ok(Math.abs(result.channels[0][0] - 1.4) < 1e-5);
+    assert.strictEqual(result.meta.rawPeak, 1.4);
+    assert.ok(!('peakGuardApplied' in result.meta));
+  });
+
   console.log('\n共 ' + passed + ' 项通过');
   if (process.exitCode) process.exit(process.exitCode);
 })();

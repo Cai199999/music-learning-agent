@@ -103,6 +103,14 @@ def run_checks(base_url):
                 raise AssertionError(value["__error"])
             return value
 
+        def upload_file(selector, path):
+            res = wd(wd_base, "POST", "/element", {"using": "css selector", "value": selector})
+            value = res.get("value") or {}
+            element_id = value.get("element-6066-11e4-a52e-4f735466cecf") or value.get("ELEMENT")
+            if not element_id:
+                raise AssertionError("找不到文件输入元素: %s (%r)" % (selector, res))
+            wd(wd_base, "POST", "/element/%s/value" % element_id, {"text": str(path), "value": list(str(path))})
+
         wd(wd_base, "POST", "/url", {"url": base_url + "/demo.html?demo=audio"})
         time.sleep(1.0)
         sync("localStorage.clear(); location.reload();")
@@ -443,6 +451,185 @@ return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { 
             raise AssertionError("WAV 导出事件元数据异常: %r" % (wav_event,))
         results["phase_a_wav"] = wav_event
 
+        # 2.12 Phase B：音频轨导入（本地 IndexedDB）与编辑
+        if not sync("return !!document.querySelector('.project-audio-tracks')"):
+            raise AssertionError("缺少录音/导入音频轨区域")
+        stems_btn = sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '导出分轨')")
+        if not stems_btn:
+            raise AssertionError("缺少“导出分轨”按钮")
+        upload_file(".project-audio-file-input", str(ROOT / "prototype" / "assets" / "audio" / "interval-major-third.wav"))
+        imported = None
+        import_fail = None
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'audio_track_imported').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'audio_track_import_failed').slice(-1)[0] || null;
+return {
+  audioTracks: project ? project.audioTracks : null,
+  mixTrack: project && project.mix && project.mix.tracks ? project.mix.tracks['audio-1'] || null : null,
+  ok: ok ? { input: ok.input, output: ok.output } : null,
+  fail: fail ? { input: fail.input, output: fail.output } : null
+};
+""")
+            if state["fail"]:
+                import_fail = state["fail"]
+                break
+            if state["ok"] and state["audioTracks"] and len(state["audioTracks"]) >= 1:
+                imported = state
+                break
+            time.sleep(0.3)
+        if import_fail:
+            raise AssertionError("音频导入失败事件: %r" % (import_fail,))
+        if not imported:
+            raise AssertionError("音频导入在 20 秒内未完成")
+        track = imported["audioTracks"][0]
+        if not (track["id"] == "audio-1" and track["name"] == "interval-major-third"
+                and track["kind"] == "instrument" and track["source"] == "import"
+                and track["blobKey"].startswith("import-") and track["durationSec"] > 0
+                and imported["mixTrack"] is not None
+                and imported["ok"]["output"]["persisted"] is True
+                and imported["ok"]["output"]["audioTrackCount"] == 1):
+            raise AssertionError("音频导入结果异常: %r" % (imported,))
+        results["phase_b_import"] = imported
+
+        # 2.13 Phase B：音频轨裁剪/对齐 + 调音台 EQ/压缩/发送/音频轨音量
+        phase_b_mix = sync("""
+function q(sel) { const n = document.querySelector(sel); if (!n) throw new Error('找不到 ' + sel); return n; }
+function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
+let start = q('.audio-track-row input[aria-label$="起始小节"]');
+start.value = '2';
+fire(start, 'change');
+let fade = q('.audio-track-row input[aria-label$="淡入"]');
+fade.value = '0.2';
+fire(fade, 'change');
+const audioGain = q('.project-mix-row[data-track="audio-1"] input[aria-label$="音量"]');
+audioGain.value = '0.5';
+fire(audioGain, 'input');
+fire(audioGain, 'change');
+const eqLow = q('input[aria-label="主旋律低频EQ"]');
+eqLow.value = '-3';
+fire(eqLow, 'change');
+const comp = q('input[aria-label="主旋律压缩开关"]');
+comp.checked = true;
+fire(comp, 'change');
+const delaySend = q('input[aria-label="主旋律延迟发送"]');
+delaySend.value = '0.1';
+fire(delaySend, 'change');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const evs = st.events || [];
+const names = {};
+evs.forEach(e => { names[e.name] = (names[e.name] || 0) + 1; });
+return {
+  track: project ? project.audioTracks[0] : null,
+  mix: project ? project.mix : null,
+  editedEvents: names.audio_track_edited || 0,
+  mixEvents: names.track_mix_changed || 0,
+  hasAudioTag: !!document.querySelector('.project-audio-tag'),
+  hasMeter: !!document.querySelector('.project-mix-meter-fill[data-track="audio-1"]'),
+  mixRowCount: document.querySelectorAll('.project-mix-row').length
+};
+""")
+        if not (phase_b_mix["track"]["startBar"] == 1
+                and abs(phase_b_mix["track"]["fadeInSec"] - 0.2) < 1e-6
+                and phase_b_mix["mix"]["tracks"]["audio-1"]["gain"] == 0.5
+                and phase_b_mix["mix"]["tracks"]["melody"]["eq"]["low"] == -3
+                and phase_b_mix["mix"]["tracks"]["melody"]["comp"]["enabled"] is True
+                and phase_b_mix["mix"]["tracks"]["melody"]["delaySend"] == 0.1
+                and phase_b_mix["editedEvents"] >= 2
+                and phase_b_mix["mixEvents"] >= 4
+                and phase_b_mix["hasMeter"] and phase_b_mix["mixRowCount"] >= 5):
+            raise AssertionError("音频轨编辑/调音台参数异常: %r" % (phase_b_mix,))
+        results["phase_b_mix"] = phase_b_mix
+
+        # 2.14 Phase B：带音频轨的混音 WAV 导出（确认音频片段实际进入离线渲染）
+        sync("""
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '导出 WAV');
+if (!b) throw new Error('找不到“导出 WAV”');
+b.click();
+""")
+        wav_event = None
+        wav_fail = None
+        deadline = time.time() + 45
+        while time.time() < deadline:
+            wav_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'project_wav_exported' && e.input && e.input.audioTrackCount === 1).slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'project_wav_export_failed').slice(-1)[0] || null;
+return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { input: fail.input, output: fail.output } : null };
+""")
+            if wav_state["fail"]:
+                wav_fail = wav_state["fail"]
+                break
+            if wav_state["ok"]:
+                wav_event = wav_state["ok"]
+                break
+            time.sleep(0.4)
+        if wav_fail:
+            raise AssertionError("带音频轨 WAV 导出失败: %r" % (wav_fail,))
+        if not wav_event:
+            raise AssertionError("带音频轨 WAV 导出超时")
+        out = wav_event["output"]
+        if not (out["bytes"] > 44 and out["audioClipsRendered"] == 1
+                and wav_event["input"]["audioTrackCount"] == 1
+                and wav_event["input"]["mix"]["tracks"]["audio-1"]["gain"] == 0.5
+                and wav_event["input"]["mix"]["tracks"]["melody"]["eq"]["low"] == -3):
+            raise AssertionError("带音频轨 WAV 导出元数据异常: %r" % (wav_event,))
+        results["phase_b_wav"] = wav_event
+
+        # 2.15 Phase B：混音诊断
+        sync("""
+const b = Array.from(document.querySelectorAll('.project-mix button')).find(x => x.textContent.trim() === '混音诊断');
+if (!b) throw new Error('找不到“混音诊断”');
+b.click();
+""")
+        diagnosis = None
+        diagnosis_fail = None
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            diag_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ok = evs.filter(e => e.name === 'mix_diagnosis_run').slice(-1)[0] || null;
+const fail = evs.filter(e => e.name === 'mix_diagnosis_failed').slice(-1)[0] || null;
+return {
+  ok: ok ? { input: ok.input, output: ok.output } : null,
+  fail: fail ? { input: fail.input, output: fail.output } : null,
+  hasBox: !!document.querySelector('.mix-diagnosis')
+};
+""")
+            if diag_state["fail"]:
+                diagnosis_fail = diag_state["fail"]
+                break
+            if diag_state["ok"]:
+                diagnosis = diag_state
+                break
+            time.sleep(0.5)
+        if diagnosis_fail:
+            raise AssertionError("混音诊断失败: %r" % (diagnosis_fail,))
+        if not diagnosis:
+            raise AssertionError("混音诊断在 60 秒内未完成")
+        dout = diagnosis["ok"]["output"]
+        if not (diagnosis["hasBox"]
+                and isinstance(dout["metrics"], dict) and "peakDb" in dout["metrics"]
+                and isinstance(dout["issues"], list)
+                and "峰值" in dout["summary"]
+                and dout["audioClipsRendered"] == 1
+                and diagnosis["ok"]["input"]["audioTrackCount"] == 1):
+            raise AssertionError("混音诊断结果异常: %r" % (diagnosis,))
+        results["phase_b_diagnosis"] = diagnosis
+
         # 3. 检查工程 + 点式微理论
         check = sync("""
 const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '检查工程');
@@ -656,6 +843,12 @@ def main():
             "personal": results["personal_cards"],
             "ear_test": results["ear_test"],
             "data_export": results["data_export"],
+            "phase_b_mix": {
+                "audioTrack": results["phase_b_import"]["audioTracks"][0],
+                "mixEvents": results["phase_b_mix"]["mixEvents"],
+                "wavClipsRendered": results["phase_b_wav"]["output"]["audioClipsRendered"],
+                "diagnosisSummary": results["phase_b_diagnosis"]["ok"]["output"]["summary"]
+            },
             "events": results["events"],
             "asset_library": results["asset_library"]
         }, ensure_ascii=False, indent=2))

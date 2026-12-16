@@ -2551,3 +2551,103 @@
   font-size: 11px;
   color: var(--text, #e8eefc);
 }
+
+/* Phase B：音频轨录音/导入、调音台扩展、电平表与混音诊断 */
+.project-audio-tracks {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(140, 160, 200, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.project-audio-tracks h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #93a4c3);
+}
+.project-audio-actions,
+.project-mix-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.audio-track-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  border-radius: 8px;
+}
+.audio-track-name,
+.audio-track-kind,
+.audio-track-number {
+  background: rgba(10, 16, 30, 0.5);
+  color: inherit;
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.audio-track-name { width: 110px; }
+.audio-track-number { width: 58px; }
+.audio-track-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.audio-track-meta {
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.project-audio-tag {
+  font-size: 10px;
+  color: #8fd3c7;
+  margin-top: 2px;
+}
+.project-mix-meter {
+  display: inline-block;
+  width: 46px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(140, 160, 200, 0.18);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.project-mix-meter-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #6ec6ff, #8be28b 70%, #f2b56b);
+  transition: width 0.12s linear;
+}
+.project-mix-more {
+  flex: 1 1 100%;
+  font-size: 11px;
+  color: var(--muted, #93a4c3);
+}
+.project-mix-more summary {
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+.project-mix-more .project-mix-field {
+  display: inline-flex;
+  margin-right: 8px;
+}
+.mix-diagnosis {
+  flex: 1 1 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(120, 169, 255, 0.08);
+  border: 1px solid rgba(120, 169, 255, 0.18);
+}
+.mix-diagnosis.warn {
+  background: rgba(242, 181, 107, 0.1);
+  border-color: rgba(242, 181, 107, 0.35);
+}

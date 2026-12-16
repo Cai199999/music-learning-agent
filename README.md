@@ -53,4 +53,7 @@ node prototype/event-model-test.js
 - **歌词与词曲对位（Phase A）**：8 小节工程内添加歌词句并绑定起始/持续小节，显示音节数、对应旋律音数、句尾字与对位/位置提示；`lyrics-model.js` 与 `vocal-check.js` 提供歌词对位、人声可唱性（音域/大跳/换气）检查，只给提示不改词不改旋律；检查与编辑写入事件日志。
 - **配器层次与轨道基础参数（Phase A）**：每个乐段可开启/关闭主旋律/和弦/贝斯/鼓组，轨道可调音量/声像/静音/独奏（实时试听、MIDI 导出与 WAV 导出共用 `barTracks` + `mix`）；版本对比扩展歌词/乐段配器/轨道参数差异。
 - **离线 WAV 导出（Phase A）**：`offline-render.js` 复用 `journey-audio.js` 排程与混音参数，用 `OfflineAudioContext` 离线渲染当前工程并编码 PCM 16-bit WAV（含尾音、峰值保护与可追溯元数据事件），纯 JS 生成，不接外部音频库。
+- **录音 / 导入音频轨（Phase B）**：`audio-track-model.js` 管理音频轨元数据与按小节切片，`audio-store.js` 把录音/导入音频 Blob 保存在本地 IndexedDB（不上传，工程 JSON 只存元数据与 `blobKey`）；支持浏览器本地录音或导入 WAV/音频文件，在 8 小节里对齐起始小节、裁剪起点/时长、淡入淡出；录音/导入/编辑/删除均写事件日志。
+- **轻量调音台（Phase B）**：每轨（主旋律/和弦/贝斯/鼓组/音频轨）可调音量、声像、静音/独奏、三段 EQ、压缩（开关/阈值/压缩比）、混响/延迟发送；实时播放与离线渲染共用通道条建图，播放时显示每轨实时电平表；混音参数纳入版本对比与 JSON 导入导出。
+- **混音诊断与分轨导出（Phase B）**：`mix-diagnosis.js` 复用离线渲染 PCM 与 `audio-analysis.js` 特征，输出峰值/RMS/削波/低频高频占比/动态范围与低频遮蔽启发式提示（不当专业验收）；支持导出含音频轨与调音参数的混音 WAV 以及逐轨分轨 WAV。
 - 全过程本地追踪：主要行为按 `seq/sessionId/时间/视图/routeId/lessonId/projectId/input/output` 记录，可在个人中心筛选、展开明细并导出 `process-events.json`；另有形成性评估、4EX 阶段、真实歌曲案例与借用和弦课程。

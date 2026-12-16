@@ -145,7 +145,8 @@
     return Object.assign({}, cfg, { bars: bars });
   }
 
-  function renderWav(config, options) {
+  // 渲染多声道 PCM（不做峰值保护，供诊断/分析使用；WAV 导出在其上编码）
+  function renderPcm(config, options) {
     const opts = options || {};
     const cfg = normalizeConfig(config);
     if (!cfg.tempo || !isFinite(Number(cfg.tempo))) {
@@ -175,7 +176,6 @@
     } catch (err) {
       return Promise.reject(err);
     }
-    const ceiling = clampNumber(opts.peakCeiling, 0.01, 1, DEFAULT_PEAK_CEILING);
     return renderPromise.then(function (buffer) {
       if (!buffer || !buffer.getChannelData) {
         throw new Error('离线渲染没有返回音频缓冲区');
@@ -186,10 +186,8 @@
         const source = buffer.getChannelData(Math.min(ch, (buffer.numberOfChannels || 1) - 1));
         channels.push(new Float32Array(source));
       }
-      const guarded = applyPeakGuard(channels, ceiling);
-      const wav = encodeWavPcm16(guarded.channels, plan.sampleRate);
       return {
-        wav: wav,
+        channels: channels,
         meta: {
           bars: plan.bars,
           tempo: plan.tempo,
@@ -197,14 +195,29 @@
           tailSec: plan.tailSec,
           durationSec: plan.durationSec,
           sampleRate: plan.sampleRate,
-          channels: guarded.channels.length,
-          frames: guarded.channels[0] ? guarded.channels[0].length : 0,
-          bytes: wav.length,
-          peakBefore: Math.round(guarded.peakBefore * 10000) / 10000,
-          peakAfter: Math.round(guarded.peakAfter * 10000) / 10000,
-          peakGuardApplied: guarded.applied
+          channels: channels.length,
+          frames: channels[0] ? channels[0].length : 0,
+          rawPeak: Math.round(peakOf(channels) * 10000) / 10000
         }
       };
+    });
+  }
+
+  function renderWav(config, options) {
+    const opts = options || {};
+    const ceiling = clampNumber(opts.peakCeiling, 0.01, 1, DEFAULT_PEAK_CEILING);
+    return renderPcm(config, opts).then(function (rendered) {
+      const guarded = applyPeakGuard(rendered.channels, ceiling);
+      const wav = encodeWavPcm16(guarded.channels, rendered.meta.sampleRate);
+      const meta = Object.assign({}, rendered.meta, {
+        channels: guarded.channels.length,
+        frames: guarded.channels[0] ? guarded.channels[0].length : 0,
+        bytes: wav.length,
+        peakBefore: Math.round(guarded.peakBefore * 10000) / 10000,
+        peakAfter: Math.round(guarded.peakAfter * 10000) / 10000,
+        peakGuardApplied: guarded.applied
+      });
+      return { wav: wav, meta: meta };
     });
   }
 
@@ -232,6 +245,7 @@
     peakOf: peakOf,
     applyPeakGuard: applyPeakGuard,
     encodeWavPcm16: encodeWavPcm16,
+    renderPcm: renderPcm,
     renderWav: renderWav,
     buildWavFileName: buildWavFileName
   };

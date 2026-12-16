@@ -638,9 +638,9 @@
       successCriteria: '8 小节能听出进入、停留、离开，而不是从头到尾一模一样。'
     },
     finish: {
-      steps: ['听一遍完整工程，只记下最想改的 1 件事', '保存版本后导出 MIDI / JSON，并导出 8 小节 WAV', '写一句创作说明发给一个朋友听'],
+      steps: ['听一遍完整工程，只记下最想改的 1 件事', '保存版本后导出 MIDI / JSON / 混音 WAV（需要给 DAW 时再导出分轨）', '写一句创作说明发给一个朋友听'],
       listeningPrompt: '把自己当第一次听的听众：你会记住哪一句？',
-      successCriteria: '有一个保存/导出的版本（含 WAV）和一句能说清意图的创作说明。'
+      successCriteria: '有一个保存/导出的版本（含混音 WAV）和一句能说清意图的创作说明。'
     },
     apology: {
       steps: ['听片段，注意句尾是怎么停住的', '写 3 个下行音', '最后一句留半拍，不要填满'],
@@ -678,9 +678,9 @@
       successCriteria: '有明确的进入顺序和层次对比，且保存了一版可对比的配器快照。'
     },
     mix: {
-      steps: ['在“轨道基础参数”先降低打架的低频层，把主旋律让出来', '调整主旋律/其它轨的音量与声像', '导出 WAV 或循环试听修改前后：每个声音是否各就各位？'],
-      listeningPrompt: '听片段，注意哪个声音最靠前、哪个最靠后。',
-      successCriteria: '旋律清晰、低频不浑浊；有轨道参数修改记录与导出 WAV。'
+      steps: ['在“调音台”每轨调音量/声像，先让主旋律有位置', '展开某轨“EQ / 压缩”调低频切除或压缩，再试混响/延迟发送量', '点“混音诊断”看峰值/削波/低频/动态提示，导出混音 WAV 对比前后'],
+      listeningPrompt: '听片段，注意哪个声音最靠前、哪个最靠后；混音前后的差别具体在哪个频段或空间。',
+      successCriteria: '旋律清晰、低频不浑浊；有轨道参数修改记录、混音诊断摘要与导出 WAV。'
     },
     feedback: {
       steps: ['把 v1 保存成版本', '找人听，收集具体的“哪里像什么”', '只改 1–2 个点，保存 v2 并对比'],
@@ -1208,6 +1208,9 @@
     project.sections = normalizeSections(project.sections, bars);
     project.instruments = normalizeInstruments(project.instruments);
     project.tracks.drums = normalizeDrumsList(project.tracks.drums, bars);
+    project.audioTracks = root.AudioTrackModel
+      ? root.AudioTrackModel.normalizeAudioTracks(project.audioTracks, bars)
+      : (Array.isArray(project.audioTracks) ? project.audioTracks : []);
     if (root.MixModel) root.MixModel.ensureProjectMix(project);
     if (root.LyricsModel) {
       project.lyrics = root.LyricsModel.normalizeLyrics(project.lyrics, bars);
@@ -1216,6 +1219,8 @@
     }
     return project;
   }
+
+  // 兼容从旧工程读取 audioTracks（实际项目中由 ensureProjectDesign 处理）
 
   function setProjectTrackMix(project, track, patch) {
     if (!project) return { changed: false };
@@ -1235,7 +1240,72 @@
     if (!project) return [];
     ensureProjectDesign(project);
     if (!root.MixModel) return [];
-    return root.MixModel.buildBarTracks(project.sections, project.mix, project.bars);
+    const audioIds = (project.audioTracks || []).map(function (track) { return track.id; });
+    return root.MixModel.buildBarTracks(project.sections, project.mix, project.bars, audioIds);
+  }
+
+  function audioClipsForRange(project, rangeStartBar, rangeBars) {
+    if (!root.AudioTrackModel) return [];
+    return root.AudioTrackModel.clipsForConfig(project.audioTracks, {
+      tempo: project.tempo,
+      rangeStartBar: rangeStartBar,
+      rangeBars: rangeBars,
+      isTrackAudible: function (id) {
+        return root.MixModel ? root.MixModel.isTrackAudible(project.mix, id) : true;
+      }
+    });
+  }
+
+  function addProjectAudioTrack(project, patch) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.AudioTrackModel) return { changed: false, reason: '音频轨模型未加载' };
+    const res = root.AudioTrackModel.addAudioTrack(project.audioTracks, patch, project.bars);
+    if (!res.changed) return res;
+    project.audioTracks = res.audioTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      track: res.track,
+      audioTracks: project.audioTracks,
+      mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null
+    };
+  }
+
+  function updateProjectAudioTrack(project, trackId, patch) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.AudioTrackModel) return { changed: false, reason: '音频轨模型未加载' };
+    const res = root.AudioTrackModel.updateAudioTrack(project.audioTracks, trackId, patch, project.bars);
+    if (!res.changed) return res;
+    project.audioTracks = res.audioTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      track: res.track,
+      before: res.before,
+      after: res.after,
+      audioTracks: project.audioTracks
+    };
+  }
+
+  function removeProjectAudioTrack(project, trackId) {
+    if (!project) return { changed: false, reason: '工程不存在' };
+    ensureProjectDesign(project);
+    if (!root.AudioTrackModel) return { changed: false, reason: '音频轨模型未加载' };
+    const res = root.AudioTrackModel.removeAudioTrack(project.audioTracks, trackId, project.bars);
+    if (!res.changed) return res;
+    project.audioTracks = res.audioTracks;
+    ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return {
+      changed: true,
+      removed: res.removed,
+      audioTracks: project.audioTracks,
+      mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null
+    };
   }
 
   function sectionAtBar(project, barIndex) {
@@ -1669,7 +1739,8 @@
       drums: project.tracks.drums.slice(),
       instruments: Object.assign({}, project.instruments),
       mix: project.mix ? JSON.parse(JSON.stringify(project.mix)) : null,
-      barTracks: barTracks
+      barTracks: barTracks,
+      audioClips: audioClipsForRange(project, 0, project.bars || 8)
     };
   }
 
@@ -1693,7 +1764,8 @@
       chords: [((project.tracks.chords || [])[bar]) || null],
       bass: [((project.tracks.bass || [])[bar]) || null],
       drums: [((project.tracks.drums || [])[bar]) || 'none'],
-      barTracks: base.barTracks && base.barTracks[bar] ? [Object.assign({}, base.barTracks[bar])] : []
+      barTracks: base.barTracks && base.barTracks[bar] ? [Object.assign({}, base.barTracks[bar])] : [],
+      audioClips: audioClipsForRange(project, bar, 1)
     });
   }
 
@@ -1724,6 +1796,7 @@
       bass: (base.bass || []).slice(start, end),
       drums: (base.drums || []).slice(start, end),
       barTracks: (base.barTracks || []).slice(start, end),
+      audioClips: audioClipsForRange(project, start, section.bars),
       section: {
         id: section.id,
         name: section.name,
@@ -2042,6 +2115,12 @@
     if (mixDiff.changed) {
       parts.push('轨道参数变了：' + mixDiff.summary);
     }
+    const audioTrackDiff = root.AudioTrackModel
+      ? root.AudioTrackModel.diffAudioTracks(cur.audioTracks, old.audioTracks)
+      : { changed: false, changes: [], summary: '' };
+    if (audioTrackDiff.changed) {
+      parts.push('音频轨变了：' + audioTrackDiff.summary);
+    }
     const same = !parts.length;
     return {
       same: same,
@@ -2065,7 +2144,8 @@
         to: curLyrics.lines.length,
         changedLines: lyricsChangedLines
       },
-      mix: mixDiff
+      mix: mixDiff,
+      audioTracks: audioTrackDiff
     };
   }
 
@@ -2077,6 +2157,7 @@
     if (snapshot.instruments) project.instruments = JSON.parse(JSON.stringify(snapshot.instruments));
     if (snapshot.lyrics) project.lyrics = JSON.parse(JSON.stringify(snapshot.lyrics));
     if (snapshot.mix) project.mix = JSON.parse(JSON.stringify(snapshot.mix));
+    if (snapshot.audioTracks) project.audioTracks = JSON.parse(JSON.stringify(snapshot.audioTracks));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;
     if (snapshot.source) project.source = snapshot.source;
@@ -2198,6 +2279,7 @@
       instruments: normalizeInstruments(raw.instruments),
       lyrics: raw.lyrics,
       mix: raw.mix,
+      audioTracks: raw.audioTracks,
       source: raw.source === 'audio' ? 'audio' : 'json',
       versions: []
     });
@@ -2519,6 +2601,9 @@
     setProjectTrackMix: setProjectTrackMix,
     setProjectSectionTrack: setProjectSectionTrack,
     projectBarTracks: projectBarTracks,
+    addProjectAudioTrack: addProjectAudioTrack,
+    updateProjectAudioTrack: updateProjectAudioTrack,
+    removeProjectAudioTrack: removeProjectAudioTrack,
     MIN_PROJECT_BARS: MIN_PROJECT_BARS,
     MAX_PROJECT_BARS: MAX_PROJECT_BARS,
     setProjectBars: setProjectBars,

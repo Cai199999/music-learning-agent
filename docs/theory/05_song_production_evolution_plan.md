@@ -332,3 +332,14 @@ project = {
 - **验证**：`npm test` 全量通过（60 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 247 项，其中新增 lyrics 5 / vocal 6 / mix 4 / offline-render 6 / audio-engine 3 与 demo-data 集成 3）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖添加歌词句→检查词曲、乐段鼓组开关+主旋律音量 0.6、真实浏览器离线导出 WAV 事件元数据校验（含 16 小节工程、peakGuard、sampleRate/channels/bytes/durationSec）。
 
 **下一步**：进入 Phase B（P1）——音频轨录音/导入（IndexedDB 本地存储）、轻量调音台（EQ/压缩/混响延迟发送/总线/电平表）、混音诊断与混音 WAV/分轨导出；复用本阶段 `mix-model` 通道参数、`journey-audio` 建图与 `offline-render` 导出链路，不另开层次。
+
+### 2026-12-16 · Phase B（P1）首版落地：录音/音频轨 + 轻量调音台 + 混音诊断与分轨
+
+- **B1 音频轨与录音/导入**：新增 `prototype/audio-track-model.js`（元数据规范化、增删改、按小节/乐段/单小节切片 `clipsForConfig`、时间跨度与版本 diff）与 `prototype/audio-store.js`（IndexedDB 音频 Blob 存储，无 IndexedDB 退回内存并标明 kind，支持注入 backend 单测）；工程新增 `audioTracks` 元数据（最多 4 条，白名单字段，不把音频二进制写入 localStorage/JSON）。工程 UI 新增“录音 / 导入音频轨”：本地录音（MediaRecorder + 麦克风权限降级提示）、本地音频文件导入（解码取时长）、起始小节/裁剪起点/时长/淡入淡出/类型/名称/删除，记录 `audio_track_record_*` / `audio_track_import_*` / `audio_track_edited` / `audio_track_removed` 事件；清除/重置同步清空 IndexedDB。
+- **B2 轻量调音台**：`mix-model.js` 扩展每轨 `eq{low,mid,high}` / `comp{enabled,threshold,ratio}` / `reverbSend` / `delaySend` 并支持动态音频轨通道（`syncMixChannels` / `addMixChannel`，Solo 跨全部轨道联动）；`journey-audio.js` 通道条升级为 音量 → 三段 EQ（lowshelf/peaking/highshelf）→ 可选压缩 → 声像 → 干声/混响发送/延迟发送/实时电平分析，实时与离线共用同一建图；新增 `scheduleAudioClips`（支持 sourceOffset/时长/淡入淡出包络）与 `getTrackLevels()` 实时电平表；`demo.js` 调音台面板覆盖基础四轨与音频轨，含电平表、EQ/压缩折叠区与混音诊断结果。
+- **B3 混音导出与分轨**：`offline-render.js` 拆分 `renderPcm`（未做峰值保护的原始声道，供诊断复用）与 `renderWav`；混音 WAV 导出会先预解码 IndexedDB 音频轨并挂到 `config.audioClips[].buffer`，与实时播放共用排程；新增“导出分轨”（逐轨离线渲染 WAV，保留乐段配器与轨道参数、不受当前静音/独奏影响），记录 `project_stems_exported` / `project_stems_export_failed`，混音 WAV 事件补充 `audioTrackCount/audioClipCount/audioClipsRendered`。
+- **B4 混音诊断**：新增 `prototype/mix-diagnosis.js`（纯函数 `measureChannels` / `diagnoseMix`）：峰值、RMS、峰值因数、削波采样数、低频/高频能量占比（复用 `audio-analysis.js` 特征）、动态范围、音频轨低频遮蔽启发式；输出可量化 metrics 与可解释 issues（warn/info），明确教学启发式局限；`demo.js` 新增“混音诊断”按钮，离线渲染混音 → 分析特征 → 诊断 → 写入 `mix_diagnosis_run` / `mix_diagnosis_failed` 事件与课程反馈。
+- **B5 课程、事件与契约**：新增 Phase B 事件标签与分类并接入 `event-model.js` / `event-model-test.js`；`data-export.js` 导出 `audioTracks` 元数据（不含 Blob）；课程步骤（mix/finish）更新为调音台/压缩/EQ/发送/诊断/分轨任务；同步 `docs/theory/03_backend_contract_draft.md`、`docs/research/user-test-v0.md`、`README.md`。
+- **验证**：`npm test` 全量通过（66 个 JS 文件语法、资产 5 项、音频基线 8 例、单测 268 项；新增 audio-track-model 5 / audio-store 4 / mix-diagnosis 5 / audio-engine +2 / offline-render +1 与 demo-data 集成 3）；`python3 scripts/e2e_smoke.py --server-cmd` 通过，新增 E2E 覆盖真实文件导入音频轨（IndexedDB 持久化）、音频轨对齐/裁剪/淡入、调音台音频轨音量 + 主旋律 EQ/压缩/延迟发送、带音频轨混音 WAV 导出（`audioClipsRendered=1`）以及混音诊断事件/UI 校验。
+
+**下一步**：进入 Phase C（P2）——轻量母带总线（限制器/近似 LUFS 响度反馈/参考匹配）、成品 WAV 与 DAW 交接包（MIDI + 分轨 + 工程说明 JSON）；继续复用 `mix-model`、`journey-audio` 共用建图与 `offline-render` 渲染链路。

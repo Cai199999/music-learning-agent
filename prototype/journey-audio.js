@@ -13,10 +13,24 @@
     this.comp = null;
     this.reverb = null;
     this.wet = null;
+    this.delay = null;
+    this.delayFeedback = null;
+    this.delayWet = null;
     this.sources = [];
     this.activeBuses = [];
+    this.trackAnalysers = {};
     this.deterministic = false;
     this.seed = 20261216;
+  }
+
+  const BASE_TRACKS = ['melody', 'chords', 'bass', 'drums'];
+  const DEFAULT_REVERB_SEND = { melody: 1, chords: 1, bass: 1, drums: 0 };
+  const DEFAULT_AUDIO_REVERB_SEND = 0.5;
+
+  function clampNumber(value, min, max, fallback) {
+    const n = Number(value);
+    if (!isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
   }
 
   function seededRandom(seed) {
@@ -52,6 +66,24 @@
     this.wet.gain.value = 0.24;
     this.reverb.connect(this.wet);
     this.wet.connect(this.master);
+
+    // 延迟效果（Phase B）：总线级 delay + feedback，由各轨 delaySend 控制发送量
+    this.delay = null;
+    this.delayFeedback = null;
+    this.delayWet = null;
+    if (ctx.createDelay) {
+      this.delay = ctx.createDelay(1.0);
+      this.delay.delayTime.value = 0.28;
+      this.delayFeedback = ctx.createGain();
+      this.delayFeedback.gain.value = 0.25;
+      this.delay.connect(this.delayFeedback);
+      this.delayFeedback.connect(this.delay);
+      this.delayWet = ctx.createGain();
+      this.delayWet.gain.value = 0.22;
+      this.delay.connect(this.delayWet);
+      this.delayWet.connect(this.master);
+    }
+    this.trackAnalysers = {};
   };
 
   JourneyAudio.prototype.ensure = function () {
@@ -76,6 +108,7 @@
     if (opts.seed !== undefined) this.seed = Number(opts.seed) || 20261216;
     this.sources = [];
     this.activeBuses = [];
+    this.trackAnalysers = {};
     this.noiseBuffer = null;
     this.buildGraph();
   };
@@ -232,34 +265,192 @@
     };
   };
 
-  // 为四条轨道建立基础通道条（音量 / 声像），实时与离线共用
+  // 为每条轨道建立通道条：音量 → 三段 EQ → 压缩(可选) → 声像 → 干声/混响发送/延迟发送/电平表
+  // 实时播放与离线渲染共用同一建图逻辑
   JourneyAudio.prototype.createTrackBuses = function (config) {
     const ctx = this.ctx;
     const mix = config && config.mix && typeof config.mix === 'object' ? config.mix : null;
     const mixTracks = mix && mix.tracks && typeof mix.tracks === 'object' ? mix.tracks : {};
+    const trackIds = BASE_TRACKS.slice();
+    Object.keys(mixTracks).forEach(function (id) {
+      if (trackIds.indexOf(id) === -1) trackIds.push(id);
+    });
+    (config && Array.isArray(config.audioClips) ? config.audioClips : []).forEach(function (clip) {
+      const id = clip && (clip.trackId || clip.id);
+      if (id && trackIds.indexOf(id) === -1) trackIds.push(id);
+    });
     const buses = {};
-    ['melody', 'chords', 'bass', 'drums'].forEach((track) => {
+    const allNodes = [];
+    this.trackAnalysers = {};
+    trackIds.forEach((track) => {
       const raw = mixTracks[track] && typeof mixTracks[track] === 'object' ? mixTracks[track] : {};
-      const gainValue = isFinite(Number(raw.gain)) ? Math.max(0, Math.min(1.5, Number(raw.gain))) : 1;
-      const panValue = isFinite(Number(raw.pan)) ? Math.max(-1, Math.min(1, Number(raw.pan))) : 0;
+      const gainValue = clampNumber(raw.gain, 0, 1.5, 1);
+      const panValue = clampNumber(raw.pan, -1, 1, 0);
+      const rawEq = raw.eq && typeof raw.eq === 'object' ? raw.eq : {};
+      const eqLow = clampNumber(rawEq.low, -12, 12, 0);
+      const eqMid = clampNumber(rawEq.mid, -12, 12, 0);
+      const eqHigh = clampNumber(rawEq.high, -12, 12, 0);
+      const rawComp = raw.comp && typeof raw.comp === 'object' ? raw.comp : {};
+      const compEnabled = !!rawComp.enabled;
+      const compThreshold = clampNumber(rawComp.threshold, -60, 0, -18);
+      const compRatio = clampNumber(rawComp.ratio, 1, 20, 3);
+      const defaultSend = DEFAULT_REVERB_SEND[track] !== undefined ? DEFAULT_REVERB_SEND[track] : DEFAULT_AUDIO_REVERB_SEND;
+      const reverbSend = clampNumber(raw.reverbSend, 0, 1, defaultSend);
+      const delaySend = clampNumber(raw.delaySend, 0, 1, 0);
+
       const input = ctx.createGain();
       input.gain.value = gainValue;
+      allNodes.push(input);
+      let node = input;
+
+      if (ctx.createBiquadFilter) {
+        const low = ctx.createBiquadFilter();
+        low.type = 'lowshelf';
+        low.frequency.value = 250;
+        low.gain.value = eqLow;
+        const mid = ctx.createBiquadFilter();
+        mid.type = 'peaking';
+        mid.frequency.value = 1000;
+        mid.Q.value = 0.8;
+        mid.gain.value = eqMid;
+        const high = ctx.createBiquadFilter();
+        high.type = 'highshelf';
+        high.frequency.value = 4000;
+        high.gain.value = eqHigh;
+        node.connect(low);
+        low.connect(mid);
+        mid.connect(high);
+        node = high;
+        allNodes.push(low, mid, high);
+      }
+
+      if (compEnabled && ctx.createDynamicsCompressor) {
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = compThreshold;
+        comp.ratio.value = compRatio;
+        comp.knee.value = 12;
+        comp.attack.value = 0.01;
+        comp.release.value = 0.2;
+        node.connect(comp);
+        node = comp;
+        allNodes.push(comp);
+      }
+
       if (ctx.createStereoPanner) {
         const panner = ctx.createStereoPanner();
         panner.pan.value = panValue;
-        input.connect(panner);
-        panner.connect(this.master);
-        if (this.reverb) panner.connect(this.reverb);
+        node.connect(panner);
+        node = panner;
+        allNodes.push(panner);
+      }
+
+      // 干声输出 + 可选实时电平分析（离线渲染不建 analyser，保持确定性）
+      if (!this.deterministic && ctx.createAnalyser) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        node.connect(analyser);
+        analyser.connect(this.master);
+        this.trackAnalysers[track] = analyser;
+        allNodes.push(analyser);
       } else {
-        input.connect(this.master);
-        if (this.reverb) input.connect(this.reverb);
+        node.connect(this.master);
+      }
+
+      // 混响发送（post-fader）
+      if (this.reverb && reverbSend > 0) {
+        const send = ctx.createGain();
+        send.gain.value = reverbSend;
+        node.connect(send);
+        send.connect(this.reverb);
+        allNodes.push(send);
+      }
+      // 延迟发送（post-fader）
+      if (this.delay && delaySend > 0) {
+        const delaySendNode = ctx.createGain();
+        delaySendNode.gain.value = delaySend;
+        node.connect(delaySendNode);
+        delaySendNode.connect(this.delay);
+        allNodes.push(delaySendNode);
       }
       buses[track] = input;
     });
-    this.activeBuses = (this.activeBuses || []).concat(
-      Object.keys(buses).map(function (key) { return buses[key]; })
-    );
+    this.activeBuses = (this.activeBuses || []).concat(allNodes);
     return buses;
+  };
+
+  // 排程音频轨片段（录音/导入）：需要事先把 decoded AudioBuffer 挂在 clip.buffer 上
+  JourneyAudio.prototype.scheduleAudioClips = function (config, buses, start) {
+    const clips = config && Array.isArray(config.audioClips) ? config.audioClips : [];
+    const ctx = this.ctx;
+    clips.forEach((clip) => {
+      if (!clip || !clip.buffer || !clip.buffer.duration) return;
+      const trackId = clip.trackId || clip.id || 'audio-clip';
+      const bus = buses[trackId];
+      if (!bus) return;
+      const bufferDuration = Number(clip.buffer.duration) || 0;
+      const offsetSec = clampNumber(clip.sourceOffsetSec, 0, Math.max(0, bufferDuration - 0.01), 0);
+      const maxDuration = Math.max(0, bufferDuration - offsetSec);
+      const requestedDuration = isFinite(Number(clip.durationSec)) ? Number(clip.durationSec) : maxDuration;
+      const durationSec = Math.min(requestedDuration, maxDuration);
+      if (durationSec <= 0.01) return;
+      const when = start + Math.max(0, clampNumber(clip.startSec, 0, 3600, 0));
+      const fadeIn = clampNumber(clip.fadeInSec, 0, durationSec / 2, 0);
+      const fadeOut = clampNumber(clip.fadeOutSec, 0, durationSec / 2, 0);
+
+      const source = ctx.createBufferSource();
+      source.buffer = clip.buffer;
+      const envelope = ctx.createGain();
+      const gainParam = envelope.gain;
+      if (gainParam) {
+        if (fadeIn > 0) {
+          gainParam.setValueAtTime(0.0001, when);
+          gainParam.linearRampToValueAtTime(1, when + fadeIn);
+        } else {
+          gainParam.setValueAtTime(1, when);
+        }
+        if (fadeOut > 0) {
+          gainParam.setValueAtTime(1, Math.max(when + fadeIn, when + durationSec - fadeOut));
+          gainParam.linearRampToValueAtTime(0.0001, when + durationSec);
+        }
+      }
+      source.connect(envelope);
+      envelope.connect(bus);
+      source.start(when, offsetSec, durationSec);
+      source.stop(when + durationSec + 0.02);
+      this.sources.push(source);
+      source.onended = () => {
+        const index = this.sources.indexOf(source);
+        if (index !== -1) this.sources.splice(index, 1);
+      };
+    });
+  };
+
+  // 实时电平表：读取各轨 analyser 的峰值/RMS（无 analyser 时返回空对象）
+  JourneyAudio.prototype.getTrackLevels = function () {
+    const out = {};
+    if (!this.trackAnalysers || !this.ctx) return out;
+    Object.keys(this.trackAnalysers).forEach((track) => {
+      const analyser = this.trackAnalysers[track];
+      try {
+        if (!analyser._levelBuffer) analyser._levelBuffer = new Float32Array(analyser.fftSize || 256);
+        const data = analyser._levelBuffer;
+        analyser.getFloatTimeDomainData(data);
+        let peak = 0;
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const abs = Math.abs(data[i]);
+          if (abs > peak) peak = abs;
+          sum += data[i] * data[i];
+        }
+        out[track] = {
+          peak: Math.round(peak * 1000) / 1000,
+          rms: Math.round(Math.sqrt(sum / Math.max(1, data.length)) * 1000) / 1000
+        };
+      } catch (err) {
+        out[track] = { peak: 0, rms: 0 };
+      }
+    });
+    return out;
   };
 
   // 乐段级配器开关：config.barTracks[bar][track] === false 时该小节不排程该轨
@@ -281,6 +472,13 @@
     if (this.wet) {
       const space = typeof config.space === 'number' ? config.space : 0.3;
       this.wet.gain.setValueAtTime(0.06 + space * 0.55, start);
+    }
+    if (this.master) {
+      const mixMaster = config.mix && config.mix.master && typeof config.mix.master === 'object'
+        ? config.mix.master
+        : null;
+      const masterScale = mixMaster ? clampNumber(mixMaster.gain, 0, 1.5, 1) : 1;
+      this.master.gain.setValueAtTime(clampNumber(0.8 * masterScale, 0, 1.5, 0.8), start);
     }
     const buses = this.createTrackBuses(config);
 
@@ -345,6 +543,9 @@
         });
       });
     });
+
+    // 音频轨片段（录音/导入；buffer 由调用方预解码后挂到 audioClips[].buffer）
+    this.scheduleAudioClips(config, buses, start);
 
     return { start: start, total: total };
   };
@@ -577,6 +778,7 @@
       try { bus.disconnect(); } catch (err) { /* 已断开 */ }
     });
     this.activeBuses = [];
+    this.trackAnalysers = {};
   };
 
   root.JourneyAudio = JourneyAudio;

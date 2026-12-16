@@ -9,6 +9,7 @@ global.window = {};
 global.window.LyricsModel = require('./lyrics-model.js');
 global.window.VocalCheck = require('./vocal-check.js');
 global.window.MixModel = require('./mix-model.js');
+global.window.AudioTrackModel = require('./audio-track-model.js');
 require('./demo-data.js');
 const DEMO = global.window.DEMO;
 const SONG_CASES = require('./song-cases-data.js');
@@ -1749,7 +1750,7 @@ console.log('\n[21] 歌词轨、配器层次、轨道参数与 WAV 配置');
 test('工程默认带歌词轨/轨道参数/乐段轨道开关，并进入播放配置', function () {
   const project = DEMO.createProject(null);
   assert.deepStrictEqual(project.lyrics, { lines: [] });
-  assert.deepStrictEqual(project.mix.tracks.drums, { gain: 1, pan: 0, mute: false, solo: false });
+  assert.deepStrictEqual(project.mix.tracks.drums, global.window.MixModel.defaultTrackMix('drums'));
   assert.deepStrictEqual(project.sections[0].tracks, { melody: true, chords: true, bass: true, drums: true });
   const loop = DEMO.projectToLoopConfig(project);
   assert.strictEqual(loop.mix.tracks.melody.gain, 1);
@@ -1840,6 +1841,102 @@ test('歌词编辑进入版本对比、恢复、JSON 导入与复制乐段', fun
   const dup = DEMO.duplicateProjectSection(p2, 0);
   assert.strictEqual(dup.changed, true);
   assert.strictEqual(p2.sections[p2.sections.length - 1].tracks.drums, false);
+});
+
+
+console.log('\n[22] Phase B：音频轨、调色通道与离线渲染片段');
+
+test('音频轨加入工程后注册调音通道并生成全曲/乐段/单小节片段', function () {
+  const project = DEMO.createProject(null);
+  assert.deepStrictEqual(project.audioTracks, []);
+  const added = DEMO.addProjectAudioTrack(project, {
+    name: '主唱', kind: 'vocal', source: 'recording', blobKey: 'blob-1',
+    sourceDurationSec: 10, durationSec: 8, startBar: 1, fadeInSec: 0.5, fadeOutSec: 0.5
+  });
+  assert.strictEqual(added.changed, true);
+  assert.strictEqual(added.track.id, 'audio-1');
+  assert.strictEqual(project.audioTracks.length, 1);
+  assert.ok(project.mix.tracks['audio-1']);
+  assert.strictEqual(project.mix.tracks['audio-1'].gain, 1);
+  const loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.audioClips.length, 1);
+  assert.strictEqual(loop.audioClips[0].trackId, 'audio-1');
+  assert.strictEqual(loop.audioClips[0].startSec, Math.round((240 / project.tempo) * 1000) / 1000);
+  assert.strictEqual(loop.audioClips[0].blobKey, 'blob-1');
+  assert.strictEqual(loop.barTracks[0]['audio-1'], true);
+  const sec = DEMO.projectSectionConfig(project, 0);
+  assert.ok(Array.isArray(sec.audioClips));
+  const bar = DEMO.projectBarConfig(project, 1);
+  assert.strictEqual(bar.audioClips.length, 1);
+  assert.strictEqual(bar.audioClips[0].startSec, 0);
+});
+
+test('音频轨更新/静音/独奏/删除同步工程配置与调音通道', function () {
+  const project = DEMO.createProject(null);
+  project.tempo = 120; // 1 小节 2 秒
+  const added = DEMO.addProjectAudioTrack(project, {
+    name: '人声', kind: 'vocal', source: 'import', blobKey: 'blob-a',
+    sourceDurationSec: 10, durationSec: 6, startBar: 0
+  });
+  const id = added.track.id;
+  const up = DEMO.updateProjectAudioTrack(project, id, { startBar: 2, offsetSec: 1, durationSec: 4 });
+  assert.strictEqual(up.changed, true);
+  assert.strictEqual(up.before.startBar, 0);
+  assert.strictEqual(up.after.startBar, 2);
+  assert.strictEqual(up.after.offsetSec, 1);
+  assert.strictEqual(up.after.durationSec, 4);
+  let loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.audioClips[0].startSec, 4);
+  assert.strictEqual(loop.audioClips[0].sourceOffsetSec, 1);
+  // 静音音频轨后不进入 audioClips
+  const res = DEMO.setProjectTrackMix(project, id, { mute: true, eq: { low: -3 } });
+  assert.strictEqual(res.changed, true);
+  loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.audioClips.length, 0);
+  assert.strictEqual(loop.mix.tracks[id].eq.low, -3);
+  DEMO.setProjectTrackMix(project, id, { mute: false });
+  // 删除音频轨后清理 mix 通道与片段
+  const removed = DEMO.removeProjectAudioTrack(project, id);
+  assert.strictEqual(removed.changed, true);
+  assert.strictEqual(project.audioTracks.length, 0);
+  assert.ok(!project.mix.tracks[id]);
+  loop = DEMO.projectToLoopConfig(project);
+  assert.strictEqual(loop.audioClips.length, 0);
+});
+
+test('音频轨进入版本对比、快照恢复与 JSON 导入', function () {
+  const project = DEMO.createProject(null);
+  const snapshot = JSON.parse(JSON.stringify(project));
+  const added = DEMO.addProjectAudioTrack(project, {
+    name: '人声 1', blobKey: 'blob-x', sourceDurationSec: 5, durationSec: 5, startBar: 0
+  });
+  DEMO.updateProjectAudioTrack(project, added.track.id, { startBar: 3, fadeInSec: 0.5 });
+  const diff = DEMO.compareProjects(project, snapshot);
+  assert.strictEqual(diff.audioTracks.changed, true);
+  assert.ok(diff.summary.indexOf('音频轨变了') !== -1);
+  assert.strictEqual(diff.audioTracks.changes.length, 1);
+  assert.strictEqual(diff.audioTracks.changes[0].type, 'added');
+
+  const secondSnapshot = JSON.parse(JSON.stringify(project));
+  DEMO.updateProjectAudioTrack(project, added.track.id, { name: '改名' });
+  const modifyDiff = DEMO.compareProjects(project, secondSnapshot);
+  assert.strictEqual(modifyDiff.audioTracks.changes[0].type, 'modified');
+  assert.ok(modifyDiff.audioTracks.changes[0].fields.includes('name'));
+
+  DEMO.applyProjectSnapshot(project, snapshot);
+  assert.deepStrictEqual(project.audioTracks, []);
+  assert.ok(!project.mix.tracks['audio-1']);
+
+  const imported = DEMO.importProjectJson(JSON.stringify({
+    title: '带音频轨',
+    tracks: { melody: [], chords: ['C'], bass: ['C3'], drums: ['none'] },
+    audioTracks: [{ id: 'audio-9', name: '导入人声', blobKey: 'b9', sourceDurationSec: 3, durationSec: 3, startBar: 1 }],
+    mix: { tracks: { 'audio-9': { gain: 0.7, pan: 0.2 } } }
+  }));
+  assert.strictEqual(imported.audioTracks.length, 1);
+  assert.strictEqual(imported.audioTracks[0].name, '导入人声');
+  assert.strictEqual(imported.mix.tracks['audio-9'].gain, 0.7);
+  assert.strictEqual(imported.mix.tracks['audio-9'].pan, 0.2);
 });
 
 console.log('\n通过 ' + passed + ' 项测试。\n');

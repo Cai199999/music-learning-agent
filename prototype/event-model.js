@@ -36,6 +36,17 @@
     track_mix_changed: '调整轨道参数',
     project_wav_exported: '导出工程 WAV',
     project_wav_export_failed: '导出工程 WAV 失败',
+    project_stems_exported: '导出分轨 WAV',
+    project_stems_export_failed: '导出分轨 WAV 失败',
+    audio_track_record_started: '开始录音',
+    audio_track_recorded: '完成录音并加入音频轨',
+    audio_track_record_failed: '录音失败',
+    audio_track_imported: '导入音频轨',
+    audio_track_import_failed: '导入音频轨失败',
+    audio_track_edited: '编辑音频轨',
+    audio_track_removed: '删除音频轨',
+    mix_diagnosis_run: '运行混音诊断',
+    mix_diagnosis_failed: '混音诊断失败',
     section_auditioned: '试听乐段',
     section_looped: '循环乐段',
     section_duplicated: '复制乐段',
@@ -110,12 +121,14 @@ const EVENT_CATEGORIES = [
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
       'project_drums_changed', 'project_bars_changed', 'lyrics_edited', 'section_instruments_changed',
-      'track_mix_changed', 'section_auditioned', 'section_looped',
+      'track_mix_changed', 'audio_track_record_started', 'audio_track_recorded', 'audio_track_record_failed',
+      'audio_track_imported', 'audio_track_import_failed', 'audio_track_edited', 'audio_track_removed',
+      'section_auditioned', 'section_looped',
       'section_duplicated', 'scale_snapped', 'project_played',
       'loop_toggled', 'bar_auditioned', 'bar_loop_toggled', 'metronome_toggled',
       'project_reset'].indexOf(name) !== -1) return 'project';
-    if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
-    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'project_wav_exported', 'project_wav_export_failed'].indexOf(name) !== -1) return 'io';
+    if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'mix_diagnosis_run', 'mix_diagnosis_failed', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
+    if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed'].indexOf(name) !== -1) return 'io';
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
       'ear_test_answered'].indexOf(name) !== -1) return 'assessment';

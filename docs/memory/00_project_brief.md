@@ -968,3 +968,13 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：工程条新增“歌词与词曲对位”“轨道基础参数”“导出 WAV”；新增事件 `lyrics_edited`/`lyric_check_run`/`vocal_check_run`/`section_instruments_changed`/`track_mix_changed`/`project_wav_exported`/`project_wav_export_failed`；`data-export.js` 导出 `lyrics`/`mix`；`demo.html` 脚本顺序与 `scripts/check_project.js` 同步。
 - 测试：项目完整性 60 个 JS 文件；单测 247 项（33+19+92+5+6+4+6+3+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E 通过，新增歌词编辑/检查、乐段鼓组开关 + 主旋律音量 0.6、真实浏览器离线导出 WAV 事件元数据（bars/mix/barTracks/bytes/durationSec/sampleRate/channels/peakGuard）校验。
 - 文档同步：`docs/theory/03_backend_contract_draft.md` 第 9 节字段与事件、`docs/research/user-test-v0.md` 可选观察项、`README.md` 能力说明、`docs/theory/05_song_production_evolution_plan.md` 第 11 节进度。
+
+### 2026-12-16 Phase B（P1）落地：音频轨录音/导入、轻量调音台、混音诊断与分轨
+
+- 新增 `prototype/audio-track-model.js`：音频轨元数据白名单规范化、增删改（最多 4 条）、按全曲/乐段/单小节切片 `clipsForConfig`（含裁剪/淡入淡出/相对起点）、`diffAudioTracks` 版本摘要；`prototype/audio-store.js`：IndexedDB 音频 Blob 存储适配器（可注入 backend、无 IndexedDB 退回内存）；`prototype/mix-diagnosis.js`：纯函数通道测量（峰值/RMS/峰值因数/削波）与混音诊断（低频/高频占比、动态、音频轨低频遮蔽启发式）。
+- `mix-model.js` 扩展每轨 EQ（low/mid/high）、压缩（enabled/threshold/ratio）、reverbSend/delaySend，并支持动态音频轨通道与跨全部轨道 Solo；`journey-audio.js` 通道条加入三段 EQ/可选压缩/混响与延迟发送/实时 analyser 电平表，新增 `scheduleAudioClips`（srcOffset/时长/淡入淡出）与 `getTrackLevels()`；`offline-render.js` 拆分 `renderPcm` 与 `renderWav`。
+- `demo-data.js` 工程纳入 `audioTracks`，`ensureProjectDesign` 规范化并注册调音通道；`projectToLoopConfig`/`projectSectionConfig`/`projectBarConfig` 输出 `audioClips` 与含音频轨的 `barTracks`；新增 `addProjectAudioTrack`/`updateProjectAudioTrack`/`removeProjectAudioTrack`；版本对比/快照恢复/JSON 导入纳入音频轨；`data-export.js` 导出 `audioTracks` 元数据（不含 Blob）。
+- `demo.js` 新增：录音/导入音频轨面板（本地录音按钮、文件导入、起始小节/裁剪起点/时长/淡入淡出/类型/删除、工程小节音频标记）、调音台面板（每轨音量/声像/混响/延迟/静音/独奏/EQ/压缩/电平表/混音诊断结果）、混音 WAV 导出（预解码 IndexedDB 音频轨）、导出分轨（逐轨渲染，保留乐段配器与轨道参数）、混音诊断（离线 PCM → `audio-analysis` → `mix-diagnosis`）；播放/乐段试听/单小节试听/展示作品播放统一走 `attachAudioBuffers` 异步预解码；隐私卡说明音频存 IndexedDB 不上传；清除/重置同步清空 IndexedDB。
+- 事件：新增 `audio_track_record_started/recorded/failed`、`audio_track_imported/import_failed`、`audio_track_edited`、`audio_track_removed`、`mix_diagnosis_run/failed`、`project_stems_exported/failed` 并接入事件分类与测试。
+- 测试：项目完整性 66 个 JS 文件；单测 268 项（33+19+95+5+6+5+7+5+5+4+5+15+11+3+5+4+4+4+4+4+6+5+7+7）；E2E 通过，新增真实 WAV 文件导入→IndexedDB 持久化→音频轨对齐/淡入→调音台参数（音频轨音量 0.5、主旋律 EQ 低频 -3 dB、压缩开启、延迟发送 0.1）→带音频轨混音 WAV（audioClipsRendered=1）→混音诊断（metrics/issues/UI）校验。
+- 文档同步：README、`03_backend_contract_draft.md`、`user-test-v0.md`、`05_song_production_evolution_plan.md` 第 11 节进度。

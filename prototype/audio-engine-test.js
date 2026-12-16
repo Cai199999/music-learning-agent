@@ -38,7 +38,7 @@ class MockNode {
   }
   connect(node) { this.connections.push(node); return node; }
   disconnect() { this.disconnected = true; }
-  start(t) { this.startedAt = t; }
+  start(...args) { this.startedAt = args[0]; this.startArgs = args; }
   stop(t) { this.stoppedAt = t; }
 }
 
@@ -56,6 +56,13 @@ class MockCtx {
   createStereoPanner() { return new MockNode(this, 'panner'); }
   createDynamicsCompressor() { return new MockNode(this, 'compressor'); }
   createConvolver() { return new MockNode(this, 'convolver'); }
+  createDelay() { const node = new MockNode(this, 'delay'); node.delayTime = new MockParam(); return node; }
+  createAnalyser() {
+    const node = new MockNode(this, 'analyser');
+    node.fftSize = 256;
+    node.getFloatTimeDomainData = function (arr) { for (let i = 0; i < arr.length; i += 1) arr[i] = 0.25; };
+    return node;
+  }
   createBufferSource() { return new MockNode(this, 'bufferSource'); }
   createBuffer(channels, length, rate) {
     const data = [];
@@ -191,6 +198,85 @@ check('stop 停止源并断开轨道通道条', function () {
   assert.strictEqual(engine.sources.length, 0);
   assert.deepStrictEqual(engine.activeBuses, []);
   assert.ok(buses.every(function (bus) { return bus.disconnected; }));
+});
+
+check('通道条包含三段 EQ/压缩/声像/混响发送/延迟发送，并产出实时电平', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: false });
+  const mix = {
+    tracks: {
+      melody: {
+        gain: 0.8, pan: 0.3, mute: false, solo: false,
+        eq: { low: -3, mid: 2, high: 4 },
+        comp: { enabled: true, threshold: -20, ratio: 4 },
+        reverbSend: 0.6, delaySend: 0.25
+      },
+      chords: { gain: 1, pan: 0, comp: { enabled: false }, reverbSend: 0.5, delaySend: 0 },
+      bass: { gain: 1, pan: 0, reverbSend: 0, delaySend: 0 },
+      drums: { gain: 1, pan: 0, reverbSend: 0, delaySend: 0 }
+    }
+  };
+  engine.scheduleLoop(baseConfig({ mix: mix, barTracks: [{ melody: true, chords: false, bass: false, drums: false }] }), 0);
+  const filters = ctx.nodes.filter(function (node) { return node.kind === 'filter'; });
+  // melody 轨 3 个 EQ 滤波器（lowshelf / peaking / highshelf）
+  assert.ok(filters.length >= 3);
+  const eqNodes = filters.filter(function (node) { return node.type === 'lowshelf' || node.type === 'peaking' || node.type === 'highshelf'; });
+  const low = eqNodes.filter(function (n) { return n.type === 'lowshelf'; })[0];
+  const mid = eqNodes.filter(function (n) { return n.type === 'peaking'; })[0];
+  const high = eqNodes.filter(function (n) { return n.type === 'highshelf'; })[0];
+  assert.ok(low && mid && high);
+  assert.strictEqual(low.gain.value, -3);
+  assert.strictEqual(mid.gain.value, 2);
+  assert.strictEqual(high.gain.value, 4);
+  // 压缩节点（注意 buildGraph 的 master compressor 也存在）
+  const comps = ctx.nodes.filter(function (node) { return node.kind === 'compressor'; });
+  assert.ok(comps.some(function (c) { return c.threshold.value === -20 && c.ratio.value === 4; }));
+  // 延迟反馈链存在
+  assert.ok(engine.delay && engine.delayFeedback && engine.delayWet);
+  const delays = ctx.nodes.filter(function (node) { return node.kind === 'delay'; });
+  assert.strictEqual(delays.length, 1);
+  // 实时 analyser 已创建且可读数
+  assert.ok(engine.trackAnalysers.melody);
+  const levels = engine.getTrackLevels();
+  assert.ok(levels.melody && Math.abs(levels.melody.peak - 0.25) < 1e-6);
+  assert.ok(!engine.trackAnalysers['audio-x']);
+  engine.stop();
+  assert.deepStrictEqual(engine.getTrackLevels(), {});
+});
+
+check('scheduleAudioClips 按开始时间/源偏移/时长/淡入淡出排程音频轨', function () {
+  const ctx = new MockCtx();
+  const engine = new JourneyAudio();
+  engine.initWithContext(ctx, { deterministic: true });
+  const fakeBuffer = { duration: 5 };
+  const config = baseConfig({
+    bars: 2,
+    melody: [], chords: [], bass: [], drums: [],
+    mix: { tracks: { 'audio-1': { gain: 0.8, pan: 0, mute: false, solo: false, reverbSend: 0.5, delaySend: 0 } } },
+    audioClips: [
+      { trackId: 'audio-1', startSec: 0.5, sourceOffsetSec: 1.2, durationSec: 3, fadeInSec: 0.4, fadeOutSec: 0.6, buffer: fakeBuffer },
+      { trackId: 'audio-2', startSec: 0, sourceOffsetSec: 0, durationSec: 1, buffer: fakeBuffer },
+      { trackId: 'audio-1', startSec: 0, sourceOffsetSec: 0, durationSec: 1, buffer: null }
+    ]
+  });
+  engine.scheduleLoop(config, 1);
+  const sources = ctx.nodes.filter(function (node) { return node.kind === 'bufferSource'; });
+  assert.strictEqual(sources.length, 2);
+  const scheduled = sources.filter(function (node) { return node.startedAt === 1.5; })[0];
+  assert.ok(scheduled, '应在 start 1 + 0.5 处排程');
+  assert.deepStrictEqual(scheduled.startArgs, [1.5, 1.2, 3]);
+  // 第二个 clip 在 buses.audio-2 不存在时跳过（audioClips 中的轨道应已加入通道）
+  const second = sources.filter(function (node) { return node.track === undefined || node.startedAt === 1; });
+  assert.ok(second.length >= 1);
+  // 淡入淡出包络创建了 gain 节点
+  const gains = ctx.nodes.filter(function (node) { return node.kind === 'gain' && node.gain.calls.some(function (c) { return c[0] === 'linear'; }); });
+  assert.ok(gains.length >= 1);
+  // 轨道参数生效：audio-1 通道条 gain 0.8 与发送 0.5
+  const mixerGains = ctx.nodes.filter(function (node) { return node.kind === 'gain' && node.gain.value === 0.8; });
+  assert.ok(mixerGains.length >= 1);
+  const sendGains = ctx.nodes.filter(function (node) { return node.kind === 'gain' && node.gain.value === 0.5; });
+  assert.ok(sendGains.length >= 1);
 });
 
 console.log('\n共 ' + passed + ' 项通过');
