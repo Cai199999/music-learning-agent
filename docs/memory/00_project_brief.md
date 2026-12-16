@@ -1220,3 +1220,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `learning-model.js`：`LESSON_PRIMARY_SKILL` 扩为 19（新增 recording→audio_capture、mixing→mix_balance、mastering→mastering_loudness、daw-project→final_export）；技能检查项增至 38：`audio_capture` 增加完成 recording 课检查、`mix_balance` 接受 mix/mixing、`mastering_loudness` 增加 mastering 课检查、`final_export` 增加 daw-project 课检查；四步协议继续覆盖 19 个课程模板。
 - 测试：`learning-model-test.js` 9 项同步（19 课程映射、4 个新课程四步协议、混合证据含新课程完成）；`e2e_learning_path.py` 扩展为从完整课程地图点击新增“混音基础：EQ 与压缩”课程 → 进入学习面板 → 校验四步协议与 3 项 checklist、对应技能显示、0 JS 错误；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
 
+### 2026-12-16 系统学习 Phase 2 首步：复习队列、薄弱加权与阶段通关测评
+
+- `learning-model.js`：新增 `REVIEW_CONFIG`（limit 3、已达标间隔 3 天、upcoming 7 天）、`WEAKNESS_CONFIG`、`PROJECT_CHECK_PRACTICE_EVENTS`、`FAILURE_EVENT_SKILLS`、`STAGE_ASSESSMENTS`（五阶段小综合任务：词曲 5 条/编曲 3 条/录音 2 条/混音 2 条/母带 3 条 criteria，复用现有可能检查项如 lesson/路由/音符/歌词/音频轨/诊断/母带/导出等）；新增 `computeLastPracticeAt`（事件时间戳 + lesson_completed 别名过滤）、`computeWeaknessScore`（练习中/未开始基础权重 + 扒谱低置信度小节/响度偏离目标/失败事件/久未复习加权）、`buildReviewQueue`、`buildAssessments`；`buildLearningProfile(state, {now})` 输出每技能 `lastPracticedAt/weaknessScore`、`reviewQueue{due,upcoming,totalDue,totalUpcoming}`、`assessments[{passed,score,criteria,missing,nextAction}]` 与 summary 的 reviewsDue/assessmentsPassed/Total；待加强列表按 weaknessScore 排序。
+- `demo.js`：学习中心新增“今日复习队列（X 项到期）”卡片（到期原因 + “去复习”按钮，事件 `learning_next_action_opened` 带 source='review'）、五阶段“阶段通关测评”卡片（达标项/得分/缺失原因/“运行阶段测评”按钮/去补第一项）；运行测评由 `runStageAssessment` 记录 `learning_stage_assessed`（assessment 分类）并显示本次结果；新增事件模型标签/分类测试。
+- 测试：`learning-model-test.js` 增至 12 项（复习队列到期/upcoming、低置信与响度偏离加权、空状态/全达标阶段测评）；`e2e_learning_path.py` 增加复习队列/5 个测评卡校验与点击词曲阶段测评验证未通过原因/事件；全量 `npm test` / `npm run check` / 9 个 E2E 通过。
+

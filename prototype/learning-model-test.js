@@ -238,5 +238,76 @@ check('缺失课程的技能（录音/混音/母带等）也有四步协议与�
   });
 });
 
+check('复习队列：练习中技能立即到期，已达标技能间隔 3 天到期并给出 upcoming/actions', function () {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const state = emptyState();
+  // 灵感转译已达标，最近练习于 2026-12-10（超过 3 天）
+  state.system.completed = ['emotion-map'];
+  state.events = [
+    { name: 'route_generated', ts: '2026-12-10T10:00:00.000Z' },
+    { name: 'analysis_finished', ts: '2026-12-10T10:01:00.000Z' },
+    // 歌词技能练习中（缺 vocal_check_run）
+    { name: 'lyric_check_run', ts: '2026-12-15T10:00:00.000Z' }
+  ];
+  state.projects = { p1: projectWith({ lyrics: { lines: [{ id: 'l1', text: '词' }] } }) };
+  const profile = LM.buildLearningProfile(state, { now: now });
+  assert.strictEqual(profile.reviewQueue.totalDue >= 2, true);
+  // 练习中歌词技能优先级高，排在最前
+  assert.strictEqual(profile.reviewQueue.due[0].skillId, 'lyrics_vocal');
+  assert.ok(profile.reviewQueue.due[0].reason.indexOf('练习中') !== -1);
+  assert.ok(profile.reviewQueue.due[0].action);
+  const insp = profile.reviewQueue.due.filter(function (x) { return x.skillId === 'inspiration_route'; })[0];
+  assert.ok(insp && insp.reason.indexOf('超过 3 天') !== -1);
+  assert.strictEqual(profile.summary.reviewsDue, profile.reviewQueue.totalDue);
+  // 近期刚练过的已达标技能进入 upcoming 而不是 due
+  const recent = emptyState();
+  recent.system.completed = ['emotion-map'];
+  recent.events = [
+    { name: 'route_generated', ts: '2026-12-16T09:00:00.000Z' },
+    { name: 'analysis_finished', ts: '2026-12-16T09:01:00.000Z' }
+  ];
+  const p2 = LM.buildLearningProfile(recent, { now: now });
+  assert.strictEqual(p2.reviewQueue.due.length, 0);
+  assert.ok(p2.reviewQueue.upcoming.some(function (x) { return x.skillId === 'inspiration_route'; }));
+});
+
+check('薄弱加权：扒谱低置信度与响度偏离目标提高对应技能优先级', function () {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const state = emptyState();
+  state.events = [
+    { name: 'transcription_generated', ts: '2026-12-16T09:00:00.000Z', output: { lowConfidenceBars: [0, 1, 2, 3] } },
+    { name: 'mastering_changed', ts: '2026-12-16T09:00:00.000Z' },
+    { name: 'loudness_checked', ts: '2026-12-16T09:05:00.000Z', output: { target: { status: 'loud', deltaLu: 3.5 } } }
+  ];
+  const profile = LM.buildLearningProfile(state, { now: now });
+  const byId = {};
+  profile.skills.forEach(function (s) { byId[s.id] = s; });
+  // listening_transcription: 1/3 完成 (practicing) + 4 小节低置信度 boost 上限 2
+  assert.ok(byId.listening_transcription.weaknessScore > 5);
+  assert.ok(byId.mastering_loudness.weaknessScore > 4);
+  // 两者都在待加强/复习队列中；未开始的其他练习中技能优先级较低
+  assert.ok(profile.reviewQueue.due.some(function (x) { return x.skillId === 'listening_transcription'; }));
+});
+
+check('阶段通关测评：空状态 5 个阶段均未通过并给出缺失原因；全达标状态 5 个全通过', function () {
+  const emptyProfile = LM.buildLearningProfile(emptyState());
+  assert.strictEqual(emptyProfile.assessments.length, 5);
+  assert.strictEqual(emptyProfile.summary.assessmentsPassed, 0);
+  const sw = emptyProfile.assessments.filter(function (a) { return a.stageId === 'songwriting'; })[0];
+  assert.strictEqual(sw.passed, false);
+  assert.strictEqual(sw.totalCriteria, 5);
+  assert.ok(sw.missing.length >= 1);
+  assert.ok(sw.criteria.every(function (c) { return c.label && Array.isArray(c.missing); }));
+  assert.ok(sw.nextAction && sw.nextAction.skillId);
+
+  const fullProfile = LM.buildLearningProfile(buildMasteredState());
+  assert.strictEqual(fullProfile.summary.assessmentsPassed, 5);
+  fullProfile.assessments.forEach(function (a) {
+    assert.strictEqual(a.passed, true, a.id + ' 应通过');
+    assert.strictEqual(a.score, 100);
+    assert.strictEqual(a.missing.length, 0);
+  });
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

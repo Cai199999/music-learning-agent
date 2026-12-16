@@ -52,6 +52,9 @@ return {
   pendingChecks: document.querySelectorAll('.learning-path .learning-checks li.pending').length,
   doneChecks: document.querySelectorAll('.learning-path .learning-checks li.done').length,
   protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
+  reviewBox: !!document.querySelector('.learning-review-box'),
+  assessmentCards: document.querySelectorAll('.learning-assessment-card').length,
+  hasAssessBtn: !!document.querySelector('.learning-assessment-btn'),
   levelLabels: Array.from(document.querySelectorAll('.learning-path .learning-skill-level')).map(x => x.textContent),
   errors: window.__errors || []
 };
@@ -61,9 +64,44 @@ return {
                 and "灵感转译" in initial["nextText"]
                 and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
                 and initial["protocolDetails"] == 15
+                and initial["reviewBox"] and initial["assessmentCards"] == 5 and initial["hasAssessBtn"]
                 and any("待先修" in x for x in initial["levelLabels"])
                 and not initial["errors"]):
             raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
+
+        # 阶段通关测评：空状态点击运行应给出未通过原因并记录事件
+        sync("""
+const card = document.querySelector('.learning-assessment-card[data-stage="songwriting"]');
+if (!card) throw new Error('找不到词曲阶段测评卡片');
+const btn = card.querySelector('.learning-assessment-btn');
+if (!btn) throw new Error('找不到运行阶段测评按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        assessed = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'learning_stage_assessed').slice(-1)[0] || null;
+const card = document.querySelector('.learning-assessment-card[data-stage="songwriting"]');
+return {
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  cardPassed: card ? card.getAttribute('data-passed') : null,
+  resultText: card ? (card.querySelector('.learning-assessment-result') || {}).textContent || '' : '',
+  missingItems: card ? card.querySelectorAll('.learning-assessment-missing li').length : 0,
+  hasNextBtn: !!(card && card.querySelector('.learning-assessment-next')),
+  errors: window.__errors || []
+};
+""")
+        if not (assessed["event"] and assessed["event"]["input"].get("stageId") == "songwriting"
+                and assessed["event"]["output"].get("passed") is False
+                and len(assessed["event"]["output"].get("missing", [])) >= 1
+                and assessed["cardPassed"] == "false"
+                and "未通过" in assessed["resultText"]
+                and assessed["missingItems"] >= 1 and assessed["hasNextBtn"]
+                and not assessed["errors"]):
+            raise AssertionError("阶段通关测评运行异常: %r" % (assessed,))
 
         # 点击下一步推荐 → 打开对应系统课程（intent-map 模板映射到 emotion-map 系统课）
         sync("document.querySelector('.learning-next-action').click(); return true;")
@@ -160,6 +198,7 @@ return {
                 "masteryPercent": initial["masteryPercent"]
             },
             "nextAction": initial["nextText"].strip()[:120],
+            "stageAssessment": assessed,
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
             "newLesson": new_lesson,

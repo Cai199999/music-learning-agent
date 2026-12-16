@@ -430,6 +430,96 @@
     };
   }
 
+  // Phase 2：复习队列、薄弱加权与阶段通关测评
+  const REVIEW_CONFIG = {
+    limit: 3,
+    masteredIntervalDays: 3,
+    upcomingWindowDays: 7
+  };
+
+  const WEAKNESS_CONFIG = {
+    practicingBase: 3,
+    practicingGap: 2,
+    notStartedUnlocked: 1,
+    lowConfidenceMax: 2,
+    lowConfidencePerBar: 0.5,
+    loudnessOffTarget: 1.5,
+    failureBoost: 1,
+    staleReviewBoost: 1.5
+  };
+
+  const PROJECT_CHECK_PRACTICE_EVENTS = {
+    melodyAtLeast4: ['note_added', 'note_removed', 'transcription_bar_confirmed'],
+    hasLyrics: ['lyrics_edited', 'lyric_check_run'],
+    hasSynthTrack: ['synth_track_added', 'synth_track_edited'],
+    hasAudioTrack: ['audio_track_recorded', 'audio_track_imported', 'audio_track_edited']
+  };
+
+  const FAILURE_EVENT_SKILLS = {
+    loudness_check_failed: 'mastering_loudness',
+    mix_diagnosis_failed: 'mix_diagnosis',
+    audio_track_record_failed: 'audio_capture',
+    audio_model_failed: 'listening_transcription'
+  };
+
+  const STAGE_ASSESSMENTS = [
+    {
+      id: 'assessment-songwriting',
+      stage: 'songwriting',
+      title: '词曲通关：写出一段可唱的 4–8 小节',
+      objective: '用灵感路线/听辨线索写出动机、和弦、歌词并完成一次引导扒谱确认。',
+      criteria: [
+        { id: 'route', label: '生成过学习路线并获取听辨/分析线索', skillId: 'inspiration_route', checkIds: ['route', 'listen'] },
+        { id: 'melody', label: '写出旋律动机，工程中至少有 4 个旋律音', skillId: 'melody_motif', checkIds: ['write', 'project'] },
+        { id: 'harmony', label: '选择或修改过和弦骨架', skillId: 'harmony_skeleton', checkIds: ['edit'] },
+        { id: 'lyrics', label: '歌词通过词曲对位与人声可唱性检查', skillId: 'lyrics_vocal', checkIds: ['lyrics', 'lyric_check', 'vocal_check'] },
+        { id: 'transcribe', label: '完成一次引导扒谱确认/修改/跳过', skillId: 'listening_transcription', checkIds: ['gen', 'reveal', 'confirm'] }
+      ]
+    },
+    {
+      id: 'assessment-arrangement',
+      stage: 'arrangement',
+      title: '编曲通关：把 8 小节分成有层次的乐段',
+      objective: '安排乐段与鼓组，调整配器并加入至少一条软音源伴奏轨。',
+      criteria: [
+        { id: 'sections', label: '调整或复制过乐段结构', skillId: 'song_sections', checkIds: ['edit'] },
+        { id: 'groove', label: '调整过鼓组节奏或使用过节拍器', skillId: 'rhythm_groove', checkIds: ['drums'] },
+        { id: 'layers', label: '调整过音色/乐段配器并添加软音源轨', skillId: 'arrangement_layers', checkIds: ['instruments', 'synth'] }
+      ]
+    },
+    {
+      id: 'assessment-recording',
+      stage: 'recording',
+      title: '录音通关：录/导入并编辑一条音频轨',
+      objective: '完成录音基础课程，录制或导入音频轨并在时间轴编辑定位。',
+      criteria: [
+        { id: 'capture', label: '录制或导入一条音频轨并保存', skillId: 'audio_capture', checkIds: ['lesson', 'capture', 'track'] },
+        { id: 'timeline', label: '编辑/复制音频轨并拖动过播放头', skillId: 'timeline_edit', checkIds: ['edit', 'playhead'] }
+      ]
+    },
+    {
+      id: 'assessment-mixing',
+      stage: 'mixing',
+      title: '混音通关：平衡轨道并完成诊断导出',
+      objective: '调整至少一轨混音参数，运行混音诊断并导出混音/分轨 WAV。',
+      criteria: [
+        { id: 'balance', label: '完成混音基础课程并调整过轨道参数', skillId: 'mix_balance', checkIds: ['lesson', 'mix'] },
+        { id: 'diagnosis', label: '运行过混音诊断并导出混音/分轨 WAV', skillId: 'mix_diagnosis', checkIds: ['diag', 'export'] }
+      ]
+    },
+    {
+      id: 'assessment-mastering',
+      stage: 'mastering',
+      title: '母带通关：响度达标、导出成品与交接包',
+      objective: '设置母带与目标响度并通过响度检查，导出成品 WAV/DAW 交接包并保存版本复盘。',
+      criteria: [
+        { id: 'mastering', label: '完成母带课程、调整母带参数并通过响度检查', skillId: 'mastering_loudness', checkIds: ['lesson', 'params', 'loudness'] },
+        { id: 'export', label: '完成 DAW 课程并导出成品 WAV 与 DAW 交接包', skillId: 'final_export', checkIds: ['lesson', 'wav', 'daw'] },
+        { id: 'review', label: '保存过工程版本并完成反馈课', skillId: 'version_review', checkIds: ['lesson', 'version'] }
+      ]
+    }
+  ];
+
   const SKILL_MAP = {};
   SKILLS.forEach(function (s) { SKILL_MAP[s.id] = s; });
 
@@ -540,7 +630,214 @@
     return out;
   }
 
-  function buildLearningProfile(state) {
+  function parseEventTime(ev) {
+    if (!ev || !ev.ts) return null;
+    const t = Date.parse(ev.ts);
+    return isFinite(t) ? t : null;
+  }
+
+  function skillEventNames(skill) {
+    const names = {};
+    skill.checks.forEach(function (check) {
+      if (check.event) names[check.event] = true;
+      (check.events || []).forEach(function (e) { names[e] = true; });
+      if (check.type === 'projectCheck') {
+        (PROJECT_CHECK_PRACTICE_EVENTS[check.check] || []).forEach(function (e) { names[e] = true; });
+      }
+    });
+    return names;
+  }
+
+  function skillLessonIds(skill) {
+    const ids = [];
+    skill.checks.forEach(function (check) {
+      if (check.type !== 'lessonAny') return;
+      normalizeIdList(check.lessons).forEach(function (id) {
+        if (ids.indexOf(id) === -1) ids.push(id);
+        if (LESSON_ALIASES[id] && ids.indexOf(LESSON_ALIASES[id]) === -1) ids.push(LESSON_ALIASES[id]);
+      });
+    });
+    return ids;
+  }
+
+  // 计算每个技能最近一次练习时间（来自事件时间戳；无时间记录时为 null）
+  function computeLastPracticeAt(skill, evidence) {
+    const hits = [];
+    const eventNames = skillEventNames(skill);
+    const lessonIds = skillLessonIds(skill);
+    const lessonAliasSet = {};
+    lessonIds.forEach(function (id) {
+      lessonAliasSet[id] = true;
+      if (LESSON_ALIASES[id]) lessonAliasSet[LESSON_ALIASES[id]] = true;
+    });
+    evidence.events.forEach(function (ev) {
+      if (!ev || typeof ev.name !== 'string') return;
+      const t = parseEventTime(ev);
+      if (t === null) return;
+      if (eventNames[ev.name]) hits.push(t);
+      else if (ev.name === 'lesson_completed' && ev.input && lessonAliasSet[ev.input.lessonId]) hits.push(t);
+    });
+    return hits.length ? Math.max.apply(null, hits) : null;
+  }
+
+  function computeWeaknessScore(skill, evidence, options) {
+    const now = options && isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+    let score = 0;
+    if (skill.level === 'practicing') {
+      score += WEAKNESS_CONFIG.practicingBase + (1 - skill.progress / 100) * WEAKNESS_CONFIG.practicingGap;
+    } else if (skill.level === 'not_started') {
+      score += WEAKNESS_CONFIG.notStartedUnlocked;
+    } else if (skill.level === 'mastered') {
+      const last = skill.lastPracticedAt;
+      const masteredDueDays = REVIEW_CONFIG.masteredIntervalDays * 86400000;
+      if (last !== null && now - last >= masteredDueDays) score += WEAKNESS_CONFIG.staleReviewBoost;
+    }
+    // 最近一次扒谱低置信度 → 提高听辨技能权重
+    if (skill.id === 'listening_transcription') {
+      for (let i = evidence.events.length - 1; i >= 0; i -= 1) {
+        const ev = evidence.events[i];
+        if (ev && ev.name === 'transcription_generated' && ev.output && Array.isArray(ev.output.lowConfidenceBars)) {
+          const count = ev.output.lowConfidenceBars.length;
+          if (count > 0) {
+            score += Math.min(WEAKNESS_CONFIG.lowConfidenceMax, count * WEAKNESS_CONFIG.lowConfidencePerBar);
+          }
+          break;
+        }
+      }
+    }
+    // 最近一次响度检查偏离目标 → 提高母带技能权重
+    if (skill.id === 'mastering_loudness') {
+      for (let i = evidence.events.length - 1; i >= 0; i -= 1) {
+        const ev = evidence.events[i];
+        if (ev && ev.name === 'loudness_checked') {
+          const status = ev.output && ev.output.target ? ev.output.target.status : '';
+          if (status && status !== 'ok') score += WEAKNESS_CONFIG.loudnessOffTarget;
+          break;
+        }
+      }
+    }
+    Object.keys(FAILURE_EVENT_SKILLS).forEach(function (evName) {
+      if (FAILURE_EVENT_SKILLS[evName] === skill.id && (evidence.eventCounts[evName] || 0) > 0) {
+        score += WEAKNESS_CONFIG.failureBoost;
+      }
+    });
+    return Math.round(score * 100) / 100;
+  }
+
+  function buildReviewQueue(skills, evidence, options) {
+    const opts = options || {};
+    const now = isFinite(Number(opts.now)) ? Number(opts.now) : Date.now();
+    const limit = Math.max(1, Math.min(10, Number(opts.limit) || REVIEW_CONFIG.limit));
+    const intervalMs = REVIEW_CONFIG.masteredIntervalDays * 86400000;
+    const upcomingMs = REVIEW_CONFIG.upcomingWindowDays * 86400000;
+    const due = [];
+    const upcoming = [];
+    skills.forEach(function (skill) {
+      if (skill.level === 'practicing') {
+        due.push({
+          skillId: skill.id,
+          title: skill.title,
+          stage: skill.stage,
+          level: skill.level,
+          progress: skill.progress,
+          reason: '练习中：还有 ' + (skill.totalChecks - skill.doneCount) + ' 项检查未达标',
+          lastPracticedAt: skill.lastPracticedAt,
+          dueAt: now,
+          priority: skill.weaknessScore,
+          action: skill.nextAction
+        });
+      } else if (skill.level === 'mastered') {
+        const last = skill.lastPracticedAt;
+        const dueAt = last === null ? now : last + intervalMs;
+        if (dueAt <= now) {
+          due.push({
+            skillId: skill.id,
+            title: skill.title,
+            stage: skill.stage,
+            level: skill.level,
+            progress: skill.progress,
+            reason: last === null ? '已达标但缺少练习时间记录，建议复习' : '已达标但超过 ' + REVIEW_CONFIG.masteredIntervalDays + ' 天未练',
+            lastPracticedAt: last,
+            dueAt: dueAt,
+            priority: skill.weaknessScore,
+            action: skill.nextAction
+          });
+        } else if (dueAt <= now + upcomingMs) {
+          upcoming.push({
+            skillId: skill.id,
+            title: skill.title,
+            stage: skill.stage,
+            level: skill.level,
+            progress: skill.progress,
+            reason: '将在 ' + new Date(dueAt).toISOString().slice(0, 10) + ' 到期复习',
+            lastPracticedAt: last,
+            dueAt: dueAt,
+            priority: skill.weaknessScore,
+            action: skill.nextAction
+          });
+        }
+      }
+    });
+    due.sort(function (a, b) {
+      return b.priority - a.priority || a.dueAt - b.dueAt || a.skillId.localeCompare(b.skillId);
+    });
+    upcoming.sort(function (a, b) { return a.dueAt - b.dueAt || b.priority - a.priority; });
+    const dueLimited = due.slice(0, limit);
+    return {
+      due: dueLimited,
+      upcoming: upcoming.slice(0, limit),
+      totalDue: due.length,
+      totalUpcoming: upcoming.length
+    };
+  }
+
+  function buildAssessments(skills) {
+    const byId = {};
+    skills.forEach(function (s) { byId[s.id] = s; });
+    return STAGE_ASSESSMENTS.map(function (def) {
+      const criteria = def.criteria.map(function (crit) {
+        const skill = byId[crit.skillId];
+        const missing = [];
+        if (!skill) {
+          missing.push('技能不存在：' + crit.skillId);
+        } else {
+          crit.checkIds.forEach(function (checkId) {
+            const found = skill.checks.filter(function (c) { return c.id === checkId; })[0];
+            if (!found) missing.push(crit.skillId + '.' + checkId + ' 缺失');
+            else if (!found.done) missing.push(found.label);
+          });
+        }
+        return {
+          id: crit.id,
+          label: crit.label,
+          done: missing.length === 0,
+          skillId: crit.skillId,
+          missing: missing
+        };
+      });
+      const doneCount = criteria.filter(function (c) { return c.done; }).length;
+      const firstMissing = criteria.filter(function (c) { return !c.done; })[0] || null;
+      const missingSkill = firstMissing ? byId[firstMissing.skillId] : null;
+      return {
+        id: def.id,
+        stageId: def.stage,
+        title: def.title,
+        objective: def.objective,
+        passed: criteria.length > 0 && doneCount === criteria.length,
+        score: criteria.length ? Math.round((doneCount / criteria.length) * 100) : 0,
+        doneCount: doneCount,
+        totalCriteria: criteria.length,
+        criteria: criteria,
+        missing: criteria.reduce(function (list, c) {
+          return c.done ? list : list.concat(c.missing);
+        }, []).slice(0, 6),
+        nextAction: missingSkill ? missingSkill.nextAction : null
+      };
+    });
+  }
+
+  function buildLearningProfile(state, options) {
+    const opts = options && typeof options === 'object' ? options : {};
     const evidence = collectEvidence(state);
     const orderedSkills = SKILLS.slice();
     const resultById = {};
@@ -577,6 +874,8 @@
         progress: Math.round(progress * 100),
         level: level,
         levelLabel: LEVELS[level === 'not_started' ? 'notStarted' : (level === 'practicing' ? 'practicing' : (level === 'mastered' ? 'mastered' : 'locked'))].label,
+        lastPracticedAt: null,
+        weaknessScore: 0,
         nextAction: null
       };
       resultById[skill.id] = item;
@@ -586,6 +885,10 @@
       if (item.level !== 'mastered') {
         item.nextAction = resolveNextAction(SKILL_MAP[item.id], evidence, item.checks);
       }
+    });
+    skills.forEach(function (item) {
+      item.lastPracticedAt = computeLastPracticeAt(SKILL_MAP[item.id], evidence);
+      item.weaknessScore = computeWeaknessScore(item, evidence, opts);
     });
     const stageList = STAGES.map(function (stage) {
       const stageSkills = skills.filter(function (s) { return s.stage === stage.id; });
@@ -608,26 +911,30 @@
     const weakSkills = skills.filter(function (s) {
       return s.level === 'practicing';
     }).sort(function (a, b) {
-      return a.progress - b.progress || SKILLS.indexOf(SKILL_MAP[a.id]) - SKILLS.indexOf(SKILL_MAP[b.id]);
+      return b.weaknessScore - a.weaknessScore || a.progress - b.progress || SKILLS.indexOf(SKILL_MAP[a.id]) - SKILLS.indexOf(SKILL_MAP[b.id]);
     }).slice(0, 3).map(function (s) {
-      const action = resolveNextAction(SKILL_MAP[s.id], evidence, s.checks);
+      const action = s.nextAction || resolveNextAction(SKILL_MAP[s.id], evidence, s.checks);
       return {
         id: s.id,
         title: s.title,
         stage: s.stage,
         progress: s.progress,
+        priority: s.weaknessScore,
         doneCount: s.doneCount,
         totalChecks: s.totalChecks,
         nextCheck: (s.checks.filter(function (c) { return !c.done; })[0] || {}).label || '',
         action: action
       };
     });
+    const reviewQueue = buildReviewQueue(skills, evidence, opts);
+    const assessments = buildAssessments(skills);
     const masteredCount = skills.filter(function (s) { return s.level === 'mastered'; }).length;
     const practicingCount = skills.filter(function (s) { return s.level === 'practicing'; }).length;
     const lockedCount = skills.filter(function (s) { return s.level === 'locked'; }).length;
     const notStartedCount = skills.length - masteredCount - practicingCount - lockedCount;
     const completedChecks = skills.reduce(function (sum, s) { return sum + s.doneCount; }, 0);
     const totalChecks = skills.reduce(function (sum, s) { return sum + s.totalChecks; }, 0);
+    const assessmentsPassed = assessments.filter(function (a) { return a.passed; }).length;
     return {
       schemaVersion: 1,
       stages: stageList,
@@ -642,11 +949,16 @@
         totalChecks: totalChecks,
         percent: skills.length ? Math.round((masteredCount / skills.length) * 100) : 0,
         checkPercent: totalChecks ? Math.round((completedChecks / totalChecks) * 100) : 0,
+        reviewsDue: reviewQueue.totalDue,
+        assessmentsPassed: assessmentsPassed,
+        assessmentsTotal: assessments.length,
         allMastered: masteredCount === skills.length && skills.length > 0
       },
       nextSkill: nextSkill ? { id: nextSkill.id, title: nextSkill.title, stage: nextSkill.stage } : null,
       nextAction: nextAction,
       weakSkills: weakSkills,
+      reviewQueue: reviewQueue,
+      assessments: assessments,
       milestones: stageList.map(function (stage) {
         return {
           id: 'stage-' + stage.id,
@@ -668,11 +980,18 @@
     PROTOCOL_PHASES: PROTOCOL_PHASES,
     LESSON_ALIASES: LESSON_ALIASES,
     PROJECT_CHECKS: PROJECT_CHECKS,
+    REVIEW_CONFIG: REVIEW_CONFIG,
+    WEAKNESS_CONFIG: WEAKNESS_CONFIG,
+    STAGE_ASSESSMENTS: STAGE_ASSESSMENTS,
     collectEvidence: collectEvidence,
     evaluateCheck: evaluateCheck,
     skillsForLesson: skillsForLesson,
     getSkillProtocol: getSkillProtocol,
     buildLessonProtocol: buildLessonProtocol,
+    computeLastPracticeAt: computeLastPracticeAt,
+    computeWeaknessScore: computeWeaknessScore,
+    buildReviewQueue: buildReviewQueue,
+    buildAssessments: buildAssessments,
     buildLearningProfile: buildLearningProfile
   };
 });

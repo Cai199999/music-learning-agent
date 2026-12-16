@@ -115,6 +115,7 @@
   let assessRecorder = null;
   let assessHumTimer = null;
   let eventFilter = 'all';
+  let lastStageAssessment = null;
   let assetAudio = null;
   let earCurrentQuestion = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
@@ -784,7 +785,7 @@
     return false;
   }
 
-  function handleLearningAction(action, skillId) {
+  function handleLearningAction(action, skillId, source) {
     if (!action) return;
     const targetLesson = action.lessonId || action.suggestedLessonId || '';
     logEvent('learning_next_action_opened', {
@@ -792,7 +793,8 @@
         skillId: skillId || action.skillId || '',
         view: action.view || '',
         lessonId: targetLesson,
-        selector: action.selector || ''
+        selector: action.selector || '',
+        source: source || 'next'
       },
       output: { label: action.label || '' }
     });
@@ -826,6 +828,40 @@
         if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     }
+  }
+
+  function runStageAssessment(assessment) {
+    if (!LEARNING_MODEL || !assessment) return;
+    const freshProfile = LEARNING_MODEL.buildLearningProfile(state);
+    const fresh = freshProfile.assessments.filter(function (a) {
+      return a.id === assessment.id || a.stageId === assessment.stageId;
+    })[0];
+    if (!fresh) return;
+    lastStageAssessment = {
+      assessmentId: fresh.id,
+      stageId: fresh.stageId,
+      title: fresh.title,
+      passed: fresh.passed,
+      score: fresh.score,
+      doneCount: fresh.doneCount,
+      totalCriteria: fresh.totalCriteria,
+      missing: fresh.missing.slice()
+    };
+    logEvent('learning_stage_assessed', {
+      input: { stageId: fresh.stageId, assessmentId: fresh.id },
+      output: {
+        passed: fresh.passed,
+        score: fresh.score,
+        doneCount: fresh.doneCount,
+        totalCriteria: fresh.totalCriteria,
+        missing: fresh.missing.slice()
+      }
+    });
+    save();
+    renderActive();
+    toast(fresh.passed
+      ? '阶段测评通过：' + fresh.title
+      : '阶段测评未通过：还缺 ' + fresh.missing.length + ' 项（已列出原因）');
   }
 
   function renderLearningPathPanel() {
@@ -885,6 +921,36 @@
       card.appendChild(weakBox);
     }
 
+    const reviewQueue = profile.reviewQueue || { due: [], upcoming: [], totalDue: 0, totalUpcoming: 0 };
+    const reviewBox = el('div', 'learning-review-box');
+    reviewBox.appendChild(el('h4', '', '今日复习队列（' + reviewQueue.totalDue + ' 项到期）'));
+    if (reviewQueue.due.length) {
+      const list = el('div', 'learning-review-list');
+      reviewQueue.due.forEach(function (item) {
+        const row = el('div', 'learning-review-item');
+        row.setAttribute('data-skill-id', item.skillId);
+        row.appendChild(el('span', 'learning-review-title', item.title));
+        row.appendChild(el('span', 'demo-fine', item.reason));
+        if (item.action) {
+          const btn = el('button', 'ghost small learning-review-action', '去复习：' + (item.action.label || '继续练习'));
+          btn.type = 'button';
+          btn.addEventListener('click', function () { handleLearningAction(item.action, item.skillId, 'review'); });
+          row.appendChild(btn);
+        }
+        list.appendChild(row);
+      });
+      reviewBox.appendChild(list);
+    } else {
+      reviewBox.appendChild(el('p', 'demo-fine', '暂无到期复习：练习中未达标的技能会立即进入，已达标技能超过 ' +
+        LEARNING_MODEL.REVIEW_CONFIG.masteredIntervalDays + ' 天未练会再次提醒。'));
+    }
+    if (reviewQueue.upcoming.length) {
+      reviewBox.appendChild(el('p', 'demo-fine', '即将到期：' + reviewQueue.upcoming.map(function (item) {
+        return item.title + '（' + item.reason + '）';
+      }).join('；')));
+    }
+    card.appendChild(reviewBox);
+
     const grid = el('div', 'learning-stage-grid');
     profile.stages.forEach(function (stage) {
       const stageCard = el('div', 'learning-stage-card' + (stage.achieved ? ' achieved' : ''));
@@ -938,6 +1004,53 @@
       grid.appendChild(stageCard);
     });
     card.appendChild(grid);
+
+    const assessments = profile.assessments || [];
+    if (assessments.length) {
+      const assessBox = el('div', 'learning-assessments');
+      assessBox.appendChild(el('h4', '', '阶段通关测评（点击运行，给出通过/未通过原因）'));
+      assessBox.appendChild(el('p', 'demo-fine', '每个阶段用小综合任务检查真实证据；通过表示这一阶段能力达标，可继续下一阶段（不强制锁死课程）。已通过 ' +
+        profile.summary.assessmentsPassed + ' / ' + profile.summary.assessmentsTotal + ' 个阶段测评。'));
+      const assessGrid = el('div', 'learning-assessment-grid');
+      assessments.forEach(function (assessment) {
+        const box = el('div', 'learning-assessment-card' + (assessment.passed ? ' passed' : ''));
+        box.setAttribute('data-stage', assessment.stageId);
+        box.setAttribute('data-analysis-id', assessment.id);
+        box.setAttribute('data-passed', String(assessment.passed));
+        box.appendChild(el('h5', '', assessment.title));
+        box.appendChild(el('p', 'demo-fine', assessment.objective));
+        box.appendChild(el('p', 'learning-assessment-progress', '达标项 ' + assessment.doneCount + ' / ' + assessment.totalCriteria +
+          ' · ' + assessment.score + '% · ' + (assessment.passed ? '已通过' : '未通过')));
+        if (assessment.missing.length) {
+          const ul = document.createElement('ul');
+          ul.className = 'learning-assessment-missing';
+          assessment.missing.slice(0, 4).forEach(function (line) { ul.appendChild(el('li', '', line)); });
+          box.appendChild(ul);
+        }
+        const runBtn = el('button', (assessment.passed ? 'ghost small learning-assessment-btn' : 'primary small learning-assessment-btn'),
+          assessment.passed ? '重新测评' : '运行阶段测评');
+        runBtn.type = 'button';
+        runBtn.addEventListener('click', function () { runStageAssessment(assessment); });
+        box.appendChild(runBtn);
+        if (lastStageAssessment && lastStageAssessment.assessmentId === assessment.id) {
+          const resultLine = lastStageAssessment.passed
+            ? '本次测评通过：' + lastStageAssessment.doneCount + '/' + lastStageAssessment.totalCriteria + ' 项达标。'
+            : '本次测评未通过：缺少 ' + lastStageAssessment.missing.slice(0, 3).join('；');
+          box.appendChild(el('p', 'learning-assessment-result ' + (lastStageAssessment.passed ? 'passed' : 'failed'), resultLine));
+        }
+        if (!assessment.passed && assessment.nextAction) {
+          const nextBtn = el('button', 'ghost small learning-assessment-next', '去补第一项：' + (assessment.nextAction.label || '继续练习'));
+          nextBtn.type = 'button';
+          nextBtn.addEventListener('click', function () {
+            handleLearningAction(assessment.nextAction, assessment.nextAction.skillId, 'assessment');
+          });
+          box.appendChild(nextBtn);
+        }
+        assessGrid.appendChild(box);
+      });
+      assessBox.appendChild(assessGrid);
+      card.appendChild(assessBox);
+    }
     return card;
   }
 
