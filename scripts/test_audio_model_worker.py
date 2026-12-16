@@ -105,6 +105,44 @@ class AudioModelWorkerTest(unittest.TestCase):
         self.assertEqual(first["dur"], 0.9)
         self.assertAlmostEqual(first["confidence"], 0.71, places=2)
 
+    def test_beat_tracker_click_and_labeled_sample(self):
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT / "scripts"))
+        import audio_model_worker as worker
+        import numpy as np
+        sr = 22050
+        dur = 8.0
+        bpm = 120.0
+        beat = 60.0 / bpm
+        buf = np.zeros(int(sr * dur), dtype=np.float32)
+        for i in range(int(dur / beat)):
+            start = int(i * beat * sr)
+            n = min(int(0.03 * sr), len(buf) - start)
+            if n <= 0:
+                continue
+            k = np.arange(n, dtype=np.float32)
+            freq = 880.0 if i % 4 == 0 else 440.0
+            amp = 0.9 if i % 4 == 0 else 0.5
+            buf[start:start + n] += amp * np.sin(2 * np.pi * freq * k / sr) * np.exp(-k / (0.01 * sr))
+        bt = worker.analyze_beats(buf, sr, None)
+        self.assertAlmostEqual(bt["bpm"], 120.0, delta=2.0)
+        self.assertGreater(bt["confidence"], 0.3)
+        self.assertGreaterEqual(bt["beatCount"], 13)
+        self.assertEqual(bt["timeSignature"], "4/4")
+        self.assertGreaterEqual(bt["downbeatCount"], 2)
+        # 强拍间隔应为 4 拍 ≈ 2 秒
+        if len(bt["downbeats"]) >= 2:
+            self.assertAlmostEqual(bt["downbeats"][1] - bt["downbeats"][0], 2.0, delta=0.15)
+        # 已有 100 BPM 标注的合成示例：节拍速度应在容差内
+        code, payload = self.run_worker((ROOT / "prototype" / "samples" / "demo-4536251.wav").read_bytes())
+        self.assertEqual(code, 0, payload)
+        self.assertTrue(payload["ok"])
+        bt2 = payload["beatTracking"]
+        self.assertIsNotNone(bt2["bpm"])
+        self.assertAlmostEqual(bt2["bpm"], 99.0, delta=4.0)
+        self.assertGreater(bt2["beatCount"], 20)
+        self.assertGreater(bt2["downbeatCount"], 4)
+
     def test_invalid_wav_rejected(self):
         code, payload = self.run_worker(b"not a wav")
         self.assertNotEqual(code, 0)

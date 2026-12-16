@@ -127,10 +127,10 @@
 
 - 服务端（`scripts/llm_server.py`，标准库）新增两个本机接口：
   - `GET /api/audio/health`：返回 `{ok, available, engine, model, onnxruntime, reason, readOnly}`；worker 缺失、模型缺失或依赖未安装时 `available=false`，不报错不泄露内部路径。
-  - `POST /api/audio/analyze`：请求体为单声道 PCM16 WAV（≤16MB，前端重采样到 22050Hz、最多 60 秒）；服务端通过 stdin 转交 `scripts/audio_model_worker.py`（`.venv` 中 numpy + onnxruntime，模型 `scripts/audio_model/nmp.onnx`），只返回只读复音音符事件 `{start,dur,midi,confidence}`；音频仅在内存中处理、不落盘、不写日志内容、不保存原始音频。
+  - `POST /api/audio/analyze`：请求体为单声道 PCM16 WAV（≤16MB，前端重采样到 22050Hz、最多 60 秒）；服务端通过 stdin 转交 `scripts/audio_model_worker.py`（`.venv` 中 numpy + onnxruntime，模型 `scripts/audio_model/nmp.onnx`），只返回只读复音音符事件 `{start,dur,midi,confidence}` 与纯 numpy 节拍/强拍跟踪 `beatTracking{engine:'numpy-beat-dp-v1',bpm,confidence,beats,downbeats,beatCount,downbeatCount,timeSignature:'4/4',downbeatConfidence,reason}`；音频仅在内存中处理、不落盘、不写日志内容、不保存原始音频。
 - 只读契约与校验：`prototype/audio-model-client.js` 拒绝包含 `patch/project/write/apply/audioUrl/generatedAudio/midiFile/wav` 等写工程/生成音频字段的响应，校验 `readOnly=true` 与音符范围；服务端也会过滤越界音符。
 - 回退：未连接/依赖未安装/请求失败/响应非法时，前端自动使用浏览器本地 DSP 单音旋律，不阻塞音频分析；`/api/audio/health` 不可用不记录失败事件，实际调用失败记录 `audio_model_failed`。
-- 与扒谱衔接：`transcription-model.js` 在 `analysis.modelTranscription.notes` 可用时用 `extractTopLineNotes` 提取复音顶线作为单音旋律来源（仍只写入一条旋律轨，不自动写多轨总谱），否则回退 DSP；草稿记录 `melodySource`、`melodyEngine`、`polyphonicNoteCount`；和弦/BPM/调性仍来自本地 DSP，需人工确认。事件 `audio_model_analyzed`（analysis，input 含 engine/model/durationSec，output 含 noteCount/notesTruncated/前 32 个音符）与 `audio_model_failed` 可追溯。
+- 与扒谱衔接：`transcription-model.js` 在 `analysis.modelTranscription.notes` 可用时用 `extractTopLineNotes` 提取复音顶线作为单音旋律来源（仍只写入一条旋律轨，不自动写多轨总谱），否则回退 DSP；草稿记录 `melodySource`、`melodyEngine`、`polyphonicNoteCount` 与 `beatTracking` 摘要；速度按 手动覆盖 > DSP BPM（置信度更高时） > 模型节拍 BPM（`bpm.provider='model_beat'`，置信度 <0.35 时提示手动确认） > 默认 72 BPM 选择；和弦/调性仍来自本地 DSP，需人工确认。事件 `audio_model_analyzed`（analysis，input 含 engine/model/durationSec，output 含 noteCount/notesTruncated/前 32 个音符/beatTracking 摘要）与 `audio_model_failed` 可追溯。
 - 环境变量：`AUDIO_MODEL_PYTHON`、`AUDIO_MODEL_PATH`、`AUDIO_MODEL_TIMEOUT_MS`；依赖见 `scripts/requirements-audio-model.txt`，模型许可 Apache-2.0 见 `scripts/audio_model/`。
 
 ## 5. 同步、冲突与迁移

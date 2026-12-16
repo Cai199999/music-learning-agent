@@ -167,6 +167,7 @@ check('复音音符模型结果：紧凑摘要/导出报告保留只读摘要并
   const report = AR.buildAnalysisReport(analysis, { fileName: 'x.wav' });
   assert.strictEqual(report.modelTranscription.notes.length, 150);
   assert.deepStrictEqual(report.modelTranscription.limitations, ['readonly']);
+  assert.strictEqual(report.modelTranscription.beatTracking, null);
   assert.strictEqual(AR.buildAnalysisReport({ engine: 'x' }).modelTranscription, null);
   assert.strictEqual(AR.compactSummary({ features: {} }).modelTranscription, null);
 });

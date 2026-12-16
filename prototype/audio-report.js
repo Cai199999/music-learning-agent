@@ -43,7 +43,19 @@
         model: analysis.modelTranscription.model,
         noteCount: analysis.modelTranscription.noteCount,
         notesTruncated: analysis.modelTranscription.notesTruncated,
-        notes: (analysis.modelTranscription.notes || []).slice(0, 120)
+        notes: (analysis.modelTranscription.notes || []).slice(0, 120),
+        beatTracking: analysis.modelTranscription.beatTracking ? {
+          engine: analysis.modelTranscription.beatTracking.engine,
+          bpm: analysis.modelTranscription.beatTracking.bpm,
+          confidence: analysis.modelTranscription.beatTracking.confidence,
+          beatCount: analysis.modelTranscription.beatTracking.beatCount,
+          downbeatCount: analysis.modelTranscription.beatTracking.downbeatCount,
+          timeSignature: analysis.modelTranscription.beatTracking.timeSignature,
+          downbeatConfidence: analysis.modelTranscription.beatTracking.downbeatConfidence,
+          beats: (analysis.modelTranscription.beatTracking.beats || []).slice(0, 128),
+          downbeats: (analysis.modelTranscription.beatTracking.downbeats || []).slice(0, 64),
+          reason: analysis.modelTranscription.beatTracking.reason
+        } : null
       } : null
     };
   }
@@ -69,6 +81,7 @@
         noteCount: safe.modelTranscription.noteCount,
         notesTruncated: safe.modelTranscription.notesTruncated,
         notes: safe.modelTranscription.notes || [],
+        beatTracking: safe.modelTranscription.beatTracking || null,
         limitations: safe.modelTranscription.limitations || []
       } : null,
       limitations: safe.limitations

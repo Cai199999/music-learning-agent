@@ -263,7 +263,11 @@ class AudioModelProxyTest(unittest.TestCase):
                 "        {'start': 0.1, 'dur': 0.4, 'midi': 67, 'confidence': 0.9},\n"
                 "        {'start': -1, 'dur': 0.4, 'midi': 60, 'confidence': 0.5},\n"
                 "        {'start': 0.2, 'dur': 0.4, 'midi': 999, 'confidence': 0.5}\n"
-                "    ], 'notesTruncated': False, 'limitations': ['fake']}))\n",
+                "    ], 'notesTruncated': False, 'beatTracking': {\n"
+                "        'engine': 'numpy-beat-dp-v1', 'bpm': 104.5, 'confidence': 0.7,\n"
+                "        'beats': [0.1, 0.6, -2.0], 'downbeats': [0.1], 'timeSignature': '4/4',\n"
+                "        'downbeatConfidence': 0.3, 'reason': ''\n"
+                "    }, 'limitations': ['fake']}))\n",
                 encoding="utf-8"
             )
             base = self.start_server(upstream.endpoint, extra_env={
@@ -296,6 +300,14 @@ class AudioModelProxyTest(unittest.TestCase):
             self.assertEqual(out["engine"], "fake-onnx")
             self.assertEqual(out["noteCount"], 1)
             self.assertEqual(out["notes"][0], {"start": 0.1, "dur": 0.4, "midi": 67, "confidence": 0.9})
+            bt = out["beatTracking"]
+            self.assertEqual(bt["engine"], "numpy-beat-dp-v1")
+            self.assertEqual(bt["bpm"], 104.5)
+            self.assertEqual(bt["beats"], [0.1, 0.6])
+            self.assertEqual(bt["beatCount"], 2)
+            self.assertEqual(bt["downbeats"], [0.1])
+            self.assertEqual(bt["timeSignature"], "4/4")
+            self.assertTrue(bt["readOnly"])
 
     def test_audio_health_unavailable_when_worker_missing(self):
         upstream = MockUpstream("ok")

@@ -1140,3 +1140,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 测试：`audio-model-client-test.js`（5 项 mock fetch/只读契约/回退）、`test_audio_model_worker.py`（4 项真实 ONNX 健康/正弦 A4 识别/同音合并/非法 WAV；无依赖时 SKIP）、`test_llm_server.py` 扩展（fake worker 健康/analyze/越界过滤/worker 缺失）；`transcription-model-test.js` 10 项；`e2e_transcription.py` 根据 `/api/audio/health` 校验模型路径（本机可用时：示例音频识别 47 个复音音符、草稿 `melodySource=model`、`audio_model_analyzed` 事件）与不可用回退路径，并校验手动 96 BPM 覆盖；全部 `npm test`、`npm run check`、5 个 E2E 通过。
 - 开放版权 `drese-midi.ogg` 复测：本机服务 2.16s 完成，复音模型识别 34 个音符（合并碎片后；1 个越界 D7 被忽略），草稿 `melodySource=model`、72 BPM 下 30 旋律音 / 7 个低置信度小节，手动 60 BPM 下 33 旋律音 / 5 个低置信度小节；报告 `docs/research/open-license-transcription-test.md` 更新。
 
+### 2026-12-16 接入只读节拍/强拍跟踪（numpy-beat-dp-v1）
+
+- `scripts/audio_model_worker.py`：新增纯 numpy 节拍器（无新增依赖）：STFT 谱通量 + Basic Pitch 音符起音合成 onset 包络 → 自相关估速（50–180 BPM、常见速度先验、半速/倍速纠偏）→ Ellis 式动态规划拍点跟踪 → 低频能量/起音重音估计 4/4 强拍相位；放在同一 `/api/audio/analyze` 响应 `beatTracking` 中，只读、不落盘。代码注释与依赖说明同步。
+- 服务端/客户端契约：`llm_server.py` 新增 `sanitize_beat_tracking`（校验 bpm 30–300、置信度、拍点/强拍数量与范围，越界丢弃并返回只读封装）；`audio-model-client.js` 校验 `beatTracking`（可选，非法值拒绝）；`audio_report.js` 紧凑摘要保留前 128 拍/64 强拍，导出报告保留完整拍点。
+- 扒谱模型：`transcription-model.js` 在 DSP 无 BPM 或模型节拍置信度更高时采用 `beatTracking.bpm`，新增 `bpm.provider ∈ dsp|model_beat|manual|default` 与草稿 `beatTracking` 摘要；模型节拍置信度阈值 0.35 并在低置信时提示“节拍跟踪置信度较低…可手动输入修正”；手动覆盖仍最高优先。
+- UI/事件：`demo.js` 分析报告新增节拍跟踪行（BPM/置信度/拍点数/4/4 强拍数/强拍置信度/引擎，无速度时显示原因）与拍点预览；扒谱面板速度来源区分“节拍跟踪检测”；`audio_model_analyzed` / `analysis_finished` 事件记录节拍摘要（不存音频原文）；面板文案与隐私说明同步。
+- 验证：worker 合成 120 BPM 强拍 click 识别 120 BPM/强拍间隔 ≈2s；标注合成样本 `demo-4536251`(标注 99→99.5)、`eval-g-major-6415`(120→120)、`eval-dminor-slow`(90→90)、`eval-borrowed-cmajor`(100→99.5)、`eval-fmajor-251`(96→96)、`eval-cmajor-251`(84→83.5) 误差均 ≤0.5；开放版权圣咏 `drese-midi.ogg` 估出 74 BPM（置信度 0.295、39 拍、10 强拍、强拍置信度 0.27），因低于阈值仍提示手动确认；草稿自动采用 74 BPM（`provider=model_beat`，29 旋律音，7 个低置信度小节），手动 60 BPM 仍为 33 旋律音/5 个低置信度小节。
+- 测试：`test_audio_model_worker.py` 5 项（含 click track 与标注样本节拍）、`audio-model-client-test.js` 6 项、`transcription-model-test.js` 11 项、`test_llm_server.py` 同步 beatTracking 过滤断言；`e2e_transcription.py` 在模型可用时断言 beatTracking/事件/草稿 provider；报告 `docs/research/open-license-transcription-test.md` 与 README/03/07 同步。
+

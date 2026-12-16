@@ -324,6 +324,269 @@ def merge_adjacent_same_pitch(notes, gap_tol=0.012):
     return merged
 
 
+def _moving_average(values, win):
+    import numpy as np
+
+    if win <= 1:
+        return values.copy()
+    win = int(win)
+    if win % 2 == 0:
+        win += 1
+    pad = win // 2
+    padded = np.pad(values, (pad, pad), mode="edge")
+    csum = np.cumsum(padded, dtype=np.float64)
+    csum = np.concatenate([[0.0], csum])
+    out = (csum[win:] - csum[:-win]) / win
+    return out[:len(values)].astype(np.float32)
+
+
+def _estimate_tempo(env, frame_rate):
+    import numpy as np
+
+    if len(env) < 16:
+        return None, 0.0, 0.0
+    centered = env.astype(np.float64) - float(np.mean(env))
+    energy = float(np.dot(centered, centered) / max(1, len(centered)))
+    if energy <= 1e-12:
+        return None, 0.0, 0.0
+    min_lag = max(1, int(round(60.0 * frame_rate / 200.0)))
+    max_lag = min(len(centered) // 2, int(round(60.0 * frame_rate / 45.0)))
+    if max_lag <= min_lag + 1:
+        return None, 0.0, 0.0
+    lags = np.arange(min_lag, max_lag + 1)
+    acf = np.zeros(len(lags), dtype=np.float64)
+    for idx, lag in enumerate(lags):
+        acf[idx] = float(np.dot(centered[:-lag], centered[lag:]) / max(1, len(centered) - lag) / energy)
+    # 候选 BPM 50–180，按帧率换算小数 lag 线性插值，并叠加 2 倍周期谐波
+    cand_bpms = np.arange(50.0, 180.01, 0.5)
+    best_bpm = None
+    best_score = -1e9
+    best_raw = 0.0
+    for bpm in cand_bpms:
+        lag = 60.0 * frame_rate / bpm
+        if lag < min_lag or lag > max_lag:
+            continue
+        def acf_at(l):
+            if l < min_lag or l > max_lag:
+                return 0.0
+            pos = l - min_lag
+            i = int(np.floor(pos))
+            if i >= len(acf) - 1:
+                return float(acf[-1])
+            frac = pos - i
+            return float(acf[i] * (1.0 - frac) + acf[i + 1] * frac)
+        raw = acf_at(lag)
+        harmonic = 0.5 * acf_at(2.0 * lag) + 0.25 * acf_at(3.0 * lag)
+        # 常见学习/流行速度区间先验（60–150 BPM），避免被半速/倍速带偏
+        log_ratio = math.log(bpm / 100.0, 2)
+        prior = math.exp(-0.5 * (log_ratio / 0.85) ** 2)
+        score = (raw + 0.35 * harmonic) * (0.65 + 0.35 * prior)
+        if score > best_score:
+            best_score = score
+            best_bpm = bpm
+            best_raw = raw
+    if best_bpm is None:
+        return None, 0.0, 0.0
+    confidence = max(0.0, min(1.0, (best_raw - 0.08) / 0.42))
+    if best_raw < 0.10:
+        return None, 0.0, best_raw
+    # 半速/倍速纠偏：若 2 倍速度的原始 ACF 也很强，且结果仍在常见区间内
+    if best_bpm < 75 and best_bpm * 2 <= 160:
+        lag2 = 60.0 * frame_rate / (best_bpm * 2)
+        if min_lag <= lag2 <= max_lag:
+            pos = lag2 - min_lag
+            i = int(np.floor(pos))
+            frac = pos - i
+            raw2 = float(acf[i] * (1 - frac) + acf[min(i + 1, len(acf) - 1)] * frac)
+            if raw2 >= best_raw * 0.72 and raw2 > 0.18:
+                best_bpm = best_bpm * 2
+                best_raw = raw2
+                confidence = max(0.0, min(1.0, (best_raw - 0.08) / 0.42))
+    return round(float(best_bpm), 1), round(float(confidence), 3), round(float(best_raw), 3)
+
+
+def _track_beats(onset_env, bpm, frame_rate):
+    import numpy as np
+
+    T = len(onset_env)
+    if T < 8 or not bpm or bpm <= 0:
+        return []
+    period = 60.0 * frame_rate / float(bpm)
+    mean_env = float(np.mean(onset_env))
+    if mean_env <= 1e-9:
+        return []
+    local = onset_env.astype(np.float64) / mean_env
+    # 限制局部峰值以免单个爆音主导
+    local = np.minimum(local, 8.0)
+    min_period = max(1, int(round(period * 0.5)))
+    max_period = max(min_period + 1, int(round(period * 2.0)))
+    tightness = 40.0
+    cum = np.zeros(T, dtype=np.float64)
+    back = np.full(T, -1, dtype=int)
+    for i in range(T):
+        start = max(0, i - max_period)
+        end = i - min_period
+        if end >= start:
+            timerange = np.arange(start, end + 1)
+            diffs = (i - timerange).astype(np.float64)
+            txwt = -tightness * (np.log(diffs / period) ** 2)
+            scores = cum[timerange] + txwt
+            j = int(np.argmax(scores))
+            best_prev = float(scores[j])
+            if best_prev > 0.0:
+                cum[i] = local[i] + best_prev
+                back[i] = int(timerange[j])
+            else:
+                cum[i] = local[i]
+        else:
+            cum[i] = local[i]
+    tail = min(T, max(1, int(round(period * 2.0))))
+    endpoint = int(np.argmax(cum[T - tail:])) + (T - tail)
+    frames = []
+    guard = 0
+    while endpoint >= 0 and guard < T + 5:
+        guard += 1
+        frames.append(endpoint)
+        prev = int(back[endpoint])
+        if prev < 0:
+            break
+        endpoint = prev
+    frames.reverse()
+    # 若开头空缺较多，按周期向前补齐拍点（仅覆盖音频前段）
+    if frames:
+        first = frames[0]
+        if first > period * 1.2:
+            t = first - period
+            extra = []
+            while t >= 0:
+                extra.append(int(round(t)))
+                t -= period
+            extra.reverse()
+            frames = extra + frames
+    return frames
+
+
+def _estimate_downbeats(accent_env, beat_frames, frame_rate, beats_sec):
+    if len(beat_frames) < 4:
+        return [], "4/4", 0.0, 0
+    import numpy as np
+
+    accent = accent_env
+    phase_scores = []
+    for phase in range(4):
+        idx = np.array(beat_frames[phase::4], dtype=int)
+        if len(idx) == 0:
+            phase_scores.append(-1e9)
+            continue
+        phase_scores.append(float(np.mean(accent[idx])))
+    order = np.argsort(phase_scores)[::-1]
+    best_phase = int(order[0])
+    best_score = phase_scores[best_phase]
+    second_score = phase_scores[int(order[1])]
+    mean_abs = float(np.mean(np.abs(accent))) + 1e-9
+    confidence = max(0.0, min(1.0, (best_score - second_score) / (mean_abs * 2.0)))
+    downbeats = beats_sec[best_phase::4]
+    return downbeats, "4/4", round(confidence, 3), best_phase
+
+
+def analyze_beats(audio, sr=AUDIO_SAMPLE_RATE, note_events=None):
+    """纯 numpy 只读节拍/强拍跟踪：谱通量 + 音符起音 → 自相关估速 → 动态规划拍点 → 4/4 强拍相位。"""
+    import numpy as np
+
+    frame_len = 1024
+    hop = 256
+    frame_rate = sr / float(hop)
+    empty = {
+        "engine": "numpy-beat-dp-v1",
+        "readOnly": True,
+        "bpm": None,
+        "confidence": 0.0,
+        "beats": [],
+        "downbeats": [],
+        "beatCount": 0,
+        "downbeatCount": 0,
+        "timeSignature": "4/4",
+        "downbeatConfidence": 0.0,
+        "reason": "",
+    }
+    if len(audio) < frame_len * 2:
+        empty["reason"] = "audio_too_short"
+        return empty
+    pad = frame_len // 2
+    padded = np.pad(audio.astype(np.float32), (pad, pad), mode="constant")
+    n_frames = 1 + (len(padded) - frame_len) // hop
+    if n_frames < 8:
+        empty["reason"] = "audio_too_short"
+        return empty
+    frames = np.lib.stride_tricks.sliding_window_view(padded, frame_len)[::hop][:n_frames]
+    window = np.hanning(frame_len).astype(np.float32)
+    mag = np.abs(np.fft.rfft(frames * window, axis=1)).astype(np.float32)
+    logmag = np.log1p(mag)
+    flux = np.zeros(n_frames, dtype=np.float32)
+    diff = logmag[1:] - logmag[:-1]
+    diff = np.maximum(diff, 0.0)
+    flux[1:] = diff.sum(axis=1)
+    flux = np.maximum(0.0, flux - _moving_average(flux, int(round(frame_rate * 0.5)) | 1))
+    # 旋律/和声起音（Basic Pitch 合并后的音符）补充纯和声/无鼓素材
+    note_env = np.zeros(n_frames, dtype=np.float32)
+    if note_events:
+        sigma = max(1.0, frame_rate * 0.03)
+        for note in note_events:
+            center = float(note.get("start", -1)) * frame_rate
+            if center < -10 or center > n_frames + 10:
+                continue
+            lo = max(0, int(math.floor(center - sigma * 3)))
+            hi = min(n_frames, int(math.ceil(center + sigma * 3)) + 1)
+            if hi <= lo:
+                continue
+            xs = np.arange(lo, hi, dtype=np.float32)
+            bump = np.exp(-0.5 * ((xs - center) / sigma) ** 2) * (0.4 + 0.6 * float(note.get("confidence", 0.5)))
+            note_env[lo:hi] += bump
+    def zscore(v):
+        std = float(np.std(v))
+        return (v - float(np.mean(v))) / std if std > 1e-9 else np.zeros_like(v)
+    flux_z = np.maximum(0.0, zscore(flux))
+    note_z = np.maximum(0.0, zscore(note_env))
+    onset_env = flux_z + 0.7 * note_z
+    if float(np.max(onset_env)) < 1e-6:
+        empty["reason"] = "no_onset"
+        return empty
+    bpm, confidence, raw_acf = _estimate_tempo(onset_env, frame_rate)
+    if not bpm:
+        empty["reason"] = "no_stable_tempo"
+        empty["rawAcf"] = raw_acf
+        return empty
+    beat_frames = _track_beats(onset_env, bpm, frame_rate)
+    beats_sec = []
+    for f in beat_frames:
+        t = (f * hop + frame_len // 2 - pad) / float(sr)
+        if -0.02 <= t <= len(audio) / float(sr) + 0.02:
+            beats_sec.append(round(max(0.0, t), 3))
+    low_bins = max(2, int(round(250.0 * frame_len / sr)))
+    low_energy = np.sum(mag[:, :low_bins] ** 2, axis=1).astype(np.float32)
+    low_z = np.maximum(0.0, zscore(np.log1p(low_energy)))
+    onset_norm = onset_env / (float(np.mean(onset_env)) + 1e-9)
+    accent_env = onset_norm + 0.8 * low_z
+    downbeats, time_sig, down_conf, phase = _estimate_downbeats(accent_env, beat_frames, frame_rate, beats_sec)
+    if down_conf < 0.08:
+        down_conf = round(down_conf, 3)
+    return {
+        "engine": "numpy-beat-dp-v1",
+        "readOnly": True,
+        "bpm": bpm,
+        "confidence": confidence,
+        "rawAcf": raw_acf,
+        "beats": beats_sec,
+        "downbeats": [round(float(t), 3) for t in downbeats],
+        "beatCount": len(beats_sec),
+        "downbeatCount": len(downbeats),
+        "timeSignature": time_sig,
+        "downbeatPhase": phase,
+        "downbeatConfidence": down_conf,
+        "reason": "",
+    }
+
+
 def analyze_wav_bytes(raw, model_path):
     import numpy as np
 
@@ -357,9 +620,11 @@ def analyze_wav_bytes(raw, model_path):
         })
     notes = merge_adjacent_same_pitch(notes)
     notes.sort(key=lambda n: (n["start"], -n["midi"]))
+    all_notes_for_beats = list(notes)
     truncated = len(notes) > MAX_NOTES
     if truncated:
         notes = notes[:MAX_NOTES]
+    beat_tracking = analyze_beats(audio, AUDIO_SAMPLE_RATE, all_notes_for_beats)
     return {
         "ok": True,
         "readOnly": True,
@@ -370,10 +635,12 @@ def analyze_wav_bytes(raw, model_path):
         "noteCount": len(notes),
         "notesTruncated": truncated,
         "notes": notes,
+        "beatTracking": beat_tracking,
         "limitations": [
             "Basic Pitch 为复音音符识别；结果仍可能有八度/和声误检，单音旋律轨会从复音结果提取顶线。",
             "只输出只读音符事件，不生成音频、不自动修改工程；需要你对照原音频确认后采用。",
-            "不直接给出调性/和弦/速度；这些仍由本地 DSP 分析或你手动确认提供。",
+            "节拍/强拍为只读启发式估算（numpy-beat-dp-v1，默认 4/4），遇到弱节拍/自由速度可能不准，需要对照原音频确认。",
+            "不直接给出调性/和弦；这些仍由本地 DSP 分析或你手动确认提供。",
         ],
     }
 

@@ -132,6 +132,33 @@ async function runChecks() {
     assert.strictEqual(empty.source, 'error');
   });
 
+  check('validateAnalyzeResponse：可选 beatTracking 校验与非法值拒绝', function () {
+    const withBeats = Client.validateAnalyzeResponse({
+      ok: true, readOnly: true, engine: 'basic-pitch-onnx-v1', notes: [],
+      beatTracking: {
+        engine: 'numpy-beat-dp-v1', bpm: 99.5, confidence: 0.676,
+        beats: [0.012, 0.604, 1.196], downbeats: [0.012, 2.403],
+        timeSignature: '4/4', downbeatConfidence: 0.4, reason: ''
+      }
+    });
+    assert.strictEqual(withBeats.ok, true);
+    assert.strictEqual(withBeats.value.beatTracking.bpm, 99.5);
+    assert.strictEqual(withBeats.value.beatTracking.beatCount, 3);
+    assert.strictEqual(withBeats.value.beatTracking.downbeatCount, 2);
+    const absent = Client.validateAnalyzeResponse({ ok: true, readOnly: true, engine: 'x', notes: [] });
+    assert.strictEqual(absent.value.beatTracking, null);
+    const badBpm = Client.validateAnalyzeResponse({
+      ok: true, readOnly: true, engine: 'x', notes: [],
+      beatTracking: { bpm: 999, confidence: 0.5, beats: [], downbeats: [] }
+    });
+    assert.strictEqual(badBpm.ok, false);
+    const badBeat = Client.validateAnalyzeResponse({
+      ok: true, readOnly: true, engine: 'x', notes: [],
+      beatTracking: { bpm: 100, confidence: 0.5, beats: [-1], downbeats: [] }
+    });
+    assert.strictEqual(badBeat.ok, false);
+  });
+
   console.log('\n共 ' + passed + ' 项通过');
   if (failed) process.exit(1);
 }

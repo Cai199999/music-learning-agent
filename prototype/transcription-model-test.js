@@ -308,5 +308,64 @@ check('复音音符模型：提取顶线并优先作为旋律来源，无可识�
   assert.strictEqual(fallback.melody.length, 5);
 });
 
+check('节拍跟踪结果：DSP 无 BPM 时用模型节拍速度；DSP 置信更高时用 DSP；手动覆盖优先', function () {
+  const baseFeatures = {
+    durationSec: 10, bpm: null, tempoConfidence: 0,
+    key: { tonic: 7, mode: 'major', label: 'G 大调', confidence: 0.5 },
+    chords: [{ start: 0, end: 10, label: 'G', score: 0.8 }]
+  };
+  const beatAnalysis = sampleAnalysis({
+    features: baseFeatures,
+    melody: { notes: [] },
+    modelTranscription: {
+      engine: 'basic-pitch-onnx-v1',
+      notes: [{ start: 0, dur: 0.5, midi: 67, confidence: 0.8 }],
+      beatTracking: {
+        engine: 'numpy-beat-dp-v1', bpm: 99.5, confidence: 0.68,
+        beats: [0.01, 0.61, 1.2], downbeats: [0.01], timeSignature: '4/4', downbeatConfidence: 0.4
+      }
+    }
+  });
+  const draft = TM.buildTranscriptionDraft(beatAnalysis, { bars: 8 });
+  assert.strictEqual(draft.bpm.value, 100); // 99.5 四舍五入
+  assert.strictEqual(draft.bpm.source, 'detected');
+  assert.strictEqual(draft.bpm.provider, 'model_beat');
+  assert.strictEqual(draft.bpm.confidence, 0.68);
+  assert.strictEqual(draft.beatTracking.bpm, 99.5);
+  assert.strictEqual(draft.beatTracking.beatCount, 3);
+  assert.strictEqual(draft.beatTracking.downbeatCount, 1);
+  assert.ok(!draft.issues.some(function (i) { return i.code === 'low_tempo_confidence'; }));
+
+  // 手动覆盖优先于模型节拍
+  const manual = TM.buildTranscriptionDraft(beatAnalysis, { bars: 8, tempoOverride: 60 });
+  assert.strictEqual(manual.bpm.value, 60);
+  assert.strictEqual(manual.bpm.source, 'manual');
+  assert.strictEqual(manual.bpm.provider, 'manual');
+
+  // DSP BPM 置信度更高时优先 DSP
+  const dspStrong = sampleAnalysis({
+    features: Object.assign({}, baseFeatures, { bpm: 120, tempoConfidence: 0.9 }),
+    modelTranscription: {
+      engine: 'basic-pitch-onnx-v1', notes: [],
+      beatTracking: { engine: 'numpy-beat-dp-v1', bpm: 99.5, confidence: 0.4, beats: [], downbeats: [] }
+    }
+  });
+  const dspDraft = TM.buildTranscriptionDraft(dspStrong, { bars: 8 });
+  assert.strictEqual(dspDraft.bpm.value, 120);
+  assert.strictEqual(dspDraft.bpm.provider, 'dsp');
+
+  // 低置信度模型节拍仍触发提示
+  const lowBeat = TM.buildTranscriptionDraft(sampleAnalysis({
+    features: baseFeatures, melody: { notes: [] },
+    modelTranscription: {
+      engine: 'basic-pitch-onnx-v1', notes: [],
+      beatTracking: { engine: 'numpy-beat-dp-v1', bpm: 88, confidence: 0.1, beats: [], downbeats: [] }
+    }
+  }), { bars: 8 });
+  assert.strictEqual(lowBeat.bpm.provider, 'model_beat');
+  const issue = lowBeat.issues.filter(function (i) { return i.code === 'low_tempo_confidence'; })[0];
+  assert.ok(issue && issue.message.indexOf('节拍跟踪') !== -1);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

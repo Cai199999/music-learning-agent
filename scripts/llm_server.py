@@ -149,6 +149,57 @@ def run_audio_worker(config, extra_args, input_bytes=None, timeout_sec=10.0):
     return payload
 
 
+def sanitize_beat_tracking(payload, duration_sec):
+    bt = payload.get("beatTracking") if isinstance(payload, dict) else None
+    if not isinstance(bt, dict):
+        return None
+    bpm = bt.get("bpm")
+    bpm_value = None
+    if bpm is not None:
+        try:
+            bpm_value = round(float(bpm), 1)
+        except Exception:
+            bpm_value = None
+        if bpm_value is not None and not (30.0 <= bpm_value <= 300.0):
+            bpm_value = None
+    def clamp01(value):
+        try:
+            return max(0.0, min(1.0, float(value)))
+        except Exception:
+            return 0.0
+    beats = []
+    for item in (bt.get("beats") if isinstance(bt.get("beats"), list) else [])[:4000]:
+        try:
+            t = round(float(item), 3)
+        except Exception:
+            continue
+        if 0.0 <= t <= max(3600.0, float(duration_sec) + 1.0):
+            beats.append(t)
+    beats.sort()
+    downbeats = []
+    for item in (bt.get("downbeats") if isinstance(bt.get("downbeats"), list) else [])[:1000]:
+        try:
+            t = round(float(item), 3)
+        except Exception:
+            continue
+        if 0.0 <= t <= max(3600.0, float(duration_sec) + 1.0):
+            downbeats.append(t)
+    downbeats.sort()
+    return {
+        "engine": str(bt.get("engine") or "numpy-beat-dp-v1")[:64],
+        "readOnly": True,
+        "bpm": bpm_value,
+        "confidence": round(clamp01(bt.get("confidence")), 3),
+        "beats": beats,
+        "downbeats": downbeats,
+        "beatCount": len(beats),
+        "downbeatCount": len(downbeats),
+        "timeSignature": str(bt.get("timeSignature") or "4/4")[:8],
+        "downbeatConfidence": round(clamp01(bt.get("downbeatConfidence")), 3),
+        "reason": str(bt.get("reason") or "")[:64],
+    }
+
+
 def sanitize_audio_notes(payload):
     notes = payload.get("notes")
     if not isinstance(notes, list):
@@ -247,16 +298,18 @@ def make_handler(config):
                 })
                 return
             notes = sanitize_audio_notes(result)
+            duration_sec = float(result.get("durationSec") or 0)
             self._send_json(200, {
                 "ok": True,
                 "readOnly": True,
                 "engine": result.get("engine") or AUDIO_MODEL_ENGINE,
                 "model": result.get("model") or "",
                 "sampleRate": result.get("sampleRate") or 22050,
-                "durationSec": float(result.get("durationSec") or 0),
+                "durationSec": duration_sec,
                 "noteCount": len(notes),
                 "notesTruncated": bool(result.get("notesTruncated")),
                 "notes": notes,
+                "beatTracking": sanitize_beat_tracking(result, duration_sec),
                 "limitations": result.get("limitations") if isinstance(result.get("limitations"), list) else [],
             })
 

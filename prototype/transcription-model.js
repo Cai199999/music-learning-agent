@@ -30,7 +30,7 @@
   const LOW_CHORD_CONFIDENCE = 0.65;
   const LOW_MELODY_CONFIDENCE = 0.45;
   const LOW_KEY_CONFIDENCE = 0.25;
-  const LOW_TEMPO_CONFIDENCE = 0.3;
+  const LOW_TEMPO_CONFIDENCE = 0.35;
 
   function clamp(value, min, max, fallback) {
     const n = Number(value);
@@ -209,20 +209,40 @@
     const rawBpm = Number(features.bpm);
     const rawDefault = Number(opts.defaultTempo);
     const fallbackTempo = isFinite(rawDefault) && rawDefault > 0 ? rawDefault : 72;
+    const modelTx = safeAnalysis.modelTranscription && typeof safeAnalysis.modelTranscription === 'object'
+      ? safeAnalysis.modelTranscription
+      : null;
+    const beatInfo = modelTx && modelTx.beatTracking && typeof modelTx.beatTracking === 'object'
+      ? modelTx.beatTracking
+      : null;
+    const beatBpmRaw = beatInfo ? Number(beatInfo.bpm) : NaN;
+    const beatBpm = isFinite(beatBpmRaw) && beatBpmRaw > 0 ? beatBpmRaw : null;
+    const beatConf = beatInfo ? round2(clamp01(beatInfo.confidence === undefined ? 0 : beatInfo.confidence)) : 0;
+    const dspBpm = isFinite(rawBpm) && rawBpm > 0 ? rawBpm : null;
+    const dspConf = round2(clamp01(features.tempoConfidence === undefined ? 0 : features.tempoConfidence));
     let tempo;
     let bpmSource;
+    let bpmProvider;
     let bpmConfidence;
     if (isFinite(overrideRaw) && overrideRaw > 0) {
       tempo = Math.round(clamp(overrideRaw, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
       bpmSource = 'manual';
+      bpmProvider = 'manual';
       bpmConfidence = 1;
-    } else if (isFinite(rawBpm) && rawBpm > 0) {
-      tempo = Math.round(clamp(rawBpm, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
+    } else if (dspBpm && (!beatBpm || dspConf >= beatConf)) {
+      tempo = Math.round(clamp(dspBpm, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
       bpmSource = 'detected';
-      bpmConfidence = round2(clamp01(features.tempoConfidence === undefined ? 0 : features.tempoConfidence));
+      bpmProvider = 'dsp';
+      bpmConfidence = dspConf;
+    } else if (beatBpm) {
+      tempo = Math.round(clamp(beatBpm, MIN_TEMPO, MAX_TEMPO, fallbackTempo));
+      bpmSource = 'detected';
+      bpmProvider = 'model_beat';
+      bpmConfidence = beatConf;
     } else {
       tempo = Math.round(clamp(fallbackTempo, MIN_TEMPO, MAX_TEMPO, 72));
       bpmSource = 'default';
+      bpmProvider = 'default';
       bpmConfidence = 0;
     }
     const barSec = (4 * 60) / tempo;
@@ -269,9 +289,6 @@
       });
     }
 
-    const modelTx = safeAnalysis.modelTranscription && typeof safeAnalysis.modelTranscription === 'object'
-      ? safeAnalysis.modelTranscription
-      : null;
     const modelNotes = modelTx && Array.isArray(modelTx.notes) ? modelTx.notes : [];
     let melodySource;
     let melodyEngine = 'heuristic-dsp-v1';
@@ -316,7 +333,9 @@
         code: 'low_tempo_confidence',
         message: bpmSource === 'default'
           ? '未检测到稳定速度，暂按 ' + tempo + ' BPM 生成草稿；请跟着原音频数拍，在下方手动输入速度后重新生成。'
-          : '速度估算置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度，可手动输入修正。'
+          : (bpmProvider === 'model_beat'
+            ? '节拍跟踪置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度，可手动输入修正。'
+            : '速度估算置信度较低（' + Math.round(bpmConfidence * 100) + '%），请先跟着原音频数拍确认速度，可手动输入修正。')
       });
     }
     if (key.confidence < LOW_KEY_CONFIDENCE) {
@@ -353,7 +372,16 @@
       durationSec: round2(durationSec),
       bars: bars,
       grid: grid,
-      bpm: { value: tempo, confidence: bpmConfidence, source: bpmSource },
+      bpm: { value: tempo, confidence: bpmConfidence, source: bpmSource, provider: bpmProvider },
+      beatTracking: beatInfo ? {
+        engine: beatInfo.engine || 'numpy-beat-dp-v1',
+        bpm: beatBpm,
+        confidence: beatConf,
+        beatCount: Array.isArray(beatInfo.beats) ? beatInfo.beats.length : (Number(beatInfo.beatCount) || 0),
+        downbeatCount: Array.isArray(beatInfo.downbeats) ? beatInfo.downbeats.length : (Number(beatInfo.downbeatCount) || 0),
+        timeSignature: beatInfo.timeSignature || '4/4',
+        downbeatConfidence: round2(clamp01(beatInfo.downbeatConfidence === undefined ? 0 : beatInfo.downbeatConfidence))
+      } : null,
       key: key,
       melodySource: melodySourceType,
       melodyEngine: melodyEngine,

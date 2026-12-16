@@ -1274,7 +1274,17 @@
             output: {
               noteCount: modelResult.value.noteCount,
               notesTruncated: modelResult.value.notesTruncated,
-              notes: modelResult.value.notes.slice(0, 32)
+              notes: modelResult.value.notes.slice(0, 32),
+              beatTracking: modelResult.value.beatTracking ? {
+                engine: modelResult.value.beatTracking.engine,
+                bpm: modelResult.value.beatTracking.bpm,
+                confidence: modelResult.value.beatTracking.confidence,
+                beatCount: modelResult.value.beatTracking.beatCount,
+                downbeatCount: modelResult.value.beatTracking.downbeatCount,
+                timeSignature: modelResult.value.beatTracking.timeSignature,
+                downbeatConfidence: modelResult.value.beatTracking.downbeatConfidence,
+                reason: modelResult.value.beatTracking.reason
+              } : null
             }
           });
         } else if (modelResult && modelResult.source !== 'unavailable') {
@@ -1334,7 +1344,17 @@
             model: result.modelTranscription.model,
             noteCount: result.modelTranscription.noteCount,
             notesTruncated: result.modelTranscription.notesTruncated,
-            notes: (result.modelTranscription.notes || []).slice(0, 32)
+            notes: (result.modelTranscription.notes || []).slice(0, 32),
+            beatTracking: result.modelTranscription.beatTracking ? {
+              engine: result.modelTranscription.beatTracking.engine,
+              bpm: result.modelTranscription.beatTracking.bpm,
+              confidence: result.modelTranscription.beatTracking.confidence,
+              beatCount: result.modelTranscription.beatTracking.beatCount,
+              downbeatCount: result.modelTranscription.beatTracking.downbeatCount,
+              timeSignature: result.modelTranscription.beatTracking.timeSignature,
+              downbeatConfidence: result.modelTranscription.beatTracking.downbeatConfidence,
+              reason: result.modelTranscription.beatTracking.reason
+            } : null
           } : null,
           limitations: result.limitations
         }
@@ -1734,6 +1754,21 @@
       (mt.limitations || []).forEach(function (line) {
         modelSection.appendChild(el('p', 'demo-fine', '· ' + line));
       });
+      if (mt.beatTracking) {
+        const bt = mt.beatTracking;
+        if (bt.bpm) {
+          modelSection.appendChild(el('p', 'demo-fine audio-beat-info', '节拍跟踪：约 ' + bt.bpm + ' BPM（置信度 ' +
+            Math.round((bt.confidence || 0) * 100) + '%） · 拍点 ' + bt.beatCount + ' 个 · ' +
+            (bt.timeSignature || '4/4') + ' 强拍 ' + bt.downbeatCount + ' 个（相位置信度 ' +
+            Math.round((bt.downbeatConfidence || 0) * 100) + '%） · 引擎 ' + (bt.engine || 'numpy-beat-dp-v1')));
+          if (bt.beats && bt.beats.length) {
+            const beatPreview = bt.beats.slice(0, 12).map(function (t) { return Number(t).toFixed(2) + 's'; }).join('  ');
+            modelSection.appendChild(el('p', 'demo-fine', '拍点预览：' + beatPreview + (bt.beats.length > 12 ? ' …' : '')));
+          }
+        } else {
+          modelSection.appendChild(el('p', 'demo-fine audio-beat-info', '节拍跟踪：未检测到稳定速度（' + (bt.reason || 'no_stable_tempo') + '），可在扒谱草稿里手动输入 BPM。'));
+        }
+      }
       block.appendChild(modelSection);
     } else if (audioModelStatus.checked && !audioModelStatus.available) {
       block.appendChild(el('p', 'demo-fine audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off'), audioModelStatusText()));
@@ -1946,7 +1981,9 @@
     const meta = el('div', 'transcription-meta');
     const bpmSourceText = draft.bpm.source === 'manual'
       ? '手动指定'
-      : (draft.bpm.source === 'default' ? '未检测到稳定速度，暂用默认' : '检测');
+      : (draft.bpm.source === 'default'
+        ? '未检测到稳定速度，暂用默认'
+        : (draft.bpm.provider === 'model_beat' ? '节拍跟踪检测' : '检测'));
     meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（' + bpmSourceText + '，置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '调性：' + draft.key.label + '（置信度 ' + Math.round(draft.key.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '引擎：' + draft.engine));
@@ -1954,6 +1991,10 @@
       ? '复音模型顶线（' + (draft.polyphonicNoteCount || 0) + ' 复音音符 → ' + draft.melody.length + ' 旋律音）'
       : '本地 DSP 单音旋律';
     meta.appendChild(el('span', '', '旋律来源：' + melodyEngineText));
+    if (draft.beatTracking && draft.beatTracking.bpm) {
+      meta.appendChild(el('span', '', '节拍跟踪：' + draft.beatTracking.bpm + ' BPM · ' + draft.beatTracking.beatCount + ' 拍 · ' +
+        (draft.beatTracking.timeSignature || '4/4') + ' 强拍 ' + draft.beatTracking.downbeatCount + ' 个'));
+    }
     meta.appendChild(el('span', '', '低置信度小节：' + (draft.lowConfidenceBars.length ? draft.lowConfidenceBars.map(function (b) { return '第 ' + (b + 1) + ' 小节'; }).join('、') : '无')));
     box.appendChild(meta);
 

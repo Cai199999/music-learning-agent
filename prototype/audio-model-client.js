@@ -42,6 +42,56 @@
     return false;
   }
 
+  function validateBeatTracking(raw, errors) {
+    if (raw === undefined || raw === null) return null;
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      errors.push('beatTracking 不是对象');
+      return null;
+    }
+    const bpm = raw.bpm === null || raw.bpm === undefined ? null : Number(raw.bpm);
+    if (bpm !== null && (!isFinite(bpm) || bpm < 30 || bpm > 300)) {
+      errors.push('beatTracking.bpm 非法');
+    }
+    const confidence = Number(raw.confidence);
+    const downbeatConfidence = raw.downbeatConfidence === undefined ? 0 : Number(raw.downbeatConfidence);
+    if (!isFinite(confidence) || confidence < 0 || confidence > 1) errors.push('beatTracking.confidence 非法');
+    if (!isFinite(downbeatConfidence) || downbeatConfidence < 0 || downbeatConfidence > 1) errors.push('beatTracking.downbeatConfidence 非法');
+    const parseTimes = function (list, name, maxCount) {
+      if (list === undefined || list === null) return [];
+      if (!Array.isArray(list)) {
+        errors.push('beatTracking.' + name + ' 不是数组');
+        return [];
+      }
+      if (list.length > maxCount) errors.push('beatTracking.' + name + ' 超过上限');
+      const out = [];
+      list.slice(0, maxCount).forEach(function (value, index) {
+        const t = Number(value);
+        if (!isFinite(t) || t < 0 || t > 3600) {
+          errors.push('beatTracking.' + name + '[' + index + '] 非法');
+          return;
+        }
+        out.push(Math.round(t * 1000) / 1000);
+      });
+      out.sort(function (a, b) { return a - b; });
+      return out;
+    };
+    const beats = parseTimes(raw.beats, 'beats', 4000);
+    const downbeats = parseTimes(raw.downbeats, 'downbeats', 1000);
+    return {
+      engine: typeof raw.engine === 'string' ? raw.engine : 'numpy-beat-dp-v1',
+      readOnly: true,
+      bpm: bpm === null ? null : Math.round(bpm * 10) / 10,
+      confidence: Math.round(confidence * 1000) / 1000,
+      beats: beats,
+      downbeats: downbeats,
+      beatCount: beats.length,
+      downbeatCount: downbeats.length,
+      timeSignature: typeof raw.timeSignature === 'string' ? raw.timeSignature : '4/4',
+      downbeatConfidence: Math.round(downbeatConfidence * 1000) / 1000,
+      reason: typeof raw.reason === 'string' ? raw.reason : ''
+    };
+  }
+
   function validateAnalyzeResponse(data) {
     const errors = [];
     if (!data || typeof data !== 'object') {
@@ -91,6 +141,7 @@
         });
       });
     }
+    const beatTracking = validateBeatTracking(data.beatTracking, errors);
     if (errors.length) return { ok: false, errors: errors.slice(0, 8), value: null };
     return {
       ok: true,
@@ -103,6 +154,7 @@
         noteCount: notes.length,
         notesTruncated: !!data.notesTruncated,
         notes: notes,
+        beatTracking: beatTracking,
         limitations: Array.isArray(data.limitations) ? data.limitations.filter(function (x) { return typeof x === 'string'; }).slice(0, 8) : [],
         readOnly: true
       }

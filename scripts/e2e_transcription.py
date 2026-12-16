@@ -131,20 +131,35 @@ return {
   modelTranscription: mt ? {
     engine: mt.engine, model: mt.model, noteCount: mt.noteCount,
     notesLength: mt.notes.length,
-    sample: mt.notes.slice(0, 8)
+    sample: mt.notes.slice(0, 8),
+    beatTracking: mt.beatTracking ? {
+      engine: mt.beatTracking.engine, bpm: mt.beatTracking.bpm,
+      confidence: mt.beatTracking.confidence,
+      beatCount: mt.beatTracking.beatCount, downbeatCount: mt.beatTracking.downbeatCount,
+      timeSignature: mt.beatTracking.timeSignature
+    } : null
   } : null,
-  event: ev ? { input: ev.input, output: { noteCount: ev.output.noteCount, notesLength: (ev.output.notes || []).length } } : null,
+  event: ev ? { input: ev.input, output: {
+    noteCount: ev.output.noteCount, notesLength: (ev.output.notes || []).length,
+    beatTracking: ev.output.beatTracking || null
+  } } : null,
   statusText: (document.querySelector('.audio-model-status') || {}).textContent || ''
 };
 """)
         if model_health.get("available"):
             mt = model_state["modelTranscription"]
+            bt = mt["beatTracking"] if mt else None
             if not (mt and mt["engine"] == "basic-pitch-onnx-v1" and mt["noteCount"] > 0
                     and mt["notesLength"] == mt["noteCount"]
                     and model_state["event"]
                     and model_state["event"]["output"]["noteCount"] == mt["noteCount"]
-                    and "Basic Pitch" in model_state["statusText"]):
-                raise AssertionError("本机音频模型结果/事件异常: %r / %r" % (model_state, model_health))
+                    and "Basic Pitch" in model_state["statusText"]
+                    and bt and bt["engine"] == "numpy-beat-dp-v1"
+                    and bt["bpm"] is not None and 40 <= bt["bpm"] <= 200
+                    and bt["beatCount"] > 0 and bt["timeSignature"] == "4/4"
+                    and model_state["event"]["output"]["beatTracking"]
+                    and model_state["event"]["output"]["beatTracking"]["bpm"] == bt["bpm"]):
+                raise AssertionError("本机音频模型/节拍结果或事件异常: %r / %r" % (model_state, model_health))
         else:
             if model_state["modelTranscription"] is not None:
                 raise AssertionError("音频模型不可用时不应出现 modelTranscription: %r" % (model_state,))
@@ -234,6 +249,11 @@ return {
                 raise AssertionError("音频模型可用时草稿应使用模型顶线旋律: %r / %r" % (draft, mt))
         elif draft["melodySource"] != "dsp":
             raise AssertionError("无模型音符时草稿应回退 DSP 旋律: %r" % (draft,))
+        if mt and mt["beatTracking"]:
+            if draft["bpm"].get("provider") not in ("dsp", "model_beat"):
+                raise AssertionError("模型节拍可用时草稿速度来源异常: %r" % (draft["bpm"],))
+        elif draft["bpm"].get("provider") != "dsp":
+            raise AssertionError("无模型节拍且 DSP 有 BPM 时应使用 DSP: %r" % (draft["bpm"],))
 
         override_state = sync("""
 const inp = document.querySelector('.transcription-tempo-override');
@@ -331,9 +351,11 @@ return {
             "audioModel": {
                 "health": {"available": bool(model_health.get("available")), "engine": model_health.get("engine", "")},
                 "noteCount": (model_state["modelTranscription"] or {}).get("noteCount", 0),
+                "beatTracking": (model_state["modelTranscription"] or {}).get("beatTracking"),
                 "event": bool(model_state["event"]),
                 "draftMelodySource": draft.get("melodySource"),
-                "draftMelodyEngine": draft.get("melodyEngine")
+                "draftMelodyEngine": draft.get("melodyEngine"),
+                "draftBpm": draft.get("bpm")
             },
             "draftSummary": draft["summary"],
             "draftIssues": draft["issues"],
