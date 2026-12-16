@@ -123,6 +123,16 @@
 - 服务端实现 LLM 时必须在返回前走同一校验逻辑；不能用提示词代替验证。
 - **运行时接入（2026-12-16）**：`scripts/llm_server.py`（Python 标准库）同时提供静态原型与两个接口：`GET /api/llm/health`（返回是否配置 Key/模型，不泄露 Key）与 `POST /api/llm/chat`（服务端读取 `.env` 的 `DEEPSEEK_API_KEY`/`LLM_API_KEY`，固定 `LLM_ENDPOINT`/`LLM_MODEL` 后转发 OpenAI 兼容 Chat Completions，禁止客户端覆盖模型/Key）。浏览器端 `demo.html` 加载 `llm-contract.js` + `llm-client.js`：文字入口点击分析时调用 `/api/llm/chat`，响应必须通过 `validateIntentResponse` 才进入路线（2–4 候选、技法过滤到允许集合、拒绝只写字段），否则回退规则 `DEMO.buildRoute`；`route.ai.source` 记录 `llm|fallback|rules|error`，写入 `llm_analysis_run` 与 `route_generated` 事件。其他音频/歌词/混音/母带检查仍为本地规则/启发式，不调用 LLM。
 
+### 4.1 本机只读音频模型契约（Basic Pitch ONNX，2026-12-16）
+
+- 服务端（`scripts/llm_server.py`，标准库）新增两个本机接口：
+  - `GET /api/audio/health`：返回 `{ok, available, engine, model, onnxruntime, reason, readOnly}`；worker 缺失、模型缺失或依赖未安装时 `available=false`，不报错不泄露内部路径。
+  - `POST /api/audio/analyze`：请求体为单声道 PCM16 WAV（≤16MB，前端重采样到 22050Hz、最多 60 秒）；服务端通过 stdin 转交 `scripts/audio_model_worker.py`（`.venv` 中 numpy + onnxruntime，模型 `scripts/audio_model/nmp.onnx`），只返回只读复音音符事件 `{start,dur,midi,confidence}`；音频仅在内存中处理、不落盘、不写日志内容、不保存原始音频。
+- 只读契约与校验：`prototype/audio-model-client.js` 拒绝包含 `patch/project/write/apply/audioUrl/generatedAudio/midiFile/wav` 等写工程/生成音频字段的响应，校验 `readOnly=true` 与音符范围；服务端也会过滤越界音符。
+- 回退：未连接/依赖未安装/请求失败/响应非法时，前端自动使用浏览器本地 DSP 单音旋律，不阻塞音频分析；`/api/audio/health` 不可用不记录失败事件，实际调用失败记录 `audio_model_failed`。
+- 与扒谱衔接：`transcription-model.js` 在 `analysis.modelTranscription.notes` 可用时用 `extractTopLineNotes` 提取复音顶线作为单音旋律来源（仍只写入一条旋律轨，不自动写多轨总谱），否则回退 DSP；草稿记录 `melodySource`、`melodyEngine`、`polyphonicNoteCount`；和弦/BPM/调性仍来自本地 DSP，需人工确认。事件 `audio_model_analyzed`（analysis，input 含 engine/model/durationSec，output 含 noteCount/notesTruncated/前 32 个音符）与 `audio_model_failed` 可追溯。
+- 环境变量：`AUDIO_MODEL_PYTHON`、`AUDIO_MODEL_PATH`、`AUDIO_MODEL_TIMEOUT_MS`；依赖见 `scripts/requirements-audio-model.txt`，模型许可 Apache-2.0 见 `scripts/audio_model/`。
+
 ## 5. 同步、冲突与迁移
 
 - 本地优先：原型阶段 localStorage 是主存储；接入后端后采用“本地草稿 + 后台同步”。
@@ -134,7 +144,7 @@
 ## 6. 隐私、安全与合规
 
 - 认证：JWT/会话 token，对象级权限（用户只能访问自己的 route/project/version/event/assessment）。
-- 数据最小化：事件只存行为摘要；音频默认本地，若上传音频/录音需单独同意与保留期。
+- 数据最小化：事件只存行为摘要；音频默认本地，若上传音频/录音需单独同意与保留期；本机只读音频模型服务（Basic Pitch ONNX）只在 127.0.0.1 内存中处理、不落盘、不上传云端，事件只记录音符摘要（≤32 个），不存音频二进制。
 - 模型训练用途：与“使用功能”的版权/授权确认分离为独立 `training_use` scope，默认关闭、可撤回；仅使用去标识化扒谱结果（调性/BPM/和弦/旋律/置信度），默认不含原始音频、歌词原文、个人信息；训练数据集导出需附带 `consentId/policyVersion` 与撤回过滤逻辑（详见 `docs/theory/07_training_data_governance.md`）。
 - 删除与导出：提供账号数据导出和删除；展示作品分享需显式开启。
 - 未成年人：默认不面向未成年人开放上传/分享；如开放需监护同意。
@@ -179,7 +189,7 @@
 | `tracks.bass[]` | 贝斯音名 | 斜杠和弦的贝斯跟随斜杠低音（如 C/E → E3） |
 
 新增事件（`events.name`）：
-- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`、`synth_track_added`、`synth_track_edited`、`synth_track_removed`、`timeline_playhead_moved`、`project_tempo_changed`、`project_key_changed`（速度/调性编辑；母带总输出增益复用 `mastering_changed` 且 `input.field='master.gain'`）；分析类：`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override`（手动速度覆盖并重新生成草稿，input 含 tempoOverride，output 含 bpm/grid/lowConfidenceBars）；工程类：`transcription_applied`（打开扒谱草稿写入工程，输入含 engine/bars/lowConfidenceBars，输出含 changed/before/after）（拖动播放头竖线；input 记 positionSec，output 记 barBeat；乐段级音频轨启用复用 `section_instruments_changed`，`input.track` 为音频轨 id）
+- `project`：`project_section_changed`、`project_instrument_changed`、`project_drums_changed`、`project_bars_changed`、`section_auditioned`、`section_looped`、`section_duplicated`、`lyrics_edited`、`section_instruments_changed`、`track_mix_changed`、`mastering_changed`、`audio_track_record_started`、`audio_track_recorded`、`audio_track_record_failed`、`audio_track_imported`、`audio_track_import_failed`、`audio_track_edited`、`audio_track_duplicated`、`audio_track_replaced`、`audio_track_replace_failed`、`audio_track_removed`、`synth_track_added`、`synth_track_edited`、`synth_track_removed`、`timeline_playhead_moved`、`project_tempo_changed`、`project_key_changed`（速度/调性编辑；母带总输出增益复用 `mastering_changed` 且 `input.field='master.gain'`）；分析类：`audio_model_analyzed` / `audio_model_failed`（本机 Basic Pitch ONNX 只读复音音符识别成功/失败，input 含 engine/model/durationSec 或 fileName，output 含 noteCount/notesTruncated/前 32 音符或 source/errors）、`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override`（手动速度覆盖并重新生成草稿，input 含 tempoOverride，output 含 bpm/grid/lowConfidenceBars）；工程类：`transcription_applied`（打开扒谱草稿写入工程，输入含 engine/bars/lowConfidenceBars，输出含 changed/before/after）（拖动播放头竖线；input 记 positionSec，output 记 barBeat；乐段级音频轨启用复用 `section_instruments_changed`，`input.track` 为音频轨 id）
 - `check`：`lyric_check_run`、`vocal_check_run`、`mix_diagnosis_run`、`mix_diagnosis_failed`、`loudness_checked`、`loudness_check_failed`、`external_audio_analyzed`、`external_audio_analysis_failed`
 - `io`：`project_wav_exported`、`project_wav_export_failed`、`project_stems_exported`、`project_stems_export_failed`、`project_final_wav_exported`、`project_final_wav_failed`、`reference_audio_loaded`、`reference_audio_load_failed`、`daw_package_exported`、`daw_package_failed`
 

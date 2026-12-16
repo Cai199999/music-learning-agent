@@ -90,6 +90,49 @@
     return best;
   }
 
+  // 从复音音符事件中提取单音“顶线”：把起始时间相近的音符归为一簇，取音高最高者（同音高取置信度更高）
+  function extractTopLineNotes(notes, options) {
+    const opts = options || {};
+    const clusterSec = opts.clusterSec === undefined ? 0.08 : Math.max(0, Number(opts.clusterSec) || 0);
+    const input = Array.isArray(notes) ? notes : [];
+    const valid = [];
+    input.forEach(function (note) {
+      if (!note || typeof note !== 'object') return;
+      const start = Number(note.start);
+      const dur = Number(note.dur);
+      const midi = Number(note.midi);
+      if (!isFinite(start) || start < 0 || !isFinite(midi)) return;
+      const rounded = Math.round(midi);
+      if (rounded < MIN_PITCH || rounded > MAX_PITCH) return;
+      valid.push({
+        start: start,
+        dur: isFinite(dur) && dur > 0 ? dur : 0.1,
+        midi: rounded,
+        confidence: round2(clamp01(note.confidence === undefined ? 0.5 : note.confidence))
+      });
+    });
+    valid.sort(function (a, b) {
+      return a.start - b.start || b.midi - a.midi || b.confidence - a.confidence;
+    });
+    const out = [];
+    let cluster = null;
+    valid.forEach(function (note) {
+      if (!cluster || note.start - cluster.startSec > clusterSec) {
+        cluster = { startSec: note.start, note: note };
+        out.push(note);
+        return;
+      }
+      const current = cluster.note;
+      if (note.midi > current.midi || (note.midi === current.midi && note.confidence > current.confidence)) {
+        cluster.note = note;
+        const idx = out.indexOf(current);
+        if (idx !== -1) out[idx] = note;
+      }
+    });
+    out.sort(function (a, b) { return a.start - b.start || a.midi - b.midi; });
+    return out;
+  }
+
   // 单音旋律音符量化到 8 分格；同一格内只保留置信度最高的音高（单音轨），丢弃越界音
   function quantizeMelody(notes, grid, options) {
     const opts = options || {};
@@ -114,7 +157,11 @@
         dropped += 1;
         return;
       }
-      const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, Math.round(midi)));
+      const pitch = Math.round(midi);
+      if (pitch < MIN_PITCH || pitch > MAX_PITCH) {
+        dropped += 1;
+        return;
+      }
       const bar = Math.floor(stepIndex / STEPS_PER_BAR);
       const step = stepIndex % STEPS_PER_BAR;
       const durStepsRaw = Math.round((Number(note.dur) || 0) / stepSec);
@@ -222,9 +269,28 @@
       });
     }
 
-    const melodySource = safeAnalysis.melody && Array.isArray(safeAnalysis.melody.notes)
-      ? safeAnalysis.melody.notes
-      : (Array.isArray(opts.melodyNotes) ? opts.melodyNotes : []);
+    const modelTx = safeAnalysis.modelTranscription && typeof safeAnalysis.modelTranscription === 'object'
+      ? safeAnalysis.modelTranscription
+      : null;
+    const modelNotes = modelTx && Array.isArray(modelTx.notes) ? modelTx.notes : [];
+    let melodySource;
+    let melodyEngine = 'heuristic-dsp-v1';
+    let melodySourceType = 'dsp';
+    let polyphonicNoteCount = 0;
+    if (modelNotes.length) {
+      const topLine = extractTopLineNotes(modelNotes);
+      if (topLine.length) {
+        melodySource = topLine;
+        melodyEngine = modelTx.engine || 'basic-pitch-onnx-v1';
+        melodySourceType = 'model';
+        polyphonicNoteCount = modelNotes.length;
+      }
+    }
+    if (!melodySource) {
+      melodySource = safeAnalysis.melody && Array.isArray(safeAnalysis.melody.notes)
+        ? safeAnalysis.melody.notes
+        : (Array.isArray(opts.melodyNotes) ? opts.melodyNotes : []);
+    }
     const quantized = quantizeMelody(melodySource, grid, { maxNotes: bars * STEPS_PER_BAR });
     const melody = quantized.notes;
 
@@ -289,6 +355,9 @@
       grid: grid,
       bpm: { value: tempo, confidence: bpmConfidence, source: bpmSource },
       key: key,
+      melodySource: melodySourceType,
+      melodyEngine: melodyEngine,
+      polyphonicNoteCount: polyphonicNoteCount,
       chords: chords,
       melody: melody,
       lowConfidenceBars: lowConfidenceBars,
@@ -297,7 +366,9 @@
       issues: issues,
       summary: summary,
       limitations: [
-        '这是本地规则/DSP 生成的扒谱草稿（调性/BPM/三和弦/实验性单音旋律），不是训练过的多声部扒谱模型。',
+        melodySourceType === 'model'
+          ? '复音音符来自本机只读 Basic Pitch ONNX 模型，单音旋律轨取顶线近似；和弦/速度仍来自本地 DSP，不是完整多声部总谱。'
+          : '这是本地规则/DSP 生成的扒谱草稿（调性/BPM/三和弦/实验性单音旋律），不是训练过的多声部扒谱模型。',
         '复音混音、鼓点、人声与伴奏混合时，和弦与旋律准确率会下降；低置信度小节必须由你对照原音频确认。',
         '草稿不会自动写入工程；点击“采用到 8 小节工程”后仍可在钢琴卷帘/和弦编辑器继续修改。'
       ]
@@ -452,6 +523,7 @@
     LOW_CHORD_CONFIDENCE: LOW_CHORD_CONFIDENCE,
     LOW_MELODY_CONFIDENCE: LOW_MELODY_CONFIDENCE,
     parseChordRoot: parseChordRoot,
+    extractTopLineNotes: extractTopLineNotes,
     quantizeMelody: quantizeMelody,
     buildTranscriptionDraft: buildTranscriptionDraft,
     buildProjectPatch: buildProjectPatch,

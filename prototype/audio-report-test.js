@@ -144,5 +144,32 @@ check('指标文案：无速度/低置信调性/无和弦/负能量差与正好 
   assert.deepStrictEqual(empty[2], ['调性', '（低置信）']);
 });
 
+check('复音音符模型结果：紧凑摘要/导出报告保留只读摘要并截断音符', function () {
+  const notes = Array.from({ length: 150 }, function (_, i) {
+    return { start: i * 0.1, dur: 0.1, midi: 60 + (i % 12), confidence: 0.9 };
+  });
+  const analysis = {
+    features: { durationSec: 15 },
+    modelTranscription: {
+      engine: 'basic-pitch-onnx-v1',
+      model: 'basic-pitch-0.4.0-icassp2022-nmp',
+      durationSec: 15,
+      noteCount: 150,
+      notesTruncated: false,
+      notes: notes,
+      limitations: ['readonly']
+    }
+  };
+  const compact = AR.compactSummary(analysis, 'x.wav');
+  assert.strictEqual(compact.modelTranscription.engine, 'basic-pitch-onnx-v1');
+  assert.strictEqual(compact.modelTranscription.noteCount, 150);
+  assert.strictEqual(compact.modelTranscription.notes.length, 120);
+  const report = AR.buildAnalysisReport(analysis, { fileName: 'x.wav' });
+  assert.strictEqual(report.modelTranscription.notes.length, 150);
+  assert.deepStrictEqual(report.modelTranscription.limitations, ['readonly']);
+  assert.strictEqual(AR.buildAnalysisReport({ engine: 'x' }).modelTranscription, null);
+  assert.strictEqual(AR.compactSummary({ features: {} }).modelTranscription, null);
+});
+
 console.log('\n共 ' + passed + ' 项通过');
 if (process.exitCode) process.exit(process.exitCode);

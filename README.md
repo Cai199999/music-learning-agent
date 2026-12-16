@@ -19,6 +19,7 @@
 - [用户测试 v0 执行包](docs/research/user-test-v0.md) — 知情同意、前测/后测、任务脚本、访谈提纲、成功标准与记录模板
 - [教学音频资产库与素材路线评估](docs/assets/README.md) — 自建 Layer A/B 片段（23 个：WAV + MIDI + 元数据，已接入学习中心与课程聆听任务）与 CC0/CC-BY 使用规则
 - **LLM 配置与运行时只读接入**：复制 `.env.example` 为 `.env`，填入 `DEEPSEEK_API_KEY`（或 `LLM_API_KEY`）；运行 `npm run serve:llm`（`scripts/llm_server.py`，Python 标准库，静态服务 + `/api/llm/health` + `/api/llm/chat` 代理，Key 只在服务端注入、不暴露给浏览器）后，打开 `http://127.0.0.1:5183/demo.html`：灵感/路线规划的文字分析会优先调用 LLM，并经 `LLMContract` 做只读校验（2–4 候选、拒绝写工程/音频字段），失败/超时/未配置时自动回退本地规则；页面路线规划页显示 `LLM 只读已连接` 或 `规则模式` 状态；其他检查（音频/歌词/混音/母带）仍使用确定性规则。离线对比评估仍可运行 `npm run eval:intent:llm -- --limit 10`
+- **本机只读音频模型（Basic Pitch ONNX，可选）**：`scripts/llm_server.py` 额外提供 `/api/audio/health` 与 `/api/audio/analyze`，把浏览器重采样到 22050Hz 的单声道 WAV 在内存中交给本机 worker（`scripts/audio_model_worker.py` + `scripts/audio_model/nmp.onnx`）做只读复音音符识别，不落盘、不上传云端；安装依赖：`python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements-audio-model.txt`（仅 numpy + onnxruntime，不需要 TensorFlow；模型来自 Apache-2.0 的 basic-pitch 0.4.0，见 `scripts/audio_model/`）。可用时扒谱草稿的旋律优先使用模型复音顶线（`melodySource=model`），不可用/失败时自动回退浏览器本地 DSP 单音旋律；音频分析面板显示复音音符与引擎，扒谱面板显示模型状态；响应仍受 `AudioModelClient` 只读契约校验，不写工程、不生成音频；事件 `audio_model_analyzed` / `audio_model_failed` 可追溯。URL 加 `?audioModel=off` 可强制走本地 DSP 回退
 - [评估基线（Phase 2 起步）](docs/eval/README.md) — 音频合成样本基线 + 46 条文本意图规则分类基线
 - [最小后端契约与数据模型草案](docs/theory/03_backend_contract_draft.md) — Phase 3 预热：实体/API/事件映射/只读 AI 契约/隐私草案
 - [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单
@@ -41,7 +42,9 @@ node prototype/audio-analysis-test.js
 node prototype/assessment-test.js
 node prototype/llm-contract-test.js
 node prototype/llm-client-test.js
+node prototype/audio-model-client-test.js
 node prototype/event-model-test.js
+python3 scripts/test_audio_model_worker.py
 ```
 
 也可以使用 `npm test`（先跑 `npm run check` 项目完整性检查）、`npm run eval:audio`、`npm run eval:intent`、`npm run eval:intent:llm`（需自备 API Key）、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。
@@ -58,7 +61,7 @@ node prototype/event-model-test.js
 - 不接生成式音频模型。
 - 课程示例用 Web Audio 合成器 / 预置素材播放。
 - 上传/录音可做**浏览器本地 DSP 启发式分析**（调性、和弦、速度、起音、频谱、能量对比 → 技法/相似技法/创作方法/表达候选），不是音频大模型。
-- 提供**实验性单音旋律提取**（清唱/哼唱/单音乐器 → 音符序列 → 导出 MIDI）；复音混音不可靠，不做多声部扒谱。
+- 提供**实验性单音旋律提取**（清唱/哼唱/单音乐器 → 音符序列 → 导出 MIDI）；复音混音不可靠；可选接入本机只读 Basic Pitch ONNX 复音音符识别，但平台仍只写入单一旋律轨（顶线近似）与和弦轨，不自动生成多轨总谱。
 - 音频路线进入课程后，会把实测速度、调性、和弦/贝斯与提取到的旋律预填进可编辑的 8 小节工程；可点击删音、钢琴卷帘写/删音符（含 1/2/4/8 格时值）、改当前小节和弦/贝斯、检查调外音/音区/和弦变化/贝斯根音一致性、由用户确认把调外音移到最近调内音，并支持 MIDI 导入（自动识别旋律/和弦/贝斯轨与调性）/导出、工程 JSON 导入/导出、版本对比与恢复、自定义工程总小节数（4–16）与乐段（改名/调整小节数/增删/上下移动/试听/循环/复制）、七和弦与斜杠转位和弦、钢琴/电钢琴/吉他/失真吉他/弦乐/贝斯/风琴/鼓组等合成音色（含逐小节鼓组、切分律动）、循环播放与节拍器；完成本课前会提示工程检查中的问题。
 - **歌词与词曲对位（Phase A）**：8 小节工程内添加歌词句并绑定起始/持续小节，显示音节数、对应旋律音数、句尾字与对位/位置提示；`lyrics-model.js` 与 `vocal-check.js` 提供歌词对位、人声可唱性（音域/大跳/换气）检查，只给提示不改词不改旋律；检查与编辑写入事件日志。
 - **配器层次与轨道基础参数（Phase A）**：每个乐段可开启/关闭主旋律/和弦/贝斯/鼓组，轨道可调音量/声像/静音/独奏（实时试听、MIDI 导出与 WAV 导出共用 `barTracks` + `mix`）；版本对比扩展歌词/乐段配器/轨道参数差异。
@@ -68,6 +71,6 @@ node prototype/event-model-test.js
 - **混音诊断与分轨导出（Phase B）**：`mix-diagnosis.js` 复用离线渲染 PCM 与 `audio-analysis.js` 特征，输出峰值/RMS/削波/低频高频占比/动态范围与低频遮蔽启发式提示（不当专业验收），并生成可点击的手动候选项（贝斯/鼓组降音量、和弦低切/高频收敛等，点击才应用、不自动修改）；支持导出含音频轨与调音参数的混音 WAV 以及逐轨分轨 WAV；人声可唱性超标时给出删音留休止的手动候选项。
 - **轻量母带与响度反馈（Phase C）**：`mastering-model.js` 提供母带参数模型（总线 EQ/压缩/限制器/目标 LUFS）与近似 BS.1770 响度估算（K-weighting + 400ms/100ms 分块 + -70 LUFS/-10 LU 门限，教学近似非认证响度计）；工程条新增“母带”面板：开关、EQ、压缩、限制器、目标响度、总输出增益（`mix.master.gain`）、参考音频本地分析、外部成品音频本地分析与响度/频段对比；响度检查与成品 WAV 使用相同离线渲染参数（尾音 + 峰值保护），偏差时提示可手动调整的总输出增益（不自动应用）；母带参数进入播放、离线渲染、版本对比、JSON 导入导出与本地数据导出；工程条可编辑速度 BPM 与调性。
 - **成品 WAV 与 DAW 交接包（Phase C）**：支持导出含母带总线与音频轨的成品 WAV 并附响度报告；`daw-package.js` 生成 DAW 工程说明 JSON（速度/调性/拍号/小节结构/和弦贝斯鼓组/歌词/配器开关/混音与母带参数/音频轨与软音源轨元数据/分轨清单），并把 MIDI + 分轨 WAV + 说明 JSON 打包为单个无压缩 ZIP（纯 JS 实现，无第三方依赖）一次性下载；支持导回外部成品音频做本地分析与响度对比（音频不上传）。
-- **AI 辅助扒谱（Phase 1 本地 DSP 草稿）**：`transcription-model.js` 把本地音频分析（BPM/调性/三和弦/实验性单音旋律）按小节/八分格量化成 8 小节可编辑草稿（和弦按小节重叠度归属并折算覆盖置信度，单音旋律每格只保留最高置信音高）；在地铁/路线规划页音频分析结果下方点击“生成 8 小节扒谱草稿”，逐小节查看和弦置信度与覆盖比例、旋律音与低置信度标记（`待确认`），可“试听扒谱草稿”并“采用到 8 小节工程”（采用前自动保留“采用扒谱草稿前”版本快照）；未检测到稳定速度时诚实回退默认 72 BPM 并提示数拍，可手动输入 BPM“按此速度重新生成”；只给草稿与置信度，不自动改音符/不生成音频；`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override` / `transcription_applied` 事件可追溯。
+- **AI 辅助扒谱（Phase 1 本地 DSP 草稿 + 可选本机复音模型旋律）**：`transcription-model.js` 把本地音频分析（BPM/调性/三和弦/实验性单音旋律；若本机 Basic Pitch ONNX 服务可用，则用其复音音符顶线作为旋律来源）按小节/八分格量化成 8 小节可编辑草稿（和弦按小节重叠度归属并折算覆盖置信度，单音旋律每格只保留最高置信音高）；在地铁/路线规划页音频分析结果下方点击“生成 8 小节扒谱草稿”，逐小节查看和弦置信度与覆盖比例、旋律音与低置信度标记（`待确认`），可“试听扒谱草稿”并“采用到 8 小节工程”（采用前自动保留“采用扒谱草稿前”版本快照）；未检测到稳定速度时诚实回退默认 72 BPM 并提示数拍，可手动输入 BPM“按此速度重新生成”；只给草稿与置信度，不自动改音符/不生成音频；`transcription_generated` / `transcription_auditioned` / `transcription_tempo_override` / `transcription_applied` 事件可追溯。
 - **版权/授权确认与可选训练用途同意**：`consent-model.js` 定义两个独立 scope：`audio_rights`（上传/录音前必须勾选“拥有权利或已获合法授权、仅用于个人学习分析、不公开传播未授权内容”，未勾选会阻止分析并记录 `consent_blocked`）与 `training_use`（可选、默认关闭：允许将去标识化的扒谱结果——调性/BPM/和弦/旋律/置信度，不含原始音频/歌词/个人信息——用于改进模型训练，可随时在扒谱面板或个人中心撤回）；所有同意带 `policyVersion`/`grantedAt`/`revokedAt` 并写 `consent_changed` 事件；详见 [训练数据使用与授权治理](docs/theory/07_training_data_governance.md)。
 - 全过程本地追踪：主要行为按 `seq/sessionId/时间/视图/routeId/lessonId/projectId/input/output` 记录，可在个人中心筛选、展开明细并导出 `process-events.json`；另有形成性评估、4EX 阶段、真实歌曲案例与借用和弦课程。

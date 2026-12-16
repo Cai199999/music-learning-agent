@@ -11,6 +11,8 @@
     analysis_started: '开始分析',
     analysis_finished: '分析完成',
     analysis_failed: '分析失败',
+    audio_model_analyzed: '本机音频模型识别完成',
+    audio_model_failed: '本机音频模型识别失败（已回退本地 DSP）',
     transcription_generated: '生成 AI 扒谱草稿',
     transcription_auditioned: '试听 AI 扒谱草稿',
     transcription_applied: '采用 AI 扒谱草稿到工程',
@@ -140,7 +142,7 @@ const EVENT_CATEGORIES = [
   ];
 
   function eventCategory(name) {
-    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'transcription_generated', 'transcription_auditioned',
+    if (['analysis_started', 'analysis_finished', 'analysis_failed', 'audio_model_analyzed', 'audio_model_failed', 'transcription_generated', 'transcription_auditioned',
       'transcription_tempo_override', 'case_opened',
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';

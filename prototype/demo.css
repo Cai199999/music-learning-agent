@@ -3248,3 +3248,7 @@
   padding: 3px 6px;
   font-size: 12px;
 }
+
+.audio-model-status { font-size: 12px; margin: 4px 0; opacity: 0.95; }
+.audio-model-status.llm-on { color: #9be7b0; }
+.audio-model-status.llm-off { color: #f2b56b; }

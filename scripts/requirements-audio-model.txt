@@ -1,0 +1,4 @@
+# 本机只读音频模型 worker 依赖（Basic Pitch ONNX 推理；不需要 TensorFlow）
+# 安装：python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements-audio-model.txt
+numpy>=1.26
+onnxruntime>=1.18

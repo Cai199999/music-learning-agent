@@ -15,6 +15,7 @@ import json
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -114,6 +115,42 @@ return {
         if not sync("return !!document.querySelector('.transcription-panel button');"):
             raise AssertionError("缺少 AI 辅助扒谱入口")
 
+        try:
+            with urllib.request.urlopen(base_url + "/api/audio/health", timeout=5) as resp:
+                model_health = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            model_health = {"available": False}
+        model_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const evs = st.events || [];
+const mt = (p.audioAnalysis && p.audioAnalysis.modelTranscription) || null;
+const ev = evs.filter(e => e.name === 'audio_model_analyzed').slice(-1)[0] || null;
+return {
+  modelTranscription: mt ? {
+    engine: mt.engine, model: mt.model, noteCount: mt.noteCount,
+    notesLength: mt.notes.length,
+    sample: mt.notes.slice(0, 8)
+  } : null,
+  event: ev ? { input: ev.input, output: { noteCount: ev.output.noteCount, notesLength: (ev.output.notes || []).length } } : null,
+  statusText: (document.querySelector('.audio-model-status') || {}).textContent || ''
+};
+""")
+        if model_health.get("available"):
+            mt = model_state["modelTranscription"]
+            if not (mt and mt["engine"] == "basic-pitch-onnx-v1" and mt["noteCount"] > 0
+                    and mt["notesLength"] == mt["noteCount"]
+                    and model_state["event"]
+                    and model_state["event"]["output"]["noteCount"] == mt["noteCount"]
+                    and "Basic Pitch" in model_state["statusText"]):
+                raise AssertionError("本机音频模型结果/事件异常: %r / %r" % (model_state, model_health))
+        else:
+            if model_state["modelTranscription"] is not None:
+                raise AssertionError("音频模型不可用时不应出现 modelTranscription: %r" % (model_state,))
+            if "未连接" not in model_state["statusText"]:
+                raise AssertionError("音频模型不可用时缺少回退状态提示: %r" % (model_state,))
+
         # 3. 模型训练授权：独立可选项，默认关闭；勾选后写独立 consent 记录
         training_before = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
@@ -164,6 +201,7 @@ const gen = evs.filter(e => e.name === 'transcription_generated').slice(-1)[0] |
 return {
   draft: draft ? {
     engine: draft.engine, bars: draft.bars, bpm: draft.bpm, key: draft.key,
+    melodySource: draft.melodySource, melodyEngine: draft.melodyEngine, polyphonicNoteCount: draft.polyphonicNoteCount,
     chords: draft.chords.map(c => ({ bar: c.bar, label: c.label, confidence: c.confidence, source: c.source })),
     melody: draft.melody,
     lowConfidenceBars: draft.lowConfidenceBars,
@@ -189,6 +227,13 @@ return {
             raise AssertionError("扒谱草稿结构异常: %r" % (draft_state,))
         if not (draft["summary"] in draft_state["panelText"] and "AI 辅助扒谱" in draft_state["panelText"]):
             raise AssertionError("扒谱面板未展示草稿摘要")
+        mt = model_state["modelTranscription"]
+        if mt and mt["noteCount"] > 0:
+            if not (draft["melodySource"] == "model" and draft["melodyEngine"] == mt["engine"]
+                    and draft["polyphonicNoteCount"] == mt["noteCount"]):
+                raise AssertionError("音频模型可用时草稿应使用模型顶线旋律: %r / %r" % (draft, mt))
+        elif draft["melodySource"] != "dsp":
+            raise AssertionError("无模型音符时草稿应回退 DSP 旋律: %r" % (draft,))
 
         override_state = sync("""
 const inp = document.querySelector('.transcription-tempo-override');
@@ -209,6 +254,7 @@ const ev = evs.filter(e => e.name === 'transcription_tempo_override').slice(-1)[
 return {
   draft: d ? {
     engine: d.engine, bars: d.bars, bpm: d.bpm, key: d.key, grid: d.grid,
+    melodySource: d.melodySource, melodyEngine: d.melodyEngine, polyphonicNoteCount: d.polyphonicNoteCount,
     chords: d.chords.map(c => ({ bar: c.bar, label: c.label, confidence: c.confidence, source: c.source })),
     melody: d.melody, lowConfidenceBars: d.lowConfidenceBars,
     issues: d.issues.map(i => i.code), summary: d.summary
@@ -281,6 +327,13 @@ return {
             "consent": {
                 "audioRights": consent_state["record"],
                 "trainingUse": training_after["record"]
+            },
+            "audioModel": {
+                "health": {"available": bool(model_health.get("available")), "engine": model_health.get("engine", "")},
+                "noteCount": (model_state["modelTranscription"] or {}).get("noteCount", 0),
+                "event": bool(model_state["event"]),
+                "draftMelodySource": draft.get("melodySource"),
+                "draftMelodyEngine": draft.get("melodyEngine")
             },
             "draftSummary": draft["summary"],
             "draftIssues": draft["issues"],

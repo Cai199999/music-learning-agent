@@ -487,6 +487,7 @@ node prototype/eval-intent.js   # 文本意图规则分类基线
 | `assessment-test.js` | 形成性评估逻辑测试（11 项，含 `applyEarAnswer` 纯合并） |
 | `llm-contract.js` / `llm-contract-test.js` | LLM 只读输出契约、校验器与 7 项测试 |
 | `llm-client.js` / `llm-client-test.js` | LLM 客户端适配器（OpenAI 兼容接口 + 自动回退）与 7 项 mock 测试 |
+| `audio-model-client.js` / `audio-model-client-test.js` | 本机只读音频模型客户端（Basic Pitch ONNX 代理健康检查/上传/只读契约校验）与 5 项 mock 测试 |
 | `event-model.js` / `event-model-test.js` | 事件标签/分类/时间格式化抽离模块（Phase 2 模块化第 1 步）与 3 项测试 |
 | `planner-model.js` / `planner-model-test.js` | 路线规划纯逻辑（案例查找、意图优先级、技法去重、案例/音频路线输入构造、保存路线状态更新）与 6 项测试 |
 | `editor-options.js` / `editor-options-test.js` | 工程编辑器音高范围、和弦/贝斯排序、时值与进行选项纯逻辑与 4 项测试 |

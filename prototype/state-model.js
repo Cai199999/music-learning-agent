@@ -68,7 +68,9 @@
         recordingName: '',
         audioAnalysis: null,
         audioAnalyzing: false,
+        audioModelAnalyzing: false,
         audioError: '',
+        transcriptionTempoOverride: null,
         audioSelectedIntents: [],
         routeSource: 'text',
         caseId: '',
@@ -93,6 +95,7 @@
     merged.planner.audioUrl = '';
     merged.planner.audioAnalysis = null;
     merged.planner.audioAnalyzing = false;
+    merged.planner.audioModelAnalyzing = false;
     merged.planner.audioError = '';
     merged.planner.audioSelectedIntents = [];
     if (merged.planner.route && merged.planner.route.mode === 'audio') {

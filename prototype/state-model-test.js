@@ -135,6 +135,17 @@ check('normalizeState：事件裁剪到最近 1000 条，嵌套评估/探索结�
   assert.strictEqual(SM.normalizeState({ events: [{ id: 'a' }, { id: 'b' }] }).eventSeq, 2);
 });
 
+check('planner：音频模型分析中状态与手动速度覆盖字段默认存在，刷新后清除分析中状态', function () {
+  const def = SM.createDefaultState();
+  assert.strictEqual(def.planner.audioModelAnalyzing, false);
+  assert.strictEqual(def.planner.transcriptionTempoOverride, null);
+  const restored = SM.normalizeState({
+    planner: { audioModelAnalyzing: true, transcriptionTempoOverride: 88 }
+  });
+  assert.strictEqual(restored.planner.audioModelAnalyzing, false);
+  assert.strictEqual(restored.planner.transcriptionTempoOverride, 88);
+});
+
 check('consents：默认关闭，旧数据迁移保留并规范化 policyVersion', function () {
   const def = SM.createDefaultState();
   assert.strictEqual(def.consents.audio_rights.granted, false);

@@ -108,7 +108,7 @@ class MockUpstream:
 
 
 class LlmServerTest(unittest.TestCase):
-    def start_server(self, upstream_endpoint, api_key="test-secret-key"):
+    def start_server(self, upstream_endpoint, api_key="test-secret-key", extra_env=None):
         port = free_port()
         env = dict(os.environ)
         env.update({
@@ -118,6 +118,8 @@ class LlmServerTest(unittest.TestCase):
             "LLM_MODEL": "mock-model",
             "LLM_TIMEOUT_MS": "5000",
         })
+        if extra_env:
+            env.update(extra_env)
         proc = subprocess.Popen(
             [sys.executable, str(SCRIPT), "--port", str(port), "--bind", "127.0.0.1"],
             cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -212,6 +214,99 @@ class LlmServerTest(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 502)
         body = json.loads(ctx.exception.read().decode("utf-8"))
         self.assertIn("upstream HTTP 500", body["error"])
+
+
+class AudioModelProxyTest(unittest.TestCase):
+    @staticmethod
+    def _stop_proc(proc):
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+
+    def start_server(self, upstream_endpoint, api_key="test-secret-key", extra_env=None):
+        port = free_port()
+        env = dict(os.environ)
+        env.update({
+            "DEEPSEEK_API_KEY": api_key,
+            "LLM_API_KEY": api_key,
+            "LLM_ENDPOINT": upstream_endpoint,
+            "LLM_MODEL": "mock-model",
+            "LLM_TIMEOUT_MS": "5000",
+        })
+        if extra_env:
+            env.update(extra_env)
+        proc = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "--port", str(port), "--bind", "127.0.0.1"],
+            cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        self.addCleanup(self._stop_proc, proc)
+        base = "http://127.0.0.1:%d" % port
+        self.assertTrue(wait_http(base + "/api/llm/health"), "llm_server 未就绪")
+        return base
+
+    def test_audio_health_and_analyze_with_fake_worker(self):
+        upstream = MockUpstream("ok")
+        self.addCleanup(upstream.close)
+        with __import__("tempfile").TemporaryDirectory(dir=str(ROOT)) as tmp:
+            fake = Path(tmp) / "fake_worker.py"
+            fake.write_text(
+                "import json, sys\n"
+                "raw = sys.stdin.buffer.read()\n"
+                "if '--health' in sys.argv:\n"
+                "    print(json.dumps({'ok': True, 'available': True, 'engine': 'fake-onnx', 'model': 'fake-model', 'onnxruntime': '0.0', 'reason': ''}))\n"
+                "else:\n"
+                "    if not raw.startswith(b'RIFF'):\n"
+                "        print(json.dumps({'ok': False, 'error': 'bad wav'})); sys.exit(1)\n"
+                "    print(json.dumps({'ok': True, 'engine': 'fake-onnx', 'model': 'fake-model', 'durationSec': 1.5, 'notes': [\n"
+                "        {'start': 0.1, 'dur': 0.4, 'midi': 67, 'confidence': 0.9},\n"
+                "        {'start': -1, 'dur': 0.4, 'midi': 60, 'confidence': 0.5},\n"
+                "        {'start': 0.2, 'dur': 0.4, 'midi': 999, 'confidence': 0.5}\n"
+                "    ], 'notesTruncated': False, 'limitations': ['fake']}))\n",
+                encoding="utf-8"
+            )
+            base = self.start_server(upstream.endpoint, extra_env={
+                "AUDIO_MODEL_WORKER": str(fake),
+                "AUDIO_MODEL_PYTHON": sys.executable,
+            })
+            with urllib.request.urlopen(base + "/api/audio/health", timeout=10) as resp:
+                health = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(health["available"])
+            self.assertEqual(health["engine"], "fake-onnx")
+            self.assertTrue(health["readOnly"])
+            # 空/非 WAV 请求体直接拒绝，不调用 worker
+            req_bad = urllib.request.Request(
+                base + "/api/audio/analyze", data=b"not a wav", method="POST",
+                headers={"Content-Type": "audio/wav"}
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req_bad, timeout=5)
+            self.assertEqual(ctx.exception.code, 400)
+            # 合法 WAV 头请求：响应只保留合法 note，丢弃越界项
+            wav = b"RIFF" + b"\x00" * 40
+            req = urllib.request.Request(
+                base + "/api/audio/analyze", data=wav, method="POST",
+                headers={"Content-Type": "audio/wav"}
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                out = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(out["ok"])
+            self.assertTrue(out["readOnly"])
+            self.assertEqual(out["engine"], "fake-onnx")
+            self.assertEqual(out["noteCount"], 1)
+            self.assertEqual(out["notes"][0], {"start": 0.1, "dur": 0.4, "midi": 67, "confidence": 0.9})
+
+    def test_audio_health_unavailable_when_worker_missing(self):
+        upstream = MockUpstream("ok")
+        self.addCleanup(upstream.close)
+        base = self.start_server(upstream.endpoint, extra_env={
+            "AUDIO_MODEL_WORKER": str(ROOT / "scripts" / "does_not_exist_worker.py"),
+        })
+        with urllib.request.urlopen(base + "/api/audio/health", timeout=5) as resp:
+            health = json.loads(resp.read().decode("utf-8"))
+        self.assertFalse(health["available"])
+        self.assertEqual(health["reason"], "worker_missing")
 
 
 if __name__ == "__main__":

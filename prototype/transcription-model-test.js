@@ -112,6 +112,13 @@ check('quantizeMelody：吸附到八分格、夹取时长、去重保留高置�
   assert.strictEqual(result.notes[0].confidence, 0.9);
   assert.strictEqual(result.notes[1].len, 7);
   assert.strictEqual(result.dropped, 2);
+  const ranged = TM.quantizeMelody([
+    { start: 0, dur: 0.5, midi: 30, confidence: 0.9 },
+    { start: 0.5, dur: 0.5, midi: 90, confidence: 0.9 },
+    { start: 1, dur: 0.5, midi: 60, confidence: 0.9 }
+  ], grid);
+  assert.deepStrictEqual(ranged.notes.map(function (n) { return n.pitch; }), [60]);
+  assert.strictEqual(ranged.dropped, 2);
 });
 
 check('buildProjectPatch：生成 tempo/key/chords/bass/melody，支持按小节选择与保留未选小节', function () {
@@ -260,6 +267,45 @@ check('diffDraftWithProject：旋律音数相同但内容不同也要报告差�
   }, draft);
   assert.strictEqual(same.changed, false);
   assert.strictEqual(same.summary, '与当前工程一致');
+});
+
+check('复音音符模型：提取顶线并优先作为旋律来源，无可识别音时回退 DSP', function () {
+  const top = TM.extractTopLineNotes([
+    { start: 0.01, dur: 0.5, midi: 60, confidence: 0.7 },
+    { start: 0.03, dur: 0.5, midi: 67, confidence: 0.8 },
+    { start: 0.05, dur: 0.5, midi: 64, confidence: 0.95 },
+    { start: 0.50, dur: 0.5, midi: 62, confidence: 0.6 }
+  ], { clusterSec: 0.08 });
+  assert.deepStrictEqual(top.map(function (n) { return n.midi; }), [67, 62]);
+  // 超出平台旋律音域（C2–C6）的泛音/误检被忽略，不向上夹取成假 C6
+  const filteredTop = TM.extractTopLineNotes([
+    { start: 0, dur: 0.5, midi: 67, confidence: 0.8 },
+    { start: 0.01, dur: 0.5, midi: 98, confidence: 0.9 }
+  ], { clusterSec: 0.08 });
+  assert.deepStrictEqual(filteredTop.map(function (n) { return n.midi; }), [67]);
+  const analysis = sampleAnalysis({
+    modelTranscription: {
+      engine: 'basic-pitch-onnx-v1',
+      notes: [
+        { start: 0.01, dur: 0.5, midi: 60, confidence: 0.7 },
+        { start: 0.03, dur: 0.5, midi: 72, confidence: 0.85 },
+        { start: 0.5, dur: 0.5, midi: 67, confidence: 0.8 }
+      ]
+    }
+  });
+  const draft = TM.buildTranscriptionDraft(analysis, { bars: 1 });
+  assert.strictEqual(draft.melodySource, 'model');
+  assert.strictEqual(draft.melodyEngine, 'basic-pitch-onnx-v1');
+  assert.strictEqual(draft.polyphonicNoteCount, 3);
+  assert.strictEqual(draft.melody.length, 2);
+  assert.strictEqual(draft.melody[0].pitch, 72);
+  assert.ok(draft.limitations[0].indexOf('Basic Pitch') !== -1);
+  // 模型没有有效音符时回退 DSP melody
+  const fallback = TM.buildTranscriptionDraft(sampleAnalysis({
+    modelTranscription: { engine: 'basic-pitch-onnx-v1', notes: [] }
+  }), { bars: 8 });
+  assert.strictEqual(fallback.melodySource, 'dsp');
+  assert.strictEqual(fallback.melody.length, 5);
 });
 
 console.log('\n共 ' + passed + ' 项通过');

@@ -1129,3 +1129,14 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - 导出 `MIN_TEMPO`/`MAX_TEMPO`，`demo.js` 速度输入与校验复用模型常量（30–240），修复 UI 允许 260 但模型静默夹到 240 的不一致。
 - 测试：`transcription-model-test.js` 扩展至 9 项；开放版权 `drese-midi.ogg` 复测：72 BPM 默认草稿 31 旋律音 / 7 个低置信度小节 / 1 个同格多音合并；手动 60 BPM 为 33 旋律音 / 5 个低置信度小节；报告与 README 同步。
 
+### 2026-12-16 接入本机只读 Basic Pitch ONNX 音频模型（复音音符辅助扒谱）
+
+- 新增 `scripts/audio_model_worker.py`（numpy + onnxruntime，不依赖 TensorFlow）：stdin 读取单声道 PCM16 WAV（≤60 秒），运行 Basic Pitch 0.4.0 ICASSP 2022 NMP ONNX（`scripts/audio_model/nmp.onnx`，Apache-2.0，附 LICENSE/NOTICE/README），只读输出复音音符事件 `{start,dur,midi,confidence}`；音频仅内存处理、不落盘、不输出日志。移植 basic-pitch 分窗与音符后处理；新增 `merge_adjacent_same_pitch` 合并同音高首尾相接碎片（长音不再被拆成多个同音）。
+- `scripts/llm_server.py` 新增 `GET /api/audio/health`（检查 worker/模型/依赖，不可用返回 available=false）与 `POST /api/audio/analyze`（≤16MB WAV，过滤越界音符后返回只读 JSON）；配置 `AUDIO_MODEL_PYTHON`/`AUDIO_MODEL_PATH`/`AUDIO_MODEL_TIMEOUT_MS`/`AUDIO_MODEL_WORKER`，相对路径按项目根目录解析；`scripts/requirements-audio-model.txt`（numpy+onnxruntime）、`.env.example` 同步。
+- 新增 `prototype/audio-model-client.js`（健康探测、WAV POST、`validateAnalyzeResponse` 只读契约：强制 readOnly/合法音符并拒绝 patch/project/write/apply/generatedAudio 等字段）；`demo.html`/`check_project.js` 接入脚本顺序。
+- `demo.js`：音频分析完成后若模型可用则把原始音频重采样为 22050Hz 单声道 WAV 发到本机服务，附加 `analysis.modelTranscription` 并记录 `audio_model_analyzed`（失败记 `audio_model_failed`）；模型不可用/失败自动回退 DSP；分析报告新增复音音符区块与“仅本机处理，不上传云端”提示；上传/授权说明同步本机模型处理范围；扒谱面板显示音高模型状态与旋律来源；`?audioModel=off` 强制回退；`p.audioModelAnalyzing` 在分析中/清空/刷新时正确重置。
+- `transcription-model.js`：新增 `extractTopLineNotes` 从复音音符按起始簇取最高音高（同音高取高置信）作为单音旋律顶线，记录 `melodySource`（model/dsp）、`melodyEngine`、`polyphonicNoteCount`；超出旋律音域 36–84 的音改为丢弃（不再夹取成假 C6）；无模型音符时回退 DSP melody。
+- 事件：新增 `audio_model_analyzed` / `audio_model_failed`（analysis 分类），`event-model` 与测试同步；`audio-report.js` 紧凑摘要/导出报告保留模型摘要（音符截断 120/全量）；`docs/theory/03_backend_contract_draft.md`、`07_training_data_governance.md`、README 同步。
+- 测试：`audio-model-client-test.js`（5 项 mock fetch/只读契约/回退）、`test_audio_model_worker.py`（4 项真实 ONNX 健康/正弦 A4 识别/同音合并/非法 WAV；无依赖时 SKIP）、`test_llm_server.py` 扩展（fake worker 健康/analyze/越界过滤/worker 缺失）；`transcription-model-test.js` 10 项；`e2e_transcription.py` 根据 `/api/audio/health` 校验模型路径（本机可用时：示例音频识别 47 个复音音符、草稿 `melodySource=model`、`audio_model_analyzed` 事件）与不可用回退路径，并校验手动 96 BPM 覆盖；全部 `npm test`、`npm run check`、5 个 E2E 通过。
+- 开放版权 `drese-midi.ogg` 复测：本机服务 2.16s 完成，复音模型识别 34 个音符（合并碎片后；1 个越界 D7 被忽略），草稿 `melodySource=model`、72 BPM 下 30 旋律音 / 7 个低置信度小节，手动 60 BPM 下 33 旋律音 / 5 个低置信度小节；报告 `docs/research/open-license-transcription-test.md` 更新。
+

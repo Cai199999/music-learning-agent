@@ -32,6 +32,7 @@
   const CONSENT_MODEL = window.ConsentModel || null;
   const LLM_CONTRACT = window.LLMContract || null;
   const LLM_CLIENT = window.LLMClient || null;
+  const AUDIO_MODEL_CLIENT = window.AudioModelClient || null;
   const OFFLINE_RENDER = window.OfflineRender;
   const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
   const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
@@ -174,6 +175,89 @@
       llmStatus = { checked: true, available: false, model: '', mode: 'rules', error: err && err.message ? err.message : 'health check failed' };
     }).then(function () {
       updateLlmStatusDom();
+    });
+  }
+
+  // 本机只读音高模型（Basic Pitch ONNX）状态；未连接时自动回退本地 DSP 单音旋律
+  let audioModelStatus = { checked: false, available: false, engine: '', model: '', reason: '', error: '' };
+
+  function audioModelStatusText() {
+    if (!audioModelStatus.checked) return '音高模型：检测本机音频模型服务中…';
+    if (audioModelStatus.available) {
+      return '音高模型：Basic Pitch ONNX 只读已连接（复音音符辅助，仅本机内存处理）';
+    }
+    return '音高模型：未连接，使用本地 DSP 单音旋律' + (audioModelStatus.reason ? '（' + audioModelStatus.reason + '）' : '');
+  }
+
+  function updateAudioModelStatusDom() {
+    document.querySelectorAll('.audio-model-status').forEach(function (node) {
+      node.textContent = audioModelStatusText();
+      node.className = 'audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off');
+      node.title = audioModelStatus.available
+        ? '本机只读 Basic Pitch ONNX 复音音符识别；只返回音符事件，不写工程、不生成音频'
+        : '未连接本机音频模型服务时，扒谱继续使用浏览器本地 DSP 单音旋律';
+    });
+  }
+
+  function checkAudioModelHealth() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('audioModel') === 'off' || !AUDIO_MODEL_CLIENT) {
+      audioModelStatus = {
+        checked: true, available: false, engine: '', model: '',
+        reason: params.get('audioModel') === 'off' ? 'disabled_by_query' : 'client_missing', error: ''
+      };
+      updateAudioModelStatusDom();
+      return Promise.resolve(audioModelStatus);
+    }
+    return AUDIO_MODEL_CLIENT.checkHealth().then(function (status) {
+      audioModelStatus = status || { checked: true, available: false, engine: '', model: '', reason: 'unavailable', error: '' };
+      updateAudioModelStatusDom();
+      return audioModelStatus;
+    });
+  }
+
+  function encodeAudioBufferForModel(blob) {
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineCtx) return Promise.reject(new Error('浏览器不支持离线重采样'));
+    return decodeAudioBufferFromBlob(blob).then(function (buffer) {
+      const targetRate = 22050;
+      const maxSamples = 60 * targetRate;
+      const frames = Math.max(1, Math.min(Math.ceil(buffer.duration * targetRate), maxSamples));
+      const ctx = new OfflineCtx(1, frames, targetRate);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start();
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const ok = function (rendered) { if (!settled) { settled = true; resolve(rendered); } };
+        const fail = function (err) { if (!settled) { settled = true; reject(err || new Error('离线重采样失败')); } };
+        try {
+          const maybe = ctx.startRendering();
+          if (maybe && typeof maybe.then === 'function') maybe.then(ok, fail);
+          else ok(maybe);
+        } catch (err) { fail(err); }
+      });
+    }).then(function (rendered) {
+      const mono = rendered.getChannelData(0);
+      return OFFLINE_RENDER.encodeWavPcm16([mono], 22050);
+    });
+  }
+
+  function requestAudioModel(blob) {
+    if (!AUDIO_MODEL_CLIENT) {
+      return Promise.resolve({ source: 'unavailable', errors: ['client_missing'], value: null });
+    }
+    const statusPromise = audioModelStatus.checked ? Promise.resolve(audioModelStatus) : checkAudioModelHealth();
+    return statusPromise.then(function (status) {
+      if (!status || !status.available) {
+        return { source: 'unavailable', errors: [status && status.reason ? status.reason : 'unavailable'], value: null };
+      }
+      return encodeAudioBufferForModel(blob).then(function (wavBytes) {
+        return AUDIO_MODEL_CLIENT.analyzeWav(wavBytes);
+      });
+    }).catch(function (err) {
+      return { source: 'error', errors: [err && err.message ? err.message : String(err)], value: null };
     });
   }
 
@@ -409,7 +493,7 @@
     [
       '仅上传/录制你本人创作、本人演唱演奏、已获合法授权、公共领域或 CC 许可的音频；不得上传未授权版权音频用于公开传播、再发行或商业使用。',
       '本平台不做“绕过版权”宣传或规避技术措施；收到有效侵权通知将依法处理。',
-      '音频默认只在浏览器本地解码/分析，不上传服务器；页面内示例音频为平台原创合成素材。',
+      '音频默认只在浏览器本地解码/分析；启用本机只读音频模型服务（Basic Pitch ONNX）时，仅在本机 127.0.0.1 内存中处理、不落盘、不上传云端；页面内示例音频为平台原创合成素材。',
       '扒谱草稿只是学习辅助草稿（含置信度），低置信度内容需你对照原音频确认；默认私有，不主动公开传播。',
       '模型训练用途为单独可选授权：仅在你额外勾选后，才允许将去标识化的扒谱结果（调性/BPM/和弦/旋律/置信度，不含原始音频、歌词或个人信息）用于改进模型；未勾选不影响任何功能，可随时在个人中心撤回。',
       '撤回方式：个人中心取消“扒谱结果用于模型训练”勾选；清空本地数据会同时清除本地同意记录（后续接入后端时需同步撤回并删除相关训练贡献数据）。'
@@ -1152,6 +1236,7 @@
     const p = state.planner;
     const jobId = ++audioJobId;
     p.audioAnalyzing = true;
+    p.audioModelAnalyzing = false;
     p.audioError = '';
     p.audioAnalysis = null;
     p.transcriptionDraft = null;
@@ -1169,8 +1254,42 @@
     renderActive();
     save();
     decodeAudioBlob(blob).then(function (result) {
-      if (jobId !== audioJobId) return;
+      if (jobId !== audioJobId) return null;
+      if (!AUDIO_MODEL_CLIENT) return { analysis: result, model: null };
+      p.audioModelAnalyzing = true;
+      renderActive();
+      save();
+      return requestAudioModel(blob).then(function (modelResult) {
+        if (jobId !== audioJobId) return null;
+        p.audioModelAnalyzing = false;
+        if (modelResult && modelResult.source === 'model' && modelResult.value) {
+          result.modelTranscription = modelResult.value;
+          logEvent('audio_model_analyzed', {
+            input: {
+              fileName: p.recordingName || p.fileName || '',
+              engine: modelResult.value.engine,
+              model: modelResult.value.model,
+              durationSec: modelResult.value.durationSec
+            },
+            output: {
+              noteCount: modelResult.value.noteCount,
+              notesTruncated: modelResult.value.notesTruncated,
+              notes: modelResult.value.notes.slice(0, 32)
+            }
+          });
+        } else if (modelResult && modelResult.source !== 'unavailable') {
+          logEvent('audio_model_failed', {
+            input: { fileName: p.recordingName || p.fileName || '' },
+            output: { source: modelResult.source, errors: (modelResult.errors || []).slice(0, 3) }
+          });
+        }
+        return { analysis: result, model: modelResult };
+      });
+    }).then(function (out) {
+      if (!out || jobId !== audioJobId) return;
+      const result = out.analysis;
       p.audioAnalyzing = false;
+      p.audioModelAnalyzing = false;
       p.audioError = '';
       p.audioAnalysis = result;
       p.audioSelectedIntents = result.expression.candidates.length ? [result.expression.candidates[0].key] : [];
@@ -1210,6 +1329,13 @@
             range: result.melody.range,
             notes: (result.melody.notes || []).slice(0, 32)
           } : null,
+          modelTranscription: result.modelTranscription ? {
+            engine: result.modelTranscription.engine,
+            model: result.modelTranscription.model,
+            noteCount: result.modelTranscription.noteCount,
+            notesTruncated: result.modelTranscription.notesTruncated,
+            notes: (result.modelTranscription.notes || []).slice(0, 32)
+          } : null,
           limitations: result.limitations
         }
       });
@@ -1219,6 +1345,7 @@
     }).catch(function (err) {
       if (jobId !== audioJobId) return;
       p.audioAnalyzing = false;
+      p.audioModelAnalyzing = false;
       p.audioError = (err && err.message) ? err.message : '音频解码失败（试试 MP3 / WAV / OGG / M4A）';
       logEvent('analysis_failed', {
         input: { fileName: p.fileName || p.recordingName || '', sizeBytes: blob && blob.size ? blob.size : null },
@@ -1452,7 +1579,8 @@
       output: {
         techniqueCount: (result.techniques || []).length,
         candidateCount: result.expression && result.expression.candidates ? result.expression.candidates.length : 0,
-        hasMelody: !!(result.melody && result.melody.noteCount)
+        hasMelody: !!(result.melody && result.melody.noteCount),
+        modelNoteCount: result.modelTranscription ? result.modelTranscription.noteCount : 0
       }
     });
     toast('音频分析报告已导出');
@@ -1467,7 +1595,7 @@
     title.appendChild(el('h4', '', '本地 DSP 特征 → 平台技法库（只读候选）'));
     head.appendChild(title);
     const headActions = el('div', 'audio-report-actions');
-    headActions.appendChild(el('span', 'demo-muted', '不上传服务器'));
+    headActions.appendChild(el('span', 'demo-muted', '仅本机处理，不上传云端'));
     if (opts.onExportAnalysis) {
       const exportBtn = el('button', 'ghost small', '导出分析报告 JSON');
       exportBtn.type = 'button';
@@ -1581,6 +1709,35 @@
       return seg.start + '–' + seg.end + ' 秒 ' + seg.label + '（' + seg.energyDb + ' dB，' + seg.onsetDensity + ' 次/秒）';
     }).join(' · ')));
     block.appendChild(segSection);
+
+    if (result.modelTranscription) {
+      const mt = result.modelTranscription;
+      const modelSection = el('div', 'audio-section audio-model-section');
+      modelSection.appendChild(el('h4', '', '复音音符识别（Basic Pitch ONNX，只读）'));
+      if (mt.notes && mt.notes.length) {
+        let minMidi = 127;
+        let maxMidi = 0;
+        mt.notes.forEach(function (note) {
+          if (note.midi < minMidi) minMidi = note.midi;
+          if (note.midi > maxMidi) maxMidi = note.midi;
+        });
+        modelSection.appendChild(el('p', 'demo-fine', '识别到 ' + mt.noteCount + ' 个复音音符（' +
+          DEMO.noteNameFromMidi(minMidi) + '–' + DEMO.noteNameFromMidi(maxMidi) + '） · 引擎 ' + mt.engine +
+          (mt.model ? '（' + mt.model + '）' : '') + ' · 仅本机只读分析' + (mt.notesTruncated ? ' · 已截断' : '')));
+        const preview = mt.notes.slice(0, 20).map(function (note) {
+          return DEMO.noteNameFromMidi(note.midi) + '@' + Number(note.start).toFixed(2) + 's/' + Number(note.dur).toFixed(2) + 's';
+        }).join('  ');
+        modelSection.appendChild(el('p', 'audio-notes', preview + (mt.notes.length > 20 ? ' …（共 ' + mt.notes.length + ' 个）' : '')));
+      } else {
+        modelSection.appendChild(el('p', 'demo-fine', '模型未识别到稳定音符，可继续参考本地 DSP 分析或换清晰片段。'));
+      }
+      (mt.limitations || []).forEach(function (line) {
+        modelSection.appendChild(el('p', 'demo-fine', '· ' + line));
+      });
+      block.appendChild(modelSection);
+    } else if (audioModelStatus.checked && !audioModelStatus.available) {
+      block.appendChild(el('p', 'demo-fine audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off'), audioModelStatusText()));
+    }
 
     if (result.melody) {
       const melSection = el('div', 'audio-section');
@@ -1762,6 +1919,7 @@
     const box = el('div', 'transcription-panel');
     box.appendChild(el('h4', 'transcription-title', 'AI 辅助扒谱（8 小节草稿）'));
     box.appendChild(el('p', 'demo-fine', '把上面本地分析结果量化成可编辑的 8 小节草稿；只给草稿与置信度，不会自动写工程；低置信度小节请对照原音频确认后再采用。'));
+    box.appendChild(el('p', 'demo-fine audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off'), audioModelStatusText()));
     const trainingLabel = el('label', 'consent-check training-consent-row');
     const trainingInput = document.createElement('input');
     trainingInput.type = 'checkbox';
@@ -1792,6 +1950,10 @@
     meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（' + bpmSourceText + '，置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '调性：' + draft.key.label + '（置信度 ' + Math.round(draft.key.confidence * 100) + '%）'));
     meta.appendChild(el('span', '', '引擎：' + draft.engine));
+    const melodyEngineText = draft.melodySource === 'model'
+      ? '复音模型顶线（' + (draft.polyphonicNoteCount || 0) + ' 复音音符 → ' + draft.melody.length + ' 旋律音）'
+      : '本地 DSP 单音旋律';
+    meta.appendChild(el('span', '', '旋律来源：' + melodyEngineText));
     meta.appendChild(el('span', '', '低置信度小节：' + (draft.lowConfidenceBars.length ? draft.lowConfidenceBars.map(function (b) { return '第 ' + (b + 1) + ' 小节'; }).join('、') : '无')));
     box.appendChild(meta);
 
@@ -1920,7 +2082,7 @@
     card.appendChild(row);
 
     const upload = el('div', 'upload-box');
-    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后会在浏览器本地解码，做真实音频特征分析（启发式，不是大模型）；音频不会上传服务器。'));
+    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后会在浏览器本地解码做真实音频特征分析；若本机只读音频模型服务可用，会额外在本机内存中做复音音符识别；音频不会上传云端。'));
     // 版权与授权确认（上传/录音前必须勾选；可选模型训练授权为独立 scope，默认关闭）
     const consentBox = el('div', 'upload-consent-box');
     const rightsLabel = el('label', 'consent-check');
@@ -1999,6 +2161,7 @@
         p.audioUrl = '';
         p.audioAnalysis = null;
         p.audioAnalyzing = false;
+        p.audioModelAnalyzing = false;
         p.audioError = '';
         p.transcriptionDraft = null;
         p.transcriptionTempoOverride = null;
@@ -7899,6 +8062,7 @@
   function init() {
     bind();
     checkLlmHealth();
+    checkAudioModelHealth();
     logEvent('session_started', {
       input: {
         view: state.view,

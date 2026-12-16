@@ -37,6 +37,13 @@
         noteCount: analysis.melody.noteCount,
         range: analysis.melody.range,
         notes: (analysis.melody.notes || []).slice(0, 120)
+      } : null,
+      modelTranscription: analysis.modelTranscription ? {
+        engine: analysis.modelTranscription.engine,
+        model: analysis.modelTranscription.model,
+        noteCount: analysis.modelTranscription.noteCount,
+        notesTruncated: analysis.modelTranscription.notesTruncated,
+        notes: (analysis.modelTranscription.notes || []).slice(0, 120)
       } : null
     };
   }
@@ -55,6 +62,15 @@
       creationMethod: safe.creationMethod,
       expression: safe.expression,
       melody: safe.melody || null,
+      modelTranscription: safe.modelTranscription ? {
+        engine: safe.modelTranscription.engine,
+        model: safe.modelTranscription.model,
+        durationSec: safe.modelTranscription.durationSec,
+        noteCount: safe.modelTranscription.noteCount,
+        notesTruncated: safe.modelTranscription.notesTruncated,
+        notes: safe.modelTranscription.notes || [],
+        limitations: safe.modelTranscription.limitations || []
+      } : null,
       limitations: safe.limitations
     };
   }
