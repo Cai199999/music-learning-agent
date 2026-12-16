@@ -1574,7 +1574,7 @@
     return DEMO.buildRoute(Object.assign({}, p, { selectedIntents: selected }));
   }
 
-  function loadSampleAudio(sampleFile) {
+  function loadSampleAudio(sampleFile, displayTitle) {
     const p = state.planner;
     const file = sampleFile || 'samples/demo-4536251.wav';
     toast('正在载入示例片段…');
@@ -1582,7 +1582,7 @@
       if (!res.ok) throw new Error('示例文件加载失败（' + res.status + '）');
       return res.blob();
     }).then(function (blob) {
-      p.fileName = file.split('/').pop();
+      p.fileName = displayTitle || file.split('/').pop();
       p.audioUrl = URL.createObjectURL(blob);
       p.recordingName = '';
       startAudioAnalysis(blob, { platformSample: true });
@@ -2507,46 +2507,169 @@
   }
 
   const AGENT_QUICK_PROMPTS = [
+    '根据我的灵感查询相关风格乐段，并安排 8 小节扒谱学习计划',
     '这段音乐有哪些相似技法？其他音乐里怎么用？',
     '给我一份具体练习步骤和验收标准',
     '哪些歌用了借用和弦？我该怎么练？'
   ];
 
-  function buildAgentContext(p) {
-    const route = p && p.route ? p.route : null;
-    const analysis = p && p.audioAnalysis ? p.audioAnalysis : null;
+  function makeAgentContext(options) {
+    const opts = options || {};
+    const route = opts.route || null;
+    const analysis = opts.analysis || null;
+    const lesson = opts.lesson || null;
+    const draft = opts.draft || null;
     const routeTechs = route ? uniqueTechniques(route).map(function (t) {
-      return { id: t.id, name: t.name, confidence: 1 };
+      return { id: t.id, name: t.name, why: t.why || '', use: t.use || '', confidence: 1 };
     }) : [];
+    const lessonTechs = lesson && Array.isArray(lesson.techniques)
+      ? lesson.techniques.map(function (t) {
+        if (typeof t === 'string') return { id: t, name: DEMO.TECHNIQUES[t] ? DEMO.TECHNIQUES[t].name : t, confidence: 1 };
+        return { id: t.id, name: t.name || (DEMO.TECHNIQUES[t.id] ? DEMO.TECHNIQUES[t.id].name : t.id), why: t.why || '', use: t.use || '', confidence: 1 };
+      })
+      : [];
     const detected = analysis && Array.isArray(analysis.techniques) && analysis.techniques.length
       ? analysis.techniques.map(function (t) { return { id: t.id, name: t.name, confidence: t.confidence }; })
-      : routeTechs;
+      : (routeTechs.length ? routeTechs : lessonTechs);
     const techNames = detected.map(function (t) {
       return t.name || (DEMO.TECHNIQUES[t.id] ? DEMO.TECHNIQUES[t.id].name : t.id);
     });
+    const inspirationText = opts.inspirationText !== undefined
+      ? String(opts.inspirationText || '')
+      : ((route && route.sourceText) || (lesson && lesson.title) || '');
+    const intentKeys = opts.intentKeys !== undefined
+      ? opts.intentKeys
+      : (route && Array.isArray(route.selectedIntents) ? route.selectedIntents.slice() : []);
     return {
       techniques: DEMO.TECHNIQUES,
       lessons: DEMO.LESSONS,
-      techniqueLessons: DEMO.TECHNIQUE_LESSONS,
       fragments: DEMO.FRAGMENTS,
+      techniqueLessons: DEMO.TECHNIQUE_LESSONS,
       songCases: window.SONG_CASES || [],
       assetsManifest: TEACHING_ASSETS,
       assetCatalog: ASSET_CATALOG,
       similarMap: window.AudioAnalysis && window.AudioAnalysis.TECHNIQUE_SIMILAR ? window.AudioAnalysis.TECHNIQUE_SIMILAR : {},
       analysis: {
-        source: analysis ? 'audio' : (route && route.case ? 'case' : (route ? 'route' : 'none')),
-        fileName: (p && (p.recordingName || p.fileName)) || '',
+        source: analysis ? 'audio' : (route && route.case ? 'case' : (route ? 'route' : (lesson ? 'lesson' : 'none'))),
+        fileName: opts.fileName || '',
         intentLabel: route && route.intentLabel ? route.intentLabel : '',
+        inspirationText: inspirationText,
+        intentKeys: intentKeys,
         bpm: analysis && analysis.features ? analysis.features.bpm : null,
         keyLabel: analysis && analysis.features && analysis.features.key ? analysis.features.key.label : '',
         techniques: detected,
         techniqueNames: techNames,
-        lowConfidenceBars: p && p.transcriptionDraft && Array.isArray(p.transcriptionDraft.lowConfidenceBars)
-          ? p.transcriptionDraft.lowConfidenceBars.slice()
-          : [],
-        melodySource: p && p.transcriptionDraft ? p.transcriptionDraft.melodySource : ''
+        lowConfidenceBars: draft && Array.isArray(draft.lowConfidenceBars) ? draft.lowConfidenceBars.slice() : [],
+        melodySource: draft ? draft.melodySource : '',
+        currentLessonId: lesson ? lesson.id : ''
       }
     };
+  }
+
+  function buildAgentContext(p) {
+    return makeAgentContext({
+      route: p && p.route ? p.route : null,
+      analysis: p && p.audioAnalysis ? p.audioAnalysis : null,
+      draft: p && p.transcriptionDraft ? p.transcriptionDraft : null,
+      fileName: p ? (p.recordingName || p.fileName || '') : ''
+    });
+  }
+
+  function buildInspirationTranscriptionPlanFor(route, lesson) {
+    if (!AGENT_TOOLS) return null;
+    const ctx = makeAgentContext({ route: route || null, lesson: lesson || null });
+    const tools = AGENT_TOOLS.createAgentTools(ctx);
+    const query = ctx.analysis.inspirationText || '';
+    const techniqueIds = (ctx.analysis.techniques || []).map(function (t) { return t.id; }).slice(0, 4);
+    return tools.call('build_inspiration_transcription_plan', {
+      query: query,
+      techniqueIds: techniqueIds,
+      intentKeys: ctx.analysis.intentKeys || [],
+      bars: 8
+    });
+  }
+
+  function loadLearningReferenceSegment(audioPath, title, segmentId) {
+    if (!audioPath) {
+      toast('这个参考乐段没有可载入的音频');
+      return;
+    }
+    const p = state.planner;
+    p.step = 2;
+    p.mode = p.mode || 'express';
+    p.audioError = '';
+    p.recordingName = '';
+    stopGuidedBarAudio();
+    logEvent('transcription_reference_loaded', {
+      input: { audioPath: audioPath, title: title || '', segmentId: segmentId || '' },
+      output: { source: 'platform_teaching_asset' }
+    });
+    save();
+    showView('planner');
+    renderActive();
+    loadSampleAudio(audioPath, title || '');
+  }
+
+  function renderTranscriptionLearningPlanCard(plan, options) {
+    if (!plan || !plan.primarySegment) return null;
+    const opts = options || {};
+    const seg = plan.primarySegment;
+    const box = el('div', 'transcription-plan-card');
+    box.setAttribute('data-segment-id', seg.id || '');
+    box.appendChild(el('h4', 'transcription-plan-title', opts.heading || '扒谱学习计划（按灵感匹配参考乐段）'));
+    const insp = String(plan.inspiration || '').trim();
+    if (insp) box.appendChild(el('p', 'demo-fine', '灵感/风格线索：' + insp.slice(0, 120)));
+    const metaParts = [];
+    if (seg.bpm) metaParts.push('约 ' + seg.bpm + ' BPM');
+    if (seg.key) metaParts.push(seg.key);
+    if (seg.bars) metaParts.push(seg.bars + ' 小节');
+    if (seg.durationSec) metaParts.push(seg.durationSec + ' 秒');
+    if (seg.license) metaParts.push('许可：' + seg.license);
+    box.appendChild(el('p', 'transcription-plan-segment', '匹配参考乐段：《' + seg.title + '》' +
+      (metaParts.length ? '（' + metaParts.join(' · ') + '）' : '')));
+    if (seg.reasons && seg.reasons.length) {
+      box.appendChild(el('p', 'demo-fine', '匹配原因：' + seg.reasons.slice(0, 3).join('；')));
+    }
+    if (plan.techniqueNames && plan.techniqueNames.length) {
+      box.appendChild(el('p', 'demo-fine', '围绕技法：' + plan.techniqueNames.join('、') + ' · 目标前 ' + plan.targetBars + ' 小节'));
+    }
+    const steps = plan.steps || [];
+    if (steps.length) {
+      const ol = document.createElement('ol');
+      ol.className = 'transcription-plan-steps';
+      steps.forEach(function (step) {
+        const li = document.createElement('li');
+        li.appendChild(el('b', '', step.title + '：'));
+        li.appendChild(document.createTextNode(step.detail));
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    }
+    const actions = el('div', 'transcription-plan-actions');
+    if (seg.audioPath) {
+      const loadBtn = el('button', 'primary small transcription-plan-load', '载入参考乐段开始引导扒谱');
+      loadBtn.type = 'button';
+      loadBtn.title = '载入平台教学参考乐段到路线规划页，分析后按引导模式逐小节扒谱';
+      loadBtn.addEventListener('click', function () {
+        loadLearningReferenceSegment(seg.audioPath, seg.title, seg.id);
+      });
+      actions.appendChild(loadBtn);
+      const asset = findTeachingAsset(seg.id);
+      if (asset) {
+        const playBtn = el('button', 'ghost small transcription-plan-play', '试听参考乐段');
+        playBtn.type = 'button';
+        playBtn.addEventListener('click', function () { playAssetClip(asset); });
+        actions.appendChild(playBtn);
+      }
+    }
+    box.appendChild(actions);
+    if (plan.linkedLessons && plan.linkedLessons.length) {
+      box.appendChild(el('p', 'demo-fine', '关联课程：' + plan.linkedLessons.map(function (l) { return l.title + '（' + (l.duration || '') + '）'; }).join('、')));
+    }
+    if (plan.cautions && plan.cautions.length) {
+      box.appendChild(el('p', 'demo-fine transcription-plan-caution', plan.cautions[0]));
+    }
+    return box;
   }
 
   function buildAgentContextSummary(p, context) {
@@ -2556,6 +2679,8 @@
       return t.name || (DEMO.TECHNIQUES[t.id] ? DEMO.TECHNIQUES[t.id].name : t.id);
     });
     const parts = [];
+    if (a.inspirationText) parts.push('灵感原文：' + String(a.inspirationText).slice(0, 160));
+    if (a.intentKeys && a.intentKeys.length) parts.push('感受 key：' + a.intentKeys.join(','));
     if (a.intentLabel) parts.push('路线意图：' + a.intentLabel);
     if (a.fileName) parts.push('当前音频：' + a.fileName);
     if (a.keyLabel) parts.push('调性候选：' + a.keyLabel);
@@ -2724,6 +2849,8 @@
     const songRes = results.filter(function (r) { return r.tool === 'find_songs_with_technique' && r.ok; })[0];
     const planRes = results.filter(function (r) { return r.tool === 'get_technique_learning_plan' && r.ok; })[0];
     const lessonRes = results.filter(function (r) { return r.tool === 'search_lessons' && r.ok; })[0];
+    const refsRes = results.filter(function (r) { return r.tool === 'find_reference_segments_for_inspiration' && r.ok; })[0];
+    const txPlanRes = results.filter(function (r) { return r.tool === 'build_inspiration_transcription_plan' && r.ok; })[0];
 
     if (contextRes && contextRes.result.detectedTechniques && contextRes.result.detectedTechniques.length) {
       const row = el('div', 'keyword-row agent-context-row');
@@ -2732,6 +2859,32 @@
         row.appendChild(el('span', 'keyword', t.name + (t.confidence !== null && t.confidence !== undefined ? ' ' + Math.round(t.confidence * 100) + '%' : '')));
       });
       box.appendChild(row);
+    }
+
+    if (txPlanRes && txPlanRes.result && txPlanRes.result.primarySegment) {
+      const sec = el('div', 'agent-section');
+      const planCard = renderTranscriptionLearningPlanCard(txPlanRes.result, { heading: '扒谱学习计划（按灵感匹配参考乐段）' });
+      if (planCard) sec.appendChild(planCard);
+      box.appendChild(sec);
+    } else if (refsRes && refsRes.result && refsRes.result.segments && refsRes.result.segments.length) {
+      const sec = el('div', 'agent-section');
+      sec.appendChild(el('h5', '', '相关风格参考乐段（平台 CC0/示例音频）'));
+      const list = el('div', 'agent-similar-list');
+      refsRes.result.segments.forEach(function (seg) {
+        const row = el('div', 'agent-similar-item');
+        row.appendChild(el('p', 'agent-item-title', '《' + seg.title + '》' + (seg.bpm ? ' · ' + seg.bpm + ' BPM' : '') + (seg.key ? ' · ' + seg.key : '') + (seg.bars ? ' · ' + seg.bars + ' 小节' : '')));
+        if (seg.description) row.appendChild(el('p', 'demo-fine', seg.description));
+        if (seg.reasons && seg.reasons.length) row.appendChild(el('p', 'demo-fine', '匹配原因：' + seg.reasons.join('；')));
+        if (seg.audioPath) {
+          const playBtn = el('button', 'ghost small', '试听参考乐段');
+          playBtn.type = 'button';
+          playBtn.addEventListener('click', function () { loadLearningReferenceSegment(seg.audioPath, seg.title, seg.id); });
+          row.appendChild(playBtn);
+        }
+        list.appendChild(row);
+      });
+      sec.appendChild(list);
+      box.appendChild(sec);
     }
 
     if (similarRes) {
@@ -3312,6 +3465,12 @@
     }
     card.appendChild(techBlock);
 
+    if (AGENT_TOOLS) {
+      const plan = buildInspirationTranscriptionPlanFor(route, null);
+      const planCard = renderTranscriptionLearningPlanCard(plan, { heading: '本路线的扒谱学习计划（按灵感匹配参考乐段）' });
+      if (planCard) card.appendChild(planCard);
+    }
+
     if (p.audioAnalysis) {
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
@@ -3578,6 +3737,15 @@
         stepsBox.appendChild(el('p', 'lesson-criteria', '完成标准：' + lesson.successCriteria));
       }
       stage.appendChild(stepsBox);
+    }
+
+    if (AGENT_TOOLS) {
+      const planRoute = context.type === 'route' ? context.route : (state.planner && state.planner.route && state.planner.route.sourceText ? state.planner.route : null);
+      const learnPlan = buildInspirationTranscriptionPlanFor(planRoute, lesson);
+      const learnPlanCard = renderTranscriptionLearningPlanCard(learnPlan, {
+        heading: context.type === 'route' ? '本路线的扒谱学习计划（按灵感匹配参考乐段）' : '本课推荐扒谱练习（参考乐段）'
+      });
+      if (learnPlanCard) stage.appendChild(learnPlanCard);
     }
 
     // 学习路径提示：让用户知道本页从上到下的操作顺序与速跳入口

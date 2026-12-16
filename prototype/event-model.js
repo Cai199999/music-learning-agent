@@ -24,6 +24,7 @@
     agent_tool_called: 'Agent 调用只读工具',
     agent_run_completed: 'Agent 调度完成',
     agent_run_failed: 'Agent 调度失败',
+    transcription_reference_loaded: '载入扒谱计划参考乐段',
     case_opened: '打开真实歌曲案例',
     route_generated: '生成路线候选',
     route_confirmed: '生成学习路线',
@@ -150,7 +151,7 @@ const EVENT_CATEGORIES = [
 
   function eventCategory(name) {
     if (['analysis_started', 'analysis_finished', 'analysis_failed', 'audio_model_analyzed', 'audio_model_failed', 'transcription_generated', 'transcription_auditioned',
-      'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'case_opened',
+      'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'transcription_reference_loaded', 'case_opened',
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',

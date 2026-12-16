@@ -23,7 +23,7 @@ function check(name, fn) {
 check('事件标签覆盖所有实验/评估/会话事件', function () {
   [
     'analysis_started', 'analysis_finished', 'analysis_failed', 'audio_model_analyzed', 'audio_model_failed', 'transcription_generated', 'transcription_auditioned',
-    'transcription_applied', 'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'route_generated', 'route_confirmed',
+    'transcription_applied', 'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'transcription_reference_loaded', 'route_generated', 'route_confirmed',
     'lesson_completed', 'completion_warning_prompted', 'project_checked', 'version_saved', 'version_restored',
     'midi_imported', 'json_imported', 'midi_exported', 'json_exported',
     'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
@@ -98,6 +98,7 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('agent_tool_called'), 'analysis');
   assert.strictEqual(M.eventCategory('agent_run_completed'), 'analysis');
   assert.strictEqual(M.eventCategory('agent_run_failed'), 'analysis');
+  assert.strictEqual(M.eventCategory('transcription_reference_loaded'), 'analysis');
   assert.strictEqual(M.eventCategory('project_tempo_changed'), 'project');
   assert.strictEqual(M.eventCategory('project_key_changed'), 'project');
   assert.strictEqual(M.eventCategory('loudness_checked'), 'check');

@@ -63,6 +63,28 @@
         maxTechniques: '可选：最多技法数 1-4'
       },
       run: function (ctx, args) { return getLearningPlan(ctx, args); }
+    },
+    {
+      name: 'find_reference_segments_for_inspiration',
+      description: '根据用户灵感/风格/技法，从平台原创合成教学乐段与歌曲案例示例中检索相关风格的音乐乐段（含标题、风格/调性/速度/小节、许可与匹配原因）',
+      args: {
+        query: '可选：用户灵感原文或风格关键词',
+        techniqueIds: '可选：技法 id 数组',
+        intentKeys: '可选：感受/意图 key 数组',
+        limit: '可选：最多返回数量 1-6'
+      },
+      run: function (ctx, args) { return searchReferenceSegments(ctx, args); }
+    },
+    {
+      name: 'build_inspiration_transcription_plan',
+      description: '把灵感/风格拆成可执行的扒谱学习计划：匹配参考乐段、给出听辨→引导扒谱→确认→技法迁移→验收步骤，并关联课程与教学资产',
+      args: {
+        query: '可选：用户灵感原文或问题',
+        techniqueIds: '可选：技法 id 数组',
+        intentKeys: '可选：感受/意图 key 数组',
+        bars: '可选：目标小节数 4-8（默认 8）'
+      },
+      run: function (ctx, args) { return buildInspirationTranscriptionPlan(ctx, args); }
     }
   ];
 
@@ -443,6 +465,314 @@
       total: techniques.length,
       estimatedMinutes: totalMinutes || null,
       note: '这是只读学习计划：不会自动改工程、课程或音频；每一步都需要你自己动手完成。'
+    };
+  }
+
+  const TECHNIQUE_ASSET_TAGS = {
+    space: ['slow', 'space', 'a-minor', 'motif'],
+    descending: ['slow', 'a-minor', 'motif'],
+    minorColor: ['a-minor', 'scale', 'arpeggio'],
+    lowPulse: ['low-pulse', 'motif', 'slow'],
+    motif: ['motif', 'loop'],
+    lift: ['g-major', '6415', '120bpm'],
+    layer: ['phrase', '8-bars', 'loop'],
+    contrast: ['phrase', '8-bars', 'slow'],
+    borrowedChord: ['borrowed', 'borrowed-chord'],
+    openEnd: ['phrase', '8-bars', 'loop'],
+    sync: ['rhythm', 'eighth', 'sync'],
+    fixedPattern: ['loop', 'motif'],
+    warm: ['slow', 'a-minor', 'motif'],
+    stepwise: ['scale', 'motif'],
+    endingSpace: ['slow', 'space'],
+    softTimbre: ['soft', 'slow', 'a-minor'],
+    shortMotif: ['motif', 'rhythm'],
+    repeat: ['loop', 'repeat', 'motif'],
+    pause: ['rhythm', 'quarter'],
+    verseRestraint: ['phrase', 'slow', '8-bars'],
+    outroSpace: ['phrase', 'slow', '8-bars']
+  };
+
+  const REFERENCE_SCORE = {
+    lessonAssetBase: 5,
+    layerB: 2,
+    loopable: 1,
+    bars4Plus: 2,
+    durationGood: 1,
+    tagHit: 2,
+    songCaseSample: 4
+  };
+
+  function referenceAssetToSegment(ctx, asset, score, reasons, matchedTechniques) {
+    if (!asset) return null;
+    const map = techniquesMap(ctx);
+    return {
+      id: asset.id,
+      sourceType: 'teaching_asset',
+      title: asset.title || asset.id,
+      description: asset.description || '',
+      layer: asset.layer || '',
+      category: asset.category || '',
+      bars: asset.bars || null,
+      durationSec: asset.durationSec || null,
+      bpm: asset.bpm || null,
+      meter: asset.meter || '',
+      key: asset.key || '',
+      scale: asset.scale || '',
+      chords: Array.isArray(asset.chords) ? asset.chords.slice(0, 8) : [],
+      tags: Array.isArray(asset.tags) ? asset.tags.slice(0, 8) : [],
+      audioPath: asset.audio ? 'assets/' + asset.audio : '',
+      midiPath: asset.midi ? 'assets/' + asset.midi : '',
+      license: asset.license || '',
+      source: asset.source || '',
+      score: score,
+      reasons: unique(reasons),
+      matchedTechniques: matchedTechniques.map(function (tid) {
+        return { id: tid, name: map[tid] ? map[tid].name : tid };
+      })
+    };
+  }
+
+  function searchReferenceSegments(ctx, args) {
+    const opts = args || {};
+    const limit = clampInt(opts.limit, 1, 6, 3);
+    const analysis = ctx && ctx.analysis ? ctx.analysis : {};
+    const query = trimText(opts.query || analysis.inspirationText || '', 300);
+    const explicitIds = Array.isArray(opts.techniqueIds) && opts.techniqueIds.length
+      ? opts.techniqueIds
+      : ((Array.isArray(analysis.techniqueIds) && analysis.techniqueIds.length) ? analysis.techniqueIds : undefined);
+    const seeds = resolveSeedTechniques(ctx, query, explicitIds);
+    const techIds = seeds.ids.slice(0, 5);
+    const map = techniquesMap(ctx);
+    const assets = ctx && ctx.assetsManifest && Array.isArray(ctx.assetsManifest.assets)
+      ? ctx.assetsManifest.assets
+      : [];
+    const lessonAssetMap = {};
+    techIds.forEach(function (tid) {
+      lessonIdsForTechnique(ctx, tid).forEach(function (lid) {
+        const asset = assetForLesson(ctx, lid);
+        if (!asset) return;
+        if (!lessonAssetMap[asset.id]) lessonAssetMap[asset.id] = { assetId: asset.id, techIds: [], lessonIds: [] };
+        if (lessonAssetMap[asset.id].techIds.indexOf(tid) === -1) lessonAssetMap[asset.id].techIds.push(tid);
+        if (lessonAssetMap[asset.id].lessonIds.indexOf(lid) === -1) lessonAssetMap[asset.id].lessonIds.push(lid);
+      });
+    });
+    const tagTerms = [];
+    techIds.forEach(function (tid) {
+      const def = map[tid];
+      if (def) {
+        if (def.name) tagTerms.push(String(def.name).toLowerCase());
+        if (def.id) tagTerms.push(String(def.id).toLowerCase());
+      }
+      (TECHNIQUE_ASSET_TAGS[tid] || []).forEach(function (tag) { tagTerms.push(String(tag).toLowerCase()); });
+    });
+    const queryTokens = query.toLowerCase().split(/[\s,，。、；;：:！!？?（）()"'“”]+/).filter(function (t) { return t.length >= 2; });
+    const out = [];
+    assets.forEach(function (asset) {
+      if (!asset || !asset.id) return;
+      let score = 0;
+      const reasons = [];
+      const matched = [];
+      const mapping = lessonAssetMap[asset.id];
+      if (mapping) {
+        score += REFERENCE_SCORE.lessonAssetBase + mapping.techIds.length;
+        mapping.techIds.forEach(function (tid) {
+          matched.push(tid);
+          const def = map[tid];
+          reasons.push('对应技法「' + (def ? def.name : tid) + '」的课程示例乐段');
+        });
+      }
+      const hay = [asset.title, asset.description, (asset.tags || []).join(' '), asset.key || '', asset.scale || '', asset.category || ''].join(' ').toLowerCase();
+      let tagHit = false;
+      tagTerms.forEach(function (term) {
+        if (term.length >= 2 && hay.indexOf(term) !== -1) tagHit = true;
+      });
+      if (tagHit) {
+        score += REFERENCE_SCORE.tagHit;
+        reasons.push('风格/调性/标签与当前灵感技法相近');
+      }
+      queryTokens.forEach(function (tok) {
+        if (hay.indexOf(tok) !== -1) {
+          score += 1;
+          reasons.push('与灵感关键词“' + tok + '”相关');
+        }
+      });
+      if ((asset.layer || '') === 'B') score += REFERENCE_SCORE.layerB;
+      if (asset.loop && asset.loop.loopable) score += REFERENCE_SCORE.loopable;
+      if ((asset.bars || 0) >= 4) score += REFERENCE_SCORE.bars4Plus;
+      if ((asset.durationSec || 0) >= 4 && (asset.durationSec || 0) <= 20) score += REFERENCE_SCORE.durationGood;
+      if (score <= 0) return;
+      const seg = referenceAssetToSegment(ctx, asset, score, reasons, matched);
+      if (seg) out.push(seg);
+    });
+    // 歌曲案例中带平台原创示例音频的，也作为参考乐段候选
+    const cases = ctx && Array.isArray(ctx.songCases) ? ctx.songCases : [];
+    cases.forEach(function (item) {
+      if (!item || !item.sampleAudio) return;
+      const techs = Array.isArray(item.techniques) ? item.techniques : [];
+      const hit = techs.filter(function (t) { return techIds.indexOf(t) !== -1; });
+      const hay = [item.title, item.expression, item.practiceGoal, item.productionNote].concat(item.keyPoints || []).join(' ').toLowerCase();
+      const qHit = queryTokens.some(function (tok) { return hay.indexOf(tok) !== -1; });
+      if (!hit.length && !qHit) return;
+      out.push({
+        id: 'case-sample-' + item.id,
+        sourceType: 'song_case_sample',
+        title: item.title + '（平台示例乐段）',
+        description: item.practiceGoal || '',
+        layer: 'B',
+        category: 'case_sample',
+        bars: 8,
+        durationSec: null,
+        bpm: null,
+        meter: '4/4',
+        key: item.key || '',
+        scale: '',
+        chords: [],
+        tags: ['case-sample'].concat(techs.slice(0, 4)),
+        audioPath: item.sampleAudio,
+        midiPath: '',
+        license: 'platform-synthetic-sample',
+        source: item.source || '',
+        score: REFERENCE_SCORE.songCaseSample + hit.length * 2 + (qHit ? 1 : 0),
+        reasons: unique([hit.length ? '歌曲案例「' + item.title + '」使用相关技法' : '', qHit ? '与灵感关键词匹配的歌曲案例' : '']),
+        matchedTechniques: hit.map(function (tid) { return { id: tid, name: map[tid] ? map[tid].name : tid }; })
+      });
+    });
+    out.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      const aB = a.layer === 'B' ? 1 : 0;
+      const bB = b.layer === 'B' ? 1 : 0;
+      return bB - aB;
+    });
+    const limited = out.slice(0, limit);
+    return {
+      readOnly: true,
+      query: query,
+      techniqueIds: techIds,
+      seedSource: seeds.source,
+      intentKeys: Array.isArray(opts.intentKeys) ? opts.intentKeys.slice(0, 4) : (analysis.intentKeys || []).slice(0, 4),
+      segments: limited,
+      total: limited.length,
+      licenseNote: '检索范围仅包含平台原创合成 CC0 教学乐段与平台案例示例音频，不使用未授权商业歌曲音频。',
+      note: limited.length ? '参考乐段用于听辨与引导扒谱练习；请先自己听，再对照 AI 候选。' : '没有找到匹配的参考乐段；可以补充灵感描述或先分析一段自己的音频。'
+    };
+  }
+
+  function buildInspirationTranscriptionPlan(ctx, args) {
+    const opts = args || {};
+    const analysis = ctx && ctx.analysis ? ctx.analysis : {};
+    const query = trimText(opts.query || analysis.inspirationText || '', 300);
+    const bars = clampInt(opts.bars, 4, 8, 8);
+    const seeds = resolveSeedTechniques(ctx, query, opts.techniqueIds);
+    const techIds = seeds.ids.slice(0, 3);
+    const refs = searchReferenceSegments(ctx, {
+      query: query,
+      techniqueIds: techIds.length ? techIds : opts.techniqueIds,
+      intentKeys: opts.intentKeys || analysis.intentKeys,
+      limit: 4
+    });
+    const segments = refs.segments || [];
+    const primary = segments.filter(function (s) { return s.sourceType === 'teaching_asset' && s.layer === 'B' && (s.bars || 0) >= 4; })[0]
+      || segments[0] || null;
+    const warmup = segments.filter(function (s) { return s !== primary && (s.layer === 'A' || (s.bars || 0) <= 2 || s.sourceType === 'song_case_sample'); }).slice(0, 1)[0] || null;
+    const map = techniquesMap(ctx);
+    const primaryTechs = (primary && primary.matchedTechniques && primary.matchedTechniques.length)
+      ? primary.matchedTechniques.map(function (t) { return t.id; })
+      : techIds;
+    const techniqueIds = unique(primaryTechs.concat(techIds).filter(function (id) { return map[id]; })).slice(0, 3);
+    const plan = getLearningPlan(ctx, { techniqueIds: techniqueIds, maxTechniques: 3 });
+    const primaryTech = techniqueIds[0] ? map[techniqueIds[0]] : null;
+    const linkedLessons = [];
+    const seenLesson = {};
+    plan.techniques.forEach(function (t) {
+      (t.lessons || []).forEach(function (l) {
+        if (!seenLesson[l.id]) {
+          seenLesson[l.id] = true;
+          linkedLessons.push(l);
+        }
+      });
+    });
+    const targetBars = primary && primary.bars ? Math.min(bars, Math.max(4, primary.bars)) : bars;
+    const segTitle = primary ? '《' + primary.title + '》' : '你的参考乐段';
+    const techName = primaryTech ? primaryTech.name : '目标技法';
+    const techUse = primaryTech ? primaryTech.use : '先听出 1 个可模仿的特征';
+    const lesson = linkedLessons[0] || null;
+    const steps = [
+      {
+        index: 1,
+        stage: 'listen',
+        title: '先听辨，不急着看答案',
+        detail: '循环听 ' + segTitle + (primary && primary.bpm ? '（约 ' + primary.bpm + ' BPM' : '') +
+          (primary && primary.key ? ' · ' + primary.key : '') + (primary && primary.bars ? ' · ' + primary.bars + ' 小节' : '') +
+          '）：先数拍/听情绪，写下一个你听到的线索（如速度、主要乐器或 ' + techName + ' 的感觉）。',
+        techniques: techniqueIds,
+        lessonIds: lesson ? [lesson.id] : []
+      },
+      {
+        index: 2,
+        stage: 'guided_transcribe',
+        title: '用引导模式逐小节扒谱',
+        detail: '点击下方“载入参考乐段”，进入路线规划页并生成辅助草稿；默认用引导练习：第 1 小节先循环听原声、写下你的判断，再揭示 AI 候选；不要直接切快速草稿。目标前 ' + targetBars + ' 小节。',
+        techniques: techniqueIds,
+        lessonIds: lesson ? [lesson.id] : []
+      },
+      {
+        index: 3,
+        stage: 'confirm',
+        title: '逐小节确认证据与不确定',
+        detail: '对每个小节记录：你的判断、AI 候选与置信度、是否确认/修改/跳过；低置信度小节以原声为准，只把确认过的小节采用到工程。',
+        techniques: techniqueIds,
+        lessonIds: []
+      },
+      {
+        index: 4,
+        stage: 'transfer',
+        title: '把技法迁移到自己的 8 小节',
+        detail: '在 8 小节实验室里复用确认后的动机/和弦，只改一个变量练 ' + techName + '：' + techUse + '。' +
+          (lesson && lesson.successCriteria ? '完成标准：' + lesson.successCriteria : '写一句“我改了什么、听到了什么变化”。'),
+        techniques: techniqueIds,
+        lessonIds: lesson ? [lesson.id] : []
+      },
+      {
+        index: 5,
+        stage: 'review',
+        title: '对照原乐段做验收复盘',
+        detail: '试听扒谱草稿与原参考乐段对照，检查节奏、音高与和声是否接近；保留“采用扒谱草稿前”版本方便对比，过程可在个人中心事件日志回溯。',
+        techniques: techniqueIds,
+        lessonIds: lesson ? [lesson.id] : []
+      }
+    ];
+    const actions = [];
+    if (primary && primary.audioPath) {
+      actions.push({
+        type: 'load_reference_segment',
+        label: '载入参考乐段开始引导扒谱：' + primary.title,
+        audioPath: primary.audioPath,
+        segmentId: primary.id,
+        title: primary.title
+      });
+    }
+    if (lesson) {
+      actions.push({ type: 'open_lesson', label: '查看对应课程：' + lesson.title, lessonId: lesson.id });
+    }
+    return {
+      readOnly: true,
+      inspiration: query,
+      intentKeys: Array.isArray(opts.intentKeys) ? opts.intentKeys.slice(0, 4) : (analysis.intentKeys || []).slice(0, 4),
+      techniqueIds: techniqueIds,
+      techniqueNames: techniqueIds.map(function (id) { return map[id] ? map[id].name : id; }),
+      targetBars: targetBars,
+      primarySegment: primary,
+      warmupSegment: warmup,
+      referenceSegments: segments,
+      steps: steps,
+      linkedLessons: linkedLessons.slice(0, 3),
+      actions: actions,
+      cautions: [
+        '扒谱计划是学习安排，不是自动完成：请按引导模式先听原声、自己判断，再决定是否采用 AI 候选。',
+        '检索到的参考乐段仅来自平台原创合成 CC0 教学资产与平台案例示例音频，不包含未授权商业歌曲音频。',
+        'AI 只给候选与线索，不会替你改工程或生成音频；低置信度小节请以原声听辨为准。'
+      ],
+      note: '已按灵感匹配参考乐段并安排 5 步扒谱学习计划。'
     };
   }
 

@@ -54,7 +54,7 @@ function makeContext() {
   };
 }
 
-check('工具注册表：包含 5 个只读工具并拒绝未知工具', function () {
+check('工具注册表：包含 7 个只读工具并拒绝未知工具', function () {
   const tools = AgentTools.createAgentTools(makeContext());
   const names = tools.describe().map(function (t) { return t.name; });
   assert.deepStrictEqual(names, [
@@ -62,7 +62,9 @@ check('工具注册表：包含 5 个只读工具并拒绝未知工具', functio
     'search_similar_techniques',
     'find_songs_with_technique',
     'search_lessons',
-    'get_technique_learning_plan'
+    'get_technique_learning_plan',
+    'find_reference_segments_for_inspiration',
+    'build_inspiration_transcription_plan'
   ]);
   assert.throws(function () { tools.call('write_project', {}); }, /未知工具/);
 });
@@ -137,6 +139,43 @@ check('get_technique_learning_plan：为技法生成具体可执行学习计划'
   // query 解析
   const byQuery = tools.call('get_technique_learning_plan', { query: '教我留白', maxTechniques: 2 });
   assert.ok(byQuery.techniqueIds.includes('space'));
+});
+
+check('find_reference_segments_for_inspiration：按灵感/技法检索相关风格参考乐段（只用平台 CC0/示例音频）', function () {
+  const ctx = makeContext();
+  ctx.analysis.inspirationText = '我想做一首温柔但有前进感的歌，像早上慢慢变亮。';
+  const tools = AgentTools.createAgentTools(ctx);
+  const res = tools.call('find_reference_segments_for_inspiration', { query: ctx.analysis.inspirationText, limit: 4 });
+  assert.strictEqual(res.readOnly, true);
+  assert.ok(res.segments.length >= 1);
+  assert.ok(res.segments.every(function (s) { return s.audioPath && (s.audioPath.indexOf('assets/') === 0 || s.audioPath.indexOf('samples/') === 0); }));
+  assert.ok(res.segments.every(function (s) { return s.license && s.reasons.length >= 1; }));
+  const borrowed = tools.call('find_reference_segments_for_inspiration', { query: '借用和弦', limit: 4 });
+  assert.ok(borrowed.segments.some(function (s) {
+    return s.id === 'motif-borrowed-cmajor-100bpm-4bars' || s.tags.indexOf('borrowed-chord') !== -1;
+  }));
+});
+
+check('build_inspiration_transcription_plan：灵感 → 参考乐段 + 5 步扒谱学习计划 + 加载动作', function () {
+  const ctx = makeContext();
+  ctx.analysis.inspirationText = '我想做一首温柔但有前进感的歌，像早上慢慢变亮。';
+  ctx.analysis.intentKeys = ['warm'];
+  const tools = AgentTools.createAgentTools(ctx);
+  const plan = tools.call('build_inspiration_transcription_plan', {
+    query: ctx.analysis.inspirationText, techniqueIds: ['warm', 'lift', 'layer'], intentKeys: ['warm'], bars: 8
+  });
+  assert.strictEqual(plan.readOnly, true);
+  assert.ok(plan.primarySegment && plan.primarySegment.audioPath);
+  assert.strictEqual(plan.steps.length, 5);
+  assert.deepStrictEqual(plan.steps.map(function (s) { return s.stage; }), ['listen', 'guided_transcribe', 'confirm', 'transfer', 'review']);
+  assert.ok(plan.steps[1].detail.indexOf('引导') !== -1);
+  assert.ok(plan.steps.every(function (s) { return s.title && s.detail; }));
+  assert.ok(plan.linkedLessons && plan.linkedLessons.length >= 1);
+  assert.ok(plan.actions.some(function (a) { return a.type === 'load_reference_segment' && a.audioPath === plan.primarySegment.audioPath; }));
+  assert.ok(plan.actions.some(function (a) { return a.type === 'open_lesson' && a.lessonId; }));
+  assert.ok(plan.cautions.join(' ').indexOf('引导') !== -1);
+  assert.ok(plan.cautions.join(' ').indexOf('CC0') !== -1);
+  assert.ok(plan.targetBars >= 4 && plan.targetBars <= 8);
 });
 
 console.log('\n共 ' + passed + ' 项通过');

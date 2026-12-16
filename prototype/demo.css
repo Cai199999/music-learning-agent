@@ -3443,3 +3443,20 @@
   max-height: 240px;
   overflow: auto;
 }
+
+/* 扒谱学习计划（按灵感匹配参考乐段） */
+.transcription-plan-card {
+  border: 1px solid rgba(140, 160, 200, 0.28);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.transcription-plan-title { margin: 0; }
+.transcription-plan-segment { margin: 0; font-size: 13px; font-weight: 600; }
+.transcription-plan-steps { margin: 4px 0; padding-left: 20px; font-size: 13px; line-height: 1.55; }
+.transcription-plan-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.transcription-plan-caution { color: var(--muted, #93a4c3); }

@@ -22,6 +22,7 @@
     similar: /相似|类似|同族|可替换|相近|替代|差不多/,
     songs: /其他音乐|其他歌|哪些歌|哪些音乐|歌曲案例|案例|哪些作品|还有哪/,
     learn: /怎么学|怎么练|如何学|如何练|具体|教我|学习|练习|步骤|课程|训练|上手|掌握|带我/,
+    transcriptionPlan: /扒谱|扒谱计划|扒谱学习|学习计划|灵感.*(乐段|扒谱|计划)|风格.*乐段|相关.*乐段|乐段.*(计划|安排|扒谱)|安排.*扒谱/,
     context: /当前|这段|这首|我的音频|分析|检测到|什么技法|哪些技法/
   };
 
@@ -52,7 +53,11 @@
     if (INTENT_PATTERNS.songs.test(q) && names.indexOf('find_songs_with_technique') === -1) {
       return '缺少 find_songs_with_technique';
     }
-    if (INTENT_PATTERNS.learn.test(q) && names.indexOf('get_technique_learning_plan') === -1) {
+    if (INTENT_PATTERNS.transcriptionPlan.test(q) && names.indexOf('build_inspiration_transcription_plan') === -1) {
+      return '缺少 build_inspiration_transcription_plan';
+    }
+    if (INTENT_PATTERNS.learn.test(q) && names.indexOf('get_technique_learning_plan') === -1
+        && names.indexOf('build_inspiration_transcription_plan') === -1) {
       return '缺少 get_technique_learning_plan';
     }
     return '';
@@ -76,16 +81,26 @@
     const wantsSimilar = INTENT_PATTERNS.similar.test(q);
     const wantsSongs = INTENT_PATTERNS.songs.test(q);
     const wantsLearn = INTENT_PATTERNS.learn.test(q);
-    if (hasContext) {
+    const wantsPlan = INTENT_PATTERNS.transcriptionPlan.test(q);
+    const intentKeys = analysis && Array.isArray(analysis.intentKeys) ? analysis.intentKeys.slice(0, 4) : [];
+    if (hasContext || wantsPlan) {
       add('get_current_analysis_context', {}, '先读取当前音频/路线上下文中的技法线索');
     }
-    if (wantsSimilar || (!wantsLearn && !wantsSongs)) {
+    if (wantsPlan) {
+      add('find_reference_segments_for_inspiration', {
+        query: q, techniqueIds: seeds.slice(0, 3), intentKeys: intentKeys, limit: 3
+      }, '根据灵感/风格查询相关参考乐段');
+      add('build_inspiration_transcription_plan', {
+        query: q, techniqueIds: seeds.slice(0, 3), intentKeys: intentKeys, bars: 8
+      }, '安排听辨→引导扒谱→确认→技法迁移→验收的扒谱学习计划');
+    }
+    if (wantsSimilar || (!wantsLearn && !wantsSongs && !wantsPlan)) {
       add('search_similar_techniques', { query: q, techniqueIds: seeds.slice(0, 3), limit: 4 }, '在平台技法库中查找同族/可替换技法');
     }
     if (wantsSongs || wantsSimilar) {
       add('find_songs_with_technique', { query: q, techniqueIds: seeds.slice(0, 3), limit: 4 }, '查询其他音乐案例里相似技法的用法');
     }
-    if (wantsLearn || wantsSimilar) {
+    if (!wantsPlan && (wantsLearn || wantsSimilar)) {
       add('get_technique_learning_plan', { query: q, techniqueIds: seeds.slice(0, 3), maxTechniques: 3 }, '组装对应课程、聆听提示与可执行练习步骤');
     }
     if (!calls.length) {
@@ -110,6 +125,8 @@
     const songsRes = findToolResult(toolResults, 'find_songs_with_technique');
     const planRes = findToolResult(toolResults, 'get_technique_learning_plan');
     const lessonsRes = findToolResult(toolResults, 'search_lessons');
+    const refsRes = findToolResult(toolResults, 'find_reference_segments_for_inspiration');
+    const txPlan = findToolResult(toolResults, 'build_inspiration_transcription_plan');
     const similar = similarRes && Array.isArray(similarRes.similar) ? similarRes.similar : [];
     const songs = songsRes && Array.isArray(songsRes.songs) ? songsRes.songs : [];
     const techniques = planRes && Array.isArray(planRes.techniques) ? planRes.techniques : [];
@@ -133,6 +150,16 @@
         return '《' + s.title + '》' + (s.matchedTechniques.length ? '（' + s.matchedTechniques.map(function (t) { return t.name; }).join('、') + '）' : '');
       }).join('、') + '。');
     }
+    if (txPlan && txPlan.primarySegment) {
+      const seg = txPlan.primarySegment;
+      parts.push('已根据灵感匹配参考乐段《' + seg.title + '》' +
+        (seg.bpm ? '（约 ' + seg.bpm + ' BPM' : '') +
+        (seg.key ? ' · ' + seg.key : '') +
+        (seg.bars ? ' · ' + seg.bars + ' 小节' : '') + '），并安排了 ' + txPlan.steps.length + ' 步扒谱学习计划：' +
+        txPlan.steps.map(function (s) { return s.title; }).join(' → ') + '。');
+    } else if (refsRes && refsRes.segments && refsRes.segments.length) {
+      parts.push('可用的相关参考乐段：' + refsRes.segments.map(function (s) { return '《' + s.title + '》'; }).join('、') + '。');
+    }
     if (techniques.length) {
       parts.push('已调度对应课程与练习：' + techniques.map(function (t) {
         return t.name + (t.lessons.length ? '（课程：' + t.lessons.map(function (l) { return l.title; }).join('、') + '）' : '');
@@ -151,6 +178,11 @@
       if (!value || seenSteps[value] || steps.length >= 8) return;
       seenSteps[value] = true;
       steps.push(value);
+    }
+    if (txPlan && Array.isArray(txPlan.steps)) {
+      txPlan.steps.forEach(function (step) {
+        addStep(step.title + '：' + step.detail);
+      });
     }
     techniques.forEach(function (t) {
       (t.practiceSteps || []).forEach(addStep);
@@ -175,6 +207,9 @@
     if (songs.length) {
       cautions.push('歌曲案例只提供平台整理的文字拆解与练习目标，不是原曲逐音总谱，也不内置原曲音频。');
     }
+    if (txPlan && Array.isArray(txPlan.cautions)) {
+      txPlan.cautions.forEach(function (c) { if (cautions.indexOf(c) === -1) cautions.push(c); });
+    }
 
     const citations = [];
     const seenCit = {};
@@ -193,10 +228,14 @@
     });
     lessons.forEach(function (l) { addCitation('lesson', l.title); });
     songs.forEach(function (s) { addCitation('song', s.title); });
+    if (txPlan) {
+      if (txPlan.primarySegment) addCitation('asset', txPlan.primarySegment.title);
+      (txPlan.linkedLessons || []).forEach(function (l) { addCitation('lesson', l.title); });
+    }
 
-    const headline = similar.length
-      ? '相似技法与具体练习建议'
-      : (techniques.length ? '技法学习练习建议' : '技法查询结果');
+    const headline = txPlan && txPlan.primarySegment
+      ? '按灵感安排的扒谱学习计划'
+      : (similar.length ? '相似技法与具体练习建议' : (techniques.length ? '技法学习练习建议' : '技法查询结果'));
     return {
       headline: headline,
       explanation: parts.join(''),

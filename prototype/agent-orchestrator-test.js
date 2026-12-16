@@ -203,6 +203,47 @@ async function runChecks() {
     assert.ok(res.answer.practiceSteps.join(' ').indexOf('Ab') !== -1 || res.answer.practiceSteps.length >= 1);
   });
 
+  await check('规则调度：灵感 → 检索相关风格参考乐段并安排扒谱学习计划', async function () {
+    const ctx = makeContext();
+    ctx.analysis.inspirationText = '我想做一首温柔但有前进感的歌，像早上慢慢变亮。';
+    ctx.analysis.intentKeys = ['warm'];
+    const tools = AgentTools.createAgentTools(ctx);
+    const res = await Orchestrator.run('我的灵感是温柔但有前进感的歌，帮我查询相关风格的音乐乐段并安排扒谱学习计划', {
+      tools: tools, context: ctx, llmAvailable: false
+    });
+    assert.strictEqual(res.source, 'rules');
+    const toolsCalled = res.toolResults.map(function (r) { return r.tool; });
+    assert.ok(toolsCalled.includes('find_reference_segments_for_inspiration'));
+    assert.ok(toolsCalled.includes('build_inspiration_transcription_plan'));
+    const planResult = res.toolResults.filter(function (r) { return r.tool === 'build_inspiration_transcription_plan'; })[0];
+    assert.ok(planResult && planResult.ok && planResult.result.steps.length === 5);
+    assert.ok(planResult.result.primarySegment && planResult.result.primarySegment.audioPath);
+    assert.strictEqual(res.answer.headline, '按灵感安排的扒谱学习计划');
+    assert.ok(res.answer.explanation.indexOf('参考乐段') !== -1);
+    assert.ok(res.answer.practiceSteps.some(function (s) { return s.indexOf('引导') !== -1; }));
+    assert.ok(res.answer.cautions.some(function (c) { return c.indexOf('CC0') !== -1; }));
+    assert.ok(res.answer.citations.some(function (c) { return c.type === 'asset'; }));
+    assert.ok(res.answer.citations.some(function (c) { return c.type === 'lesson'; }));
+  });
+
+  await check('LLM 规划遗漏扒谱计划工具：判定不合格并回退规则安排扒谱学习计划', async function () {
+    const ctx = makeContext();
+    ctx.analysis.inspirationText = '我的灵感是安静的下行旋律';
+    const tools = AgentTools.createAgentTools(ctx);
+    const res = await Orchestrator.run('根据我的灵感安排扒谱学习计划', {
+      tools: tools, context: ctx, llmAvailable: true,
+      callLlm: async function (prompt, meta) {
+        if (meta.stage === 'plan') {
+          return JSON.stringify({ toolCalls: [{ tool: 'get_current_analysis_context', args: {} }] });
+        }
+        throw new Error('不应调用回答阶段');
+      }
+    });
+    assert.strictEqual(res.source, 'fallback');
+    assert.ok(res.errors.some(function (e) { return e.indexOf('plan_missing_tool') === 0 && e.indexOf('build_inspiration_transcription_plan') !== -1; }));
+    assert.ok(res.toolResults.some(function (r) { return r.tool === 'build_inspiration_transcription_plan' && r.ok; }));
+  });
+
   await check('空问题返回错误且不调用工具', async function () {
     let called = false;
     const tools = makeTools();

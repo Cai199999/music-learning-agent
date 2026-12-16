@@ -91,7 +91,7 @@
       '{"toolCalls":[{"tool":"工具名","args":{},"reason":"为什么调用"}],"note":"给用户的简短说明"}',
       '- toolCalls 为 1 到 ' + MAX_TOOL_CALLS + ' 个；tool 必须来自上面的可用工具，不得编造工具或技法 id。',
       '- args 必须是普通对象，只能使用该工具声明的参数。',
-      '- 如用户问“相似技法”，必须包含 search_similar_techniques；问“其他音乐/哪些歌/案例”必须包含 find_songs_with_technique；问“怎么学/怎么练/具体/步骤/教我/练习”必须包含 get_technique_learning_plan。',
+      '- 如用户问“相似技法”，必须包含 search_similar_techniques；问“其他音乐/哪些歌/案例”必须包含 find_songs_with_technique；问“怎么学/怎么练/具体/步骤/教我/练习”必须包含 get_technique_learning_plan；问“灵感/风格乐段/扒谱计划/把扒谱放进学习计划”必须包含 build_inspiration_transcription_plan（可同时调用 find_reference_segments_for_inspiration 查询参考乐段）。',
       '- 多样诉求可以组合调用（最多 ' + MAX_TOOL_CALLS + ' 个工具），但只选择与用户问题直接相关的工具。',
       '- 当前平台上下文摘要：' + (contextSummary || '（无）')
     ].join('\n');

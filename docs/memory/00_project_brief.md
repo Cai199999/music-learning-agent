@@ -1181,3 +1181,16 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 配置/文档：`prototype/demo.html` 加载顺序与 `check_project.js`、`state-model.js` planner agent 字段、README、`docs/theory/03_backend_contract_draft.md`、新增 `docs/theory/08_skill_agent_orchestration.md`。
 - 测试：`agent-tools-test.js`（6 项）、`agent-contract-test.js`（4 项）、`agent-orchestrator-test.js`（7 项，含 LLM 成功/越权回退/遗漏必需工具回退/回答失败回退/空问题）、`e2e_skill_agent.py`（规则路径两轮：相似技法→4 工具→面板渲染，借用和弦→命中《Love Song》+ 借用和弦学习计划+事件）；真实 DeepSeek 实测 `source=llm, answerSource=llm`（第一轮规划 3 工具；第二轮“具体练习步骤”规划 `get_current_analysis_context` + `get_technique_learning_plan` 并生成 8 条练习步骤）；`npm test`、`npm run check`、全部 7 个 E2E 通过。
 
+### 2026-12-16 灵感驱动的扒谱学习计划（参考乐段检索 + 计划进入学习面板）
+
+- 需求：用户指出“扒谱应放到学习计划中：用户说灵感 xxx，AI 应查询相关风格音乐乐段并安排扒谱计划”；据此扩展只读调度 Agent 与学习链路。
+- `prototype/agent-tools.js`：新增 2 个只读工具（共 7 个）：
+  - `find_reference_segments_for_inspiration`：根据灵感原文/技法/意图从平台教学资产 manifest（原创合成 CC0）+ 歌曲案例示例音频（平台合成）检索相关风格乐段，按课程-资产映射、标签/调性/关键词匹配、Layer B/4+ 小节/可循环等评分，返回标题/调性/速度/小节/时长/许可/匹配原因/audioPath，不使用未授权商业音频。
+  - `build_inspiration_transcription_plan`：灵感→参考乐段 + 5 步扒谱学习计划（listen 先听辨→guided_transcribe 引导模式逐小节扒谱→confirm 证据与不确定→transfer 技法迁移到 8 小节→review 对照原乐段验收），关联课程/验收标准、provides actions（载入参考乐段/打开课程）与 cautions。
+- `agent-contract.js` / `agent-orchestrator.js`：契约提示词与必需工具检查新增 `build_inspiration_transcription_plan`（灵感/风格乐段/扒谱计划类问题必须调用）；规则调度新增 `transcriptionPlan` 意图，安排 context → find_reference_segments → build_plan；确定性回答汇总参考乐段与计划步骤、引用资产/课程、附带 cautions。
+- `demo.js`：
+  - 重构 Agent 上下文 `makeAgentContext`，加入灵感原文 `inspirationText`、意图 key `intentKeys`、当前课程 `currentLessonId`；`buildInspirationTranscriptionPlanFor(route, lesson)` 复用工具生成计划。
+  - 路线分析第 3 步与学习面板均自动渲染“扒谱学习计划（按灵感匹配参考乐段）”卡片：匹配乐段（含速度/调性/小节/许可/原因）、技法、5 步步骤、关联课程、试听按钮与“载入参考乐段开始引导扒谱”按钮；载入调用 `loadSampleAudio(audioPath, title)` 进入本地分析 + 默认引导扒谱，记录 `transcription_reference_loaded` 事件（新增事件模型）。
+  - Agent 面板快捷问题新增“根据我的灵感查询相关风格乐段，并安排 8 小节扒谱学习计划”；Agent 结果渲染参考乐段/扒谱计划卡片；`loadSampleAudio` 支持显示标题。
+- 测试/文档：`agent-tools-test.js` 8 项、`agent-orchestrator-test.js` 9 项（新增灵感检索/计划与 LLM 遗漏计划工具回退）；`e2e_skill_agent.py` 扩展到第 3 轮：灵感提示→调用参考乐段/计划工具→生成 5 步计划→点击载入参考乐段→等待本地分析→生成 8 小节引导草稿（实测匹配 `A 小调 4 小节动机（Am–F–C–G，90 BPM）`，载入后引导草稿 11 个旋律音，0 JS 错误）；真实 DeepSeek 实测灵感计划问题 `source=llm, answerSource=llm, errors=[]`，规划调用 `find_reference_segments_for_inspiration` + `build_inspiration_transcription_plan`，命中同一参考乐段并生成 8 条练习步骤；README/03/08 同步。
+

@@ -136,8 +136,9 @@
 ### 4.2 技法学习调度 Agent 契约（只读工具调度，2026-12-16）
 
 - 编排：`prototype/agent-orchestrator.js` 按“问题 + 当前上下文 → 规划工具调用 → 本地执行只读工具 → 组织回答”运行；有 LLM 时两次调用现有 `/api/llm/chat`（服务端固定模型/Key 注入、不新增接口），无 LLM 或校验失败时回退本地规则调度与确定性回答。
-- 工具白名单（`prototype/agent-tools.js`，纯只读）：`get_current_analysis_context`、`search_similar_techniques`、`find_songs_with_technique`、`search_lessons`、`get_technique_learning_plan`；读取平台技法库/`AudioAnalysis.TECHNIQUE_SIMILAR`/课程步骤/教学资产/歌曲文字案例/当前分析摘要，不写工程、不改参数、不生成音频。
-- 契约（`prototype/agent-contract.js`）：规划响应 `{toolCalls:[{tool,args,reason}],note}` 必须通过工具白名单、1–4 调用、参数类型、递归禁止字段（`patch/project/write/apply/renderAudio/generateAudio/...`）与必需工具检查（相似→`search_similar_techniques`，其他音乐/案例→`find_songs_with_technique`，怎么练/步骤→`get_technique_learning_plan`）；回答响应 `{headline,explanation,practiceSteps,cautions,citations}` 同样校验并拒绝越权字段。
+- 工具白名单（`prototype/agent-tools.js`，纯只读，共 7 个）：`get_current_analysis_context`、`search_similar_techniques`、`find_songs_with_technique`、`search_lessons`、`get_technique_learning_plan`、`find_reference_segments_for_inspiration`（按灵感/风格/技法检索平台 CC0 教学乐段与案例示例）、`build_inspiration_transcription_plan`（灵感→参考乐段+听辨/引导扒谱/确认/迁移/验收 5 步计划）；读取平台技法库/`AudioAnalysis.TECHNIQUE_SIMILAR`/课程步骤/教学资产/歌曲文字案例/当前分析摘要，不写工程、不改参数、不生成音频。
+- 契约（`prototype/agent-contract.js`）：规划响应 `{toolCalls:[{tool,args,reason}],note}` 必须通过工具白名单、1–4 调用、参数类型、递归禁止字段（`patch/project/write/apply/renderAudio/generateAudio/...`）与必需工具检查（相似→`search_similar_techniques`，其他音乐/案例→`find_songs_with_technique`，怎么练/步骤→`get_technique_learning_plan`，灵感/风格乐段/扒谱学习计划→`build_inspiration_transcription_plan`）；回答响应 `{headline,explanation,practiceSteps,cautions,citations}` 同样校验并拒绝越权字段。
+- 扒谱学习计划：路线分析页/学习面板渲染“按灵感匹配参考乐段”卡片，参考乐段仅来自平台原创合成 CC0 资产与平台案例示例音频；点击载入复用 `loadSampleAudio` 进入本地分析+默认引导扒谱，事件 `transcription_reference_loaded`（analysis，input 含 audioPath/title/segmentId，output 含 source）。
 - 事件：`agent_run_started`（analysis，input 含 query/llmAvailable/techniqueIds）、`agent_tool_called`（input 含 tool/args，output 含 ok/result summary）、`agent_run_completed`（output 含 source/answerSource/tools/errors/headline）、`agent_run_failed`（output 含 error）；事件只存摘要，不存原始音频/完整长文本。
 - 隐私与边界：工具结果来自本机平台数据；LLM 只看到上下文摘要与只读工具结果，不需要、也不应上传原始音频；所有建议需用户自己动手确认，详见 `docs/theory/08_skill_agent_orchestration.md`。
 

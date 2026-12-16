@@ -67,14 +67,20 @@ return {
   mode: box ? (box.querySelector('.agent-mode-status') || {}).textContent || '' : '',
   promptChips: box ? Array.from(box.querySelectorAll('.agent-quick-prompts .candidate-chip')).map(b => b.textContent.trim()) : [],
   hasInput: !!document.querySelector('.agent-query-input'),
-  hasRunBtn: !!document.querySelector('.agent-run-btn')
+  hasRunBtn: !!document.querySelector('.agent-run-btn'),
+  routePlanCard: !!document.querySelector('.transcription-plan-card'),
+  routePlanSteps: document.querySelectorAll('.transcription-plan-card .transcription-plan-steps li').length,
+  routePlanLoad: !!document.querySelector('.transcription-plan-card .transcription-plan-load'),
+  routePlanSegment: (document.querySelector('.transcription-plan-card .transcription-plan-segment') || {}).textContent || ''
 };
 """)
         if not (panel["exists"] and panel["hasInput"] and panel["hasRunBtn"]
                 and "技法学习调度 Agent" in panel["title"]
                 and "规则只读调度" in panel["mode"]
-                and len(panel["promptChips"]) >= 2):
-            raise AssertionError("Agent 面板初始状态异常: %r" % (panel,))
+                and len(panel["promptChips"]) >= 3
+                and panel["routePlanCard"] and panel["routePlanSteps"] == 5
+                and panel["routePlanLoad"] and "参考乐段" in panel["routePlanSegment"]):
+            raise AssertionError("Agent 面板/路线扒谱计划初始状态异常: %r" % (panel,))
 
         # 第 1 轮：点击“这段音乐有哪些相似技法？其他音乐里怎么用？”并调度
         sync("""
@@ -156,6 +162,88 @@ return {
                 and dom2["events"]["completed"] >= 2 and not dom2["errors"]):
             raise AssertionError("第 2 轮 Agent 面板/事件异常: %r" % (dom2,))
 
+        # 第 3 轮：根据灵感查询相关风格乐段并安排扒谱学习计划 → 载入参考乐段 → 进入引导扒谱
+        sync("""
+const chip = Array.from(document.querySelectorAll('.agent-quick-prompts .candidate-chip'))
+  .find(b => b.textContent.includes('相关风格乐段'));
+if (!chip) throw new Error('找不到灵感扒谱计划快捷问题');
+chip.click();
+document.querySelector('.agent-run-btn').click();
+return true;
+""")
+        run3 = wait_agent("相关风格乐段")
+        tools3 = [r["tool"] for r in run3.get("toolResults", []) if r.get("ok")]
+        if not ("find_reference_segments_for_inspiration" in tools3 and "build_inspiration_transcription_plan" in tools3):
+            raise AssertionError("第 3 轮未调用参考乐段/扒谱计划工具: %r" % (tools3,))
+        plan3 = [r for r in run3["toolResults"] if r.get("tool") == "build_inspiration_transcription_plan" and r.get("ok")][0]["result"]
+        segment = plan3.get("primarySegment") or {}
+        if not (run3["answer"]["headline"] == "按灵感安排的扒谱学习计划"
+                and len(plan3.get("steps", [])) == 5
+                and segment.get("audioPath") and len(plan3.get("referenceSegments", [])) >= 1):
+            raise AssertionError("第 3 轮扒谱计划内容异常: %r" % (run3,))
+        dom3 = sync("""
+const runBox = document.querySelector('.agent-run');
+return {
+  planCard: !!runBox.querySelector('.transcription-plan-card'),
+  steps: runBox.querySelectorAll('.transcription-plan-card .transcription-plan-steps li').length,
+  hasLoad: !!runBox.querySelector('.transcription-plan-load'),
+  hasPlayAsset: runBox.querySelectorAll('.agent-play-asset').length
+};
+""")
+        if not (dom3["planCard"] and dom3["steps"] == 5 and dom3["hasLoad"]):
+            raise AssertionError("第 3 轮 Agent 面板未渲染扒谱学习计划: %r" % (dom3,))
+
+        sync("document.querySelector('.agent-run .transcription-plan-load').click(); return true;")
+        deadline = time.time() + 30
+        loaded = None
+        while time.time() < deadline:
+            loaded = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const evs = st.events || [];
+const ev = evs.filter(e => e.name === 'transcription_reference_loaded').slice(-1)[0] || null;
+return {
+  step: p.step,
+  fileName: p.fileName || '',
+  analyzing: !!p.audioAnalyzing || !!p.audioModelAnalyzing,
+  hasAnalysis: !!p.audioAnalysis,
+  error: p.audioError || '',
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  hasGenerateBtn: !!document.querySelector('.transcription-generate-btn')
+};
+""")
+            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasGenerateBtn"]:
+                break
+            if loaded["error"]:
+                break
+            time.sleep(0.3)
+        if not (loaded and loaded["hasAnalysis"] and not loaded["analyzing"] and not loaded["error"]
+                and loaded["step"] == 2 and loaded["fileName"] == segment["title"]
+                and loaded["event"] and loaded["event"]["input"].get("audioPath") == segment["audioPath"]):
+            raise AssertionError("载入参考乐段/分析流程异常: %r / segment=%r" % (loaded, segment))
+
+        sync("document.querySelector('.transcription-generate-btn').click(); return true;")
+        time.sleep(0.5)
+        guided_loaded = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const p = st.planner || {};
+const d = p.transcriptionDraft || null;
+return {
+  mode: p.transcriptionMode,
+  hasGuidedCard: !!document.querySelector('.guided-bar-card'),
+  draftBars: d ? d.bars : 0,
+  melodyCount: d ? d.melody.length : 0,
+  fileName: d ? d.sourceName : '',
+  errors: window.__errors || []
+};
+""")
+        if not (guided_loaded["mode"] == "guided" and guided_loaded["hasGuidedCard"]
+                and guided_loaded["draftBars"] == 8 and guided_loaded["melodyCount"] >= 1
+                and guided_loaded["fileName"] == segment["title"] and not guided_loaded["errors"]):
+            raise AssertionError("参考乐段载入后引导扒谱异常: %r" % (guided_loaded,))
+
         print("PASS: skill agent E2E")
         print(json.dumps({
             "mode": panel["mode"],
@@ -175,6 +263,15 @@ return {
                 "planTechniques": [t["name"] for t in plan_result[0]["result"]["techniques"]],
                 "events": dom2["events"],
                 "errors": dom2["errors"]
+            },
+            "round3": {
+                "query": run3["query"],
+                "tools": tools3,
+                "primarySegment": {"id": segment.get("id"), "title": segment.get("title"), "audioPath": segment.get("audioPath"), "license": segment.get("license")},
+                "planSteps": [st["title"] for st in plan3.get("steps", [])],
+                "linkedLessons": [l["title"] for l in plan3.get("linkedLessons", [])],
+                "referenceEvent": loaded["event"],
+                "guidedDraft": {"bars": guided_loaded["draftBars"], "melodyCount": guided_loaded["melodyCount"], "fileName": guided_loaded["fileName"]}
             }
         }, ensure_ascii=False, indent=2))
         return 0
