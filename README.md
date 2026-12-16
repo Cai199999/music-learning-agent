@@ -59,6 +59,8 @@ python3 scripts/test_audio_model_worker.py
 
 **技法调度 Agent E2E**：`python3 scripts/e2e_skill_agent.py`（或 `npm run e2e:agent`）— 规则只读调度路径三轮：① 相似技法/其他音乐案例/学习计划 4 工具；② 借用和弦命中《Love Song》+ 学习计划；③ 灵感→相关风格参考乐段→5 步扒谱学习计划→一键载入参考乐段→自动分析→进入引导扒谱草稿；并校验事件日志与 0 JS 错误。LLM 路径由 `agent-*-test.js` mock 覆盖，本机真实 DeepSeek 调用实测 `source=llm`、`answerSource=llm` 且调用 `get_technique_learning_plan` 生成 8 条练习步骤。
 
+**灵感来源完整作品测试**：`python3 scripts/e2e_dream_butterfly_work.py`（或 `npm run e2e:dream-butterfly`）— 以“灵感来自方大同《梦蝴蝶》”（仅文字灵感，不上传版权音频/歌词）为输入，走通路线分析 → Agent 检索 CC0 参考乐段与 5 步扒谱学习计划 → 载入参考乐段 → 引导扒谱采用 → 词曲/编曲/录音/混音/母带 → 成品 WAV/DAW 交接包 → 导出校验；测试记录见 [docs/research/dream-butterfly-work-test.md](docs/research/dream-butterfly-work-test.md)。
+
 **案例作品实战测试**：`python3 scripts/e2e_love_song_work.py --server-cmd`（或 `npm run e2e:love-song`）— 以方大同《Love Song》案例为输入，通过真实 UI 完成 8 小节作品（借用和弦 Ab→Eb/旋律/歌词/软音源/混音诊断/母带/成品 WAV/DAW 交接），测试记录见 [docs/research/love-song-case-work-test.md](docs/research/love-song-case-work-test.md)。
 
 ## 边界

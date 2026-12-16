@@ -1194,3 +1194,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - Agent 面板快捷问题新增“根据我的灵感查询相关风格乐段，并安排 8 小节扒谱学习计划”；Agent 结果渲染参考乐段/扒谱计划卡片；`loadSampleAudio` 支持显示标题。
 - 测试/文档：`agent-tools-test.js` 8 项、`agent-orchestrator-test.js` 9 项（新增灵感检索/计划与 LLM 遗漏计划工具回退）；`e2e_skill_agent.py` 扩展到第 3 轮：灵感提示→调用参考乐段/计划工具→生成 5 步计划→点击载入参考乐段→等待本地分析→生成 8 小节引导草稿（实测匹配 `A 小调 4 小节动机（Am–F–C–G，90 BPM）`，载入后引导草稿 11 个旋律音，0 JS 错误）；真实 DeepSeek 实测灵感计划问题 `source=llm, answerSource=llm, errors=[]`，规划调用 `find_reference_segments_for_inspiration` + `build_inspiration_transcription_plan`，命中同一参考乐段并生成 8 条练习步骤；README/03/08 同步。
 
+### 2026-12-16 灵感来源完整作品测试（方大同《梦蝴蝶》文字灵感）
+
+- 新增 `scripts/e2e_dream_butterfly_work.py`（`npm run e2e:dream-butterfly`）与测试报告/结果 `docs/research/dream-butterfly-work-test.md`、`dream-butterfly-work-result.json`；输入仅为用户灵感文字（“灵感来自方大同《梦蝴蝶》：想要温柔、梦幻、带一点怀旧 R&B 气质的 8 小节，像夜里蝴蝶飞过。”），不上传/不下载版权音频或歌词，`?llm=off` 确定性规则路径 + Mock MediaRecorder 工程录音。
+- 完整链路实测通过：路线命中 `warm`（温柔 / 怀念）；Agent 规则调度调用上下文/参考乐段/扒谱计划工具，匹配 CC0 参考乐段 `C 大调 4 小节动机（C–Am–F–G，100 BPM）` 并生成 5 步计划；载入参考乐段后 100 BPM（模型节拍）、Basic Pitch 30 复音音符、DSP 13 单音旋律；引导确认 2 小节 + 自定义 1 小节后采用（`selectedBars=[0,1,2]`，版本快照）；五阶段实测：词曲（补 8 旋律音共 20、2 句歌词 18 音节、对位/可唱性检查）、编曲（电钢/pickedBass/halfTime + 2 软音源轨）、录音（Mock 6.6 秒 WAV → audio-1，IndexedDB persisted=true）、混音（8 通道行、6 参数变更、诊断 `峰值 -2.54 dBFS · RMS -15.68 dBFS`）、母带（首检 -12.49 LUFS 偏响 → 手动增益 0.67 → -15.23 LUFS 接近 -16；成品 WAV 5,156,040 字节 / 29.229 秒）、导出（DAW ZIP 36,104,962 字节 / 9 条目 / 7 分轨均非静音）、个人中心 65 事件 / 35 种事件名全部可追溯、0 JS 错误。
+- 测试观察：DSP 对 C 大调参考动机输出 A 小调（相对大小调歧义，置信度 0.41）；4 小节参考乐段生成 8 小节草稿时后 4 小节为低置信推断；歌词对位 18 音节/20 音提示 1 条需注意；报告记录为后续改进点。
+

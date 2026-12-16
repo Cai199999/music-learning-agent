@@ -1,0 +1,954 @@
+{
+  "inspiration": "灵感来自方大同《梦蝴蝶》：想要温柔、梦幻、带一点怀旧 R&B 气质的 8 小节，像夜里蝴蝶飞过。",
+  "route_analysis": {
+    "planner": {
+      "step": 3,
+      "text": "灵感来自方大同《梦蝴蝶》：想要温柔、梦幻、带一点怀旧 R&B 气质的 8 小节，像夜里蝴蝶飞过。",
+      "routeTitle": "做一首「灵感来自方大同《梦蝴蝶》：想…」",
+      "routeSourceText": "灵感来自方大同《梦蝴蝶》：想要温柔、梦幻、带一点怀旧 R&B 气质的 8 小节，像夜里蝴蝶飞过。",
+      "intentLabel": "温柔 / 怀念",
+      "selectedIntents": [
+        "warm"
+      ],
+      "lessons": [
+        "intent-map",
+        "mix",
+        "space-descending",
+        "motif",
+        "structure",
+        "finish"
+      ]
+    },
+    "planCard": {
+      "segment": "匹配参考乐段：《C 大调 4 小节动机（C–Am–F–G，100 BPM）》（约 100 BPM · C 大调 · 4 小节 · 9.6 秒 · 许可：original-synthetic-cc0）",
+      "steps": 5,
+      "hasLoad": true
+    },
+    "agentPanel": true
+  },
+  "agent_plan": {
+    "query": "根据我的灵感查询相关风格乐段，并安排 8 小节扒谱学习计划",
+    "source": "rules",
+    "answerSource": "fallback",
+    "headline": "按灵感安排的扒谱学习计划",
+    "tools": [
+      "get_current_analysis_context",
+      "find_reference_segments_for_inspiration",
+      "build_inspiration_transcription_plan"
+    ],
+    "primarySegment": {
+      "id": "motif-c-major-100bpm-4bars",
+      "title": "C 大调 4 小节动机（C–Am–F–G，100 BPM）",
+      "audioPath": "assets/audio/motif-c-major-100bpm-4bars.wav",
+      "license": "original-synthetic-cc0",
+      "bpm": 100,
+      "key": "C 大调",
+      "bars": 4,
+      "reasons": [
+        "对应技法「留白」的课程示例乐段",
+        "对应技法「下行旋律」的课程示例乐段",
+        "对应技法「暖音色」的课程示例乐段",
+        "风格/调性/标签与当前灵感技法相近"
+      ]
+    },
+    "steps": [
+      "先听辨，不急着看答案",
+      "用引导模式逐小节扒谱",
+      "逐小节确认证据与不确定",
+      "把技法迁移到自己的 8 小节",
+      "对照原乐段做验收复盘"
+    ],
+    "linkedLessons": [
+      "留白 + 下行旋律",
+      "把感受翻译成 4 个选择",
+      "让每个声音有自己的位置"
+    ]
+  },
+  "reference_loaded": {
+    "fileName": "C 大调 4 小节动机（C–Am–F–G，100 BPM）",
+    "referenceEvent": {
+      "input": {
+        "audioPath": "assets/audio/motif-c-major-100bpm-4bars.wav",
+        "title": "C 大调 4 小节动机（C–Am–F–G，100 BPM）",
+        "segmentId": "motif-c-major-100bpm-4bars"
+      },
+      "output": {
+        "source": "platform_teaching_asset"
+      }
+    },
+    "modelAnalyzed": true,
+    "analysis": {
+      "durationSec": 9.6,
+      "bpm": 100,
+      "key": "A 小调",
+      "techniques": [
+        "softTimbre",
+        "fixedPattern",
+        "warm",
+        "lowPulse",
+        "openEnd",
+        "minorColor"
+      ],
+      "melodyCount": 13,
+      "modelNotes": 30
+    }
+  },
+  "guided_transcription": {
+    "draft": {
+      "bars": 8,
+      "bpm": {
+        "value": 100,
+        "confidence": 1,
+        "source": "detected",
+        "provider": "model_beat"
+      },
+      "key": {
+        "tonic": 9,
+        "mode": "minor",
+        "label": "A 小调",
+        "projectKey": "A minor",
+        "confidence": 0.41
+      },
+      "melodyCount": 13,
+      "chords": [
+        "C",
+        "Am",
+        "F",
+        "G",
+        "G",
+        "G",
+        "G",
+        "G"
+      ],
+      "low": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "melodySource": "model"
+    },
+    "decisions": {
+      "0": {
+        "status": "confirmed",
+        "at": "2026-12-16T08:02:54.896Z",
+        "chord": "C"
+      },
+      "1": {
+        "status": "confirmed",
+        "at": "2026-12-16T08:02:55.481Z",
+        "chord": "Am"
+      },
+      "2": {
+        "status": "custom",
+        "at": "2026-12-16T08:02:56.071Z",
+        "chord": "Am"
+      }
+    },
+    "adoptText": "采用已确认的 3 个小节到 8 小节工程"
+  },
+  "project_initial": {
+    "project": {
+      "id": "project-1797408176434",
+      "bars": 8,
+      "tempo": 100,
+      "key": "A minor",
+      "chords": [
+        "C",
+        "Am",
+        "Am",
+        "G",
+        "C",
+        "Am",
+        "F",
+        "G"
+      ],
+      "bass": [
+        "C3",
+        "A2",
+        "A2",
+        "G2",
+        "C3",
+        "A2",
+        "F2",
+        "G2"
+      ],
+      "melodyCount": 12,
+      "versions": [
+        "采用扒谱草稿前"
+      ],
+      "source": "audio"
+    },
+    "appliedEvent": {
+      "input": {
+        "fileName": "C 大调 4 小节动机（C–Am–F–G，100 BPM）",
+        "engine": "heuristic-dsp-v1",
+        "bars": 8,
+        "mode": "guided",
+        "selectedBars": [
+          0,
+          1,
+          2
+        ],
+        "confirmedBars": 2,
+        "customBars": 1,
+        "skippedBars": 0,
+        "lowConfidenceBars": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "trainingConsentGranted": false,
+        "policyVersion": "2026-12-16-v1"
+      },
+      "output": {
+        "changed": true,
+        "before": {
+          "tempo": 100,
+          "key": "A minor",
+          "chords": [
+            "C",
+            "Am",
+            "F",
+            "G",
+            "C",
+            "Am",
+            "F",
+            "G"
+          ],
+          "bass": [
+            "C3",
+            "A2",
+            "F2",
+            "G2",
+            "C3",
+            "A2",
+            "F2",
+            "G2"
+          ],
+          "melodyCount": 13
+        },
+        "after": {
+          "tempo": 100,
+          "key": "A minor",
+          "chords": [
+            "C",
+            "Am",
+            "Am",
+            "G",
+            "C",
+            "Am",
+            "F",
+            "G"
+          ],
+          "bass": [
+            "C3",
+            "A2",
+            "A2",
+            "G2",
+            "C3",
+            "A2",
+            "F2",
+            "G2"
+          ],
+          "melodyCount": 12
+        }
+      }
+    },
+    "route": {
+      "id": "route-1797408173412",
+      "title": "从音频出发：温柔 / 怀念",
+      "sourceText": "灵感来自方大同《梦蝴蝶》：想要温柔、梦幻、带一点怀旧 R&B 气质的 8 小节，像夜里蝴蝶飞过。",
+      "intentLabel": "温柔 / 怀念",
+      "lessons": [
+        "intent-map",
+        "apology",
+        "motif",
+        "mix",
+        "structure",
+        "finish"
+      ]
+    },
+    "activeRouteId": "route-1797408173412",
+    "activeLessonId": "intent-map",
+    "learnPlanCard": {
+      "steps": 5,
+      "segment": "匹配参考乐段：《A 小调 4 小节动机（Am–F–C–G，90 BPM）》（约 90 BPM · A 小调 · 4 小节 · 10.667 秒 · 许可：original-synthetic-cc0）",
+      "hasLoad": true
+    },
+    "view": "learn"
+  },
+  "songwriting": {
+    "melody": {
+      "melodyCount": 20,
+      "noteAddedEvents": 8,
+      "analysisLevel": "warn",
+      "analysisIssues": [
+        "ascending",
+        "wideRange",
+        "crowdedBar",
+        "majorChordBias"
+      ]
+    },
+    "notesAddedByClick": 8,
+    "lyrics": {
+      "lines": [
+        {
+          "text": "梦里的蝴蝶轻轻飞过",
+          "startBar": 0,
+          "bars": 4
+        },
+        {
+          "text": "在夜色里留下一道光",
+          "startBar": 4,
+          "bars": 4
+        }
+      ],
+      "summary": "歌词：2 句 · 18 音节 · 对应 20 个旋律音 · 1 条需注意",
+      "vocalBox": "人声可唱性：20 个音 · 音域 43–74 · 1 个超舒适区 · 2 处大跳 · 最长乐句 16.5 拍（舒适音域 A3–E5）",
+      "lyricCheck": 1,
+      "vocalCheck": 1,
+      "lyricsEdited": 4
+    }
+  },
+  "arrangement": {
+    "instruments": {
+      "melody": "electricPiano",
+      "chords": "electricPiano",
+      "bass": "pickedBass"
+    },
+    "drums": [
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime"
+    ],
+    "synthTracks": [
+      {
+        "id": "synth-1",
+        "name": "电钢分解",
+        "instrument": "electricPiano",
+        "pattern": "arp",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T08:02:57.757Z"
+      },
+      {
+        "id": "synth-2",
+        "name": "弦乐铺底",
+        "instrument": "strings",
+        "pattern": "sustain",
+        "octaveOffset": 0,
+        "createdAt": "2026-12-16T08:02:57.766Z"
+      }
+    ],
+    "synthEvents": 2,
+    "instrumentEvents": 4
+  },
+  "recording": {
+    "event": {
+      "input": {
+        "projectId": "project-1797408176434",
+        "durationSec": 6.6,
+        "mimeType": "audio/wav",
+        "bytes": 291104
+      },
+      "output": {
+        "trackId": "audio-1",
+        "audioTrackCount": 1,
+        "blobKey": "rec-mxpuf64u-exrrwv",
+        "persisted": true
+      }
+    },
+    "state": {
+      "audioTracks": [
+        {
+          "id": "audio-1",
+          "name": "录音 1",
+          "source": "recording",
+          "kind": "vocal",
+          "durationSec": 6.6,
+          "blobKey": "rec-mxpuf64u-exrrwv"
+        }
+      ],
+      "audioTrackRows": 3,
+      "timelineStacks": 1
+    }
+  },
+  "mixing": {
+    "mix": {
+      "tracks": {
+        "melody": {
+          "gain": 0.85,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.35,
+          "delaySend": 0
+        },
+        "chords": {
+          "gain": 0.8,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 1,
+          "delaySend": 0
+        },
+        "bass": {
+          "gain": 1,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 1,
+          "delaySend": 0
+        },
+        "drums": {
+          "gain": 1,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0,
+          "delaySend": 0
+        },
+        "audio-1": {
+          "gain": 1,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.5,
+          "delaySend": 0
+        },
+        "synth-1": {
+          "gain": 0.75,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.5,
+          "delaySend": 0
+        },
+        "synth-2": {
+          "gain": 0.65,
+          "pan": 0,
+          "mute": false,
+          "solo": false,
+          "eq": {
+            "low": 0,
+            "mid": 0,
+            "high": 0
+          },
+          "comp": {
+            "enabled": false,
+            "threshold": -18,
+            "ratio": 3
+          },
+          "reverbSend": 0.4,
+          "delaySend": 0
+        }
+      },
+      "master": {
+        "gain": 1
+      }
+    },
+    "trackMixChangedEvents": 6,
+    "mixerRows": 8,
+    "diagnosisSummary": "峰值 -2.54 dBFS · RMS -15.68 dBFS · 低频 53% · 高频 0% · 1 条提示（1 条需注意）",
+    "diagnosisMetrics": {
+      "durationSec": 27.93,
+      "sampleRate": 44100,
+      "channels": 2,
+      "peakDb": -2.54,
+      "rmsDb": -15.68,
+      "crestFactorDb": 13.14,
+      "clippingFrames": 0,
+      "lowEnergyRatio": 0.53,
+      "highEnergyRatio": 0,
+      "dynamicRangeDb": 17.5,
+      "audioTrackCount": 1
+    },
+    "diagnosisIssues": [
+      {
+        "level": "warn",
+        "code": "low_heavy",
+        "value": 0.53,
+        "message": "低频能量占 53%，偏多，容易浑浊；可适当降低贝斯/底鼓音量或给其它轨做低切。"
+      }
+    ]
+  },
+  "mastering": {
+    "masteringParams": {
+      "enabled": true,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      },
+      "comp": {
+        "enabled": false,
+        "threshold": -18,
+        "ratio": 2
+      },
+      "limiter": {
+        "enabled": true,
+        "threshold": -1.5,
+        "release": 0.1
+      },
+      "targetLufs": -16
+    },
+    "loudnessCheckFirst": {
+      "summary": "综合响度 -12.49 LUFS · 峰值 -1.97 dBFS · 目标 -16 LUFS（偏响）",
+      "metrics": {
+        "integratedLufs": -12.49,
+        "peakDb": -1.97,
+        "rmsDb": -15.03,
+        "momentaryMaxLufs": -6.33,
+        "loudnessRangeApproxLu": 59.55,
+        "clippingFrames": 0,
+        "durationSec": 29.23,
+        "blockCount": 289,
+        "gatedBlockCount": 255,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "target": {
+        "status": "loud",
+        "deltaLu": 3.51,
+        "targetLufs": -16,
+        "message": "比目标 -16 LUFS 高 3.51 LU；检查是否压得过响，必要时降低混音或母带电平。"
+      },
+      "issues": [
+        {
+          "level": "warn",
+          "code": "too_loud",
+          "value": 3.51,
+          "message": "比目标 -16 LUFS 高 3.51 LU；检查是否压得过响，必要时降低混音或母带电平。"
+        }
+      ]
+    },
+    "gainTuning": {
+      "beforeGain": 1,
+      "suggestedGain": 0.67
+    },
+    "loudnessCheck": {
+      "summary": "综合响度 -15.23 LUFS · 峰值 -3.85 dBFS · 目标 -16 LUFS（接近目标）",
+      "metrics": {
+        "integratedLufs": -15.23,
+        "peakDb": -3.85,
+        "rmsDb": -17.85,
+        "momentaryMaxLufs": -8.88,
+        "loudnessRangeApproxLu": 60.74,
+        "clippingFrames": 0,
+        "durationSec": 29.23,
+        "blockCount": 289,
+        "gatedBlockCount": 252,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "target": {
+        "status": "ok",
+        "deltaLu": 0.77,
+        "targetLufs": -16,
+        "message": "响度接近目标 -16 LUFS（差 +0.77 LU）。"
+      },
+      "issues": []
+    },
+    "finalWav": {
+      "fileName": "从音频出发：温柔-怀念-70bpm-final-master.wav",
+      "bytes": 5156040,
+      "durationSec": 29.229,
+      "musicSec": 27.429,
+      "tailSec": 1.8,
+      "sampleRate": 44100,
+      "channels": 2,
+      "frames": 1288999,
+      "peakBefore": 0.6418,
+      "peakAfter": 0.6418,
+      "peakGuardApplied": false,
+      "audioClipsRendered": 1,
+      "loudness": {
+        "integratedLufs": -15.23,
+        "peakDb": -3.85,
+        "rmsDb": -17.85,
+        "momentaryMaxLufs": -8.88,
+        "loudnessRangeApproxLu": 60.74,
+        "clippingFrames": 0,
+        "durationSec": 29.23,
+        "blockCount": 289,
+        "gatedBlockCount": 252,
+        "targetToleranceLu": 1,
+        "method": "近似 BS.1770：K-weighting（高架 1681.97Hz +4dB / 高通 38.14Hz）+ 400ms 块 100ms 步进 + -70 LUFS 绝对门限与 -10 LU 相对门限；教学近似，非认证响度计"
+      },
+      "masteringReport": {
+        "ok": true,
+        "level": "ok",
+        "warnCount": 0,
+        "summary": "综合响度 -15.23 LUFS · 峰值 -3.85 dBFS · 目标 -16 LUFS（接近目标）",
+        "target": {
+          "status": "ok",
+          "deltaLu": 0.77,
+          "targetLufs": -16,
+          "message": "响度接近目标 -16 LUFS（差 +0.77 LU）。"
+        },
+        "reference": {
+          "available": false,
+          "deltaLu": null,
+          "within": null,
+          "message": "还没有参考音频或被分析音频的响度读数。"
+        },
+        "issues": []
+      }
+    }
+  },
+  "exports": {
+    "midi": {
+      "bytes": 1577
+    },
+    "json": {
+      "versionCount": 1
+    },
+    "dawHandoff": {
+      "summary": {
+        "bars": 8,
+        "sections": 2,
+        "melodyNotes": 20,
+        "lyricsLines": 2,
+        "audioTracks": 1,
+        "synthTracks": 2,
+        "stems": 7,
+        "midiFileName": "从音频出发：温柔-怀念.mid",
+        "notesFileName": "从音频出发：温柔-怀念-daw-handoff.json"
+      },
+      "packageFileName": "从音频出发：温柔-怀念-daw-handoff.zip",
+      "packageBytes": 36104962,
+      "packageEntries": [
+        "从音频出发：温柔-怀念.mid",
+        "从音频出发：温柔-怀念-daw-handoff.json",
+        "从音频出发：温柔-怀念-70bpm-stem-melody-主旋律.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-chords-和弦.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-bass-贝斯.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-drums-鼓组.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-audio-1-录音-1.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-synth-1-电钢分解.wav",
+        "从音频出发：温柔-怀念-70bpm-stem-synth-2-弦乐铺底.wav"
+      ],
+      "midiFileName": "从音频出发：温柔-怀念.mid",
+      "midiBytes": 1577,
+      "notesFileName": "从音频出发：温柔-怀念-daw-handoff.json",
+      "notesBytes": 8655,
+      "stems": [
+        {
+          "trackId": "melody",
+          "label": "主旋律",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-melody-主旋律.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.1451,
+          "peakAfter": 0.1451
+        },
+        {
+          "trackId": "chords",
+          "label": "和弦",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-chords-和弦.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.0611,
+          "peakAfter": 0.0611
+        },
+        {
+          "trackId": "bass",
+          "label": "贝斯",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-bass-贝斯.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.0815,
+          "peakAfter": 0.0815
+        },
+        {
+          "trackId": "drums",
+          "label": "鼓组",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-drums-鼓组.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.2799,
+          "peakAfter": 0.2799
+        },
+        {
+          "trackId": "audio-1",
+          "label": "录音-1",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-audio-1-录音-1.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.4167,
+          "peakAfter": 0.4167
+        },
+        {
+          "trackId": "synth-1",
+          "label": "电钢分解",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-synth-1-电钢分解.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.0283,
+          "peakAfter": 0.0283
+        },
+        {
+          "trackId": "synth-2",
+          "label": "弦乐铺底",
+          "fileName": "从音频出发：温柔-怀念-70bpm-stem-synth-2-弦乐铺底.wav",
+          "bytes": 5156040,
+          "durationSec": 29.229,
+          "peakBefore": 0.0721,
+          "peakAfter": 0.0721
+        }
+      ]
+    }
+  },
+  "final_project": {
+    "id": "project-1797408176434",
+    "title": "从音频出发：温柔 / 怀念",
+    "bars": 8,
+    "tempo": 70,
+    "key": "A minor",
+    "chords": [
+      "C",
+      "Am",
+      "Am",
+      "G",
+      "C",
+      "Am",
+      "F",
+      "G"
+    ],
+    "bass": [
+      "C3",
+      "A2",
+      "A2",
+      "G2",
+      "C3",
+      "A2",
+      "F2",
+      "G2"
+    ],
+    "melodyCount": 20,
+    "lyrics": {
+      "lines": [
+        {
+          "id": "line-1",
+          "text": "梦里的蝴蝶轻轻飞过",
+          "startBar": 0,
+          "bars": 4
+        },
+        {
+          "id": "line-2",
+          "text": "在夜色里留下一道光",
+          "startBar": 4,
+          "bars": 4
+        }
+      ]
+    },
+    "instruments": {
+      "melody": "electricPiano",
+      "chords": "electricPiano",
+      "bass": "pickedBass"
+    },
+    "drums": [
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime",
+      "halfTime"
+    ],
+    "synthTracks": [
+      {
+        "id": "synth-1",
+        "name": "电钢分解",
+        "instrument": "electricPiano",
+        "pattern": "arp"
+      },
+      {
+        "id": "synth-2",
+        "name": "弦乐铺底",
+        "instrument": "strings",
+        "pattern": "sustain"
+      }
+    ],
+    "audioTracks": [
+      {
+        "id": "audio-1",
+        "name": "录音 1",
+        "source": "recording",
+        "blobKey": "rec-mxpuf64u-exrrwv",
+        "startBar": 0,
+        "durationSec": 6.6
+      }
+    ],
+    "mastering": {
+      "enabled": true,
+      "eq": {
+        "low": 0,
+        "mid": 0,
+        "high": 0
+      },
+      "comp": {
+        "enabled": false,
+        "threshold": -18,
+        "ratio": 2
+      },
+      "limiter": {
+        "enabled": true,
+        "threshold": -1.5,
+        "release": 0.1
+      },
+      "targetLufs": -16
+    },
+    "sections": [
+      {
+        "name": "A 段",
+        "bars": 4,
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "audio-1": true,
+          "synth-1": true,
+          "synth-2": true
+        }
+      },
+      {
+        "name": "B 段",
+        "bars": 4,
+        "tracks": {
+          "melody": true,
+          "chords": true,
+          "bass": true,
+          "drums": true,
+          "audio-1": true,
+          "synth-1": true,
+          "synth-2": true
+        }
+      }
+    ]
+  },
+  "traceability": {
+    "eventCount": 65,
+    "eventNames": [
+      "session_started",
+      "view_changed",
+      "planner_text_committed",
+      "llm_analysis_run",
+      "route_generated",
+      "agent_run_started",
+      "agent_tool_called",
+      "agent_run_completed",
+      "transcription_reference_loaded",
+      "analysis_started",
+      "audio_model_analyzed",
+      "analysis_finished",
+      "transcription_generated",
+      "transcription_hint_revealed",
+      "transcription_bar_confirmed",
+      "project_created",
+      "transcription_applied",
+      "note_added",
+      "lyrics_edited",
+      "lyric_check_run",
+      "vocal_check_run",
+      "project_instrument_changed",
+      "project_drums_changed",
+      "synth_track_added",
+      "audio_track_record_started",
+      "audio_track_recorded",
+      "track_mix_changed",
+      "mix_diagnosis_run",
+      "mastering_changed",
+      "loudness_checked",
+      "project_final_wav_exported",
+      "midi_exported",
+      "json_exported",
+      "daw_package_exported",
+      "user_data_exported"
+    ],
+    "allSeqSession": true,
+    "exportEvent": {
+      "input": {
+        "participantId": null
+      },
+      "output": {
+        "fileName": "music-learning-data-local.json",
+        "events": 64,
+        "routes": 1,
+        "projects": 1,
+        "works": 0,
+        "feedback": 1,
+        "hasShowcase": false
+      }
+    },
+    "jsErrors": []
+  }
+}
