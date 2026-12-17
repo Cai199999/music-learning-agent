@@ -228,7 +228,7 @@ const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks')
   && !!(project && project.referenceAudio && project.referenceAudio.blobKey)
-  && !!document.querySelector('.transcription-practice-reference-select');
+  && !!document.querySelector('.reference-audio-timeline .audio-clip-wave');
 """):
                 break
             time.sleep(0.3)

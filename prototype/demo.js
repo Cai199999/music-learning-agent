@@ -2962,17 +2962,9 @@
         '还没有原声轨：请从“从这里开始”上传或录制原声并生成学习计划。'));
       return box;
     }
+    const refName = ref.name || ref.fileName || '原声';
     const refRow = el('div', 'transcription-practice-reference-row');
-    refRow.appendChild(el('label', '', '原声轨：'));
-    const select = document.createElement('select');
-    select.className = 'transcription-practice-reference-select';
-    select.setAttribute('aria-label', '原声轨');
-    const option = document.createElement('option');
-    option.value = ref.id;
-    option.textContent = (ref.name || ref.fileName || '原声') + '（' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec) + '）';
-    select.appendChild(option);
-    select.value = ref.id;
-    refRow.appendChild(select);
+    refRow.appendChild(el('span', 'reference-audio-name', refName + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec)));
     const actions = el('div', 'transcription-practice-actions');
     const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 听原声');
     listenRef.type = 'button';
@@ -2992,6 +2984,39 @@
     actions.append(listenRef, listenAttempt, listenBoth, stopBtn);
     refRow.appendChild(actions);
     box.appendChild(refRow);
+
+    // 原声轨按音轨样式展示：小节网格 + 波形片段（只读参考，不参与作品混音）
+    const lane = el('div', 'reference-audio-timeline');
+    lane.setAttribute('data-track-id', ref.id);
+    for (let b = 0; b < project.bars; b += 1) {
+      const mark = el('span', 'audio-track-bar-mark', String(b + 1));
+      mark.style.left = ((b / project.bars) * 100) + '%';
+      mark.style.width = (100 / project.bars) + '%';
+      mark.title = '第 ' + (b + 1) + ' 小节';
+      lane.appendChild(mark);
+    }
+    const barSec = AUDIO_TRACK_MODEL.barSeconds(project.tempo);
+    const totalSec = Math.max(0.001, project.bars * barSec);
+    const startSteps = (ref.startBar || 0) * 8 + (ref.startStep || 0);
+    const startSec = (startSteps / 8) * barSec;
+    const leftPct = Math.max(0, Math.min(100, (startSec / totalSec) * 100));
+    const durationSec = Math.max(0.01, Number(ref.durationSec) || Number(ref.sourceDurationSec) || 1);
+    const widthPct = Math.max(2, Math.min(100 - leftPct, (durationSec / totalSec) * 100));
+    const clip = el('div', 'audio-clip reference-audio-clip');
+    clip.style.left = leftPct + '%';
+    clip.style.width = widthPct + '%';
+    clip.title = '原声轨（只读参考）：' + refName + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(durationSec);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'audio-clip-wave';
+    canvas.width = 480;
+    canvas.height = 44;
+    const clipLabel = el('span', 'audio-clip-label', refName + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(durationSec));
+    clip.append(canvas, clipLabel);
+    lane.appendChild(clip);
+    box.appendChild(lane);
+    getAudioTrackWaveform(ref.blobKey).then(function (info) {
+      if (info) drawAudioClipWaveform(canvas, info, ref.offsetSec || 0, durationSec);
+    });
     return box;
   }
 

@@ -4030,3 +4030,18 @@
 #view-learn .explain-note,
 #view-learn .learn-why,
 #view-learn .learn-intent { display: none !important; }
+
+/* 原声轨：与自定义音轨一致的波形轨道样式（只读） */
+.transcription-practice-reference-row { justify-content: space-between; }
+.reference-audio-name { font-size: 12px; font-weight: 600; color: #dbe8ff; }
+.reference-audio-timeline {
+  position: relative;
+  height: 54px;
+  border-radius: 8px;
+  background: rgba(10, 16, 30, 0.45);
+  border: 1px solid rgba(140, 160, 200, 0.22);
+  overflow: hidden;
+  user-select: none;
+}
+.reference-audio-timeline .audio-clip { cursor: default; }
+.reference-audio-timeline .audio-clip:active { cursor: default; }

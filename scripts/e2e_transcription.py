@@ -164,7 +164,7 @@ const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks')
   && !!(project && project.referenceAudio && project.referenceAudio.blobKey && project.referenceAudio.id === 'reference-audio')
-  && !!document.querySelector('.transcription-practice-reference-select');
+  && !!document.querySelector('#view-learn .reference-audio-timeline .audio-clip-wave');
 """):
                 break
             time.sleep(0.3)
@@ -187,8 +187,9 @@ return {
   trackCount: panel ? panel.getAttribute('data-track-count') : '',
   listened: panel ? panel.getAttribute('data-listened-reference') : '',
   attemptMaterial: panel ? panel.getAttribute('data-attempt-material') : '',
-  hasSelect: !!document.querySelector('.transcription-practice-reference-select'),
-  selectText: (document.querySelector('.transcription-practice-reference-select') || {}).textContent || '',
+  hasWaveLane: !!document.querySelector('.reference-audio-timeline .audio-clip-wave'),
+  laneLabel: (document.querySelector('.reference-audio-timeline .audio-clip-label') || {}).textContent || '',
+  hasRefSelect: !!document.querySelector('.transcription-practice-reference-select'),
   hasAudioRow: !!document.querySelector('#view-learn .audio-track-row'),
   refBeforeCustom: (() => {
     const lab = document.querySelector('.project-audio-tracks');
@@ -198,8 +199,9 @@ return {
   })(),
   refVisible: (() => {
     const box = document.querySelector('.transcription-practice');
-    const sel = document.querySelector('.transcription-practice-reference-select');
-    return !!(box && sel && getComputedStyle(box).display !== 'none' && sel.offsetParent !== null);
+    const lane = document.querySelector('.reference-audio-timeline');
+    const wave = document.querySelector('.reference-audio-timeline .audio-clip-wave');
+    return !!(box && lane && wave && getComputedStyle(box).display !== 'none' && lane.offsetParent !== null);
   })(),
   barsRemoved: !document.querySelector('.project-bars, .project-bars-details'),
   longTextHidden: Array.from(document.querySelectorAll('#view-learn .explain-note, #view-learn .learn-why, #view-learn .learn-intent'))
@@ -217,7 +219,8 @@ return {
                 and practice0["refId"] == practice0["referenceAudio"]["id"] == "reference-audio"
                 and practice0["refName"] == "demo-4536251.wav"
                 and practice0["trackCount"] == "0" and practice0["listened"] == "false"
-                and practice0["hasSelect"] and "demo-4536251.wav" in practice0["selectText"]
+                and practice0["hasWaveLane"] and "demo-4536251.wav" in practice0["laneLabel"]
+                and not practice0["hasRefSelect"]
                 and not practice0["hasAudioRow"]
                 and practice0["refBeforeCustom"] and practice0["refVisible"]
                 and practice0["barsRemoved"] and practice0["longTextHidden"]
@@ -231,7 +234,7 @@ return {
         time.sleep(1.5)
         deadline = time.time() + 15
         while time.time() < deadline:
-            if sync("return !!document.querySelector('#view-learn .transcription-practice-reference-select');"):
+            if sync("return !!document.querySelector('#view-learn .reference-audio-timeline .audio-clip-wave');"):
                 break
             time.sleep(0.3)
         reloaded = sync("""
@@ -247,7 +250,7 @@ return {
   referenceAudio: project && project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, blobKey: project.referenceAudio.blobKey } : null,
   labVisible: !!lab && !lab.classList.contains('focus-suppressed'),
   rowCount: document.querySelectorAll('#view-learn .audio-track-row').length,
-  selectText: (document.querySelector('#view-learn .transcription-practice-reference-select') || {}).textContent || '',
+  laneLabel: (document.querySelector('#view-learn .reference-audio-timeline .audio-clip-label') || {}).textContent || '',
   errors: window.__errors || []
 };
 """)
@@ -256,7 +259,7 @@ return {
                 and reloaded["referenceAudio"]["name"] == "demo-4536251.wav"
                 and reloaded["referenceAudio"]["blobKey"]
                 and reloaded["labVisible"] and reloaded["rowCount"] == 0
-                and "demo-4536251.wav" in reloaded["selectText"]
+                and "demo-4536251.wav" in reloaded["laneLabel"]
                 and not reloaded["errors"]):
             raise AssertionError("刷新后学习页原声轨未恢复/音轨实验室未默认显示: %r" % (reloaded,))
 

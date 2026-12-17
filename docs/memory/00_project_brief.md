@@ -1474,3 +1474,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 评估：只读 8 小节格子（乐段标签/旋律点/和弦/贝斯/鼓组/自定义音频轨标签）与编辑器/时间轴重复，且在截图里占据首屏。
 - 删除 `renderProjectStrip` 中整个 `.project-bars` / `.project-bars-details` 渲染及相关调外音红点说明；保留 `.project-bars-field`/`.project-total-bars`（乐段与配器里的总小节数设置）和 `.project-actions` 的“把调外音移到调内”按钮。和弦/贝斯/逐小节鼓组编辑仍通过“编辑旋律”编辑器，音频轨仍在时间轴，听原声/听输出保留。
 - 测试：`e2e_smoke.py` 改为从 localStorage 工程状态断言预填旋律/和弦、常见进行模板、逐小节鼓组与音频行；`e2e_core_journey.py` 用 `.audio-track-row` 替代 `.project-audio-tag`；`e2e_transcription.py` 断言 `.project-bars` 不再渲染；全部通过。
+
+### 2026-12-17 原声轨改为波形音轨样式
+
+- 问题：原声轨区域之前只有下拉/文件名（`select` 显示 `demo-4536251.wav（17 秒）`），不像下方自定义音轨那样的真实音轨。
+- 修复 `renderTranscriptionPracticePanel`：移除下拉选择器，改为与下方时间轴一致的只读音轨泳道 `.reference-audio-timeline`（小节网格刻度 + `.audio-clip.reference-audio-clip` 波形画布 + 文件名/时长标签），复用 `getAudioTrackWaveform`/`drawAudioClipWaveform`；上方保留“听原声 / 听我的复刻 / 一起听 / 停止”按钮与原声文件名/时长。原声轨仍独立于 `audioTracks`，不参与混音/导出。
+- 测试：`e2e_transcription.py` 断言原声波形轨道存在、标签含文件名、无下拉选择器且刷新后仍恢复；`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly_work`、`e2e_smoke` 同步等待条件并通过。
