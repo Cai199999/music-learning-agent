@@ -1411,23 +1411,44 @@
     return card;
   }
 
+  // 学习中心只展示用户显式确认/添加的学习计划（activeRouteId 指向已保存到 state.routes 的计划）；
+  // 不把计划预览（state.planner.route）或系统课程浏览记录自动当作学习计划。
   function resolveLearningCenterPlan() {
     const routes = Array.isArray(state.routes) ? state.routes : [];
-    let route = null;
+    const confirmed = routes.filter(function (r) { return r && r.addedToCenter; });
     if (state.activeRouteId) {
-      route = routes.filter(function (r) { return r && r.id === state.activeRouteId; })[0] || null;
+      const active = confirmed.filter(function (r) { return r.id === state.activeRouteId; })[0];
+      if (active) return { type: 'route', route: active };
     }
-    if (!route && routes.length) route = routes[routes.length - 1];
-    if (route) return { type: 'route', route: route };
-    if (state.system && ((state.system.active) || (Array.isArray(state.system.completed) && state.system.completed.length))) {
-      return { type: 'system' };
-    }
+    if (confirmed.length) return { type: 'route', route: confirmed[confirmed.length - 1] };
     return null;
   }
 
   function renderCenter() {
     const root = els.views.center;
     clear(root);
+
+    // 没有用户显式确认/添加的学习计划时，学习中心保持纯空状态
+    const currentPlan = resolveLearningCenterPlan();
+    if (!currentPlan) {
+      const empty = el('section', 'demo-card learning-empty');
+      empty.appendChild(el('span', 'eyebrow', '学习中心'));
+      empty.appendChild(el('h2', '', '还没有学习计划'));
+      empty.appendChild(el('p', 'demo-muted', '学习计划不会自动添加：只有你在“从这里开始”确认并添加 AI/规则规划结果，或手动添加学习计划后，才会出现在这里。'));
+      const emptyActions = el('div', 'learning-plan-actions');
+      const startBtn = el('button', 'primary learning-empty-start', '开始规划');
+      startBtn.type = 'button';
+      startBtn.addEventListener('click', function () { openPlannerStart(); });
+      emptyActions.appendChild(startBtn);
+      const coursesBtn = el('button', 'ghost small learning-empty-courses', '去课程中心选课');
+      coursesBtn.type = 'button';
+      coursesBtn.addEventListener('click', function () { showView('courses'); });
+      emptyActions.appendChild(coursesBtn);
+      empty.appendChild(emptyActions);
+      empty.appendChild(el('p', 'demo-fine learning-empty-agent-note', '后续接入的规划 Agent 会根据你的学习进度与反馈修改这里的学习计划。'));
+      root.appendChild(empty);
+      return;
+    }
 
     const hero = el('section', 'demo-hero');
     const copy = el('div');
@@ -1453,79 +1474,59 @@
     hero.appendChild(copy);
     root.appendChild(hero);
 
-    const currentPlan = resolveLearningCenterPlan();
-    if (!currentPlan) {
-      const empty = el('section', 'demo-card learning-empty');
-      empty.appendChild(el('span', 'eyebrow', '学习中心'));
-      empty.appendChild(el('h2', '', '还没有学习计划'));
-      empty.appendChild(el('p', 'demo-muted', '学习计划不会自动添加：只有你在“从这里开始”确认 AI/规则规划结果并添加，或主动选择课程后，计划才会出现在这里。点击“开始规划”去生成一条学习计划。'));
-      const emptyActions = el('div', 'learning-plan-actions');
-      const startBtn = el('button', 'primary learning-empty-start', '开始规划');
-      startBtn.type = 'button';
-      startBtn.addEventListener('click', function () { openPlannerStart(); });
-      emptyActions.appendChild(startBtn);
-      const coursesBtn = el('button', 'ghost small learning-empty-courses', '去课程中心选课');
-      coursesBtn.type = 'button';
-      coursesBtn.addEventListener('click', function () { showView('courses'); });
-      emptyActions.appendChild(coursesBtn);
-      empty.appendChild(emptyActions);
-      empty.appendChild(el('p', 'demo-fine learning-empty-agent-note', '后续接入的规划 Agent 会根据你的学习进度与反馈修改这里的学习计划。'));
-      root.appendChild(empty);
-      return;
-    }
-
     const planCard = el('section', 'demo-card learning-plan-card');
     planCard.appendChild(el('span', 'eyebrow', '我的学习计划'));
-    if (currentPlan.type === 'route') {
-      const route = currentPlan.route;
-      planCard.appendChild(el('h2', '', route.title || '学习计划'));
-      if (route.summary) planCard.appendChild(el('p', 'demo-muted', route.summary));
-      const meta = el('div', 'route-meta');
-      if (route.intentLabel) meta.appendChild(el('span', '', route.intentLabel));
-      if (route.level) meta.appendChild(el('span', '', route.level));
-      if (route.target) meta.appendChild(el('span', '', route.target));
-      if (Array.isArray(route.lessons)) meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
-      planCard.appendChild(meta);
-      const lessons = Array.isArray(route.lessons) ? route.lessons : [];
-      const activeId = state.activeRouteId === route.id && state.activeLessonId
-        ? state.activeLessonId
-        : ((route.progress && route.progress.active) || (lessons[0] && lessons[0].id));
-      const lesson = lessons.filter(function (l) { return l.id === activeId; })[0] || lessons[0];
-      const planActions = el('div', 'learning-plan-actions');
-      if (lesson) {
-        const cont = el('button', 'primary small learning-plan-continue', '继续学习：' + lesson.title);
-        cont.type = 'button';
-        cont.addEventListener('click', function () {
-          if (!(state.routes || []).some(function (r) { return r && r.id === route.id; })) saveRoute(route);
-          else save();
-          state.activeRouteId = route.id;
-          state.activeLessonId = lesson.id;
-          state.practice = freshPractice(lesson);
-          logEvent('lesson_opened', {
-            input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
-            output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
-          });
-          showView('learn');
-        });
-        planActions.appendChild(cont);
-      }
-      const adjust = el('button', 'ghost small learning-plan-adjust', '调整计划：去从这里开始');
-      adjust.type = 'button';
-      adjust.addEventListener('click', function () { openPlannerStart(); });
-      planActions.appendChild(adjust);
-      planCard.appendChild(planActions);
-    } else {
-      planCard.appendChild(el('h2', '', '零基础系统路线'));
-      const doneCount = state.system && Array.isArray(state.system.completed) ? state.system.completed.length : 0;
-      planCard.appendChild(el('p', 'demo-muted', '你正在学习固定系统路线：' + doneCount + ' / ' + SYSTEM_IDS.length + ' 节已完成。'));
-      const nextId = (state.system && state.system.active) ||
-        SYSTEM_IDS.filter(function (id) { return !(state.system && Array.isArray(state.system.completed) && state.system.completed.indexOf(id) !== -1); })[0] ||
-        SYSTEM_IDS[0];
-      const cont = el('button', 'primary small learning-plan-continue', '继续系统课程');
+    const route = currentPlan.route;
+    planCard.appendChild(el('h2', '', route.title || '学习计划'));
+    if (route.summary) planCard.appendChild(el('p', 'demo-muted', route.summary));
+    const meta = el('div', 'route-meta');
+    if (route.intentLabel) meta.appendChild(el('span', '', route.intentLabel));
+    if (route.level) meta.appendChild(el('span', '', route.level));
+    if (route.target) meta.appendChild(el('span', '', route.target));
+    if (Array.isArray(route.lessons)) meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
+    planCard.appendChild(meta);
+    const lessons = Array.isArray(route.lessons) ? route.lessons : [];
+    const activeId = state.activeRouteId === route.id && state.activeLessonId
+      ? state.activeLessonId
+      : ((route.progress && route.progress.active) || (lessons[0] && lessons[0].id));
+    const lesson = lessons.filter(function (l) { return l.id === activeId; })[0] || lessons[0];
+    const planActions = el('div', 'learning-plan-actions');
+    if (lesson) {
+      const cont = el('button', 'primary small learning-plan-continue', '继续学习：' + lesson.title);
       cont.type = 'button';
-      cont.addEventListener('click', function () { openSystemLesson(nextId); });
-      planCard.appendChild(cont);
+      cont.addEventListener('click', function () {
+        if (!(state.routes || []).some(function (r) { return r && r.id === route.id; })) saveRoute(route);
+        else save();
+        state.activeRouteId = route.id;
+        state.activeLessonId = lesson.id;
+        state.practice = freshPractice(lesson);
+        logEvent('lesson_opened', {
+          input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+          output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
+        });
+        showView('learn');
+      });
+      planActions.appendChild(cont);
     }
+    const adjust = el('button', 'ghost small learning-plan-adjust', '调整计划：去从这里开始');
+    adjust.type = 'button';
+    adjust.addEventListener('click', function () { openPlannerStart(); });
+    planActions.appendChild(adjust);
+    const removePlan = el('button', 'ghost small learning-plan-remove', '移除学习计划');
+    removePlan.type = 'button';
+    removePlan.title = '从学习中心移除这份学习计划（不会删除已创建的工程）';
+    removePlan.addEventListener('click', function () {
+      if (!window.confirm('从学习中心移除这份学习计划？（不会删除已创建的工程）')) return;
+      const routeId = route.id;
+      state.routes = (state.routes || []).filter(function (r) { return r && r.id !== routeId; });
+      if (state.activeRouteId === routeId) state.activeRouteId = null;
+      if (state.activeLessonId && lessons.some(function (l) { return l.id === state.activeLessonId; })) state.activeLessonId = null;
+      save();
+      renderActive();
+      toast('已从学习中心移除学习计划');
+    });
+    planActions.appendChild(removePlan);
+    planCard.appendChild(planActions);
     planCard.appendChild(el('p', 'demo-fine learning-plan-agent', '规划 Agent（后续接入）：将根据你的掌握度、复习与阶段测评反馈修改这份学习计划。'));
     root.appendChild(planCard);
 
@@ -4093,6 +4094,10 @@
   }
 
   function saveRoute(route) {
+    if (route && typeof route === 'object') {
+      route.addedToCenter = true;
+      route.addedToCenterAt = new Date().toISOString();
+    }
     PLANNER_MODEL.saveRouteToState(state, route);
     save();
   }

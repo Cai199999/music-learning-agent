@@ -156,7 +156,7 @@ return Array.from(document.querySelectorAll('#view-planner button')).some(b => b
         time.sleep(0.2)
         click_text("学习中心", ".demo-nav-btn")
         time.sleep(0.2)
-        click_text("从这里开始规划", ".demo-actions button")
+        click_text("开始规划", ".learning-empty button")
         time.sleep(0.2)
         reset_ok = sync("""
 const hasQuick = Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));

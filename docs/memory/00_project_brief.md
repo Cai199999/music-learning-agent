@@ -1341,3 +1341,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 修复 `resolveLearningCenterPlan()`：只承认已保存到 `state.routes` 的计划（用户点击“确认并添加到学习中心”/“开始第一课”/路线课程）或用户主动开始的系统课程（`state.system.active/completed`），不再把 `planner.route` 预览当作学习计划。
 - `demo.js`：路线页文案改为“计划预览（尚未添加）”；保存按钮改为 primary `.planner-save-plan`“确认并添加到学习中心”，点击后保存路线、设为 activeRouteId 并跳转学习中心；空状态说明改为“学习计划不会自动添加”，新增“去课程中心选课”入口 `.learning-empty-courses`。
 - 测试：`e2e_learning_path.py` 增加校验——生成计划预览后回学习中心仍为空、不出现计划卡；回到从这里开始点击 `.planner-save-plan` 后才出现计划卡与规划 Agent 提示、routes=1；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey` 通过。
+
+### 2026-12-17 学习中心空状态彻底清空：仅显式添加的计划可见
+
+- 用户反馈“没规划/设置，学习中心仍有一堆内容”。根因：`resolveLearningCenterPlan` 仍把系统课程记录（`state.system.active/completed`，如点过新手引导“开始第一课”）或任意已存在 routes 当作计划；且无计划时渲染了整块 hero。
+- 修复：`saveRoute(route)` 为显式确认/开始课程保存的计划写入 `addedToCenter: true` + `addedToCenterAt`；`resolveLearningCenterPlan()` 只返回带 `addedToCenter` 的已保存计划（优先 activeRouteId 对应计划，否则最近确认的计划），不再识别系统课程浏览/未确认预览；无计划时学习中心只渲染单个 `.learning-empty` 空状态卡（不再渲染 hero），提供“开始规划”和“去课程中心选课”两个按钮；计划卡新增“移除学习计划”按钮（确认后从 `state.routes` 移除、清空 activeRouteId 与对应 activeLessonId，不删工程）。
+- 测试：`e2e_learning_path.py` 校验未确认预览不进学习中心、确认添加后显示计划卡、系统课程跳转后计划仍保留；`e2e_core_journey.py` 适配空状态按钮；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey` 通过。
