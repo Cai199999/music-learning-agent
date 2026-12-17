@@ -220,7 +220,7 @@ async function runChecks() {
     assert.ok(planResult.result.primarySegment && planResult.result.primarySegment.audioPath);
     assert.strictEqual(res.answer.headline, '按灵感安排的扒谱学习计划');
     assert.ok(res.answer.explanation.indexOf('参考乐段') !== -1);
-    assert.ok(res.answer.practiceSteps.some(function (s) { return s.indexOf('引导') !== -1; }));
+    assert.ok(res.answer.practiceSteps.some(function (s) { return s.indexOf('复刻') !== -1 || s.indexOf('听原声') !== -1; }));
     assert.ok(res.answer.cautions.some(function (c) { return c.indexOf('CC0') !== -1; }));
     assert.ok(res.answer.citations.some(function (c) { return c.type === 'asset'; }));
     assert.ok(res.answer.citations.some(function (c) { return c.type === 'lesson'; }));

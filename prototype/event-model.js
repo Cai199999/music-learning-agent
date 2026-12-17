@@ -25,6 +25,8 @@
     agent_run_completed: 'Agent 调度完成',
     agent_run_failed: 'Agent 调度失败',
     transcription_reference_loaded: '载入扒谱计划参考乐段',
+    transcription_practice_played: '播放扒谱复刻练习（原声/复刻/对比）',
+    transcription_practice_compared: '对比原声与自己的复刻',
     learning_next_action_opened: '从学习路径打开下一步',
     learning_stage_assessed: '运行阶段通关测评',
     learning_review_rated: '记录技能复习结果',
@@ -163,7 +165,7 @@ const EVENT_CATEGORIES = [
       'route_generated', 'route_confirmed', 'intent_toggled', 'route_adjusted', 'llm_analysis_run',
       'adjust_text_reclassified', 'adjust_intent_toggled', 'planner_text_committed'].indexOf(name) !== -1) return 'analysis';
     if (['lesson_opened', 'lesson_completed', 'completion_blocked', 'completion_warning_prompted',
-      'draft_saved', 'teaching_asset_played', 'learning_next_action_opened', 'learning_review_rated'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
+      'draft_saved', 'teaching_asset_played', 'learning_next_action_opened', 'learning_review_rated', 'transcription_practice_played', 'transcription_practice_compared'].indexOf(name) !== -1 || name.indexOf('practice_') === 0) return 'lesson';
     if (['project_created', 'note_added', 'note_removed', 'chord_changed', 'bass_changed',
       'bar_cleared', 'progression_applied', 'project_section_changed', 'project_instrument_changed',
       'project_drums_changed', 'project_bars_changed', 'project_form_applied', 'lyrics_edited', 'section_instruments_changed',

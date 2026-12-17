@@ -29,6 +29,7 @@
   const MASTERING_MODEL = window.MasteringModel;
   const DAW_PACKAGE = window.DawPackage;
   const TRANSCRIPTION_MODEL = window.TranscriptionModel || null;
+  const TRANSCRIPTION_PRACTICE_MODEL = window.TranscriptionPracticeModel || null;
   const LEARNING_MODEL = window.LearningModel || null;
   const SONG_FORM_MODEL = window.SongFormModel || null;
   const CONSENT_MODEL = window.ConsentModel || null;
@@ -58,7 +59,7 @@
       getLastError: function () { return null; }
     };
 
-  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !TRANSCRIPTION_MODEL || !CONSENT_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
+  if (!DEMO || !CURRICULUM || !STATE_MODEL || !RADAR_VIEW || !AUDIO_REPORT || !ASSET_CATALOG || !DATA_EXPORT || !EDITOR_OPTIONS || !PLANNER_MODEL || !TRANSCRIPTION_MODEL || !TRANSCRIPTION_PRACTICE_MODEL || !CONSENT_MODEL || !LYRICS_MODEL || !VOCAL_CHECK || !MIX_MODEL || !AUDIO_TRACK_MODEL || !SOFT_SYNTH_MODEL || !MIX_DIAGNOSIS || !AUDIO_STORE_MODULE || !MASTERING_MODEL || !DAW_PACKAGE || !OFFLINE_RENDER) {
     console.error('DEMO、CENTER_CURRICULUM、StateModel、RadarView、AudioReport、AssetCatalog、DataExport、EditorOptions、PlannerModel、LyricsModel、VocalCheck、MixModel、AudioTrackModel、SoftSynthModel、MixDiagnosis、AudioStore、MasteringModel、DawPackage 或 OfflineRender 未加载');
     return;
   }
@@ -139,8 +140,8 @@
   const audioWaveformCache = {};
   // 时间轴播放头状态：positionSec 为停止/拖动位置；播放时由 requestAnimationFrame 更新 DOM
   let timelinePlayhead = { positionSec: 0, playing: false, rafId: null };
-  // 引导扒谱：当前循环播放的原音频小节
-  let guidedPlayback = { el: null, bar: null, end: 0 };
+  // 扒谱复刻练习状态（按工程记录，只存在内存；练习进度由事件日志与工程内容共同追溯）
+  let transcriptionPracticeState = { projectId: '', referenceTrackId: '', listenedReference: false, compared: false, activeMode: '' };
   // LLM 只读分析状态（由本地 /api/llm/health 探测；未连接时自动使用规则分类）
   let llmStatus = { checked: false, available: false, model: '', mode: 'rules', error: '' };
 
@@ -707,7 +708,6 @@
     audio.stop();
     audio.stopMetronome();
     audio.stopTapTask();
-    stopGuidedBarAudio();
     stopAssetClip();
     renderActive();
     save();
@@ -1916,7 +1916,6 @@
     if (!opts.platformSample && !ensureAudioRightsConsent('planner_analysis')) return;
     const p = state.planner;
     const jobId = ++audioJobId;
-    stopGuidedBarAudio();
     p.audioAnalyzing = true;
     p.audioModelAnalyzing = false;
     p.audioError = '';
@@ -2319,7 +2318,7 @@
     });
     block.appendChild(metrics);
     if (concealAnswers) {
-      block.appendChild(el('p', 'demo-fine audio-conceal-note', '引导练习模式：速度/调性/和弦/旋律/节拍线索已折叠或隐藏，先听原声自己判断；切换到“快速草稿”可查看完整分析报告。'));
+      block.appendChild(el('p', 'demo-fine audio-conceal-note', '听辨线索已折叠，先听原声自己判断；分析结果只作参考。'));
     }
 
     const techSection = el('div', 'audio-section');
@@ -2529,655 +2528,327 @@
     return block;
   }
 
-  // AI 辅助扒谱：用本地音频分析结果生成可编辑的 8 小节草稿（不自动写工程）
-  function ensureGuidedState(p) {
-    if (p.transcriptionMode !== 'quick') p.transcriptionMode = 'guided';
-    if (!isFinite(Number(p.guidedBar))) p.guidedBar = 0;
-    if (!p.guidedGuesses || typeof p.guidedGuesses !== 'object' || Array.isArray(p.guidedGuesses)) p.guidedGuesses = {};
-    if (!p.guidedRevealedBars || typeof p.guidedRevealedBars !== 'object' || Array.isArray(p.guidedRevealedBars)) p.guidedRevealedBars = {};
-    if (!p.guidedDecisions || typeof p.guidedDecisions !== 'object' || Array.isArray(p.guidedDecisions)) p.guidedDecisions = {};
-  }
-
-  function resetGuidedState(p) {
-    p.guidedBar = 0;
-    p.guidedGuesses = {};
-    p.guidedRevealedBars = {};
-    p.guidedDecisions = {};
-  }
-
-  function buildGuidedSelection(p) {
-    const draft = p.transcriptionDraft;
-    const bars = draft && draft.bars ? draft.bars : 8;
-    const decisions = p.guidedDecisions || {};
-    const selectedBars = [];
-    const chordOverrides = {};
-    let confirmed = 0;
-    let custom = 0;
-    let skipped = 0;
-    for (let bar = 0; bar < bars; bar += 1) {
-      const decision = decisions[bar] || decisions[String(bar)];
-      if (!decision) continue;
-      if (decision.status === 'confirmed') {
-        selectedBars.push(bar);
-        confirmed += 1;
-      } else if (decision.status === 'custom' && decision.chord) {
-        selectedBars.push(bar);
-        chordOverrides[bar] = decision.chord;
-        custom += 1;
-      } else if (decision.status === 'skipped') {
-        skipped += 1;
-      }
+  // 扒谱复刻练习：复用 8 小节实验室已有音轨/音源——先听原声，再自己动手复刻，最后对比
+  function ensureTranscriptionPracticeState(project) {
+    if (!project || typeof project !== 'object') return { projectId: '', referenceTrackId: '', listenedReference: false, compared: false, activeMode: '' };
+    const tracks = project.audioTracks || [];
+    if (transcriptionPracticeState.projectId !== project.id) {
+      transcriptionPracticeState = {
+        projectId: project.id,
+        referenceTrackId: tracks[0] ? tracks[0].id : '',
+        listenedReference: false,
+        compared: false,
+        activeMode: ''
+      };
     }
-    return { selectedBars: selectedBars, chordOverrides: chordOverrides, confirmed: confirmed, custom: custom, skipped: skipped };
-  }
-
-  function stopGuidedBarAudio() {
-    if (guidedPlayback.el) {
-      try { guidedPlayback.el.pause(); } catch (err) { /* ignore */ }
-      try { guidedPlayback.el.removeAttribute('src'); } catch (err) { /* ignore */ }
+    const resolved = TRANSCRIPTION_PRACTICE_MODEL.resolveReferenceTrackId(project, transcriptionPracticeState.referenceTrackId);
+    if (resolved !== transcriptionPracticeState.referenceTrackId) {
+      transcriptionPracticeState.referenceTrackId = resolved;
+      transcriptionPracticeState.listenedReference = false;
+      transcriptionPracticeState.compared = false;
+      transcriptionPracticeState.activeMode = '';
     }
-    guidedPlayback = { el: null, bar: null, end: 0 };
+    return transcriptionPracticeState;
   }
 
-  function playGuidedBarAudio(p, barIndex, draft) {
-    const alreadyPlaying = guidedPlayback.el && guidedPlayback.bar === barIndex && !guidedPlayback.el.paused;
-    stopGuidedBarAudio();
-    if (alreadyPlaying) return false;
-    if (!p.audioUrl) {
-      toast('没有可播放的原音频');
+  function practiceReferenceTrack(project) {
+    const st = ensureTranscriptionPracticeState(project);
+    return TRANSCRIPTION_PRACTICE_MODEL.findReferenceTrack(project, st.referenceTrackId);
+  }
+
+  function practiceAttemptSummary(project) {
+    const st = ensureTranscriptionPracticeState(project);
+    return TRANSCRIPTION_PRACTICE_MODEL.summarizeAttempt(project, st.referenceTrackId);
+  }
+
+  function playTranscriptionPractice(project, mode) {
+    if (!TRANSCRIPTION_PRACTICE_MODEL) {
+      toast('扒谱练习模块未加载');
       return false;
     }
-    const tempo = draft.bpm && draft.bpm.value ? draft.bpm.value : 72;
-    const barSec = 240 / tempo;
-    const start = barIndex * barSec;
-    const end = start + barSec;
-    const duration = p.audioAnalysis && p.audioAnalysis.features ? Number(p.audioAnalysis.features.durationSec) : 0;
-    if (duration > 0 && start >= duration) {
-      toast('第 ' + (barIndex + 1) + ' 小节超出原音频长度');
+    const st = ensureTranscriptionPracticeState(project);
+    const ref = practiceReferenceTrack(project);
+    if (!ref) {
+      toast('先在音轨实验室导入或录制一段原声，作为原声参考轨');
       return false;
     }
-    const audioEl = new Audio();
-    audioEl.preload = 'auto';
-    const startAt = function () {
-      try { audioEl.currentTime = start; } catch (err) { /* ignore */ }
-      const attempt = audioEl.play();
-      if (attempt && typeof attempt.catch === 'function') {
-        attempt.catch(function (err) {
-          toast('播放原音频失败：' + (err && err.message ? err.message : '浏览器限制'));
-        });
-      }
-    };
-    const onReady = function () {
-      audioEl.removeEventListener('loadedmetadata', onReady);
-      startAt();
-    };
-    audioEl.addEventListener('loadedmetadata', onReady);
-    audioEl.addEventListener('timeupdate', function () {
-      if (guidedPlayback.el !== audioEl) return;
-      if (audioEl.currentTime >= end || audioEl.currentTime < start - 0.05) {
-        try { audioEl.currentTime = start; } catch (err) { /* ignore */ }
-      }
-    });
-    audioEl.src = p.audioUrl;
-    guidedPlayback = { el: audioEl, bar: barIndex, end: end };
-    logEvent('transcription_bar_auditioned', {
+    const attempt = practiceAttemptSummary(project);
+    if (mode === 'attempt' && !attempt.hasMaterial) {
+      toast('还没有复刻内容：先写旋律/和弦，添加内置软音源轨，或录/导入一条复刻音轨');
+      return false;
+    }
+    const isolated = TRANSCRIPTION_PRACTICE_MODEL.isolateProjectForPractice(project, st.referenceTrackId, mode);
+    if (!isolated) {
+      toast('无法准备练习播放');
+      return false;
+    }
+    const cfg = DEMO.projectToLoopConfig(isolated);
+    audio.stop();
+    audio.stopMetronome();
+    stopTimelinePlayhead(project);
+    playPreparedConfig(cfg, true);
+    if (mode === 'reference') st.listenedReference = true;
+    const justCompared = (mode === 'attempt' || mode === 'both') && st.listenedReference && !st.compared;
+    if (mode === 'attempt' || mode === 'both') {
+      if (st.listenedReference) st.compared = true;
+    }
+    st.activeMode = mode;
+    logEvent('transcription_practice_played', {
       input: {
-        bar: barIndex,
-        startSec: Math.round(start * 100) / 100,
-        endSec: Math.round(Math.min(end, duration > 0 ? duration : end) * 100) / 100,
-        tempo: tempo,
-        source: 'original_audio'
+        projectId: project.id,
+        mode: mode,
+        referenceTrackId: ref.id,
+        referenceName: ref.name
       },
-      output: { loop: true }
+      output: {
+        attemptAudioTracks: attempt.audioTracks,
+        synthTracks: attempt.synthTracks,
+        melodyNotes: attempt.melodyNotes,
+        chordsFilled: attempt.chordsFilled,
+        bassFilled: attempt.bassFilled,
+        drumsFilled: attempt.drumsFilled,
+        bars: isolated.bars,
+        tempo: isolated.tempo,
+        loop: true
+      }
     });
-    if (audioEl.readyState >= 1) onReady();
+    if (justCompared) {
+      logEvent('transcription_practice_compared', {
+        input: {
+          projectId: project.id,
+          mode: mode,
+          referenceTrackId: ref.id
+        },
+        output: {
+          attemptAudioTracks: attempt.audioTracks,
+          synthTracks: attempt.synthTracks,
+          melodyNotes: attempt.melodyNotes,
+          melodySource: 'user_replication'
+        }
+      });
+    }
+    save();
+    renderActive();
+    toast(TRANSCRIPTION_PRACTICE_MODEL.practiceModeLabel(mode) + '（点“停止”结束，继续修改你的复刻）');
     return true;
   }
 
-  function advanceGuidedBar(p, fromBar, bars) {
-    for (let offset = 1; offset <= bars; offset += 1) {
-      const bar = (fromBar + offset) % bars;
-      const decision = p.guidedDecisions[bar] || p.guidedDecisions[String(bar)];
-      if (!decision) {
-        p.guidedBar = bar;
-        return;
-      }
-    }
-    p.guidedBar = fromBar;
-  }
-
-  function recordGuidedDecision(p, draft, barIndex, decision) {
-    ensureGuidedState(p);
-    const aiChord = draft.chords[barIndex] ? draft.chords[barIndex].label : '';
-    const userGuess = (p.guidedGuesses[barIndex] || p.guidedGuesses[String(barIndex)] || '').trim();
-    const record = { status: decision.status, at: new Date().toISOString() };
-    if (decision.status === 'custom') record.chord = decision.chord;
-    else if (decision.status === 'confirmed') record.chord = aiChord;
-    p.guidedDecisions[barIndex] = record;
-    logEvent('transcription_bar_confirmed', {
-      input: {
-        bar: barIndex,
-        decision: decision.status,
-        userGuess: userGuess,
-        aiChord: aiChord,
-        aiConfidence: draft.chords[barIndex] ? draft.chords[barIndex].confidence : 0,
-        mode: p.transcriptionMode
-      },
-      output: {
-        status: decision.status,
-        chord: record.chord || ''
-      }
-    });
-    stopGuidedBarAudio();
-    advanceGuidedBar(p, barIndex, draft.bars || 8);
-    save();
+  function stopTranscriptionPractice(project) {
+    audio.stop();
+    audio.stopMetronome();
+    if (project) stopTimelinePlayhead(project);
+    transcriptionPracticeState.activeMode = '';
     renderActive();
+    toast('已停止扒谱练习播放');
   }
 
-  function generateTranscriptionDraft(tempoOverride) {
+  function openTranscriptionPracticeInLab(prepare) {
     const p = state.planner;
-    ensureGuidedState(p);
-    if (!p.audioAnalysis) {
-      toast('先上传/载入音频并等待本地分析完成');
-      return null;
-    }
-    if (!TRANSCRIPTION_MODEL) {
-      toast('扒谱模型未加载');
-      return null;
-    }
-    const overrideNumber = tempoOverride === undefined || tempoOverride === null || tempoOverride === ''
-      ? NaN
-      : Number(tempoOverride);
-    const override = isFinite(overrideNumber) && overrideNumber > 0 ? overrideNumber : null;
-    if (override !== null) p.transcriptionTempoOverride = override;
-    const draft = TRANSCRIPTION_MODEL.buildTranscriptionDraft(p.audioAnalysis, {
-      bars: 8,
-      fileName: p.recordingName || p.fileName || '',
-      tempoOverride: p.transcriptionTempoOverride || null
-    });
-    p.transcriptionDraft = draft;
-    resetGuidedState(p);
-    stopGuidedBarAudio();
-    if (override !== null) {
-      logEvent('transcription_tempo_override', {
-        input: { fileName: draft.sourceName, engine: draft.engine, tempoOverride: override },
-        output: { bpm: draft.bpm, grid: draft.grid, lowConfidenceBars: draft.lowConfidenceBars }
-      });
-    }
-    const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
-    logEvent('transcription_generated', {
-      input: {
-        fileName: draft.sourceName,
-        engine: draft.engine,
-        bars: draft.bars,
-        tempoOverride: draft.bpm.source === 'manual' ? draft.bpm.value : null,
-        mode: p.transcriptionMode === 'quick' ? 'quick' : 'guided'
-      },
-      output: {
-        summary: draft.summary,
-        bpm: draft.bpm,
-        key: { label: draft.key.label, projectKey: draft.key.projectKey, confidence: draft.key.confidence },
-        chordCount: summary.chordCount,
-        melodyCount: summary.melodyCount,
-        lowConfidenceBars: draft.lowConfidenceBars,
-        issueCodes: draft.issues.map(function (i) { return i.code; }),
-        trainingConsentGranted: hasConsent('training_use'),
-        policyVersion: CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : ''
+    if (!state.activeLessonId) {
+      const route = p && p.route ? p.route : null;
+      if (route) {
+        saveRoute(route);
+        state.activeRouteId = route.id;
+        state.activeLessonId = route.lessons[0].id;
+        state.practice = freshPractice(route.lessons[0]);
+      } else {
+        state.activeRouteId = null;
+        state.activeLessonId = SYSTEM_IDS[0];
+        state.system.active = SYSTEM_IDS[0];
+        state.practice = freshPractice(SYSTEM_LESSONS[0]);
       }
-    });
-    save();
-    renderActive();
-    toast(p.transcriptionMode === 'quick'
-      ? '已生成扒谱草稿（先看置信度，确认后再采用）'
-      : '已生成辅助草稿：请逐小节先听原声、再揭示 AI 提示并确认');
-    return draft;
-  }
-
-  function draftToLoopConfig(draft) {
-    const bars = draft.bars || 8;
-    const chords = draft.chords.map(function (c) { return c.label || 'C'; });
-    const bass = chords.map(function (chord) { return DEMO.bassForChord(chord); });
-    const melody = draft.melody.map(function (note) {
-      const item = { bar: note.bar, step: note.step, pitch: note.pitch };
-      if ((note.len || 1) > 1) item.len = note.len;
-      return item;
-    });
-    return {
-      bars: bars,
-      tempo: draft.bpm.value,
-      space: 0.3,
-      bassLevel: 0.48,
-      pulse: 1,
-      melody: melody,
-      chords: chords,
-      bass: bass,
-      drums: new Array(bars).fill('none'),
-      instruments: { melody: 'piano', chords: 'piano', bass: 'bass' }
-    };
-  }
-
-  function adoptTranscriptionDraft() {
-    const p = state.planner;
-    ensureGuidedState(p);
-    const draft = p.transcriptionDraft;
-    if (!draft) {
-      toast('还没有扒谱草稿');
-      return;
     }
-    const mode = p.transcriptionMode === 'quick' ? 'quick' : 'guided';
-    const guidedSelection = mode === 'guided' ? buildGuidedSelection(p) : null;
-    if (mode === 'guided' && !guidedSelection.selectedBars.length) {
-      toast('至少先听辨并确认 1 个小节，再采用到工程（AI 不会替你直接写工程）');
-      return;
-    }
-    p.routeSource = 'audio';
-    if (!Array.isArray(p.selectedIntents) || !p.selectedIntents.length) {
-      p.selectedIntents = (p.audioSelectedIntents && p.audioSelectedIntents.length)
-        ? p.audioSelectedIntents.slice()
-        : ['warm'];
-    }
-    let route = p.route;
-    if (!route || !route.audio) {
-      route = buildPlannerRoute(p.selectedIntents);
-      saveRoute(route);
-      p.route = route;
-    }
-    state.activeRouteId = route.id;
-    if (!state.activeLessonId || !route.lessons.some(function (l) { return l.id === state.activeLessonId; })) {
-      state.activeLessonId = route.lessons[0].id;
-      state.practice = freshPractice(route.lessons[0]);
-    }
-    const project = getProject();
-    // 采用前自动保留一版快照，便于版本对比/回退
-    project.versions.unshift({
-      id: 'ver-' + Date.now(),
-      note: '采用扒谱草稿前',
-      snapshot: JSON.parse(JSON.stringify(project)),
-      createdAt: new Date().toISOString()
-    });
-    const res = DEMO.applyTranscriptionDraft(project, draft, {
-      bassForChord: DEMO.bassForChord,
-      selectedBars: guidedSelection ? guidedSelection.selectedBars : null,
-      chordOverrides: guidedSelection ? guidedSelection.chordOverrides : null
-    });
-    logEvent('transcription_applied', {
-      input: {
-        fileName: draft.sourceName,
-        engine: draft.engine,
-        bars: draft.bars,
-        mode: mode,
-        selectedBars: res.selectedBars || [],
-        confirmedBars: guidedSelection ? guidedSelection.confirmed : null,
-        customBars: guidedSelection ? guidedSelection.custom : null,
-        skippedBars: guidedSelection ? guidedSelection.skipped : null,
-        lowConfidenceBars: draft.lowConfidenceBars,
-        trainingConsentGranted: hasConsent('training_use'),
-        policyVersion: CONSENT_MODEL ? CONSENT_MODEL.POLICY_VERSION : ''
-      },
-      output: {
-        changed: res.changed,
-        projectId: project.id,
-        before: res.before,
-        after: res.after
-      }
-    });
-    stopGuidedBarAudio();
-    p.transcriptionDraft = null;
-    p.transcriptionTempoOverride = null;
-    resetGuidedState(p);
-    save();
+    if (typeof prepare === 'function') prepare();
     showView('learn');
-    toast(mode === 'guided'
-      ? '已把确认的 ' + guidedSelection.selectedBars.length + ' 个小节写入工程（已保留采用前版本，可继续修改/对比）'
-      : '已把扒谱草稿写入 8 小节工程（已保留采用前版本，可继续修改/对比）');
+    setTimeout(function () {
+      const target = document.querySelector('.transcription-practice');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 180);
   }
 
-  function renderTranscriptionBlock(p) {
-    const draft = p.transcriptionDraft;
-    const box = el('div', 'transcription-panel');
-    ensureGuidedState(p);
-    box.appendChild(el('h4', 'transcription-title', 'AI 辅助扒谱（8 小节草稿）'));
-    box.appendChild(el('p', 'demo-fine', 'AI 只做辅助，不替代你听辨，也不会自动写工程。引导练习默认逐小节先听原声、再揭示候选并由你确认；快速草稿可一次查看全部识别结果。'));
-    box.appendChild(el('p', 'demo-fine audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off'), audioModelStatusText()));
-    box.appendChild(renderTranscriptionModeRow(p));
-    const trainingLabel = el('label', 'consent-check training-consent-row');
-    const trainingInput = document.createElement('input');
-    trainingInput.type = 'checkbox';
-    trainingInput.className = 'training-consent-checkbox';
-    trainingInput.setAttribute('aria-label', '允许将扒谱结果用于模型训练');
-    trainingInput.checked = hasConsent('training_use');
-    trainingInput.addEventListener('change', function () {
-      updateConsent('training_use', trainingInput.checked, 'transcription_panel');
-      toast(trainingInput.checked ? '已允许将去标识化扒谱结果用于改进模型（可随时在个人中心撤回）' : '已关闭扒谱结果用于模型训练');
+  function openTranscriptionPracticeWithPlannerAudio() {
+    const p = state.planner;
+    if (!p || !p.audioUrl) {
+      toast('还没有可用的原声音频，请先上传或录制');
+      return;
+    }
+    const sourceName = p.recordingName || p.fileName || '原声音频';
+    fetch(p.audioUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      return decodeAudioBufferFromBlob(blob).then(function (buffer) {
+        return { blob: blob, durationSec: buffer && buffer.duration ? buffer.duration : 1 };
+      }).catch(function () {
+        return { blob: blob, durationSec: 1 };
+      });
+    }).then(function (info) {
+      const blob = info.blob;
+      const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, info.durationSec || 1));
+      const blobKey = AUDIO_STORE_MODULE.createBlobKey('import');
+      return AUDIO_STORE.put(blobKey, blob).then(function () {
+        openTranscriptionPracticeInLab(function () {
+          const project = getProject();
+          const res = DEMO.addProjectAudioTrack(project, {
+            name: ('原声参考 · ' + sourceName).slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
+            kind: 'instrument',
+            source: 'import',
+            blobKey: blobKey,
+            mimeType: blob.type || 'audio/*',
+            fileName: p.fileName || p.recordingName || '',
+            sourceDurationSec: durationSec,
+            durationSec: durationSec,
+            startBar: 0,
+            startStep: 0
+          });
+          if (!res.changed) throw new Error(res.reason || '无法添加原声参考音轨');
+          transcriptionPracticeState = {
+            projectId: project.id,
+            referenceTrackId: res.track.id,
+            listenedReference: false,
+            compared: false,
+            activeMode: ''
+          };
+          logEvent('audio_track_imported', {
+            input: {
+              projectId: project.id,
+              fileName: sourceName,
+              sizeBytes: blob.size || 0,
+              mimeType: blob.type || '',
+              context: 'transcription_practice'
+            },
+            output: {
+              trackId: res.track.id,
+              durationSec: durationSec,
+              audioTrackCount: project.audioTracks.length,
+              blobKey: blobKey,
+              persisted: AUDIO_STORE.isPersistent()
+            }
+          });
+          save();
+        });
+        toast('已把原声放入音轨实验室：先循环听原声，再用现有音源复刻');
+      });
+    }).catch(function (err) {
+      toast('放入音轨实验室失败：' + (err && err.message ? err.message : '未知错误'));
     });
-    trainingLabel.appendChild(trainingInput);
-    trainingLabel.appendChild(document.createTextNode('可选：允许将本次扒谱结果（调性/BPM/和弦/旋律/置信度，不含原始音频、歌词或个人信息）用于改进模型训练；不勾选不影响使用，可随时在个人中心撤回。'));
-    box.appendChild(trainingLabel);
+  }
 
-    if (!draft) {
-      box.appendChild(el('p', 'demo-fine', p.transcriptionMode === 'quick'
-        ? '快速草稿：一次展示 AI 识别出的全部和弦/旋律候选，适合复习、赶时间或只想要参考稿；仍不会自动写工程。'
-        : '引导练习：生成后一次只看一个小节——先循环听原声、写下你的判断，再揭示 AI 候选，由你决定确认/修改/跳过；AI 不会自动替你把整首写完。'));
-      const gen = el('button', 'primary small transcription-generate-btn', '生成 8 小节扒谱草稿');
-      gen.type = 'button';
-      gen.addEventListener('click', function () { generateTranscriptionDraft(); });
-      box.appendChild(gen);
-      return box;
-    }
-    if (p.transcriptionMode !== 'quick') {
-      return renderGuidedBlock(p, draft, box);
-    }
-    const summary = TRANSCRIPTION_MODEL.summarizeDraft(draft);
-    box.appendChild(el('div', 'transcription-summary', summary.summary));
-    const meta = el('div', 'transcription-meta');
-    const bpmSourceText = draft.bpm.source === 'manual'
-      ? '手动指定'
-      : (draft.bpm.source === 'default'
-        ? '未检测到稳定速度，暂用默认'
-        : (draft.bpm.provider === 'model_beat' ? '节拍跟踪检测' : '检测'));
-    meta.appendChild(el('span', '', '速度：' + draft.bpm.value + ' BPM（' + bpmSourceText + '，置信度 ' + Math.round(draft.bpm.confidence * 100) + '%）'));
-    meta.appendChild(el('span', '', '调性：' + draft.key.label + '（置信度 ' + Math.round(draft.key.confidence * 100) + '%）'));
-    meta.appendChild(el('span', '', '引擎：' + draft.engine));
-    const melodyEngineText = draft.melodySource === 'model'
-      ? '复音模型顶线（' + (draft.polyphonicNoteCount || 0) + ' 复音音符 → ' + draft.melody.length + ' 旋律音）'
-      : '本地 DSP 单音旋律';
-    meta.appendChild(el('span', '', '旋律来源：' + melodyEngineText));
-    if (draft.beatTracking && draft.beatTracking.bpm) {
-      meta.appendChild(el('span', '', '节拍跟踪：' + draft.beatTracking.bpm + ' BPM · ' + draft.beatTracking.beatCount + ' 拍 · ' +
-        (draft.beatTracking.timeSignature || '4/4') + ' 强拍 ' + draft.beatTracking.downbeatCount + ' 个'));
-    }
-    meta.appendChild(el('span', '', '低置信度小节：' + (draft.lowConfidenceBars.length ? draft.lowConfidenceBars.map(function (b) { return '第 ' + (b + 1) + ' 小节'; }).join('、') : '无')));
-    box.appendChild(meta);
-
+  function renderTranscriptionPracticeBridge(p) {
+    const box = el('div', 'transcription-panel transcription-practice-bridge');
+    box.appendChild(el('h4', 'transcription-title', '扒谱练习：听原声 → 用音源在音轨实验室复刻'));
+    box.appendChild(el('p', 'demo-fine',
+      '扒谱不是从 AI 选项里选答案：先循环听原声，自己判断旋律、和弦、节奏与段落，' +
+      '再用 8 小节实验室已有的音源和音轨把它复刻出来（写旋律/和弦/贝斯/鼓组、添加内置软音源轨、' +
+      '或录/导入一条自己的复刻音频轨），最后切换原声/我的复刻对比修正。'));
     const actions = el('div', 'transcription-actions');
-    const audition = el('button', 'ghost small', '试听扒谱草稿');
-    audition.type = 'button';
-    audition.addEventListener('click', function () {
-      audio.playLoop(draftToLoopConfig(draft));
-      logEvent('transcription_auditioned', {
-        input: { engine: draft.engine, tempo: draft.bpm.value, chords: draft.chords.map(function (c) { return c.label; }) },
-        output: { melodyCount: draft.melody.length }
-      });
-      toast('播放扒谱草稿（钢琴/和弦/贝斯示意，可对照原音频）');
-    });
-    const adopt = el('button', 'primary small', '采用到 8 小节工程');
-    adopt.type = 'button';
-    adopt.title = '采用前会自动保留一版工程快照；写入后仍可在钢琴卷帘/和弦编辑器修改';
-    adopt.addEventListener('click', function () { adoptTranscriptionDraft(); });
-    const regen = el('button', 'ghost small', '重新分析生成');
-    regen.type = 'button';
-    regen.addEventListener('click', function () { generateTranscriptionDraft(); });
-    actions.append(audition, adopt, regen);
-    box.appendChild(actions);
-
-    appendTempoOverrideRow(box, p, draft);
-
-    const barsGrid = el('div', 'transcription-bars');
-    draft.chords.forEach(function (chord, bar) {
-      const low = draft.lowConfidenceBars.indexOf(bar) !== -1;
-      const row = el('div', 'transcription-bar' + (low ? ' low' : ''));
-      row.setAttribute('data-bar', String(bar));
-      const head = el('div', 'transcription-bar-head');
-      head.appendChild(el('b', '', '第 ' + (bar + 1) + ' 小节'));
-      head.appendChild(el('span', 'transcription-chord', chord.label));
-      const coverageText = chord.source === 'detected' && typeof chord.coverage === 'number'
-        ? ' · 覆盖 ' + Math.round(chord.coverage * 100) + '%'
-        : '';
-      head.appendChild(el('span', 'transcription-conf', '和弦置信度 ' + Math.round(chord.confidence * 100) + '%' + coverageText + (chord.source === 'inferred' ? '（推断）' : '')));
-      if (low) head.appendChild(el('span', 'transcription-low-tag', '待确认'));
-      row.appendChild(head);
-      const notesInBar = draft.melody.filter(function (n) { return n.bar === bar; });
-      const noteText = notesInBar.length
-        ? notesInBar.map(function (n) {
-          return DEMO.noteNameFromMidi(n.pitch) + '@格' + (n.step + 1) + (n.confidence < 0.45 ? '?' : '');
-        }).join(' ')
-        : '（无旋律音）';
-      row.appendChild(el('div', 'transcription-notes', '旋律：' + noteText));
-      barsGrid.appendChild(row);
-    });
-    box.appendChild(barsGrid);
-
-    if (draft.issues && draft.issues.length) {
-      const list = el('ul', 'check-issues');
-      draft.issues.forEach(function (item) {
-        list.appendChild(el('li', item.level === 'warn' ? 'warn' : 'info', item.message));
-      });
-      box.appendChild(list);
+    if (p && p.audioAnalysis && p.audioUrl) {
+      const sendBtn = el('button', 'primary small transcription-practice-send', '把这段原声放进音轨实验室并开始扒谱');
+      sendBtn.type = 'button';
+      sendBtn.title = '把当前原声保存为本地音频轨，进入 8 小节实验室按“听原声→用音源复刻→对比”练习';
+      sendBtn.addEventListener('click', function () { openTranscriptionPracticeWithPlannerAudio(); });
+      actions.appendChild(sendBtn);
     }
-    const limit = el('p', 'demo-fine', draft.limitations.join(' '));
-    box.appendChild(limit);
+    const goBtn = el('button', 'ghost small transcription-practice-open-lab', '去 8 小节实验室音轨实验室（自己导入/录制原声）');
+    goBtn.type = 'button';
+    goBtn.addEventListener('click', function () { openTranscriptionPracticeInLab(); });
+    actions.appendChild(goBtn);
+    box.appendChild(actions);
+    box.appendChild(el('p', 'demo-fine', '上方本地音频分析结果只作为参考特征，不会自动写进工程；复刻结果由你自己在旋律/和弦/音频轨/软音源轨里完成。'));
     return box;
   }
 
-  function renderTranscriptionModeRow(p) {
-    ensureGuidedState(p);
-    const row = el('div', 'transcription-mode-row');
-    row.appendChild(el('span', 'demo-muted', '交互模式：'));
-    [['guided', '引导练习（先听再揭示）', '先循环听原声、自己判断，再逐小节揭示 AI 候选并决定是否采用'],
-      ['quick', '快速草稿（直接看全部结果）', '一次展示全部识别候选，适合复习或赶时间']].forEach(function (def) {
-      const active = p.transcriptionMode === def[0];
-      const btn = el('button', 'mode-chip transcription-mode-' + def[0] + (active ? ' selected' : ''), def[1]);
-      btn.type = 'button';
-      btn.title = def[2];
-      btn.addEventListener('click', function () {
-        if (p.transcriptionMode === def[0]) return;
-        stopGuidedBarAudio();
-        p.transcriptionMode = def[0];
-        save();
-        renderActive();
-      });
-      row.appendChild(btn);
-    });
-    return row;
-  }
-
-  function appendTempoOverrideRow(box, p, draft) {
-    const tempoRow = el('div', 'transcription-tempo-row');
-    tempoRow.appendChild(el('span', '', '速度不对？跟着原音频数拍后手动修正：'));
-    const tempoInput = document.createElement('input');
-    tempoInput.type = 'number';
-    tempoInput.min = String(TRANSCRIPTION_MODEL.MIN_TEMPO);
-    tempoInput.max = String(TRANSCRIPTION_MODEL.MAX_TEMPO);
-    tempoInput.step = '1';
-    tempoInput.className = 'transcription-tempo-override';
-    tempoInput.setAttribute('aria-label', '手动输入扒谱速度（BPM）');
-    tempoInput.placeholder = 'BPM';
-    tempoInput.value = draft.bpm.source === 'manual' ? String(draft.bpm.value) : '';
-    const tempoApply = el('button', 'ghost small', '按此速度重新生成');
-    tempoApply.type = 'button';
-    tempoApply.addEventListener('click', function () {
-      const value = Number(tempoInput.value);
-      if (!isFinite(value) || value < TRANSCRIPTION_MODEL.MIN_TEMPO || value > TRANSCRIPTION_MODEL.MAX_TEMPO) {
-        toast('请输入 ' + TRANSCRIPTION_MODEL.MIN_TEMPO + '–' + TRANSCRIPTION_MODEL.MAX_TEMPO + ' 之间的 BPM');
-        return;
-      }
-      generateTranscriptionDraft(value);
-    });
-    tempoRow.append(tempoInput, tempoApply);
-    box.appendChild(tempoRow);
-  }
-
-  function renderGuidedBlock(p, draft, box) {
-    ensureGuidedState(p);
-    const bars = draft.bars || 8;
-    const currentBar = Math.max(0, Math.min(bars - 1, Number(p.guidedBar) || 0));
-    const decision = p.guidedDecisions[currentBar] || p.guidedDecisions[String(currentBar)] || null;
-    const revealed = !!p.guidedRevealedBars[currentBar] || !!p.guidedRevealedBars[String(currentBar)];
-    const selection = buildGuidedSelection(p);
-    const chord = draft.chords[currentBar] || { label: '', confidence: 0, source: 'inferred' };
-    const low = draft.lowConfidenceBars.indexOf(currentBar) !== -1;
-    const notesInBar = draft.melody.filter(function (n) { return n.bar === currentBar; });
-
-    box.appendChild(el('p', 'demo-fine guided-intro', '引导练习：一次只处理一个小节。先循环听原声、写下你的判断，再揭示 AI 候选；最终只把你确认或修改的小节写入工程，AI 不替你决定。'));
-
-    const nav = el('div', 'guided-bar-nav');
-    for (let bar = 0; bar < bars; bar += 1) {
-      const d = p.guidedDecisions[bar] || p.guidedDecisions[String(bar)];
-      const status = d ? d.status : '';
-      const mark = status === 'confirmed' ? '✓' : (status === 'custom' ? '✎' : (status === 'skipped' ? '↷' : ''));
-      const chip = el('button', 'guided-bar-chip' + (bar === currentBar ? ' active' : '') + (status ? ' ' + status : ''),
-        '第 ' + (bar + 1) + ' 小节' + (mark ? ' ' + mark : ''));
-      chip.type = 'button';
-      chip.setAttribute('data-bar', String(bar));
-      chip.addEventListener('click', function () {
-        stopGuidedBarAudio();
-        p.guidedBar = bar;
-        save();
-        renderActive();
-      });
-      nav.appendChild(chip);
+  function renderTranscriptionPracticePanel(project) {
+    const st = ensureTranscriptionPracticeState(project);
+    const tracks = project.audioTracks || [];
+    const ref = practiceReferenceTrack(project);
+    const attempt = practiceAttemptSummary(project);
+    const steps = TRANSCRIPTION_PRACTICE_MODEL
+      ? TRANSCRIPTION_PRACTICE_MODEL.evaluatePracticeSteps(st, attempt)
+      : { listenedReference: false, hasAttemptMaterial: false, compared: false };
+    const box = el('div', 'transcription-practice');
+    box.setAttribute('data-reference-track-id', ref ? ref.id : '');
+    box.setAttribute('data-attempt-material', String(steps.hasAttemptMaterial));
+    box.setAttribute('data-listened-reference', String(steps.listenedReference));
+    box.setAttribute('data-compared', String(steps.compared));
+    box.setAttribute('data-track-count', String(tracks.length));
+    box.setAttribute('data-active-mode', st.activeMode || '');
+    box.appendChild(el('h4', '', '扒谱复刻练习（听原声 → 用音源/音轨复刻 → 对比）'));
+    box.appendChild(el('p', 'demo-fine',
+      '扒谱是你自己听、自己尝试用音源复刻：选一条音频轨作为原声参考循环听，' +
+      '再用工程上方的主旋律/和弦/贝斯/鼓组、时间轴里的内置软音源轨，或“开始录音 / 导入音频文件”' +
+      '录下自己的复刻；最后切换“只听我的复刻”和原声对比修正。这里不提供 AI 选项替你选答案。'));
+    if (!tracks.length) {
+      box.appendChild(el('p', 'transcription-practice-empty', '还没有原声参考：先用上方“导入音频文件”或“开始录音”把要扒的音频放进音轨实验室，再回来开始复刻。'));
+      return box;
     }
-    box.appendChild(nav);
-
-    const card = el('div', 'guided-bar-card');
-    card.setAttribute('data-bar', String(currentBar));
-    const cardHead = el('div', 'guided-bar-head');
-    cardHead.appendChild(el('h5', '', '第 ' + (currentBar + 1) + ' 小节 · 先听后确认'));
-    const tempo = draft.bpm && draft.bpm.value ? draft.bpm.value : 72;
-    const barSec = 240 / tempo;
-    const startSec = currentBar * barSec;
-    const endSec = Math.min(startSec + barSec, (p.audioAnalysis && p.audioAnalysis.features && p.audioAnalysis.features.durationSec) || startSec + barSec);
-    cardHead.appendChild(el('span', 'demo-muted', '约 ' + startSec.toFixed(2) + '–' + endSec.toFixed(2) + ' 秒（按 ' + tempo + ' BPM 估算）'));
-    card.appendChild(cardHead);
-
-    const listenRow = el('div', 'guided-listen-row');
-    const loopBtn = el('button', 'ghost small guided-loop-btn', '循环听第 ' + (currentBar + 1) + ' 小节原声');
-    loopBtn.type = 'button';
-    loopBtn.title = '循环播放原音频中对应小节的时间段，便于对照听辨';
-    loopBtn.addEventListener('click', function () {
-      const playing = playGuidedBarAudio(p, currentBar, draft);
-      loopBtn.textContent = playing ? '停止循环试听' : '循环听第 ' + (currentBar + 1) + ' 小节原声';
+    const refRow = el('div', 'transcription-practice-reference-row');
+    refRow.appendChild(el('label', '', '原声参考轨：'));
+    const select = document.createElement('select');
+    select.className = 'transcription-practice-reference-select';
+    select.setAttribute('aria-label', '选择原声参考音频轨');
+    tracks.forEach(function (track) {
+      const option = document.createElement('option');
+      option.value = track.id;
+      option.textContent = track.name + '（' + AUDIO_TRACK_MODEL.formatSeconds(track.durationSec) + '）';
+      select.appendChild(option);
     });
-    listenRow.appendChild(loopBtn);
-    card.appendChild(listenRow);
-
-    const guessRow = el('div', 'guided-guess-row');
-    guessRow.appendChild(el('span', '', '你的判断（可选）：'));
-    const guessInput = document.createElement('input');
-    guessInput.type = 'text';
-    guessInput.className = 'guided-chord-guess';
-    guessInput.placeholder = '先写下你听到的和弦，如 G / Am / Cmaj7';
-    guessInput.maxLength = 16;
-    guessInput.value = p.guidedGuesses[currentBar] || p.guidedGuesses[String(currentBar)] || '';
-    guessInput.addEventListener('input', function () {
-      p.guidedGuesses[currentBar] = guessInput.value;
+    select.value = st.referenceTrackId;
+    select.addEventListener('change', function () {
+      transcriptionPracticeState.referenceTrackId = select.value;
+      transcriptionPracticeState.listenedReference = false;
+      transcriptionPracticeState.compared = false;
+      transcriptionPracticeState.activeMode = '';
+      audio.stop();
+      audio.stopMetronome();
       save();
+      renderActive();
+      toast('已切换原声参考轨：' + (TRANSCRIPTION_PRACTICE_MODEL.findReferenceTrack(project, select.value) || {}).name);
     });
-    guessRow.appendChild(guessInput);
-    card.appendChild(guessRow);
-
-    if (!revealed) {
-      const actions = el('div', 'guided-actions');
-      const revealBtn = el('button', 'primary small guided-reveal-btn', '看 AI 提示');
-      revealBtn.type = 'button';
-      revealBtn.addEventListener('click', function () {
-        p.guidedRevealedBars[currentBar] = true;
-        logEvent('transcription_hint_revealed', {
-          input: { bar: currentBar, userGuess: (p.guidedGuesses[currentBar] || '').trim(), mode: 'guided' },
-          output: {
-            aiChord: chord.label,
-            aiConfidence: chord.confidence,
-            melodyCount: notesInBar.length,
-            lowConfidence: low
-          }
-        });
-        save();
-        renderActive();
-      });
-      const skipBtn = el('button', 'ghost small guided-skip-btn', '跳过这节');
-      skipBtn.type = 'button';
-      skipBtn.addEventListener('click', function () {
-        recordGuidedDecision(p, draft, currentBar, { status: 'skipped' });
-      });
-      actions.append(revealBtn, skipBtn);
-      card.appendChild(actions);
-    } else {
-      const candidate = el('div', 'guided-ai-candidate');
-      const coverageText = chord.source === 'detected' && typeof chord.coverage === 'number'
-        ? ' · 覆盖 ' + Math.round(chord.coverage * 100) + '%'
-        : '';
-      candidate.appendChild(el('p', 'guided-candidate-line', 'AI 候选和弦：' + chord.label + '（置信度 ' +
-        Math.round((chord.confidence || 0) * 100) + '%' + coverageText + (chord.source === 'inferred' ? ' · 推断' : '') + '）' +
-        (low ? ' · 待确认' : '')));
-      const noteText = notesInBar.length
-        ? notesInBar.map(function (n) {
-          return DEMO.noteNameFromMidi(n.pitch) + '@格' + (n.step + 1) + (n.confidence < 0.45 ? '?' : '');
-        }).join(' ')
-        : '（无旋律音）';
-      candidate.appendChild(el('p', 'transcription-notes', 'AI 旋律线索：' + noteText));
-      const guessValue = (p.guidedGuesses[currentBar] || '').trim();
-      if (guessValue) {
-        candidate.appendChild(el('p', 'demo-fine', '你的判断：' + guessValue + ' · 请对照原声判断 AI 候选是否可用；不一致时以你听到的为准并可修改。'));
-      } else {
-        candidate.appendChild(el('p', 'demo-fine', '低置信度时请多听几遍原声；AI 候选只是线索，不是标准答案。'));
-      }
-      card.appendChild(candidate);
-
-      const customRow = el('div', 'guided-custom-row');
-      customRow.appendChild(el('span', '', '我修改的和弦：'));
-      const customInput = document.createElement('input');
-      customInput.type = 'text';
-      customInput.className = 'guided-custom-chord';
-      customInput.maxLength = 16;
-      customInput.value = guessValue || chord.label || 'C';
-      customRow.appendChild(customInput);
-      card.appendChild(customRow);
-
-      const actions = el('div', 'guided-actions');
-      const confirmBtn = el('button', 'primary small guided-confirm-btn', '确认采用 AI 候选');
-      confirmBtn.type = 'button';
-      confirmBtn.addEventListener('click', function () {
-        recordGuidedDecision(p, draft, currentBar, { status: 'confirmed' });
-      });
-      const customBtn = el('button', 'ghost small guided-custom-btn', '按我改的和弦采用');
-      customBtn.type = 'button';
-      customBtn.addEventListener('click', function () {
-        const value = customInput.value.trim();
-        if (!value) {
-          toast('先写下你确认的和弦');
-          return;
-        }
-        recordGuidedDecision(p, draft, currentBar, { status: 'custom', chord: value });
-      });
-      const skipBtn = el('button', 'ghost small guided-skip-btn', '跳过这节');
-      skipBtn.type = 'button';
-      skipBtn.addEventListener('click', function () {
-        recordGuidedDecision(p, draft, currentBar, { status: 'skipped' });
-      });
-      const redoBtn = el('button', 'ghost small guided-redo-btn', '重新听辨');
-      redoBtn.type = 'button';
-      redoBtn.addEventListener('click', function () {
-        delete p.guidedRevealedBars[currentBar];
-        delete p.guidedRevealedBars[String(currentBar)];
-        delete p.guidedDecisions[currentBar];
-        delete p.guidedDecisions[String(currentBar)];
-        stopGuidedBarAudio();
-        save();
-        renderActive();
-      });
-      actions.append(confirmBtn, customBtn, skipBtn, redoBtn);
-      card.appendChild(actions);
+    refRow.appendChild(select);
+    if (ref) {
+      refRow.appendChild(el('span', 'demo-fine', '时长 ' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec) + ' · ' + AUDIO_TRACK_MODEL.kindLabel(ref.kind)));
     }
-    box.appendChild(card);
+    box.appendChild(refRow);
 
-    appendTempoOverrideRow(box, p, draft);
+    const actions = el('div', 'transcription-practice-actions');
+    const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 循环听原声');
+    listenRef.type = 'button';
+    listenRef.title = '只循环播放选中的原声参考轨，先听清旋律/和弦/节奏与段落';
+    listenRef.addEventListener('click', function () { playTranscriptionPractice(project, 'reference'); });
+    const listenAttempt = el('button', 'ghost small transcription-practice-listen-attempt', '▶ 只听我的复刻');
+    listenAttempt.type = 'button';
+    listenAttempt.title = '静音原声参考，只循环播放你的复刻（其他音频轨/软音源/旋律/和弦/贝斯/鼓组）';
+    listenAttempt.addEventListener('click', function () { playTranscriptionPractice(project, 'attempt'); });
+    const listenBoth = el('button', 'ghost small transcription-practice-listen-both', '▶ 原声与复刻一起听');
+    listenBoth.type = 'button';
+    listenBoth.title = '同时循环播放原声与你的复刻，检查哪里还不像';
+    listenBoth.addEventListener('click', function () { playTranscriptionPractice(project, 'both'); });
+    const stopBtn = el('button', 'ghost small transcription-practice-stop', '⏹ 停止');
+    stopBtn.type = 'button';
+    stopBtn.addEventListener('click', function () { stopTranscriptionPractice(project); });
+    actions.append(listenRef, listenAttempt, listenBoth, stopBtn);
+    box.appendChild(actions);
 
-    const summaryRow = el('div', 'guided-summary');
-    summaryRow.appendChild(el('p', 'demo-fine', '已确认 ' + (selection.confirmed + selection.custom) + ' 个小节' +
-      '（采用 AI 候选 ' + selection.confirmed + ' · 你修改 ' + selection.custom + ' · 跳过 ' + selection.skipped + '）。' +
-      '只有你确认/修改的小节会被写入，其余小节保持工程原样。'));
-    const adoptBtn = el('button', 'primary small guided-adopt-btn',
-      '采用已确认的 ' + selection.selectedBars.length + ' 个小节到 8 小节工程');
-    adoptBtn.type = 'button';
-    adoptBtn.disabled = selection.selectedBars.length === 0;
-    adoptBtn.title = '仅写入已确认/修改的小节；采用前自动保存“采用扒谱草稿前”版本快照';
-    adoptBtn.addEventListener('click', function () { adoptTranscriptionDraft(); });
-    summaryRow.appendChild(adoptBtn);
-    const regenBtn = el('button', 'ghost small', '重新生成辅助草稿');
-    regenBtn.type = 'button';
-    regenBtn.addEventListener('click', function () { generateTranscriptionDraft(); });
-    summaryRow.appendChild(regenBtn);
-    box.appendChild(summaryRow);
+    const list = document.createElement('ol');
+    list.className = 'transcription-practice-steps';
+    [
+      { key: 'listenedReference', text: '① 听原声：循环听原声参考轨，听清旋律、和弦、节奏与乐段' },
+      { key: 'hasAttemptMaterial', text: '② 用音源复刻：写旋律/和弦/贝斯/鼓组、添加内置软音源轨，或录/导入自己的复刻音轨' },
+      { key: 'compared', text: '③ 对比修正：先听原声，再只听我的复刻 / 一起听，标出差异继续改' }
+    ].forEach(function (item) {
+      const li = el('li', 'transcription-practice-step' + (steps[item.key] ? ' done' : ''), (steps[item.key] ? '✓ ' : '○ ') + item.text);
+      li.setAttribute('data-step', item.key);
+      li.setAttribute('data-done', String(!!steps[item.key]));
+      list.appendChild(li);
+    });
+    box.appendChild(list);
+
+    const summary = el('p', 'demo-fine transcription-practice-progress',
+      '原声参考：' + (ref ? ref.name : '—') +
+      ' · 复刻素材：音频轨 ' + attempt.audioTracks + ' 条 / 软音源 ' + attempt.synthTracks + ' 条 / 旋律 ' + attempt.melodyNotes +
+      ' 音 / 和弦 ' + attempt.chordsFilled + ' 小节 / 贝斯 ' + attempt.bassFilled + ' 小节 / 鼓组 ' + attempt.drumsFilled + ' 小节');
+    box.appendChild(summary);
+    box.appendChild(el('p', 'demo-fine',
+      '录音复用上方“开始录音”（可先循环听原声或播放工程跟录）；写旋律/和弦在工程上方钢琴卷帘与和弦编辑；' +
+      '添加内置软音源在时间轴下方；导入复刻音频用“导入音频文件”。时间轴上会同时显示原声与你的复刻，方便逐段对比。'));
     return box;
   }
 
@@ -3274,7 +2945,6 @@
     p.mode = p.mode || 'express';
     p.audioError = '';
     p.recordingName = '';
-    stopGuidedBarAudio();
     logEvent('transcription_reference_loaded', {
       input: { audioPath: audioPath, title: title || '', segmentId: segmentId || '' },
       output: { source: 'platform_teaching_asset' }
@@ -3322,9 +2992,9 @@
     }
     const actions = el('div', 'transcription-plan-actions');
     if (seg.audioPath) {
-      const loadBtn = el('button', 'primary small transcription-plan-load', '载入参考乐段开始引导扒谱');
+      const loadBtn = el('button', 'primary small transcription-plan-load', '载入参考乐段去音轨实验室扒谱复刻');
       loadBtn.type = 'button';
-      loadBtn.title = '载入平台教学参考乐段到路线规划页，分析后按引导模式逐小节扒谱';
+      loadBtn.title = '载入平台教学参考乐段，分析后把原声放进 8 小节实验室音轨；先听原声，再用现有音源/音轨自己复刻并对比';
       loadBtn.addEventListener('click', function () {
         loadLearningReferenceSegment(seg.audioPath, seg.title, seg.id);
       });
@@ -3847,8 +3517,7 @@
       const clearBtn = el('button', 'ghost small', '移除');
       clearBtn.type = 'button';
       clearBtn.addEventListener('click', function () {
-        stopGuidedBarAudio();
-        audioJobId += 1;
+            audioJobId += 1;
         p.fileName = '';
         p.recordingName = '';
         p.audioUrl = '';
@@ -3858,7 +3527,6 @@
         p.audioError = '';
         p.transcriptionDraft = null;
         p.transcriptionTempoOverride = null;
-        resetGuidedState(p);
         p.audioSelectedIntents = [];
         if (p.routeSource === 'audio') p.routeSource = 'text';
         renderActive();
@@ -3882,7 +3550,7 @@
     if (p.audioAnalysis) {
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
-        concealAnswers: p.transcriptionMode === 'guided',
+        concealAnswers: false,
         onExportMelody: exportMelodyMidi,
         onExportAnalysis: exportAudioAnalysisReport,
         onToggle: function (cand) {
@@ -3900,7 +3568,7 @@
           save();
         }
       }));
-      card.appendChild(renderTranscriptionBlock(p));
+      card.appendChild(renderTranscriptionPracticeBridge(p));
     }
 
     const footer = el('div', 'planner-footer');
@@ -4149,11 +3817,11 @@
     if (p.audioAnalysis) {
       card.appendChild(renderAudioAnalysisBlock(p.audioAnalysis, {
         selectedKeys: p.audioSelectedIntents,
-        concealAnswers: p.transcriptionMode === 'guided',
+        concealAnswers: false,
         onExportMelody: exportMelodyMidi,
         onExportAnalysis: exportAudioAnalysisReport
       }));
-      card.appendChild(renderTranscriptionBlock(p));
+      card.appendChild(renderTranscriptionPracticeBridge(p));
     }
     if (AGENT_CONTRACT && AGENT_TOOLS && AGENT_ORCHESTRATOR) {
       card.appendChild(renderAgentPanel(p));
@@ -5880,8 +5548,9 @@
   // 录音 / 导入音频轨面板（Phase B / B1 + 时间轴自由度增强）
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
-    wrap.appendChild(el('h4', '', '录音 / 导入音频轨（本地保存 · 时间轴编辑）'));
+    wrap.appendChild(el('h4', '', '音轨实验室（录音 / 导入音频轨 · 扒谱复刻 · 时间轴编辑）'));
     wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出；在上方乐段行还能按乐段开启/关闭该音频轨，并可在调音台里混音；所有音频轨与软音源轨都在同一条时间轴/竖线上，按添加顺序上下排列；需要“添加音轨”时在时间轴下方直接选择内置软音源轨（不导入音频）。'));
+    wrap.appendChild(renderTranscriptionPracticePanel(project));
 
     const actions = el('div', 'project-audio-actions');
     const recording = !!(projectRecorder && projectRecorder.state === 'recording');

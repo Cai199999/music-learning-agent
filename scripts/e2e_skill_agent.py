@@ -162,7 +162,7 @@ return {
                 and dom2["events"]["completed"] >= 2 and not dom2["errors"]):
             raise AssertionError("第 2 轮 Agent 面板/事件异常: %r" % (dom2,))
 
-        # 第 3 轮：根据灵感查询相关风格乐段并安排扒谱学习计划 → 载入参考乐段 → 进入引导扒谱
+        # 第 3 轮：根据灵感查询相关风格乐段并安排扒谱学习计划 → 载入参考乐段 → 把原声放进音轨实验室开始扒谱复刻
         sync("""
 const chip = Array.from(document.querySelectorAll('.agent-quick-prompts .candidate-chip'))
   .find(b => b.textContent.includes('相关风格乐段'));
@@ -210,39 +210,53 @@ return {
   hasAnalysis: !!p.audioAnalysis,
   error: p.audioError || '',
   event: ev ? { input: ev.input, output: ev.output } : null,
-  hasGenerateBtn: !!document.querySelector('.transcription-generate-btn')
+  hasSend: !!document.querySelector('.transcription-practice-send'),
+  hasOldGenerate: !!document.querySelector('.transcription-generate-btn')
 };
 """)
-            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasGenerateBtn"]:
+            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasSend"]:
                 break
             if loaded["error"]:
                 break
             time.sleep(0.3)
         if not (loaded and loaded["hasAnalysis"] and not loaded["analyzing"] and not loaded["error"]
                 and loaded["step"] == 2 and loaded["fileName"] == segment["title"]
-                and loaded["event"] and loaded["event"]["input"].get("audioPath") == segment["audioPath"]):
+                and loaded["event"] and loaded["event"]["input"].get("audioPath") == segment["audioPath"]
+                and loaded["hasSend"] and not loaded["hasOldGenerate"]):
             raise AssertionError("载入参考乐段/分析流程异常: %r / segment=%r" % (loaded, segment))
 
-        sync("document.querySelector('.transcription-generate-btn').click(); return true;")
-        time.sleep(0.5)
-        guided_loaded = sync("""
+        sync("document.querySelector('.transcription-practice-send').click(); return true;")
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if sync("return !!document.querySelector('#view-learn .transcription-practice');"):
+                break
+            time.sleep(0.3)
+        practice_loaded = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
 const st = raw && raw.state ? raw.state : raw;
-const p = st.planner || {};
-const d = p.transcriptionDraft || null;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const panel = document.querySelector('.transcription-practice');
+const evs = st.events || [];
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
 return {
-  mode: p.transcriptionMode,
-  hasGuidedCard: !!document.querySelector('.guided-bar-card'),
-  draftBars: d ? d.bars : 0,
-  melodyCount: d ? d.melody.length : 0,
-  fileName: d ? d.sourceName : '',
+  view: st.view,
+  hasPanel: !!panel,
+  hasOldGuided: !!document.querySelector('.guided-bar-card'),
+  referenceTrackId: panel ? panel.getAttribute('data-reference-track-id') : '',
+  audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
+  importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   errors: window.__errors || []
 };
 """)
-        if not (guided_loaded["mode"] == "guided" and guided_loaded["hasGuidedCard"]
-                and guided_loaded["draftBars"] == 8 and guided_loaded["melodyCount"] >= 1
-                and guided_loaded["fileName"] == segment["title"] and not guided_loaded["errors"]):
-            raise AssertionError("参考乐段载入后引导扒谱异常: %r" % (guided_loaded,))
+        if not (practice_loaded["view"] == "learn" and practice_loaded["hasPanel"]
+                and not practice_loaded["hasOldGuided"]
+                and len(practice_loaded["audioTracks"]) == 1
+                and practice_loaded["audioTracks"][0]["name"].startswith("原声参考")
+                and practice_loaded["referenceTrackId"] == practice_loaded["audioTracks"][0]["id"]
+                and practice_loaded["importEvent"] and practice_loaded["importEvent"]["input"].get("context") == "transcription_practice"
+                and not practice_loaded["errors"]):
+            raise AssertionError("参考乐段进入音轨实验室扒谱练习异常: %r" % (practice_loaded,))
 
         print("PASS: skill agent E2E")
         print(json.dumps({
@@ -271,7 +285,11 @@ return {
                 "planSteps": [st["title"] for st in plan3.get("steps", [])],
                 "linkedLessons": [l["title"] for l in plan3.get("linkedLessons", [])],
                 "referenceEvent": loaded["event"],
-                "guidedDraft": {"bars": guided_loaded["draftBars"], "melodyCount": guided_loaded["melodyCount"], "fileName": guided_loaded["fileName"]}
+                "practice": {
+                    "view": practice_loaded["view"],
+                    "referenceTrack": practice_loaded["audioTracks"][0],
+                    "importContext": practice_loaded["importEvent"]["input"].get("context")
+                }
             }
         }, ensure_ascii=False, indent=2))
         return 0

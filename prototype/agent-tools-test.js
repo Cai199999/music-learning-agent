@@ -167,13 +167,13 @@ check('build_inspiration_transcription_plan：灵感 → 参考乐段 + 5 步扒
   assert.strictEqual(plan.readOnly, true);
   assert.ok(plan.primarySegment && plan.primarySegment.audioPath);
   assert.strictEqual(plan.steps.length, 5);
-  assert.deepStrictEqual(plan.steps.map(function (s) { return s.stage; }), ['listen', 'guided_transcribe', 'confirm', 'transfer', 'review']);
-  assert.ok(plan.steps[1].detail.indexOf('引导') !== -1);
+  assert.deepStrictEqual(plan.steps.map(function (s) { return s.stage; }), ['listen', 'replicate', 'compare', 'transfer', 'review']);
+  assert.ok(plan.steps[1].detail.indexOf('复刻') !== -1 && plan.steps[1].detail.indexOf('音轨') !== -1);
   assert.ok(plan.steps.every(function (s) { return s.title && s.detail; }));
   assert.ok(plan.linkedLessons && plan.linkedLessons.length >= 1);
   assert.ok(plan.actions.some(function (a) { return a.type === 'load_reference_segment' && a.audioPath === plan.primarySegment.audioPath; }));
   assert.ok(plan.actions.some(function (a) { return a.type === 'open_lesson' && a.lessonId; }));
-  assert.ok(plan.cautions.join(' ').indexOf('引导') !== -1);
+  assert.ok(plan.cautions.join(' ').indexOf('复刻') !== -1);
   assert.ok(plan.cautions.join(' ').indexOf('CC0') !== -1);
   assert.ok(plan.targetBars >= 4 && plan.targetBars <= 8);
 });

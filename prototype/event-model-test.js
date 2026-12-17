@@ -23,7 +23,7 @@ function check(name, fn) {
 check('事件标签覆盖所有实验/评估/会话事件', function () {
   [
     'analysis_started', 'analysis_finished', 'analysis_failed', 'audio_model_analyzed', 'audio_model_failed', 'transcription_generated', 'transcription_auditioned',
-    'transcription_applied', 'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'transcription_reference_loaded', 'learning_next_action_opened', 'learning_stage_assessed', 'learning_review_rated', 'learning_quiz_answered', 'learning_validation_answered', 'learning_validation_submitted', 'learning_report_exported', 'route_generated', 'route_confirmed',
+    'transcription_applied', 'transcription_tempo_override', 'transcription_hint_revealed', 'transcription_bar_auditioned', 'transcription_bar_confirmed', 'agent_run_started', 'agent_tool_called', 'agent_run_completed', 'agent_run_failed', 'transcription_reference_loaded', 'transcription_practice_played', 'transcription_practice_compared', 'learning_next_action_opened', 'learning_stage_assessed', 'learning_review_rated', 'learning_quiz_answered', 'learning_validation_answered', 'learning_validation_submitted', 'learning_report_exported', 'route_generated', 'route_confirmed',
     'lesson_completed', 'completion_warning_prompted', 'project_checked', 'version_saved', 'version_restored',
     'midi_imported', 'json_imported', 'midi_exported', 'json_exported',
     'practice_params_changed', 'practice_motif_toggled', 'practice_choice_selected',
@@ -90,6 +90,8 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('audio_model_analyzed'), 'analysis');
   assert.strictEqual(M.eventCategory('audio_model_failed'), 'analysis');
   assert.strictEqual(M.eventCategory('transcription_applied'), 'project');
+  assert.strictEqual(M.eventCategory('transcription_practice_played'), 'lesson');
+  assert.strictEqual(M.eventCategory('transcription_practice_compared'), 'lesson');
   assert.strictEqual(M.eventCategory('transcription_tempo_override'), 'analysis');
   assert.strictEqual(M.eventCategory('transcription_hint_revealed'), 'analysis');
   assert.strictEqual(M.eventCategory('transcription_bar_auditioned'), 'analysis');

@@ -275,15 +275,15 @@ check('薄弱加权：扒谱低置信度与响度偏离目标提高对应技能�
   const now = Date.parse('2026-12-16T12:00:00.000Z');
   const state = emptyState();
   state.events = [
-    { name: 'transcription_generated', ts: '2026-12-16T09:00:00.000Z', output: { lowConfidenceBars: [0, 1, 2, 3] } },
+    { name: 'transcription_practice_played', ts: '2026-12-16T09:00:00.000Z', input: { mode: 'reference' }, output: {} },
     { name: 'mastering_changed', ts: '2026-12-16T09:00:00.000Z' },
     { name: 'loudness_checked', ts: '2026-12-16T09:05:00.000Z', output: { target: { status: 'loud', deltaLu: 3.5 } } }
   ];
   const profile = LM.buildLearningProfile(state, { now: now });
   const byId = {};
   profile.skills.forEach(function (s) { byId[s.id] = s; });
-  // listening_transcription: 1/3 完成 (practicing) + 4 小节低置信度 boost 上限 2
-  assert.ok(byId.listening_transcription.weaknessScore > 5);
+  // listening_transcription: 1/3 完成 (practicing)，待加强优先级高于未开始技能
+  assert.ok(byId.listening_transcription.weaknessScore > 4);
   assert.ok(byId.mastering_loudness.weaknessScore > 4);
   // 两者都在待加强/复习队列中；未开始的其他练习中技能优先级较低
   assert.ok(profile.reviewQueue.due.some(function (x) { return x.skillId === 'listening_transcription'; }));
@@ -517,7 +517,7 @@ check('自适应下一步：有练习中的已解锁技能时优先于未开始�
   state.system.completed = ['emotion-map'];
   state.events = [
     { name: 'route_generated' }, { name: 'analysis_finished' },
-    { name: 'transcription_generated' }, { name: 'transcription_hint_revealed' }
+    { name: 'transcription_practice_played' }, { name: 'transcription_practice_compared' }
   ];
   state.projects = { p1: projectWith() };
   const profile = LM.buildLearningProfile(state);

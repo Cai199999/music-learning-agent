@@ -77,7 +77,7 @@
     },
     {
       name: 'build_inspiration_transcription_plan',
-      description: '把灵感/风格拆成可执行的扒谱学习计划：匹配参考乐段、给出听辨→引导扒谱→确认→技法迁移→验收步骤，并关联课程与教学资产',
+      description: '把灵感/风格拆成可执行的扒谱复刻学习计划：匹配参考乐段、给出听原声→用音源/音轨复刻→对比修正→技法迁移→验收步骤，并关联课程与教学资产',
       args: {
         query: '可选：用户灵感原文或问题',
         techniqueIds: '可选：技法 id 数组',
@@ -655,7 +655,7 @@
       segments: limited,
       total: limited.length,
       licenseNote: '检索范围仅包含平台原创合成 CC0 教学乐段与平台案例示例音频，不使用未授权商业歌曲音频。',
-      note: limited.length ? '参考乐段用于听辨与引导扒谱练习；请先自己听，再对照 AI 候选。' : '没有找到匹配的参考乐段；可以补充灵感描述或先分析一段自己的音频。'
+      note: limited.length ? '参考乐段用于听辨与扒谱复刻练习；请先自己听，再用现有音源/音轨复刻并对比。' : '没有找到匹配的参考乐段；可以补充灵感描述或先分析一段自己的音频。'
     };
   }
 
@@ -711,17 +711,17 @@
       },
       {
         index: 2,
-        stage: 'guided_transcribe',
-        title: '用引导模式逐小节扒谱',
-        detail: '点击下方“载入参考乐段”，进入路线规划页并生成辅助草稿；默认用引导练习：第 1 小节先循环听原声、写下你的判断，再揭示 AI 候选；不要直接切快速草稿。目标前 ' + targetBars + ' 小节。',
+        stage: 'replicate',
+        title: '把原声放进音轨实验室，用现有音源复刻',
+        detail: '点击下方“载入参考乐段”，在路线规划页分析后把原声放进 8 小节实验室音轨；选它作原声参考轨循环听，再用工程里的旋律/和弦/贝斯/鼓组、内置软音源轨，或录/导入一条复刻音轨，按听到的内容自己写出/录出前 ' + targetBars + ' 小节；不是从 AI 选项里选答案。',
         techniques: techniqueIds,
         lessonIds: lesson ? [lesson.id] : []
       },
       {
         index: 3,
-        stage: 'confirm',
-        title: '逐小节确认证据与不确定',
-        detail: '对每个小节记录：你的判断、AI 候选与置信度、是否确认/修改/跳过；低置信度小节以原声为准，只把确认过的小节采用到工程。',
+        stage: 'compare',
+        title: '对比原声与自己的复刻并修正',
+        detail: '在音轨实验室切换“只听我的复刻”和“原声与复刻一起听”，逐小节检查音高、节奏、和弦与段落差异，继续修改自己的复刻。',
         techniques: techniqueIds,
         lessonIds: []
       },
@@ -729,7 +729,7 @@
         index: 4,
         stage: 'transfer',
         title: '把技法迁移到自己的 8 小节',
-        detail: '在 8 小节实验室里复用确认后的动机/和弦，只改一个变量练 ' + techName + '：' + techUse + '。' +
+        detail: '在 8 小节实验室里复用听辨到的动机/和弦，只改一个变量练 ' + techName + '：' + techUse + '。' +
           (lesson && lesson.successCriteria ? '完成标准：' + lesson.successCriteria : '写一句“我改了什么、听到了什么变化”。'),
         techniques: techniqueIds,
         lessonIds: lesson ? [lesson.id] : []
@@ -738,7 +738,7 @@
         index: 5,
         stage: 'review',
         title: '对照原乐段做验收复盘',
-        detail: '试听扒谱草稿与原参考乐段对照，检查节奏、音高与和声是否接近；保留“采用扒谱草稿前”版本方便对比，过程可在个人中心事件日志回溯。',
+        detail: '反复切换原声与自己的复刻，检查节奏、音高与和声是否接近；保留版本方便对比，过程可在个人中心事件日志回溯。',
         techniques: techniqueIds,
         lessonIds: lesson ? [lesson.id] : []
       }
@@ -747,7 +747,7 @@
     if (primary && primary.audioPath) {
       actions.push({
         type: 'load_reference_segment',
-        label: '载入参考乐段开始引导扒谱：' + primary.title,
+        label: '载入参考乐段去音轨实验室扒谱复刻：' + primary.title,
         audioPath: primary.audioPath,
         segmentId: primary.id,
         title: primary.title
@@ -770,9 +770,9 @@
       linkedLessons: linkedLessons.slice(0, 3),
       actions: actions,
       cautions: [
-        '扒谱计划是学习安排，不是自动完成：请按引导模式先听原声、自己判断，再决定是否采用 AI 候选。',
+        '扒谱计划是学习安排，不是自动完成：请先听原声，再用现有音源/音轨自己动手复刻并对比修正。',
         '检索到的参考乐段仅来自平台原创合成 CC0 教学资产与平台案例示例音频，不包含未授权商业歌曲音频。',
-        'AI 只给候选与线索，不会替你改工程或生成音频；低置信度小节请以原声听辨为准。'
+        'AI 只给参考分析与线索，不提供选项替你选答案，也不会替你改工程或生成音频。'
       ],
       note: '已按灵感匹配参考乐段并安排 5 步扒谱学习计划。'
     };

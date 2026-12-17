@@ -92,7 +92,7 @@
       }, '根据灵感/风格查询相关参考乐段');
       add('build_inspiration_transcription_plan', {
         query: q, techniqueIds: seeds.slice(0, 3), intentKeys: intentKeys, bars: 8
-      }, '安排听辨→引导扒谱→确认→技法迁移→验收的扒谱学习计划');
+      }, '安排听原声→用音源/音轨复刻→对比修正→技法迁移→验收的扒谱复刻学习计划');
     }
     if (wantsSimilar || (!wantsLearn && !wantsSongs && !wantsPlan)) {
       add('search_similar_techniques', { query: q, techniqueIds: seeds.slice(0, 3), limit: 4 }, '在平台技法库中查找同族/可替换技法');

@@ -83,7 +83,7 @@
       id: 'melody_motif',
       stage: 'songwriting',
       title: '旋律与动机',
-      objective: '能写出 3–4 音动机并重复，或在引导扒谱中确认旋律音。',
+      objective: '能写出 3–4 音动机并重复，或在扒谱复刻中按听辨写出旋律音。',
       prerequisites: ['inspiration_route'],
       checks: [
         { id: 'lesson', type: 'lessonAny', lessons: ['motif', 'space-descending'], label: '完成课程：3 个音就能成立 / 留白 + 下行旋律' },
@@ -117,13 +117,13 @@
     {
       id: 'listening_transcription',
       stage: 'songwriting',
-      title: '听辨与引导扒谱',
-      objective: '先听原声、写自己的判断，再揭示 AI 候选并逐小节确认/修改/跳过。',
+      title: '听辨与扒谱复刻',
+      objective: '先听原声，再用现有音源/音轨自己动手复刻，并与原声对比修正。',
       prerequisites: ['inspiration_route'],
       checks: [
-        { id: 'gen', type: 'event', event: 'transcription_generated', min: 1, label: '生成过一次辅助扒谱草稿', action: { view: 'planner', label: '去路线规划页上传/录音并生成草稿' } },
-        { id: 'reveal', type: 'event', event: 'transcription_hint_revealed', min: 1, label: '在引导模式中主动揭示过 AI 提示', action: { view: 'planner', label: '去引导扒谱逐小节听辨' } },
-        { id: 'confirm', type: 'event', event: 'transcription_bar_confirmed', min: 1, label: '确认/修改/跳过过至少 1 个小节', action: { view: 'planner', label: '去逐小节确认扒谱' } }
+        { id: 'listen', type: 'event', event: 'transcription_practice_played', min: 1, label: '在音轨实验室循环听过原声参考', action: { view: 'learn', selector: '.transcription-practice', label: '去音轨实验室听原声' } },
+        { id: 'replicate', type: 'eventAny', events: ['synth_track_added', 'note_added', 'chord_changed', 'progression_applied', 'audio_track_recorded', 'audio_track_imported', 'audio_track_edited'], min: 1, label: '用现有音源/音轨动手复刻过（写旋律/和弦、加软音源、录音或导入音轨）', action: { view: 'learn', selector: '.project-audio-tracks', label: '去音轨实验室用音源复刻' } },
+        { id: 'compare', type: 'event', event: 'transcription_practice_compared', min: 1, label: '对比过原声与自己的复刻', action: { view: 'learn', selector: '.transcription-practice', label: '去对比原声与复刻' } }
       ]
     },
     // ---------------- 编曲 ----------------
@@ -252,7 +252,7 @@
       listen: '先听/读一遍自己的灵感描述与平台示例，只抓一个你想表达的核心感受。',
       imitate: '参考一个平台歌曲案例或示例音频，观察它是怎样把感受拆成技法与课程路线的。',
       create: '写下你的灵感文字，选择入口并生成路线候选；也可以上传/录制一段参考音频获得实测线索。',
-      accept: '至少生成 1 条学习路线，并用音频分析、引导扒谱或调度 Agent 获取过可解释的学习线索。'
+      accept: '至少生成 1 条学习路线，并用音频分析、扒谱复刻或调度 Agent 获取过可解释的学习线索。'
     },
     melody_motif: {
       listen: '听示例片段里的 3 音动机，注意它重复的位置与句尾停顿。',
@@ -273,10 +273,10 @@
       accept: '工程中至少有 1 句歌词，且运行过词曲对位检查与人声可唱性检查。'
     },
     listening_transcription: {
-      listen: '循环播放参考乐段的一小节，先数拍、听情绪，不急着看答案。',
-      imitate: '在引导模式里先写下自己的和弦/节奏判断，再点击“看 AI 提示”对照。',
-      create: '逐小节决定确认、改和弦或跳过；只把你确认的小节采用到工程。',
-      accept: '完成过一次生成草稿、主动揭示提示，并至少确认/修改/跳过 1 个小节。'
+      listen: '循环播放原声参考轨，先数拍、听情绪与段落，不急着写。',
+      imitate: '在钢琴卷帘/和弦/软音源/录音轨里照着听到的一小段，用现有音源试写或试录出来。',
+      create: '按听到的旋律/和弦/节奏逐小节补全自己的复刻，随时切换“只听我的复刻”。',
+      accept: '完成一次听原声、用音源复刻，并对比原声与自己的复刻后继续修正。'
     },
     song_sections: {
       listen: '听示例片段，注意前 4 小节与后 4 小节在音区、密度上的差别。',
@@ -473,10 +473,10 @@
       id: 'q-song-2',
       stage: 'songwriting',
       skillId: 'listening_transcription',
-      question: '辅助扒谱的默认引导练习顺序应该是？',
-      options: ['直接看全部答案并一键采用', '先循环听原声、写自己判断 → 揭示 AI 候选 → 确认/修改/跳过', '先让 AI 直接改工程', '跳过听辨只看置信度'],
-      answerIndex: 1,
-      explanation: 'AI 只给候选，先听原声、自己判断再揭示，最后只采用你确认/修改的小节。'
+      question: '在平台里“扒谱复刻”的正确做法是？',
+      options: ['先听原声，再用现有音源/音轨自己动手复刻，并和原声对比修正', '从 AI 提供的选项里直接选正确答案并一键采用', '让 AI 自动把整首写进工程', '跳过听辨只看置信度'],
+      answerIndex: 0,
+      explanation: '扒谱是你先听原声、自己判断，再用旋律/和弦/软音源/音频轨动手复刻；AI 不替你选答案或自动写工程。'
     },
     {
       id: 'q-arr-1',
@@ -794,13 +794,13 @@
       id: 'assessment-songwriting',
       stage: 'songwriting',
       title: '词曲通关：写出一段可唱的 4–8 小节',
-      objective: '用灵感路线/听辨线索写出动机、和弦、歌词并完成一次引导扒谱确认。',
+      objective: '用灵感路线/听辨线索写出动机、和弦、歌词并完成一次听原声→用音源复刻→对比修正。',
       criteria: [
         { id: 'route', label: '生成过学习路线并获取听辨/分析线索', skillId: 'inspiration_route', checkIds: ['route', 'listen'] },
         { id: 'melody', label: '写出旋律动机，工程中至少有 4 个旋律音', skillId: 'melody_motif', checkIds: ['write', 'project'] },
         { id: 'harmony', label: '选择或修改过和弦骨架', skillId: 'harmony_skeleton', checkIds: ['edit'] },
         { id: 'lyrics', label: '歌词通过词曲对位与人声可唱性检查', skillId: 'lyrics_vocal', checkIds: ['lyrics', 'lyric_check', 'vocal_check'] },
-        { id: 'transcribe', label: '完成一次引导扒谱确认/修改/跳过', skillId: 'listening_transcription', checkIds: ['gen', 'reveal', 'confirm'] }
+        { id: 'transcribe', label: '完成一次听原声→用音源复刻→对比修正', skillId: 'listening_transcription', checkIds: ['listen', 'replicate', 'compare'] }
       ]
     },
     {
@@ -1870,7 +1870,7 @@
     });
     const selectedEventNames = [
       'route_generated', 'lesson_completed', 'transcription_generated', 'transcription_hint_revealed',
-      'transcription_bar_confirmed', 'transcription_applied', 'agent_run_completed',
+      'transcription_bar_confirmed', 'transcription_applied', 'transcription_practice_played', 'transcription_practice_compared', 'agent_run_completed',
       'project_form_applied', 'note_added', 'lyrics_edited', 'lyric_check_run', 'vocal_check_run',
       'audio_track_recorded', 'audio_track_imported', 'audio_track_edited', 'synth_track_added',
       'track_mix_changed', 'mix_diagnosis_run', 'mastering_changed', 'loudness_checked',

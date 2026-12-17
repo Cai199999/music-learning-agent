@@ -1297,3 +1297,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 CLI `scripts/aggregate-blind-reviews.js`：`--template <目录>` 由同一配置生成空白评分表与对照表；输入 CSV/JSON 汇总，`--out <目录>` 写出 `blind-review-summary.json/.md/.csv`，`--format md|json`、`--strict` 存在被拒绝记录/解析错误返回 2，无有效记录返回 1；`package.json` 新增 `aggregate:reviews` 并把 `scripts/test-blind-review.js` 接入 `npm test`。
 - 测试：`scripts/test-blind-review.js` 6 项（量表与模板文件一致性、CSV/JSON 解析与敏感列警告、校验错误分类、汇总均分/SD/评语/Markdown/CSV、异常空结果、CLI 模板生成/写文件/JSON 输入/strict 与错误退出码）。
 - 文档：`docs/research/learning-validation-plan.md` 新增第 9 节，`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。
+
+### 2026-12-17 扒谱范式修正：复用音轨实验室的“听原声 → 用音源复刻 → 对比”
+
+- 问题：旧“AI 辅助扒谱”把扒谱做成“生成 AI 草稿 + 选项确认/一键采用”，用户指出扒谱应是“先听原声，再用已有音源/音轨自己复刻”，并应复用已有音轨实验室，而不是独立的上传/选项面板。
+- 新增 `prototype/transcription-practice-model.js`（纯逻辑、接入 demo.html/check_project/npm test）及其 4 项单测：解析原声参考音频轨、`summarizeAttempt` 统计复刻素材（非参考音频轨/软音源/旋律/和弦/贝斯/鼓组）、`isolateProjectForPractice` 生成“只听原声/只听我的复刻/一起听”隔离播放工程副本（不改原工程、清除 solo/mute 保证隔离）、练习步骤状态评估。
+- `demo.js`：路线规划页移除旧 AI 引导选项/快速草稿/一键采用面板，改为“扒谱练习”入口：可把已分析原声保存为本地音频轨（IndexedDB，名称 `原声参考 · …`，事件 `audio_track_imported` 带 `context='transcription_practice'`）并进入 8 小节实验室，或直接去音轨实验室。`renderAudioTracksPanel` 改名“音轨实验室（录音 / 导入音频轨 · 扒谱复刻 · 时间轴编辑）”，顶部新增“扒谱复刻练习”面板：选原声参考轨、循环听原声、只听我的复刻、原声与复刻一起听、停止、3 步清单（听原声/用音源复刻/对比修正）与复刻素材摘要；复用现有钢琴卷帘/和弦/软音源轨/录音/导入/时间轴。新增事件 `transcription_practice_played`（lesson）与 `transcription_practice_compared`（lesson，首次在听原声后听复刻/一起听时记录）。
+- `learning-model.js`：`listening_transcription` 技能改名“听辨与扒谱复刻”，3 个检查项改为 `listen`（transcription_practice_played）/`replicate`（note_added/chord_changed/progression_applied/synth_track_added/audio_track_recorded/audio_track_imported/audio_track_edited）/`compare`（transcription_practice_compared），四步协议、词曲阶段测评与随堂测验 q-song-2 同步；报告 activity 增加 `transcription_practice_compared`。
+- `agent-tools.js` / `agent-orchestrator.js`：灵感扒谱计划 5 步改为 listen → replicate（载入参考乐段后把原声放进音轨实验室，用现有音源复刻）→ compare（只听我的复刻/一起听对比修正）→ transfer → review，按钮文案与 cautions 同步。
+- 测试：`e2e_transcription.py` 重写为真实 UI 验证上传→分析→练习入口（无旧选项面板/草稿）→原声进音轨实验室→循环听原声→加软音源/导入复刻音轨→只听我的复刻→一起听→事件/状态/0 JS 错误；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py` 同步并全部通过；重新生成 `docs/research/dream-butterfly-work-result.json` 与 `dream-butterfly-work-test.md`；全量 `npm test`、`npm run check` 通过。

@@ -3760,3 +3760,30 @@
 .learning-validation-result { margin: 0; font-size: 12px; line-height: 1.5; }
 .learning-validation-result.correct { color: #9be7b0; }
 .learning-validation-result.wrong { color: #f2b56b; }
+
+/* 扒谱复刻练习：复用音轨实验室（听原声 → 用音源复刻 → 对比） */
+.transcription-practice {
+  border: 1px solid rgba(158, 203, 255, 0.32);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 8px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(10, 16, 30, 0.3);
+}
+.transcription-practice h4 { margin: 0; }
+.transcription-practice-empty { margin: 0; font-size: 12px; color: #f2b56b; }
+.transcription-practice-reference-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.transcription-practice-reference-select {
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: rgba(10, 16, 30, 0.45);
+  color: inherit;
+}
+.transcription-practice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.transcription-practice-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted, #93a4c3); }
+.transcription-practice-step.done { color: #9be7b0; }
+.transcription-practice-progress { margin: 0; color: #9ecbff; }

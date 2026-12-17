@@ -3,8 +3,8 @@
 以灵感来源“方大同《梦蝴蝶》”（仅文字灵感，不上传版权音频/歌词）为输入，真实 UI 走完整链路：
 
 灵感文字 → 路线分析 → 调度 Agent 匹配相关风格参考乐段 + 5 步扒谱学习计划
-→ 载入平台 CC0 参考乐段 → 本地 DSP/Basic Pitch/节拍分析 → 引导扒谱（逐小节揭示/确认/修改/跳过）
-→ 采用确认小节到 8 小节工程 → 词曲 → 编曲 → 录音（Mock MediaRecorder）→ 混音 → 母带
+→ 载入平台 CC0 参考乐段 → 本地 DSP/Basic Pitch/节拍分析 → 把原声放进 8 小节实验室音轨实验室
+→ 听原声并用已有音源/音轨自己复刻（不提供 AI 选项草稿）→ 词曲 → 编曲 → 录音（Mock MediaRecorder）→ 混音 → 母带
 → 成品 WAV / MIDI / JSON / DAW 交接包 → 个人中心数据导出与事件/JS 错误校验
 
 说明：
@@ -303,7 +303,7 @@ return {
   analyzing: !!(st.planner && (st.planner.audioAnalyzing || st.planner.audioModelAnalyzing)),
   hasAnalysis: !!(st.planner && st.planner.audioAnalysis),
   error: (st.planner && st.planner.audioError) || '',
-  hasGenerate: !!document.querySelector('.transcription-generate-btn'),
+  hasSend: !!document.querySelector('.transcription-practice-send'),
   refEvent: (() => { const l = evs.filter(e => e.name === 'transcription_reference_loaded'); return l.length ? { input: l[l.length - 1].input, output: l[l.length - 1].output } : null; })(),
   modelAnalyzed: evs.some(e => e.name === 'audio_model_analyzed'),
   analysis: st.planner && st.planner.audioAnalysis ? {
@@ -316,14 +316,15 @@ return {
   } : null
 };
 """)
-            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasGenerate"]:
+            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasSend"]:
                 break
             if loaded["error"]:
                 break
             time.sleep(0.3)
         if not (loaded and loaded["hasAnalysis"] and not loaded["error"]
                 and loaded["step"] == 2 and loaded["fileName"] == segment["title"]
-                and loaded["refEvent"] and loaded["refEvent"]["input"].get("audioPath") == segment["audioPath"]):
+                and loaded["refEvent"] and loaded["refEvent"]["input"].get("audioPath") == segment["audioPath"]
+                and loaded["hasSend"]):
             raise AssertionError("载入参考乐段失败: %r" % (loaded,))
         result["reference_loaded"] = {
             "fileName": loaded["fileName"],
@@ -332,77 +333,50 @@ return {
             "analysis": loaded["analysis"]
         }
 
-        # 4. 引导扒谱：先听后确认 3 个小节（第 3 小节自定义和弦），再采用到 8 小节工程
-        click_text("生成 8 小节扒谱草稿", ".transcription-panel button")
-        wait_js("document.querySelector('.guided-bar-card')", 5, "引导扒谱面板未出现")
-        for bar_index, custom_chord in ((0, None), (1, None), (2, "Am")):
-            sync("""
-const inp = document.querySelector('.guided-chord-guess');
-if (inp && %s) { inp.value = %s; inp.dispatchEvent(new Event('input', { bubbles: true })); }
-const reveal = document.querySelector('.guided-reveal-btn');
-if (!reveal) throw new Error('找不到看 AI 提示按钮');
-reveal.click();
-return true;
-""" % (json.dumps(custom_chord or "Am", ensure_ascii=False), json.dumps(custom_chord or "Am", ensure_ascii=False)))
-            time.sleep(0.25)
-            sync("""
-if (%s) {
-  const custom = document.querySelector('.guided-custom-chord');
-  if (!custom) throw new Error('找不到自定义和弦输入框');
-  custom.value = %s;
-  custom.dispatchEvent(new Event('input', { bubbles: true }));
-  const btn = document.querySelector('.guided-custom-btn');
-  if (!btn) throw new Error('找不到按我改的和弦采用按钮');
-  btn.click();
-} else {
-  const btn = document.querySelector('.guided-confirm-btn');
-  if (!btn) throw new Error('找不到确认采用 AI 候选按钮');
-  btn.click();
-}
-return true;
-""" % (json.dumps(bool(custom_chord)), json.dumps(custom_chord or "", ensure_ascii=False)))
-            time.sleep(0.3)
-        guided_state = read_state("""
-const p = st.planner || {};
-const d = p.transcriptionDraft || null;
-const btn = document.querySelector('.guided-adopt-btn');
+        # 4. 扒谱复刻练习：把原声放进 8 小节实验室音轨 → 听原声 → 用已有音源自己复刻（不再提供 AI 选项草稿）
+        bridge = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const planner = st.planner || {};
+const box = document.querySelector('.transcription-practice-bridge');
 return {
-  decisions: p.guidedDecisions || {},
-  guidedBar: p.guidedBar,
-  draft: d ? { bars: d.bars, bpm: d.bpm, key: d.key, melodyCount: d.melody.length, chords: d.chords.map(c => c.label), low: d.lowConfidenceBars, melodySource: d.melodySource } : null,
-  adoptText: btn ? btn.textContent : '',
-  adoptDisabled: !!(btn && btn.disabled)
+  hasBridge: !!box,
+  hasSend: !!(box && box.querySelector('.transcription-practice-send')),
+  hasOldGenerate: !!document.querySelector('.transcription-generate-btn'),
+  hasOldGuided: !!document.querySelector('.guided-bar-card'),
+  hasDraft: !!planner.transcriptionDraft,
+  errors: window.__errors || []
 };
 """)
-        if not (guided_state["draft"] and len(guided_state["decisions"]) == 3
-                and guided_state["decisions"].get("0", {}).get("status") == "confirmed"
-                and guided_state["decisions"].get("1", {}).get("status") == "confirmed"
-                and guided_state["decisions"].get("2", {}).get("status") == "custom"
-                and guided_state["decisions"].get("2", {}).get("chord") == "Am"
-                and not guided_state["adoptDisabled"] and "3 个小节" in guided_state["adoptText"]):
-            raise AssertionError("引导扒谱确认状态异常: %r" % (guided_state,))
-        result["guided_transcription"] = {
-            "draft": guided_state["draft"],
-            "decisions": guided_state["decisions"],
-            "adoptText": guided_state["adoptText"]
-        }
-        sync("document.querySelector('.guided-adopt-btn').click(); return true;")
-        wait_js("document.querySelector('#view-learn .project-strip')", 10, "采用后未进入 8 小节工程")
-        time.sleep(0.4)
+        if not (bridge["hasBridge"] and bridge["hasSend"] and not bridge["hasOldGenerate"]
+                and not bridge["hasOldGuided"] and not bridge["hasDraft"] and not bridge["errors"]):
+            raise AssertionError("扒谱复刻入口/旧选项面板清理异常: %r" % (bridge,))
+
+        sync("document.querySelector('.transcription-practice-send').click(); return true;")
+        wait_js("document.querySelector('#view-learn .transcription-practice')", 20, "原声未进入 8 小节实验室音轨实验室")
+        click_text("循环听原声", ".transcription-practice button")
+        practice_event = wait_event(sync, "transcription_practice_played", 10)
+        time.sleep(0.3)
 
         project_initial = read_state("""
-const lastApplied = evs.filter(e => e.name === 'transcription_applied').slice(-1)[0] || null;
-const lastRoute = (st.routes || [])[(st.routes || []).length - 1] || null;
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
+const panel = document.querySelector('.transcription-practice');
 const planCard = document.querySelector('#view-learn .transcription-plan-card');
 return {
   project: project ? {
     id: project.id, bars: project.bars, tempo: project.tempo, key: project.key,
     chords: project.tracks.chords.slice(), bass: project.tracks.bass.slice(),
     melodyCount: project.tracks.melody.length,
-    versions: (project.versions || []).map(v => v.note), source: project.source || ''
+    versions: (project.versions || []).map(v => v.note), source: project.source || '',
+    audioTracks: project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source }))
   } : null,
-  appliedEvent: lastApplied ? { input: lastApplied.input, output: { changed: lastApplied.output.changed, before: lastApplied.output.before, after: lastApplied.output.after } } : null,
-  route: lastRoute ? { id: lastRoute.id, title: lastRoute.title, sourceText: lastRoute.sourceText, intentLabel: lastRoute.intentLabel, lessons: lastRoute.lessons.map(l => l.id) } : null,
+  importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
+  practicePanel: panel ? {
+    refId: panel.getAttribute('data-reference-track-id'),
+    listened: panel.getAttribute('data-listened-reference'),
+    stepCount: panel.querySelectorAll('.transcription-practice-step').length
+  } : null,
+  route: route ? { id: route.id, title: route.title, sourceText: route.sourceText, intentLabel: route.intentLabel, lessons: route.lessons.map(l => l.id) } : null,
   activeRouteId: st.activeRouteId,
   activeLessonId: st.activeLessonId,
   learnPlanCard: planCard ? {
@@ -413,19 +387,23 @@ return {
   view: st.view
 };
 """)
-        if not (project_initial["project"] and project_initial["appliedEvent"]
-                and project_initial["appliedEvent"]["input"].get("mode") == "guided"
-                and project_initial["appliedEvent"]["input"].get("selectedBars") == [0, 1, 2]
-                and project_initial["appliedEvent"]["input"].get("confirmedBars") == 2
-                and project_initial["appliedEvent"]["input"].get("customBars") == 1
-                and "采用扒谱草稿前" in project_initial["project"]["versions"]
+        if not (project_initial["project"] and len(project_initial["project"]["audioTracks"]) == 1
+                and project_initial["project"]["audioTracks"][0]["name"].startswith("原声参考")
+                and project_initial["project"]["audioTracks"][0]["source"] == "import"
+                and project_initial["importEvent"] and project_initial["importEvent"]["input"].get("context") == "transcription_practice"
+                and project_initial["practicePanel"]
+                and project_initial["practicePanel"]["refId"] == project_initial["project"]["audioTracks"][0]["id"]
+                and project_initial["practicePanel"]["listened"] == "true"
+                and project_initial["practicePanel"]["stepCount"] == 3
+                and practice_event["input"].get("mode") == "reference"
+                and practice_event["input"].get("referenceTrackId") == project_initial["project"]["audioTracks"][0]["id"]
                 and project_initial["view"] == "learn"
                 and project_initial["route"]
                 and project_initial["route"]["sourceText"] == INSPIRATION_TEXT
                 and project_initial["learnPlanCard"]
                 and project_initial["learnPlanCard"]["steps"] == 5):
-            raise AssertionError("采用引导草稿/学习面板扒谱计划异常: %r" % (project_initial,))
-        result["project_initial"] = project_initial
+            raise AssertionError("原声进入音轨实验室/扒谱复刻练习初始化异常: %r" % (project_initial,))
+        result["practice_initial"] = project_initial
 
         # 5. 词曲阶段：钢琴卷帘补充旋律 + 歌词/词曲对位/可唱性检查
         click_text("编辑旋律", ".project-actions button")
@@ -582,9 +560,10 @@ return {
   timelineStacks: document.querySelectorAll('.audio-timeline-stack').length
 };
 """)
-        if not (len(rec_state["audioTracks"]) == 1 and rec_state["audioTracks"][0]["source"] == "recording"
-                and rec_state["audioTracks"][0]["blobKey"] and recorded["output"].get("audioTrackCount") == 1
-                and rec_state["audioTrackRows"] >= 1):
+        rec_tracks = [t for t in rec_state["audioTracks"] if t["source"] == "recording"]
+        if not (len(rec_state["audioTracks"]) == 2 and len(rec_tracks) == 1
+                and rec_tracks[0]["blobKey"] and recorded["output"].get("audioTrackCount") == 2
+                and rec_state["audioTrackRows"] >= 2):
             raise AssertionError("工程录音阶段异常: %r" % (rec_state,))
         result["recording"] = {"event": recorded, "state": rec_state}
 
@@ -756,13 +735,12 @@ return {
         if final["errors"]:
             raise AssertionError("页面出现 JS 错误: %r" % (final["errors"],))
         required_events = [
-            "route_generated", "transcription_reference_loaded", "agent_run_started", "agent_tool_called",
-            "agent_run_completed", "transcription_generated", "transcription_hint_revealed",
-            "transcription_bar_confirmed", "transcription_applied", "note_added", "lyrics_edited",
-            "lyric_check_run", "vocal_check_run", "synth_track_added", "audio_track_recorded",
-            "track_mix_changed", "mix_diagnosis_run", "mastering_changed", "loudness_checked",
-            "project_final_wav_exported", "midi_exported", "json_exported", "daw_package_exported",
-            "user_data_exported"
+            "route_generated", "transcription_reference_loaded", "transcription_practice_played",
+            "agent_run_started", "agent_tool_called", "agent_run_completed", "audio_track_imported",
+            "note_added", "lyrics_edited", "lyric_check_run", "vocal_check_run", "synth_track_added",
+            "audio_track_recorded", "track_mix_changed", "mix_diagnosis_run", "mastering_changed",
+            "loudness_checked", "project_final_wav_exported", "midi_exported", "json_exported",
+            "daw_package_exported", "user_data_exported"
         ]
         missing = [name for name in required_events if name not in final["eventNames"]]
         if missing:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-路线规划页“录音 → 本地分析 → 辅助扒谱草稿”端到端验证（Mock MediaRecorder）
+路线规划页“录音 → 本地分析 → 把原声放进音轨实验室开始扒谱复刻”端到端验证（Mock MediaRecorder）
 
 说明：无头浏览器通常没有真实麦克风设备，本脚本把 MediaRecorder/getUserMedia 替换为
 返回平台示例 WAV 的 mock，仅验证页面录音交互、授权门控、录音 blob 写入分析链路；
@@ -165,16 +165,13 @@ return {
         if not (state["recordingName"].startswith("录音 ") and state["fileName"] == "" and state["stopped"]):
             raise AssertionError("录音名称/流释放异常: %r" % (state,))
 
-        # 生成辅助扒谱草稿（默认引导模式）
-        click_text("生成 8 小节扒谱草稿", ".transcription-panel button")
-        time.sleep(0.5)
-        result = sync("""
+        # 录音原声 → 扒谱复刻练习入口（不再生成 AI 选项草稿）；把原声放进音轨实验室作为原声参考
+        bridge = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
 const st = raw && raw.state ? raw.state : raw;
 const p = st.planner || {};
 const a = p.audioAnalysis || {};
-const d = p.transcriptionDraft || null;
-const evs = st.events || [];
+const box = document.querySelector('.transcription-practice-bridge');
 return {
   recordingName: p.recordingName,
   analysis: {
@@ -184,26 +181,53 @@ return {
     modelNotes: a.modelTranscription ? a.modelTranscription.noteCount : 0,
     modelEngine: a.modelTranscription ? a.modelTranscription.engine : ''
   },
-  draft: d ? {
-    summary: d.summary, bars: d.bars, bpm: d.bpm, melodySource: d.melodySource,
-    melodyCount: d.melody.length, chords: d.chords.map(c => c.label)
-  } : null,
-  events: {
-    recordStarted: evs.filter(e => e.name === 'audio_track_record_started').length,
-    modelAnalyzed: evs.filter(e => e.name === 'audio_model_analyzed').length,
-    generated: evs.filter(e => e.name === 'transcription_generated').length
-  },
-  guidedCard: !!document.querySelector('.guided-bar-card'),
+  hasBridge: !!box,
+  hasSend: !!(box && box.querySelector('.transcription-practice-send')),
+  hasOldGenerate: !!document.querySelector('.transcription-generate-btn'),
+  hasOldGuided: !!document.querySelector('.guided-bar-card'),
+  hasDraft: !!(p.transcriptionDraft),
   errors: window.__errors || []
 };
 """)
-        if not (result["draft"] and result["guidedCard"]
-                and result["draft"]["bars"] == 8
-                and result["draft"]["melodyCount"] > 0
-                and result["events"]["modelAnalyzed"] >= 1
-                and result["events"]["generated"] >= 1
+        if not (bridge["hasBridge"] and bridge["hasSend"] and not bridge["hasOldGenerate"]
+                and not bridge["hasOldGuided"] and not bridge["hasDraft"]
+                and bridge["analysis"]["durationSec"] > 0 and not bridge["errors"]):
+            raise AssertionError("录音→扒谱练习入口异常: %r" % (bridge,))
+
+        sync("document.querySelector('.transcription-practice-send').click(); return true;")
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if sync("return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks');"):
+                break
+            time.sleep(0.3)
+        result = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const panel = document.querySelector('.transcription-practice');
+const evs = st.events || [];
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
+return {
+  recordingName: st.planner ? st.planner.recordingName : '',
+  view: st.view,
+  audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
+  refId: panel ? panel.getAttribute('data-reference-track-id') : '',
+  hasPanel: !!panel,
+  importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
+  events: {
+    recordStarted: evs.filter(e => e.name === 'audio_track_record_started').length,
+    modelAnalyzed: evs.filter(e => e.name === 'audio_model_analyzed').length
+  },
+  errors: window.__errors || []
+};
+""")
+        if not (result["view"] == "learn" and result["hasPanel"] and len(result["audioTracks"]) == 1
+                and result["audioTracks"][0]["name"].startswith("原声参考")
+                and result["refId"] == result["audioTracks"][0]["id"]
+                and result["importEvent"] and result["importEvent"]["input"].get("context") == "transcription_practice"
                 and not result["errors"]):
-            raise AssertionError("录音→扒谱草稿链路异常: %r" % (result,))
+            raise AssertionError("录音原声进入音轨实验室异常: %r" % (result,))
         print("PASS: planner recording E2E (mock MediaRecorder)")
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
