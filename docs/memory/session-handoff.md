@@ -1,11 +1,11 @@
 # 会话交接摘要（Session Handoff）
 
 更新时间：2026-12-17
-最新提交：`2084cb8` feat: 新增 Phase 5 作品盲评评分表模板与汇总脚本（本地提交，尚未推送）
+最新提交：`a8889f1` feat: 扒谱改为复用音轨实验室的听原声→用音源复刻→对比练习（本地提交，尚未推送）
 
 ## 当前状态
-- Phase 0–4 已完成；Phase 5 数据采集与验证工具链全部就绪（学习效果报告、固定 30 题前测/后测独立卷、多参与者汇总、作品盲评模板与汇总），真实用户实验待执行
-- 平台评估：功能闭环、过程可追溯与自动化验证完整，适合进入小规模真实用户试点；学习效果与可用性尚未验证
+- Phase 0–4 已完成；Phase 5 数据采集与验证工具链全部就绪，真实用户实验待执行
+- 扒谱已改为“听原声 → 用现有音源/音轨在音轨实验室复刻 → 对比”：不再提供 AI 选项草稿/一键采用；原声保存为本地音频轨，复用钢琴卷帘/和弦/软音源/录音/时间轴；新增 `transcription-practice-model.js` 与 `transcription_practice_played/compared` 事件
 
 ## 推荐下一步
 1. 先做 3–5 人小规模试点：前测 → 4–6 周路径 → 后测/盲评，按汇总报告定位卡点，再决定迭代方向（不要继续盲目堆功能）
@@ -17,5 +17,6 @@
 - 需要本机音频模型断言的 E2E 用 `.venv/bin/python scripts/llm_server.py --port 5184 --bind 127.0.0.1` 启动服务
 
 ## 已知坑
+- 扒谱练习隔离播放由 `TranscriptionPracticeModel.isolateProjectForPractice` 生成工程副本，不要直接改原工程 mix；旧 `transcription-model.js` 仅保留为分析实验模型
 - 前后测只存 `state.learning.validationPapers.pretest/posttest`，不要混入 `quizResults`；逐题解析两卷都交卷才显示
 - 同 participantId 多份导出按 `generatedAt` 取最新；盲评评分表只用 `workId`，编号对照表仅研究负责人保存
