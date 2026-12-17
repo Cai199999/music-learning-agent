@@ -6438,90 +6438,6 @@
     return input;
   }
 
-  function applyProjectSongForm(project, formId) {
-    if (!SONG_FORM_MODEL || !DEMO.applySongForm) {
-      toast('曲式模型未加载');
-      return;
-    }
-    const form = SONG_FORM_MODEL.getForm(formId);
-    if (!form) {
-      toast('未知曲式模板');
-      return;
-    }
-    const snapshot = JSON.parse(JSON.stringify(project));
-    const res = DEMO.applySongForm(project, formId);
-    if (!res.changed) {
-      toast(res.reason || '无法套用曲式模板');
-      return;
-    }
-    project.versions.unshift({
-      id: 'ver-' + Date.now(),
-      note: '套用曲式「' + form.title + '」前',
-      snapshot: snapshot,
-      createdAt: new Date().toISOString()
-    });
-    logEvent('project_form_applied', {
-      input: { projectId: project.id, formId: formId, fromBars: snapshot.bars, tempo: project.tempo },
-      output: {
-        changed: true,
-        formId: res.formId,
-        formTitle: res.formTitle,
-        bars: res.bars,
-        durationSec: res.durationSec,
-        sections: res.sections,
-        versionNote: '套用曲式「' + form.title + '」前'
-      }
-    });
-    save();
-    renderActive();
-    toast('已套用曲式模板：' + form.title + '（' + res.bars + ' 小节 · 约 ' + SONG_FORM_MODEL.formatDuration(res.durationSec) + '，已保留套用前版本）');
-  }
-
-  function renderProjectFormPlanner(project) {
-    if (!SONG_FORM_MODEL) return null;
-    const analyze = SONG_FORM_MODEL.analyzeProjectForm(project);
-    const wrap = el('div', 'project-form-planner');
-    wrap.appendChild(el('h4', '', '曲式规划器（作品阶段）'));
-    wrap.appendChild(el('p', 'demo-fine project-form-status', '当前：' + analyze.formTitle + ' · ' + analyze.bars +
-      ' 小节 · 约 ' + analyze.durationLabel + '（' + analyze.tempo + ' BPM）' +
-      (analyze.matchesTemplate ? '' : ' · 自定义小节数')));
-    wrap.appendChild(el('p', 'demo-fine', '套用曲式模板会按当前素材展开/循环和弦、贝斯、鼓组、旋律与乐段配器，并自动保留“套用曲式前”版本快照；之后仍可手动编辑每个小节。'));
-    const options = el('div', 'project-form-options');
-    SONG_FORM_MODEL.listForms().forEach(function (form) {
-      const sec = SONG_FORM_MODEL.estimateDurationSec(form.bars, project.tempo);
-      const active = analyze.formId === form.id && analyze.matchesTemplate;
-      const btn = el('button', 'ghost small project-form-btn' + (active ? ' active' : ''), form.title + '（' + form.bars + ' 小节 · 约 ' + SONG_FORM_MODEL.formatDuration(sec) + '）');
-      btn.type = 'button';
-      btn.setAttribute('data-form-id', form.id);
-      btn.title = form.description;
-      btn.addEventListener('click', function () { applyProjectSongForm(project, form.id); });
-      options.appendChild(btn);
-    });
-    wrap.appendChild(options);
-    const suggested = SONG_FORM_MODEL.suggestNextForm(project);
-    if (suggested) {
-      wrap.appendChild(el('p', 'demo-fine project-form-suggest', '建议下一阶段：' + suggested.title + '（' + suggested.bars + ' 小节，约 ' +
-        SONG_FORM_MODEL.formatDuration(SONG_FORM_MODEL.estimateDurationSec(suggested.bars, project.tempo)) + '）—— 点击上方按钮即可展开。'));
-    } else {
-      wrap.appendChild(el('p', 'demo-fine project-form-suggest', '已达到完整歌曲曲式长度，可以继续精修编曲、歌词、混音与母带。'));
-    }
-    const curve = SONG_FORM_MODEL.energyCurve(project);
-    if (curve.length) {
-      const curveBox = el('div', 'project-energy-curve');
-      curveBox.appendChild(el('span', 'demo-muted', '乐段能量曲线：'));
-      curve.forEach(function (point) {
-        const bar = el('span', 'project-energy-bar');
-        bar.style.setProperty('--energy', String(Math.max(0.12, point.energy)));
-        bar.title = point.name + '（第 ' + (point.startBar + 1) + '–' + (point.startBar + point.bars) + ' 小节）· 能量 ' +
-          Math.round(point.energy * 100) + '%';
-        bar.appendChild(el('i', '', point.name));
-        curveBox.appendChild(bar);
-      });
-      wrap.appendChild(curveBox);
-    }
-    return wrap;
-  }
-
   const WORKSPACE_FOCUS = {
     plan: { label: '计划与和弦', desc: '看灵感输入/规划输出，调整速度、调性和和弦骨架', sections: ['arrange', 'actions'] },
     melody: { label: '旋律与表达', desc: '写旋律、编辑和弦/贝斯，配合歌词与听感对比', sections: ['lyrics', 'actions'] },
@@ -6683,7 +6599,15 @@
 
     // 自定义乐段 + 乐器音色 + 鼓组节奏
     const arrange = el('div', 'project-arrange');
-    arrange.appendChild(el('h4', '', '乐段与配器'));
+    const arrangeDetails = document.createElement('details');
+    arrangeDetails.className = 'project-arrange-details';
+    const arrangeSummary = document.createElement('summary');
+    arrangeSummary.textContent = '乐段与配器（高级设置：速度/调性/小节数/乐段/音色/鼓组）';
+    arrangeDetails.appendChild(arrangeSummary);
+    const arrangeBody = el('div', 'project-arrange-body');
+    arrangeDetails.appendChild(arrangeBody);
+    arrange.appendChild(arrangeDetails);
+    arrangeBody.appendChild(el('h4', '', '乐段与配器'));
     function sectionSnapshot() {
       return project.sections.map(function (sec) {
         return {
@@ -6756,7 +6680,7 @@
     });
     keyField.appendChild(keySelect);
     basicFields.appendChild(keyField);
-    arrange.appendChild(basicFields);
+    arrangeBody.appendChild(basicFields);
 
     const barsField = el('label', 'field project-bars-field');
     barsField.appendChild(el('span', '', '工程总小节数（' + DEMO.MIN_PROJECT_BARS + '–' + DEMO.MAX_PROJECT_BARS + '）'));
@@ -6787,10 +6711,7 @@
       }
     });
     barsField.appendChild(totalBarsInput);
-    arrange.appendChild(barsField);
-
-    const formPlanner = renderProjectFormPlanner(project);
-    if (formPlanner) arrange.appendChild(formPlanner);
+    arrangeBody.appendChild(barsField);
 
     const sectionsRow = el('div', 'project-sections');
     project.sections.forEach(function (sec, index) {
@@ -6986,7 +6907,7 @@
       toast('已添加乐段（自动从其他乐段挪 1 小节）');
     });
     sectionsRow.appendChild(addSec);
-    arrange.appendChild(sectionsRow);
+    arrangeBody.appendChild(sectionsRow);
 
     const instRow = el('div', 'project-instruments');
     [['melody', '主旋律'], ['chords', '和弦'], ['bass', '贝斯']].forEach(function (pair) {
@@ -7047,7 +6968,7 @@
     });
     drumField.appendChild(drumSelect);
     instRow.appendChild(drumField);
-    arrange.appendChild(instRow);
+    arrangeBody.appendChild(instRow);
     addSectionNode(arrange, 'arrange');
     addSectionNode(renderLyricsPanel(project, lesson), 'lyrics');
     addSectionNode(renderAudioTracksPanel(project, lesson), 'audio');

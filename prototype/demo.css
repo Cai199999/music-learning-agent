@@ -3996,3 +3996,13 @@
   width: 100px;
   flex: 0 1 100px;
 }
+
+/* 乐段与配器收进高级折叠；曲式规划器已删除 */
+.project-arrange-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+  padding: 6px 0;
+}
+.project-arrange-details[open] > summary { margin-bottom: 8px; color: var(--text); }
+.project-arrange-body { display: flex; flex-direction: column; gap: 8px; }

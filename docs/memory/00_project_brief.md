@@ -1421,3 +1421,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：音频轨行左侧只保留名称输入框 + `.audio-track-props` 下拉（summary“属性”），原平铺的类型、起始小节/格、◀1拍/1拍▶、裁剪起点、时长、淡入、淡出、复制音轨、替换音频、删除、元信息全部收进 `.audio-track-props-panel` 浮层；软音源轨行同样收拢为名称 + “属性”下拉（音色/音型/八度/删除/元信息）。
 - `demo.css`：多轨时间轴左列宽度由 `minmax(200px,260px)` 缩到 `minmax(160px,190px)`，名称输入缩窄；属性面板改为绝对定位浮层（宽 380px、可浮在时间轴上方，不把行撑宽），`.audio-timeline-stack` 允许浮层溢出。
 - 测试：既有音频轨/软音源轨 E2E（属性隐藏在下拉内仍可被脚本操作）通过：`npm test`、`npm run check`、`e2e_core_journey`、`e2e_smoke`、`e2e_transcription`。
+
+### 2026-12-17 删除曲式规划器 UI、折叠乐段与配器高级设置，并新增竞品调研
+
+- `demo.js`：移除 `renderProjectFormPlanner` 与 `applyProjectSongForm` UI 逻辑及工程条调用（曲式模型 `song-form-model.js`/`DEMO.applySongForm` 保留供底层数据/学习里程碑兼容，但界面不再显示曲式规划器与能量曲线）；乐段与配器区块包进默认折叠的 `<details class="project-arrange-details">`（摘要“乐段与配器（高级设置：速度/调性/小节数/乐段/音色/鼓组）”），不再占用普通 8 小节迭代首屏。
+- 脚本/测试：删除 `scripts/e2e_song_form_work.py` 并移除 `package.json` 的 `e2e:song-form`；`e2e_long_song_pipeline.py` 改为通过工程总小节数输入扩展到 64 小节（断言 3 乐段/4 旋律音/长曲混音母带 WAV/DAW 链路）；`docs/research/competitor-research-2026-12-17.md` 新增竞品调研；`npm test`、`npm run check`、`e2e_core_journey`、`e2e_learning_path`、`e2e_smoke`、`e2e_long_song_pipeline` 通过。
+- 文档：README 删除曲式规划器 E2E/功能描述并加入竞品调研链接；`docs/memory/00_project_brief.md` 记录变更。

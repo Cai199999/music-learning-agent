@@ -104,11 +104,11 @@ return true;
         time.sleep(0.6)
         deadline = time.time() + 8
         while time.time() < deadline:
-            if sync("return !!document.querySelector('.project-form-planner');"):
+            if sync("return !!document.querySelector('.project-strip');"):
                 break
             time.sleep(0.2)
-        if not sync("return !!document.querySelector('.project-form-planner');"):
-            raise AssertionError("曲式规划器未出现在 8 小节实验室")
+        if not sync("return !!document.querySelector('.project-strip');"):
+            raise AssertionError("8 小节实验室工程未出现")
 
         # 2. 写旋律 + 添加软音源 + 设置鼓组
         click_text("编辑旋律", ".project-actions button")
@@ -157,21 +157,26 @@ return true;
                 and all(d == "basic" for d in setup["project"]["drums"])):
             raise AssertionError("长曲准备阶段异常: %r / added=%s" % (setup, added))
 
-        # 3. 套用 3 分钟完整歌曲（64 小节 / 8 乐段）
-        sync("document.querySelector('.project-form-btn[data-form-id=\"full-song\"]').click(); return true;")
+        # 3. 扩展为 64 小节长曲（直接调整工程总小节数；曲式规划器已从界面删除）
+        sync("""
+const input = document.querySelector('.project-total-bars');
+if (!input) throw new Error('找不到工程总小节数输入框');
+input.value = '64';
+input.dispatchEvent(new Event('input', { bubbles: true }));
+input.dispatchEvent(new Event('change', { bubbles: true }));
+return true;
+""")
         full = wait_project("p.bars === 64", 10, "工程未扩展到 64 小节")
         time.sleep(0.3)
-        expected_sections = ["主歌 1", "预副歌", "副歌 1", "主歌 2", "副歌 2", "桥段", "副歌 3", "尾奏"]
+        expected_sections = ["A 段", "B 段", "尾段"]
         p = full["project"]
-        if not (p["formId"] == "full-song" and p["formTitle"] == "3 分钟完整歌曲"
-                and p["bars"] == 64 and len(p["sections"]) == 8
+        if not (p["bars"] == 64 and len(p["sections"]) == 3
                 and [s["name"] for s in p["sections"]] == expected_sections
                 and sum(s["bars"] for s in p["sections"]) == 64
                 and len(p["chords"]) == 64 and len(p["bass"]) == 64 and len(p["drums"]) == 64
-                and p["melodyCount"] >= 16
-                and any("套用曲式「3 分钟完整歌曲」前" in v for v in p["versions"])
+                and p["melodyCount"] == 4
                 and len(p["synthTracks"]) == 1):
-            raise AssertionError("3 分钟完整歌曲曲式应用异常: %r" % (full,))
+            raise AssertionError("64 小节长曲扩展异常: %r" % (full,))
 
         # 4. 设置 120 BPM：64 小节 ≈ 128 秒（仍满足完整歌曲 ≥120 秒里程碑，同时控制离线渲染耗时）
         tempo_res = sync("""
@@ -269,8 +274,8 @@ return { mastering: project.mastering };
         if not (daw["input"].get("bars") == 64
                 and daw["input"].get("tempo") == 120
                 and dout.get("summary", {}).get("bars") == 64
-                and dout.get("summary", {}).get("sections") == 8
-                and dout.get("summary", {}).get("melodyNotes", 0) >= 16
+                and dout.get("summary", {}).get("sections") == 3
+                and dout.get("summary", {}).get("melodyNotes", 0) >= 4
                 and dout.get("summary", {}).get("synthTracks") == 1
                 and dout.get("stemCount", 0) == 5
                 and len(stems) == 5
@@ -288,16 +293,15 @@ return { mastering: project.mastering };
 
         # 9. 事件可追溯与零 JS 错误
         final_state = project_state("""
-const keyEvents = ['project_form_applied', 'project_tempo_changed', 'mix_diagnosis_run', 'mastering_changed',
+const keyEvents = ['project_bars_changed', 'project_tempo_changed', 'mix_diagnosis_run', 'mastering_changed',
   'loudness_checked', 'project_final_wav_exported', 'daw_package_exported'];
 return {
   missing: keyEvents.filter(name => !(st.events || []).some(e => e.name === name)),
-  formEvent: (st.events || []).filter(e => e.name === 'project_form_applied').slice(-1)[0] || null,
   finalEvent: (st.events || []).filter(e => e.name === 'project_final_wav_exported').slice(-1)[0] || null
 };
 """)
         errors = sync("return window.__errors || [];")
-        if (final_state["missing"] or not final_state["formEvent"] or not final_state["finalEvent"] or errors):
+        if (final_state["missing"] or not final_state["finalEvent"] or errors):
             raise AssertionError("长曲事件/错误校验异常: %r / errors=%r" % (final_state, errors))
 
         print("PASS: long song pipeline E2E")

@@ -22,7 +22,6 @@
     "e2e:agent": "python3 scripts/e2e_skill_agent.py",
     "e2e:dream-butterfly": "python3 scripts/e2e_dream_butterfly_work.py",
     "e2e:learning": "python3 scripts/e2e_learning_path.py",
-    "e2e:song-form": "python3 scripts/e2e_song_form_work.py",
     "e2e:long-song": "python3 scripts/e2e_long_song_pipeline.py",
     "test:audio-model": "python3 scripts/test_audio_model_worker.py",
     "aggregate:learning": "node scripts/aggregate-learning-reports.js",
