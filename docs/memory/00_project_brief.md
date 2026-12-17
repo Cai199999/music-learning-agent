@@ -1328,3 +1328,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 测试：`e2e_learning_path.py` 校验“从这里开始”第 1 步最顶部（页面第一块）为 4 步新手引导、其下为探索音块（≥3 个）再进入页面标题与入口卡片、课程中心不再含这两块，并校验新手引导前两个按钮点击后滚动跳转到入口卡片 `.planner-mode-card`；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_smoke` 通过。
 - 修复：新手引导前两个按钮（去捕获灵感/去从这里开始规划）原先调用 `openPlannerStart()`，在已处于从这里开始页面时表现为无反应；新增 `jumpToPlannerEntry()`：必要时回到从这里开始第 1 步，并平滑滚动到入口卡片 `.planner-mode-card`。
 - 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步。
+
+### 2026-12-17 从这里开始页面精简重排（解决视觉杂乱）
+
+- `demo.js`：从这里开始页面顺序改为 **页面标题与步骤条 → 紧凑新手 4 步引导 → 紧凑探索与即兴 4EX → 入口卡片（3 种起点 + 折叠案例库）**；标题说明压缩为一行；新手引导去掉大标题/长说明与重复平台介绍，4 步卡片缩短描述、缩小间距；探索卡去掉大标题/长段落，只保留标题条、音块、状态与操作；歌曲/平台学习案例收进默认折叠 `<details class="case-library-details">`（`summary` 显示数量）。
+- `demo.css`：新增 `.starter-guide-compact` / `.explore-card-compact` / `.case-library-details` 紧凑样式与窄屏两列回退。
+- 测试：`e2e_learning_path.py` 适配新顺序校验（标题为首块、引导/探索位于入口卡片之前）；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_love_song` 通过。

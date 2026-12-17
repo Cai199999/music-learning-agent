@@ -3803,3 +3803,57 @@
 }
 .learning-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .learning-plan-agent { margin: 0; color: #f2b56b; }
+
+/* 从这里开始：精简层级与紧凑引导/探索卡 */
+.planner-shell > .demo-section-head { margin-bottom: 8px; }
+.planner-shell > .demo-section-head h2 { font-size: 22px; margin: 4px 0 4px; }
+.planner-shell > .demo-section-head p { margin: 0; font-size: 12px; line-height: 1.55; }
+.planner-shell .starter-guide-compact,
+.planner-shell .explore-card-compact {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.starter-compact-head,
+.explore-compact-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.starter-guide-compact .starter-steps {
+  margin-top: 0;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.starter-guide-compact .starter-step {
+  padding: 8px 8px 8px 10px;
+  gap: 4px;
+}
+.starter-guide-compact .starter-step h4 { font-size: 12px; }
+.starter-guide-compact .starter-step p { font-size: 10px; line-height: 1.4; }
+.starter-guide-compact .starter-step button { font-size: 10px; padding: 3px 6px; }
+.starter-guide-compact .starter-num { width: 18px; height: 18px; font-size: 10px; }
+.explore-card-compact .explore-pad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.explore-card-compact .explore-pad-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.explore-card-compact > p.demo-fine { margin: 5px 0 0; }
+.explore-card-compact .practice-actions { margin-top: 6px; gap: 5px; }
+.explore-card-compact .practice-actions button { padding: 4px 8px; font-size: 11px; }
+.case-library-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  padding: 2px 0;
+}
+.case-library-details[open] > summary { margin-bottom: 8px; }
+@media (max-width: 860px) {
+  .starter-guide-compact .starter-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

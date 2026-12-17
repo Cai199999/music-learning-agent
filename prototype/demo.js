@@ -1537,31 +1537,28 @@
   }
 
   function renderStarterGuideCard() {
-    // v1.0 新手 4 步路径：让“从哪里开始、下一步去哪”一眼可见
-    const starter = el('section', 'demo-card starter-guide');
-    starter.appendChild(el('div', 'demo-section-head'));
-    const starterTitle = starter.querySelector('.demo-section-head');
-    const starterTitleText = el('div');
-    starterTitleText.appendChild(el('span', 'eyebrow', '第一次用？按这 4 步走'));
-    starterTitleText.appendChild(el('h2', '', '从这里开始，不需要先懂乐理'));
-    starterTitle.appendChild(starterTitleText);
-    starter.appendChild(el('p', 'demo-muted', '平台 = 音乐灵感捕获器 + 像多邻国的闯关学习平台；8 小节实验室是核心练习场。每课只改一个变量，循环试听 + 版本对比。'));
+    // v1.0 新手 4 步路径（紧凑版）：让“从哪里开始、下一步去哪”一眼可见
+    const starter = el('section', 'demo-card starter-guide starter-guide-compact');
+    const starterHead = el('div', 'starter-compact-head');
+    starterHead.appendChild(el('span', 'eyebrow', '第一次用？按这 4 步走'));
+    starterHead.appendChild(el('span', 'demo-muted', '从这里开始，不需要先懂乐理'));
+    starter.appendChild(starterHead);
     const starterGrid = el('div', 'starter-steps');
     [
       {
-        n: '1', title: '捕获灵感', desc: '写一句话/一个画面，或上传音频、载入示例音频、选真实歌曲案例；AI 只给候选与方向。',
+        n: '1', title: '捕获灵感', desc: '写一句话/画面，或上传音频、选案例。',
         btn: '① 去捕获灵感', run: function () { jumpToPlannerEntry(); }
       },
       {
-        n: '2', title: '生成学习计划', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习计划（也可以直接走系统路线）。',
+        n: '2', title: '生成学习计划', desc: '选入口 → 说清想法 → 分析意图 → 生成计划。',
         btn: '② 去从这里开始规划', run: function () { jumpToPlannerEntry(); }
       },
       {
-        n: '3', title: '进入 8 小节实验室', desc: '每课 5–10 分钟：听示例 → 在工程里动手（词曲/编曲/录音音频轨/混音/母带从上到下）→ 完成本课。',
+        n: '3', title: '进入 8 小节实验室', desc: '跟着关卡动手：词曲 → 编曲 → 录音 → 混音 → 母带。',
         btn: '③ 开始第一课', run: function () { openSystemLesson(SYSTEM_IDS[0]); }
       },
       {
-        n: '4', title: '试听、检查、导出', desc: '播放/循环试听 → 检查工程/词曲/混音诊断/响度 → 保存版本对比 → 导出 MIDI/JSON/WAV/分轨/DAW 交接包。',
+        n: '4', title: '试听、检查、导出', desc: '试听检查 → 版本对比 → 导出 WAV / MIDI / DAW 交接包。',
         btn: '④ 我的进度与导出', run: function () { showView('personal'); }
       }
     ].forEach(function (step) {
@@ -1580,16 +1577,12 @@
   }
 
   function renderExploreCard() {
-    // 探索与即兴（4EX：Exploration / Improvisation）
-    const exploreCard = el('section', 'demo-card explore-card');
-    const exploreHead = el('div', 'demo-section-head');
-    const exploreTitle = el('div');
-    exploreTitle.appendChild(el('span', 'eyebrow', '探索与即兴 · 4EX'));
-    exploreTitle.appendChild(el('h2', '', '先玩一下，不要求好听'));
-    exploreHead.appendChild(exploreTitle);
-    exploreHead.appendChild(el('span', 'demo-muted', '不评分 · 不打断'));
+    // 探索与即兴（4EX：Exploration / Improvisation，紧凑版）
+    const exploreCard = el('section', 'demo-card explore-card explore-card-compact');
+    const exploreHead = el('div', 'explore-compact-head');
+    exploreHead.appendChild(el('span', 'eyebrow', '探索与即兴 · 4EX'));
+    exploreHead.appendChild(el('span', 'demo-muted', '先玩一下，不要求好听 · 不评分 · 不打断'));
     exploreCard.appendChild(exploreHead);
-    exploreCard.appendChild(el('p', 'demo-muted', '点几个音听听看，或者把当前动机连续改 3 个变体。探索和即兴是创作的起点，不需要先懂乐理。'));
 
     const pad = el('div', 'explore-pad');
     const exploreNotes = [
@@ -1852,7 +1845,7 @@
     const title = el('div');
     title.appendChild(el('span', 'eyebrow', '从这里开始 · 灵感捕获 × 学习规划'));
     title.appendChild(el('h2', '', '先说出你想做什么，生成你的学习计划'));
-    title.appendChild(el('p', 'demo-muted', '这里统一承接灵感捕获（一句话、画面、哼唱/录音、参考音频、真实歌曲案例）与学习规划：分析后生成一条可执行的学习计划，并进入 8 小节实验室；后续规划 Agent 可根据学习中心的进度与反馈修改这份计划。AI 只给候选与计划，不生成音频。'));
+    title.appendChild(el('p', 'demo-muted', '说出你想表达的内容或想要的声音（也可上传/录制参考音频、选案例），生成专属学习计划并进入 8 小节实验室；后续规划 Agent 可根据学习进度修改计划。'));
     head.appendChild(title);
     const headActions = el('div', 'planner-head-actions');
     if (p.step > 1) {
@@ -1871,10 +1864,6 @@
     headActions.appendChild(back);
     headActions.appendChild(el('span', 'llm-status ' + (llmStatus.available ? 'llm-on' : 'llm-off'), llmStatusText()));
     head.appendChild(headActions);
-    if (p.step === 1) {
-      shell.appendChild(renderStarterGuideCard());
-      shell.appendChild(renderExploreCard());
-    }
     shell.appendChild(head);
 
     const steps = el('div', 'planner-steps');
@@ -1883,7 +1872,11 @@
     });
     shell.appendChild(steps);
 
-    if (p.step === 1) renderPlannerMode(shell);
+    if (p.step === 1) {
+      shell.appendChild(renderStarterGuideCard());
+      shell.appendChild(renderExploreCard());
+      renderPlannerMode(shell);
+    }
     else if (p.step === 2) renderPlannerForm(shell);
     else if (p.step === 3) renderPlannerAnalysis(shell);
     else renderPlannerRoute(shell);
@@ -1930,11 +1923,14 @@
     });
     card.appendChild(grid);
 
-    // 真实歌曲案例库（只含文字拆解 + 平台映射，不内置原曲音频）
+    // 真实歌曲案例库（只含文字拆解 + 平台映射，不内置原曲音频）——折叠以保持页面清爽
     const cases = window.SONG_CASES || [];
     if (cases.length) {
-      const library = el('div', 'case-library');
-      library.appendChild(el('h3', '', '歌曲 / 平台学习案例'));
+      const library = document.createElement('details');
+      library.className = 'case-library case-library-details';
+      const libSummary = document.createElement('summary');
+      libSummary.textContent = '歌曲 / 平台学习案例（' + cases.length + ' 个）：点开选一个试试';
+      library.appendChild(libSummary);
       library.appendChild(el('p', 'demo-muted', '真实歌曲拆解（B 站公开讲解整理）与平台原创合成学习案例（非真实歌曲）；均只含文字拆解与映射，不内置原曲音频。'));
       const caseGrid = el('div', 'case-grid');
       cases.forEach(function (caseData) {
