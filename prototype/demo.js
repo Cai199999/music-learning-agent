@@ -2956,15 +2956,16 @@
     box.setAttribute('data-compared', String(steps.compared));
     box.setAttribute('data-track-count', String(userTracks.length));
     box.setAttribute('data-active-mode', st.activeMode || '');
-    box.appendChild(el('h4', '', '原声轨（听原声 / 听我的复刻 / 一起听）'));
     if (!ref) {
+      box.appendChild(el('h4', '', '原声轨（听原声 / 听我的复刻 / 一起听）'));
       box.appendChild(el('p', 'transcription-practice-empty',
         '还没有原声轨：请从“从这里开始”上传或录制原声并生成学习计划。'));
       return box;
     }
     const refName = ref.name || ref.fileName || '原声';
-    const refRow = el('div', 'transcription-practice-reference-row');
-    refRow.appendChild(el('span', 'reference-audio-name', refName + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec)));
+    const durationSec = Math.max(0.01, Number(ref.durationSec) || Number(ref.sourceDurationSec) || 1);
+    const headRow = el('div', 'reference-audio-head');
+    headRow.appendChild(el('h4', '', '原声轨（听原声 / 听我的复刻 / 一起听）'));
     const actions = el('div', 'transcription-practice-actions');
     const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 听原声');
     listenRef.type = 'button';
@@ -2982,10 +2983,35 @@
     stopBtn.type = 'button';
     stopBtn.addEventListener('click', function () { stopTranscriptionPractice(project); });
     actions.append(listenRef, listenAttempt, listenBoth, stopBtn);
-    refRow.appendChild(actions);
-    box.appendChild(refRow);
+    headRow.appendChild(actions);
+    box.appendChild(headRow);
 
-    // 原声轨按音轨样式展示：小节网格 + 波形片段（只读参考，不参与作品混音）
+    // 原声轨复制下方时间轴结构：标尺 + 竖线播放头 + 波形音轨行（只读参考，不参与作品混音）
+    const stack = el('div', 'audio-timeline-stack reference-audio-stack');
+    const rulerRow = el('div', 'audio-timeline-ruler-row');
+    rulerRow.appendChild(el('div', 'audio-timeline-label-spacer', '原声轨 / 标尺'));
+    const ruler = el('div', 'reference-audio-ruler');
+    for (let b = 0; b < project.bars; b += 1) {
+      const mark = el('span', 'audio-timeline-ruler-mark', '小节 ' + (b + 1));
+      mark.style.left = ((b / project.bars) * 100) + '%';
+      mark.style.width = (100 / project.bars) + '%';
+      ruler.appendChild(mark);
+    }
+    const rulerPlayhead = el('span', 'timeline-playhead ruler-playhead');
+    const rulerHandle = el('span', 'timeline-playhead-handle');
+    rulerHandle.title = '拖动竖线调整当前位置（吸附 1/8 格）';
+    rulerHandle.setAttribute('aria-label', '原声轨时间轴播放头手柄');
+    rulerPlayhead.appendChild(rulerHandle);
+    ruler.appendChild(rulerPlayhead);
+    attachTimelineScrub(project, ruler, rulerHandle);
+    rulerRow.appendChild(ruler);
+    stack.appendChild(rulerRow);
+
+    const row = el('div', 'reference-audio-row');
+    const controls = el('div', 'audio-track-controls reference-audio-controls');
+    controls.appendChild(el('span', 'reference-audio-name', refName));
+    controls.appendChild(el('span', 'reference-audio-meta', AUDIO_TRACK_MODEL.formatSeconds(durationSec) + ' · 只读参考'));
+    row.appendChild(controls);
     const lane = el('div', 'reference-audio-timeline');
     lane.setAttribute('data-track-id', ref.id);
     for (let b = 0; b < project.bars; b += 1) {
@@ -3000,7 +3026,6 @@
     const startSteps = (ref.startBar || 0) * 8 + (ref.startStep || 0);
     const startSec = (startSteps / 8) * barSec;
     const leftPct = Math.max(0, Math.min(100, (startSec / totalSec) * 100));
-    const durationSec = Math.max(0.01, Number(ref.durationSec) || Number(ref.sourceDurationSec) || 1);
     const widthPct = Math.max(2, Math.min(100 - leftPct, (durationSec / totalSec) * 100));
     const clip = el('div', 'audio-clip reference-audio-clip');
     clip.style.left = leftPct + '%';
@@ -3013,7 +3038,11 @@
     const clipLabel = el('span', 'audio-clip-label', refName + ' · ' + AUDIO_TRACK_MODEL.formatSeconds(durationSec));
     clip.append(canvas, clipLabel);
     lane.appendChild(clip);
-    box.appendChild(lane);
+    const lanePlayhead = el('span', 'timeline-playhead lane-playhead');
+    lane.appendChild(lanePlayhead);
+    row.appendChild(lane);
+    stack.appendChild(row);
+    box.appendChild(stack);
     getAudioTrackWaveform(ref.blobKey).then(function (info) {
       if (info) drawAudioClipWaveform(canvas, info, ref.offsetSec || 0, durationSec);
     });

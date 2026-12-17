@@ -4031,17 +4031,58 @@
 #view-learn .learn-why,
 #view-learn .learn-intent { display: none !important; }
 
-/* 原声轨：与自定义音轨一致的波形轨道样式（只读） */
-.transcription-practice-reference-row { justify-content: space-between; }
-.reference-audio-name { font-size: 12px; font-weight: 600; color: #dbe8ff; }
+/* 原声轨：复制自定义音轨时间轴结构（标尺 + 竖线播放头 + 波形行，只读） */
+.transcription-practice.transcription-practice-compact { padding: 8px; }
+.reference-audio-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.reference-audio-name { font-size: 12px; font-weight: 600; color: #dbe8ff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reference-audio-meta { font-size: 10px; color: var(--muted, #93a4c3); white-space: nowrap; }
+.reference-audio-stack { margin-top: 2px; }
+.audio-timeline-stack > .reference-audio-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 190px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  padding: 0 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(10, 16, 30, 0.45);
+}
+.reference-audio-row .reference-audio-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 0;
+  min-width: 0;
+}
+.audio-timeline-stack .reference-audio-ruler {
+  position: relative;
+  height: 28px;
+  border: 0;
+  border-left: 1px solid rgba(140, 160, 200, 0.18);
+  border-right: 1px solid rgba(140, 160, 200, 0.18);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.reference-audio-ruler .timeline-playhead { background: #ffcf8a; width: 2px; }
 .reference-audio-timeline {
   position: relative;
-  height: 54px;
-  border-radius: 8px;
-  background: rgba(10, 16, 30, 0.45);
-  border: 1px solid rgba(140, 160, 200, 0.22);
+  min-height: 62px;
+  border: 0;
+  border-left: 1px solid rgba(140, 160, 200, 0.18);
+  border-right: 1px solid rgba(140, 160, 200, 0.18);
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
   user-select: none;
 }
+.audio-timeline-stack .reference-audio-timeline .timeline-playhead,
+.audio-timeline-stack .reference-audio-ruler .timeline-playhead { top: 0; bottom: 0; }
 .reference-audio-timeline .audio-clip { cursor: default; }
 .reference-audio-timeline .audio-clip:active { cursor: default; }

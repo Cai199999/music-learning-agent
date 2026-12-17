@@ -203,6 +203,18 @@ return {
     const wave = document.querySelector('.reference-audio-timeline .audio-clip-wave');
     return !!(box && lane && wave && getComputedStyle(box).display !== 'none' && lane.offsetParent !== null);
   })(),
+  refPlayheadCount: document.querySelectorAll('.transcription-practice .timeline-playhead').length,
+  refAlignedWithBelow: (() => {
+    const topRuler = document.querySelector('.reference-audio-ruler');
+    const refLane = document.querySelector('.reference-audio-timeline');
+    const bottomRuler = document.querySelector('.audio-timeline-board .audio-timeline-ruler');
+    if (!topRuler || !refLane || !bottomRuler) return false;
+    const a = topRuler.getBoundingClientRect();
+    const b = refLane.getBoundingClientRect();
+    const c = bottomRuler.getBoundingClientRect();
+    return Math.abs(a.left - c.left) <= 1.5 && Math.abs(a.width - c.width) <= 1.5 &&
+      Math.abs(b.left - c.left) <= 1.5 && Math.abs(b.width - c.width) <= 1.5;
+  })(),
   barsRemoved: !document.querySelector('.project-bars, .project-bars-details'),
   longTextHidden: Array.from(document.querySelectorAll('#view-learn .explain-note, #view-learn .learn-why, #view-learn .learn-intent'))
     .every(n => getComputedStyle(n).display === 'none'),
@@ -223,6 +235,7 @@ return {
                 and not practice0["hasRefSelect"]
                 and not practice0["hasAudioRow"]
                 and practice0["refBeforeCustom"] and practice0["refVisible"]
+                and practice0["refPlayheadCount"] >= 2 and practice0["refAlignedWithBelow"]
                 and practice0["barsRemoved"] and practice0["longTextHidden"]
                 and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "planner_audio"
                 and practice0["importEvent"]["output"].get("referenceAudioId") == "reference-audio"

@@ -1480,3 +1480,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 问题：原声轨区域之前只有下拉/文件名（`select` 显示 `demo-4536251.wav（17 秒）`），不像下方自定义音轨那样的真实音轨。
 - 修复 `renderTranscriptionPracticePanel`：移除下拉选择器，改为与下方时间轴一致的只读音轨泳道 `.reference-audio-timeline`（小节网格刻度 + `.audio-clip.reference-audio-clip` 波形画布 + 文件名/时长标签），复用 `getAudioTrackWaveform`/`drawAudioClipWaveform`；上方保留“听原声 / 听我的复刻 / 一起听 / 停止”按钮与原声文件名/时长。原声轨仍独立于 `audioTracks`，不参与混音/导出。
 - 测试：`e2e_transcription.py` 断言原声波形轨道存在、标签含文件名、无下拉选择器且刷新后仍恢复；`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly_work`、`e2e_smoke` 同步等待条件并通过。
+
+### 2026-12-17 原声轨时间轴补齐标尺/竖线播放头并与下方对齐
+
+- 问题：原声轨虽有波形但缺少竖线播放头，且与下方自定义音轨时间轴横向不对齐。
+- 修复 `renderTranscriptionPracticePanel`：原声轨改为复制下方时间轴结构（`.audio-timeline-stack.reference-audio-stack` = 标尺行 `.reference-audio-ruler` + 原声行 `.reference-audio-row` 左侧名称/时长列 + 右侧波形 `.reference-audio-timeline` 泳道），包含标尺播放头 `.timeline-playhead.ruler-playhead`（可拖动）与泳道竖线 `.timeline-playhead.lane-playhead`；通过全局 `updateTimelinePlayheadDom` 与下方竖线同步。
+- 对齐：`.transcription-practice-compact` padding 调整为与 `.audio-timeline-board` 相同的 8px（边框同为 1px），原声行与下方轨道行共用 `minmax(160px,190px) minmax(0,1fr)` 列宽，使原声标尺/泳道与下方标尺/用户音轨泳道左右边界一致。
+- 测试：`e2e_transcription.py` 增加原声标尺/泳道竖线数量与上下左右宽度对齐断言；`e2e_smoke`、`e2e_core_journey`、`e2e_learning_path`、`e2e_dream_butterfly_work`、`e2e_planner_recording`、`e2e_skill_agent` 回归通过。
