@@ -1560,8 +1560,35 @@
         btn: '② 去从这里开始规划', run: function () { jumpToPlannerEntry(); }
       },
       {
-        n: '3', title: '进入 8 小节实验室', desc: '跟着关卡动手：词曲 → 编曲 → 录音 → 混音 → 母带。',
-        btn: '③ 开始第一课', run: function () { openSystemLesson(SYSTEM_IDS[0]); }
+        n: '3', title: '进入 8 小节实验室', desc: '确认学习计划后，在工程里动手：词曲 → 编曲 → 录音 → 混音 → 母带。',
+        btn: '③ 开始第一课', run: function () {
+          const currentPlan = resolveLearningCenterPlan();
+          if (!currentPlan) {
+            jumpToPlannerEntry();
+            toast('还没有确认的学习计划：先在上面选一个起点生成并确认学习计划，再开始第一课');
+            return;
+          }
+          const route = currentPlan.route;
+          const lessons = Array.isArray(route.lessons) ? route.lessons : [];
+          const activeId = state.activeRouteId === route.id && state.activeLessonId
+            ? state.activeLessonId
+            : ((route.progress && route.progress.active) || (lessons[0] && lessons[0].id));
+          const lesson = lessons.filter(function (l) { return l.id === activeId; })[0] || lessons[0];
+          if (!lesson) {
+            jumpToPlannerEntry();
+            toast('这份学习计划还没有课程：请先在从这里开始重新生成计划');
+            return;
+          }
+          state.activeRouteId = route.id;
+          state.activeLessonId = lesson.id;
+          state.practice = freshPractice(lesson);
+          logEvent('lesson_opened', {
+            input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+            output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
+          });
+          save();
+          showView('learn');
+        }
       },
       {
         n: '4', title: '试听、检查、导出', desc: '试听检查 → 版本对比 → 导出 WAV / MIDI / DAW 交接包。',

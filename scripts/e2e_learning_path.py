@@ -111,6 +111,26 @@ return {
             if not (jumped["scrollY"] > 0 and jumped["inView"] and not jumped["errors"]):
                 raise AssertionError("新手引导按钮 %d 未跳转到入口卡片: %r" % (idx + 1, jumped))
 
+        # 未确认学习计划时点击第 3 个按钮“开始第一课”不应直接进入课程
+        sync("window.scrollTo(0, 0); const btns = document.querySelectorAll('#view-planner .starter-guide .starter-step button'); if (!btns[2]) throw new Error('缺少开始第一课按钮'); btns[2].click(); return true;")
+        time.sleep(0.4)
+        blocked_lesson = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return {
+  view: st.view,
+  activeLessonId: st.activeLessonId || null,
+  step: st.planner ? st.planner.step : null,
+  toast: (document.getElementById('toast') || {}).textContent || '',
+  lessonOpened: (st.events || []).filter(e => e.name === 'lesson_opened').length,
+  errors: window.__errors || []
+};
+""")
+        if not (blocked_lesson["view"] == "planner" and blocked_lesson["activeLessonId"] is None
+                and blocked_lesson["step"] == 1 and blocked_lesson["lessonOpened"] == 0
+                and "学习计划" in blocked_lesson["toast"] and not blocked_lesson["errors"]):
+            raise AssertionError("未确认计划时“开始第一课”不应直接跳转课程: %r" % (blocked_lesson,))
+
         # 通过真实 UI 生成一条学习计划，再回到学习中心
         sync("""
 const card = Array.from(document.querySelectorAll('#view-planner .mode-card')).find(x => x.textContent.includes('我想表达一件事'));

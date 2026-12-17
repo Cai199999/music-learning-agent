@@ -1347,3 +1347,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 用户反馈“没规划/设置，学习中心仍有一堆内容”。根因：`resolveLearningCenterPlan` 仍把系统课程记录（`state.system.active/completed`，如点过新手引导“开始第一课”）或任意已存在 routes 当作计划；且无计划时渲染了整块 hero。
 - 修复：`saveRoute(route)` 为显式确认/开始课程保存的计划写入 `addedToCenter: true` + `addedToCenterAt`；`resolveLearningCenterPlan()` 只返回带 `addedToCenter` 的已保存计划（优先 activeRouteId 对应计划，否则最近确认的计划），不再识别系统课程浏览/未确认预览；无计划时学习中心只渲染单个 `.learning-empty` 空状态卡（不再渲染 hero），提供“开始规划”和“去课程中心选课”两个按钮；计划卡新增“移除学习计划”按钮（确认后从 `state.routes` 移除、清空 activeRouteId 与对应 activeLessonId，不删工程）。
 - 测试：`e2e_learning_path.py` 校验未确认预览不进学习中心、确认添加后显示计划卡、系统课程跳转后计划仍保留；`e2e_core_journey.py` 适配空状态按钮；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey` 通过。
+
+### 2026-12-17 从这里开始：未确认学习计划时“开始第一课”不再直接进入课程
+
+- 问题：从这里开始顶部新手引导第 3 步“③ 开始第一课”原先直接 `openSystemLesson(SYSTEM_IDS[0])`，用户尚未规划/确认学习计划就被带入系统课程。
+- 修复：点击第 3 步先检查 `resolveLearningCenterPlan()`；没有已确认学习计划时滚动到入口卡片并提示“还没有确认的学习计划：先在上面选一个起点生成并确认学习计划，再开始第一课”，不写 `activeLessonId`/不记 `lesson_opened`；已有确认计划时继续该计划当前/第一节课程。
+- 测试：`e2e_learning_path.py` 新增校验——未确认计划点击第 3 个引导按钮仍停留在从这里开始第 1 步、无 activeLessonId、无 lesson_opened 事件、出现提示；`npm test`、`npm run check`、`e2e:learning` 通过。
