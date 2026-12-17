@@ -1,8 +1,8 @@
 # 系统学习效果验证方案（Phase 5 执行包）
 
 日期：2026-12-16
-状态：方案、数据采集工具与多参与者汇总分析脚本已就绪，真实用户实验待执行
-关联：`prototype/learning-model.js`（学习效果报告）、`prototype/demo.js`（导出学习效果报告）、`scripts/aggregate-learning-reports.js`（多参与者汇总）、`docs/theory/09_systematic_learning_plan.md`
+状态：方案、数据采集工具、多参与者汇总分析脚本与作品盲评评分表模板已就绪，真实用户实验待执行
+关联：`prototype/learning-model.js`（学习效果报告）、`prototype/demo.js`（导出学习效果报告）、`scripts/aggregate-learning-reports.js`（多参与者汇总）、`docs/research/work-blind-review-template.md`（作品盲评）、`docs/theory/09_systematic_learning_plan.md`
 
 ## 1. 目标与待验证假设
 
@@ -43,7 +43,7 @@
 | 复习保持 | 到期复习完成率、记住/模糊/忘记分布、lapses | report `review` |
 | 过程完成率 | 实际完成课程数 / 计划课程数；事件活跃天数 | report `overview`、`activity` |
 | 放弃点 | 最后操作事件、未达标技能、停留页面 | `events`、report `mastery.weakSkills` |
-| 作品质量 | 3 名评审按“表达清晰/结构完整/听感平衡/完成度”1–5 分盲评 | 成品 WAV + 人工评分表 |
+| 作品质量 | 3 名评审按“表达清晰/结构完整/听感平衡/完成度”1–5 分盲评 | 成品 WAV + 人工评分表（`docs/research/work-blind-review-template.md`、`scripts/aggregate-blind-reviews.js`） |
 
 ## 5. 数据分析方法
 
@@ -88,3 +88,10 @@ npm run aggregate:learning -- <导出目录> --format json --strict
 - 防错与可追溯：同一 `participantId` 多份导出按 `generatedAt` 保留最新一份并给出 `duplicate_participant` 警告；缺少 `participantId` 回退文件名并警告；旧版报告（无 `validation`）按未交卷处理并警告；损坏/未知 JSON 列入 `rejectedFiles`/`errors`；有效参与者少于 5 人给出小样本警告。
 - 成功标准口径与第 6 节一致：平均提升 ≥20 个百分点或后测平均 ≥80%；≥70% 参与者完成 8 小节作品并导出成品 WAV（报告工程摘要含 8 小节/旋律/歌词/伴奏轨 + 事件含混音诊断与成品 WAV 导出）；≥60% 参与者技能掌握率 ≥50%。
 - 注意：脚本不读取音频、不输出原始答卷文本；事件活跃天数/逐日轨迹仍需结合完整数据导出的 `events` 另行分析。
+
+## 9. 作品盲评评分表模板（已提供）
+
+- 指南与评分锚点：`docs/research/work-blind-review-template.md`；空白评分表 `docs/research/blind-review-scores-template.csv`；盲评编号对照表 `docs/research/blind-review-work-key-template.csv`（仅研究负责人保存）。
+- 记录格式：CSV 必需列 `workId, reviewerId` + 4 个维度 `expression_clarity / structure_completeness / balance_listening / completion`（1–5 整数），可选 `comment`、`reviewedAt`；也支持 JSON（数组或 `{reviews:[...]}`）。评分表只使用盲评编号 `workId`，不出现 `participantId`（出现会给出 `possible_unblinded_field` 警告）。
+- 汇总脚本：`npm run aggregate:reviews -- <scores.csv|scores.json...> [--out <目录>] [--format md|json] [--strict]`；`--template <目录>` 生成空白模板。`--out` 写出 `blind-review-summary.json/.md/.csv`：作品/维度均分、评审间极差与标准差、独立评语、少于 3 位评审警告、非法分数/缺失编号/重复评审/非法时间的拒绝原因。
+- 与平台指标的相关性分析仍只作小样本探索：用 `blind-review-summary.csv` 的 `workId` 通过对照表连接参与者指标，报告时同时给出样本量与局限，不下因果结论。

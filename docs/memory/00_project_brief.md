@@ -1289,3 +1289,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 新增 CLI `scripts/aggregate-learning-reports.js`：位置参数支持文件或目录（目录扫描 .json 并跳过 `learning-validation-aggregate.json`），`--out <目录>` 写出 `learning-validation-aggregate.json` + `learning-validation-report-v1.md`，`--format md|json` 输出 stdout，`--strict` 存在拒绝文件返回退出码 2，无有效报告返回 1；`package.json` 新增 `aggregate:learning` 并把聚合单测接入 `npm test`。
 - 测试：新增 `scripts/test-learning-report-aggregator.js` 5 项（配对 t 检验与已知 p 值/异常样本、报告与完整导出解析/损坏结构/旧版/缺 participantId、多参与者去重与全部汇总指标/逐题/警告、成功标准达标与 Markdown 章节、CLI 目录扫描/写文件/--strict/错误退出码）。
 - 文档：`docs/research/learning-validation-plan.md` 新增第 8 节脚本用法与口径，`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。
+
+### 2026-12-17 系统学习 Phase 5 实验工具：作品盲评评分表模板与汇总
+
+- 新增 `docs/research/work-blind-review-template.md`、空白模板 `docs/research/blind-review-scores-template.csv`、编号对照表模板 `docs/research/blind-review-work-key-template.csv`：3 名评审 × 4 维度（表达清晰/结构完整/听感平衡/完成度）1–5 分锚点、盲评流程（只用 workId、对照表仅研究负责人保存、独立评分、先听后打）、CSV/JSON 记录格式与汇总口径。
+- 新增 `scripts/work-blind-review.js`（纯逻辑）：`RUBRIC_CONFIG` 集中定义维度/锚点/分值范围/建议评审数与 CSV 表头；`parseReviewCsv`（支持引号内逗号/换行、CRLF、缺失列报错、敏感列警告）、`parseReviewJson`、`validateBlindReviews`（1–5 整数校验、缺失编号、重复 workId+reviewerId、时间校验；含 participantId/姓名/邮箱等字段给出 `possible_unblinded_field` 警告）、`aggregateBlindReviews`（作品等权的总均分、维度均值/最小最大/SD、评审极差与评审间 SD、少于 3 位评审警告、数据质量错误/局限）、`renderCsvTemplate/renderWorkKeyTemplate/renderBlindReviewMarkdown/renderSummaryCsv`。
+- 新增 CLI `scripts/aggregate-blind-reviews.js`：`--template <目录>` 由同一配置生成空白评分表与对照表；输入 CSV/JSON 汇总，`--out <目录>` 写出 `blind-review-summary.json/.md/.csv`，`--format md|json`、`--strict` 存在被拒绝记录/解析错误返回 2，无有效记录返回 1；`package.json` 新增 `aggregate:reviews` 并把 `scripts/test-blind-review.js` 接入 `npm test`。
+- 测试：`scripts/test-blind-review.js` 6 项（量表与模板文件一致性、CSV/JSON 解析与敏感列警告、校验错误分类、汇总均分/SD/评语/Markdown/CSV、异常空结果、CLI 模板生成/写文件/JSON 输入/strict 与错误退出码）。
+- 文档：`docs/research/learning-validation-plan.md` 新增第 9 节，`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。

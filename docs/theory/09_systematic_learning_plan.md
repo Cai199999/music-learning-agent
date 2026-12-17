@@ -1,7 +1,7 @@
 # 从“能走通流程”到“系统学会创作”：推进计划
 
 日期：2026-12-16
-状态：Phase 0/1/2/3 已完成；Phase 4 核心与长曲链路深化已完成；Phase 5 数据采集与验证方案已就绪（学习效果报告导出 + 执行包），真实用户实验待执行
+状态：Phase 0/1/2/3 已完成；Phase 4 核心与长曲链路深化已完成；Phase 5 数据采集与验证工具已就绪（学习效果报告、前后测独立卷、多参与者汇总、作品盲评模板），真实用户实验待执行
 关联：`prototype/learning-model.js`、`prototype/demo.js`、`docs/theory/05_song_production_evolution_plan.md`、`docs/theory/06_platform_positioning_v1.md`、`docs/theory/08_skill_agent_orchestration.md`
 
 ## 1. 现状判断
@@ -117,7 +117,8 @@
 - 学习中心新增“导出学习效果报告 JSON”按钮（`learning-report-<participantId>.json`），事件 `learning_report_exported`；本地完整导出也包含 `state.learning`
 - 已新增固定 30 题前测/后测独立卷：`buildValidationPaper / recordValidationPaperAnswer / submitValidationPaper / scoreValidationPaper / summarizeValidationPapers`，状态独立存于 `state.learning.validationPapers.pretest/posttest`，答完 30 题交卷锁定，两卷都交卷后解锁逐题解析与前后测对比；学习效果报告升级为 schemaVersion 2 并新增 `validation`（含 `comparison` 准确率差值与分阶段差值）
 - 已新增多参与者学习报告汇总脚本：`scripts/learning-report-aggregator.js`（纯逻辑：报告/完整数据导出解析、participantId 去重、前后测配对 t 检验、分阶段/逐题正确率、作品与复习过程汇总、成功标准判定、数据质量警告、Markdown 渲染）与 CLI `scripts/aggregate-learning-reports.js`（`npm run aggregate:learning -- <导出目录> [--out 目录] [--format md|json] [--strict]`），依赖现有报告字段与 `learning-model.buildLearningReport`
-- 仍待补充：作品盲评评分表模板与真实用户实验执行
+- 已新增作品盲评评分表模板与汇总：`docs/research/work-blind-review-template.md`、空白 CSV 模板（`blind-review-scores-template.csv` / `blind-review-work-key-template.csv`）、`scripts/work-blind-review.js`（4 维度 1–5 分锚点、CSV/JSON 校验、盲评字段泄露警告、汇总/Markdown/CSV）与 CLI `scripts/aggregate-blind-reviews.js`（`npm run aggregate:reviews -- <评分文件...> [--out 目录] [--template 目录] [--format md|json] [--strict]`）
+- 仍待执行：招募真实用户进行 4–6 周研究并产出完整验证报告
 - 执行方案见 `docs/research/learning-validation-plan.md`（招募 5–10 名零基础用户、4–6 周、前测/后测、作品评分、指标定义、成功标准与数据导出方式）
 - 仍待执行：招募真实用户进行 4–6 周研究并按报告迭代
 
