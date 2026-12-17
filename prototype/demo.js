@@ -41,9 +41,6 @@
   const AGENT_ORCHESTRATOR = window.AgentOrchestrator || null;
   const OFFLINE_RENDER = window.OfflineRender;
   const AUDIO_STORE = AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createAudioStore() : null;
-  const EVENT_LABELS = EVENT_MODEL.EVENT_LABELS;
-  const EVENT_CATEGORIES = EVENT_MODEL.EVENT_CATEGORIES;
-  const eventCategory = EVENT_MODEL.eventCategory;
   const formatDateTime = EVENT_MODEL.formatDateTime;
   const audio = new window.JourneyAudio();
   const STORAGE_KEY = 'music-expression-demo-v1';
@@ -117,7 +114,6 @@
   let selfReportFormOpen = false;
   let assessRecorder = null;
   let assessHumTimer = null;
-  let eventFilter = 'all';
   let lastStageAssessment = null;
   // 学习中心前测/后测独立卷当前展开的试卷（只存在内存，不持久化）
   let activeValidationPaperId = '';
@@ -8710,7 +8706,6 @@
     renderVersionsCard(root);
     renderShowcaseCard(root);
     renderAssessmentCard(root);
-    renderEventsCard(root);
     renderPrivacyCard(root);
   }
 
@@ -8844,119 +8839,6 @@
     const clearBtn = el('button', 'ghost small', '清空全部本地数据');
     clearBtn.type = 'button';
     clearBtn.addEventListener('click', clearAllData);
-    actions.append(exportBtn, clearBtn);
-    card.appendChild(actions);
-    root.appendChild(card);
-  }
-
-  function renderEventsCard(root) {
-    const events = Array.isArray(state.events) ? state.events : [];
-    const summary = DEMO.summarizeEvents(events);
-    const card = el('section', 'demo-card personal-card event-log-card');
-    card.appendChild(el('h2', '', '过程记录（本地）'));
-    card.appendChild(el('p', 'demo-fine', '记录主要操作行为的输入/输出摘要（seq + sessionId + 时间 + 路由/课程/工程上下文），只保存在本机浏览器，不存音频原文、不上传。'));
-    const stats = el('div', 'event-stats');
-    stats.appendChild(el('span', 'event-stat-total', '共 ' + summary.total + ' 条事件'));
-    Object.keys(summary.counts).sort(function (a, b) {
-      return summary.counts[b] - summary.counts[a];
-    }).slice(0, 8).forEach(function (name) {
-      stats.appendChild(el('span', 'event-stat', (EVENT_LABELS[name] || name) + ' ' + summary.counts[name]));
-    });
-    card.appendChild(stats);
-
-    const filterRow = el('div', 'event-filter-row');
-    const filterLabel = el('label', 'field');
-    filterLabel.appendChild(el('span', '', '筛选事件类型'));
-    const filterSelect = document.createElement('select');
-    EVENT_CATEGORIES.forEach(function (pair) {
-      const option = document.createElement('option');
-      option.value = pair[0];
-      option.textContent = pair[1] + (pair[0] === 'all' ? '（' + events.length + '）' : '');
-      filterSelect.appendChild(option);
-    });
-    filterSelect.value = eventFilter;
-    filterSelect.addEventListener('change', function () {
-      eventFilter = filterSelect.value;
-      renderActive();
-    });
-    filterLabel.appendChild(filterSelect);
-    filterRow.appendChild(filterLabel);
-    card.appendChild(filterRow);
-
-    const filtered = events.filter(function (event) {
-      return eventFilter === 'all' || eventCategory(event.name) === eventFilter;
-    }).slice(-30).reverse();
-    const list = el('div', 'personal-list event-list');
-    if (!filtered.length) {
-      list.appendChild(el('div', 'empty', '当前筛选下还没有过程事件。'));
-    } else {
-      filtered.forEach(function (event) {
-        const row = el('div', 'personal-item event-item');
-        const title = el('h4', '', '#' + (event.seq || '—') + ' ' + (EVENT_LABELS[event.name] || event.name));
-        row.appendChild(title);
-        const contextParts = [];
-        if (event.view) contextParts.push('view=' + event.view);
-        if (event.routeId) contextParts.push('route=' + event.routeId);
-        if (event.lessonId) contextParts.push('lesson=' + event.lessonId);
-        if (event.projectId) contextParts.push('project=' + event.projectId);
-        if (event.sessionId) contextParts.push('session=' + event.sessionId);
-        row.appendChild(el('p', '', formatDateTime(event.ts) + (contextParts.length ? ' · ' + contextParts.join(' · ') : '')));
-        const hasDetail = event.input !== undefined || event.output !== undefined || event.payload !== undefined;
-        if (hasDetail) {
-          const detail = document.createElement('details');
-          detail.className = 'event-detail';
-          const summaryNode = document.createElement('summary');
-          summaryNode.textContent = '查看输入 / 输出';
-          detail.appendChild(summaryNode);
-          const pre = document.createElement('pre');
-          pre.textContent = JSON.stringify({
-            input: event.input,
-            output: event.output,
-            payload: event.payload
-          }, null, 2);
-          detail.appendChild(pre);
-          detail.addEventListener('toggle', function () {
-            if (!detail.open) return;
-            logEvent('event_detail_opened', {
-              input: { eventId: event.id, eventName: event.name },
-              output: {}
-            });
-          });
-          row.appendChild(detail);
-        }
-        list.appendChild(row);
-      });
-    }
-    card.appendChild(list);
-    const actions = el('div', 'practice-actions');
-    const exportBtn = el('button', 'ghost small', '导出完整过程 JSON');
-    exportBtn.type = 'button';
-    exportBtn.addEventListener('click', function () {
-      downloadBlob(
-        'process-events.json',
-        new Blob([JSON.stringify({
-          schemaVersion: 2,
-          exportedAt: new Date().toISOString(),
-          sessionId: state.sessionId || null,
-          summary: DEMO.summarizeEvents(events),
-          events: events
-        }, null, 2)], { type: 'application/json' })
-      );
-      logEvent('events_exported', {
-        input: { count: events.length, filter: eventFilter },
-        output: { fileName: 'process-events.json' }
-      });
-      toast('完整过程记录已导出');
-    });
-    const clearBtn = el('button', 'ghost small', '清空过程日志');
-    clearBtn.type = 'button';
-    clearBtn.addEventListener('click', function () {
-      if (!window.confirm('清空本地过程日志？不影响路线、工程和作品。')) return;
-      state.events = [];
-      save();
-      renderActive();
-      toast('过程日志已清空');
-    });
     actions.append(exportBtn, clearBtn);
     card.appendChild(actions);
     root.appendChild(card);

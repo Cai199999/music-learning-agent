@@ -11,7 +11,7 @@ Firefox 无头 E2E 冒烟测试（标准库 + geckodriver，无需 selenium）
   打开 demo?demo=audio → 清空本地状态 → 等待示例音频分析
   → 生成音频路线 → 开始第一课 → 校验工程预填
   → 展开编辑器 / 套用常见进行 → 检查工程与点式微理论
-  → 个人中心评估卡 / 展示作品卡 / 过程记录 → 导出事件结构校验
+  → 个人中心评估卡 / 展示作品卡（不含过程记录 UI）→ 导出事件结构校验
 """
 
 import argparse
@@ -869,7 +869,7 @@ return {
             raise AssertionError("检查后未出现点式微理论卡")
         results["project_check"] = check
 
-        # 4. 个人中心：评估卡 / 展示作品 / 过程记录
+        # 4. 个人中心：评估卡 / 展示作品（过程记录 UI 已移除）
         sync("""
 document.querySelectorAll('.demo-nav-btn').forEach(b => {
   if (b.textContent.trim() === '个人中心') b.click();
@@ -880,14 +880,14 @@ document.querySelectorAll('.demo-nav-btn').forEach(b => {
 return {
   hasAssessment: !!document.querySelector('.assessment-card'),
   hasShowcase: !!document.querySelector('.showcase-card'),
-  hasEventLog: !!document.querySelector('.event-log-card'),
+  hasEventLogRemoved: !document.querySelector('.event-log-card'),
   hasPrivacy: !!document.querySelector('.privacy-card'),
   hasEarTrain: !!document.querySelector('.ear-train-section'),
   radar: !!document.querySelector('.radar-svg'),
   fourExSteps: document.querySelectorAll('.four-ex-step').length
 };
 """)
-        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLog"] and personal["hasPrivacy"] and personal["hasEarTrain"]):
+        if not (personal["hasAssessment"] and personal["hasShowcase"] and personal["hasEventLogRemoved"] and personal["hasPrivacy"] and personal["hasEarTrain"]):
             raise AssertionError("个人中心卡片缺失: %r" % (personal,))
         results["personal_cards"] = personal
 

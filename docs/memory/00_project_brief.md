@@ -1359,3 +1359,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 问题：个人中心 4EX 阶段条（探索/练习/实验/展示）把 `state.planner.route`、`state.planner.step > 1`、旧 `state.routes` 与仅打开的 `activeLessonId` 当作已进入“练习”，导致用户尚未规划/学习时“探索”被打勾、练习高亮。
 - 修复 `currentFourExInfo()`：`hasRoute` 仅认已确认添加的计划（`state.routes` 中 `addedToCenter`）；`hasLessons` 仅认 `system.completed`、路线 progress.completed 或 `lesson_completed` 事件，不再把仅打开课程/预览算作学习；无进度时阶段条停留在第 1 步“探索”（高亮但不打勾）。
 - 测试：`e2e_learning_path.py` 新增校验空状态个人中心 4EX 首个“探索”无 done 类、序号为 1、当前高亮为探索；`npm test`、`npm run check`、`e2e:learning` 通过。
+
+### 2026-12-17 个人中心移除“过程记录（本地）”开发式日志卡
+
+- 用户反馈过程记录属于开发阶段内容，不应出现在个人中心。移除 `renderEventsCard(root)` UI 调用、函数实现及个人中心事件筛选状态/相关未用常量；事件日志本身继续在内部记录（`state.events`），供学习效果报告、Phase 5 验证与“导出全部本地数据”追溯使用。
+- 测试：`e2e_smoke.py` 个人中心断言改为确认 `.event-log-card` 已不存在（`hasEventLogRemoved`）；`npm test`、`npm run check`、`e2e_smoke` 通过。
+- 文档：`docs/theory/06_platform_positioning_v1.md`、`prototype/README.md` 同步。
