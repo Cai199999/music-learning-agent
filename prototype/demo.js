@@ -3311,10 +3311,13 @@
     if (run.errors && run.errors.length) {
       box.appendChild(el('p', 'demo-fine agent-errors', '回退/校验记录：' + run.errors.slice(0, 3).join('；')));
     }
+    const results = run.toolResults || [];
+    const txPlanRes = results.filter(function (r) { return r.tool === 'build_inspiration_transcription_plan' && r.ok; })[0];
+    const hasTxPlanCard = !!(txPlanRes && txPlanRes.result && txPlanRes.result.primarySegment);
     const answer = run.answer || {};
     box.appendChild(el('h5', 'agent-answer-headline', answer.headline || '调度结果'));
     box.appendChild(el('p', 'agent-answer-explanation', answer.explanation || ''));
-    if (answer.practiceSteps && answer.practiceSteps.length) {
+    if (!hasTxPlanCard && answer.practiceSteps && answer.practiceSteps.length) {
       box.appendChild(el('h5', '', '具体练习步骤（需要你自己动手完成）'));
       const ol = document.createElement('ol');
       ol.className = 'agent-practice-steps';
@@ -3335,14 +3338,12 @@
       box.appendChild(cites);
     }
 
-    const results = run.toolResults || [];
     const contextRes = results.filter(function (r) { return r.tool === 'get_current_analysis_context' && r.ok; })[0];
     const similarRes = results.filter(function (r) { return r.tool === 'search_similar_techniques' && r.ok; })[0];
     const songRes = results.filter(function (r) { return r.tool === 'find_songs_with_technique' && r.ok; })[0];
     const planRes = results.filter(function (r) { return r.tool === 'get_technique_learning_plan' && r.ok; })[0];
     const lessonRes = results.filter(function (r) { return r.tool === 'search_lessons' && r.ok; })[0];
     const refsRes = results.filter(function (r) { return r.tool === 'find_reference_segments_for_inspiration' && r.ok; })[0];
-    const txPlanRes = results.filter(function (r) { return r.tool === 'build_inspiration_transcription_plan' && r.ok; })[0];
 
     if (contextRes && contextRes.result.detectedTechniques && contextRes.result.detectedTechniques.length) {
       const row = el('div', 'keyword-row agent-context-row');
@@ -3909,53 +3910,10 @@
     axesBlock.appendChild(el('p', 'demo-fine', '同一个感受可以同时偏冷、偏疏、偏紧；它不是单选题。'));
     card.appendChild(axesBlock);
 
-    const grade = el('div', 'analysis-block');
-    grade.appendChild(el('h4', '', '路线分级'));
-    grade.appendChild(el('p', '', route.level + ' × ' + route.target + ' → ' + route.lessons.length + ' 节课。'));
-    grade.appendChild(el('p', '', '不按固定风格选课，按你想表达的东西反推技法。'));
-    card.appendChild(grade);
-
-    const audioTechs = route.audio && Array.isArray(route.audio.techniques) ? route.audio.techniques : [];
-    const caseTechs = route.case && Array.isArray(route.case.techniques)
-      ? route.case.techniques.map(function (id) { return DEMO.TECHNIQUES[id]; }).filter(Boolean)
-      : [];
-    const techBlock = el('div', 'analysis-block');
-    techBlock.appendChild(el('h4', '', audioTechs.length
-      ? '音频实测技法 → 路线课程'
-      : caseTechs.length ? '真实歌曲案例 → 技法 → 路线课程' : '感受 → 技法'));
-    const techList = el('div', 'tech-list');
-    if (audioTechs.length) {
-      audioTechs.slice(0, 5).forEach(function (item) {
-        const def = DEMO.TECHNIQUES[item.id];
-        if (!def) return;
-        const row = el('div', 'tech-row');
-        row.appendChild(el('h5', '', def.name + ' · ' + Math.round(item.confidence * 100) + '%'));
-        row.appendChild(el('p', '', def.why + ' · ' + def.use));
-        techList.appendChild(row);
-      });
-      techBlock.appendChild(techList);
-      techBlock.appendChild(el('p', 'demo-fine', '路线课程还会覆盖：' + uniqueTechniques(route).slice(0, 5).map(function (t) { return t.name; }).join('、')));
-    } else if (caseTechs.length) {
-      caseTechs.slice(0, 6).forEach(function (tech) {
-        const row = el('div', 'tech-row');
-        row.appendChild(el('h5', '', tech.name));
-        row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
-        techList.appendChild(row);
-      });
-      techBlock.appendChild(techList);
-      techBlock.appendChild(el('p', 'demo-fine', '路线课程还会覆盖：' + uniqueTechniques(route).slice(0, 5).map(function (t) { return t.name; }).join('、')));
-    } else {
-      uniqueTechniques(route).slice(0, 6).forEach(function (tech) {
-        const row = el('div', 'tech-row');
-        row.appendChild(el('h5', '', tech.name));
-        row.appendChild(el('p', '', tech.why + ' · ' + tech.use));
-        techList.appendChild(row);
-      });
-      techBlock.appendChild(techList);
-    }
-    card.appendChild(techBlock);
-
-    if (AGENT_TOOLS) {
+    const agentHasTxPlan = !!(p.agentRun && Array.isArray(p.agentRun.toolResults) && p.agentRun.toolResults.some(function (r) {
+      return r && r.tool === 'build_inspiration_transcription_plan' && r.ok && r.result && r.result.primarySegment;
+    }));
+    if (AGENT_TOOLS && !agentHasTxPlan) {
       const plan = buildInspirationTranscriptionPlanFor(route, null);
       const planCard = renderTranscriptionLearningPlanCard(plan, { heading: '本路线的扒谱学习计划（按灵感匹配参考乐段）' });
       if (planCard) card.appendChild(planCard);
@@ -9411,6 +9369,7 @@
           '」，正确答案「' + (earTest.last.expectedLabel || earTest.last.expected) + '」→ ' +
           (earTest.last.correct ? '正确' : '错误')));
       }
+      const earActionsRow = el('div', 'practice-actions');
       const startEar = el('button', 'primary small', '出一道听辨题');
       startEar.type = 'button';
       startEar.addEventListener('click', function () {
@@ -9422,7 +9381,30 @@
         renderActive();
         toast('播放片段，听一听再作答');
       });
-      earSection.appendChild(startEar);
+      earActionsRow.appendChild(startEar);
+      if (earSummary.attempts > 0 || earTest.last) {
+        const clearEar = el('button', 'ghost small ear-train-clear', '清空听辨记录');
+        clearEar.type = 'button';
+        clearEar.title = '清空听辨小测的累计答题与上一题记录';
+        clearEar.addEventListener('click', function () {
+          if (!window.confirm('清空听辨小测的答题记录？')) return;
+          const before = { attempts: earSummary.attempts, correct: earSummary.correct };
+          state.assessment.earTest = { attempts: 0, correct: 0, byCategory: {}, last: null };
+          if (Array.isArray(state.assessment.history)) {
+            state.assessment.history = state.assessment.history.filter(function (item) { return !(item && item.type === 'earTest'); });
+          }
+          earCurrentQuestion = null;
+          logEvent('ear_test_cleared', {
+            input: { previousAttempts: before.attempts, previousCorrect: before.correct },
+            output: { attempts: 0, correct: 0 }
+          });
+          save();
+          renderActive();
+          toast('已清空听辨小测答题记录');
+        });
+        earActionsRow.appendChild(clearEar);
+      }
+      earSection.appendChild(earActionsRow);
     }
     card.appendChild(earSection);
 

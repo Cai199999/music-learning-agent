@@ -930,6 +930,35 @@ return {
             raise AssertionError("听辨小测流程异常: %r" % (ear,))
         results["ear_test"] = ear
 
+        # 5.5.1 清空听辨小测记录：累计/上一题/历史记录与按钮状态重置
+        cleared = sync("""
+window.__origConfirm = window.confirm;
+window.confirm = function () { return true; };
+const btn = document.querySelector('.ear-train-section .ear-train-clear');
+if (!btn) throw new Error('找不到清空听辨记录按钮');
+btn.click();
+window.confirm = window.__origConfirm;
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const earState = st.assessment && st.assessment.earTest;
+const ev = (st.events || []).filter(e => e.name === 'ear_test_cleared').slice(-1)[0] || null;
+return {
+  attempts: earState ? earState.attempts : -1,
+  correct: earState ? earState.correct : -1,
+  last: earState ? earState.last : 'bad',
+  hasClearBtn: !!document.querySelector('.ear-train-clear'),
+  historyEar: ((st.assessment && st.assessment.history) || []).filter(h => h && h.type === 'earTest').length,
+  clearedEvent: ev ? { input: ev.input, output: ev.output } : null,
+  summaryText: (document.querySelector('.ear-train-section .repeat-context') || {}).textContent || ''
+};
+""")
+        if not (cleared["attempts"] == 0 and cleared["correct"] == 0 and cleared["last"] is None
+                and not cleared["hasClearBtn"] and cleared["historyEar"] == 0
+                and cleared["clearedEvent"] and cleared["clearedEvent"]["input"].get("previousAttempts") == 1
+                and "累计" not in cleared["summaryText"]):
+            raise AssertionError("清空听辨小测记录异常: %r" % (cleared,))
+        results["ear_clear"] = cleared
+
         # 5.6 一键导出数据：触发 user_data_exported 事件，保留存储信封结构
         exported = sync("""
 const btn = Array.from(document.querySelectorAll('.privacy-card button'))

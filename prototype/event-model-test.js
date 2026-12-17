@@ -106,6 +106,7 @@ check('eventCategory 把事件归类到 8 个类别', function () {
   assert.strictEqual(M.eventCategory('learning_review_rated'), 'lesson');
   assert.strictEqual(M.eventCategory('learning_quiz_answered'), 'assessment');
   assert.strictEqual(M.eventCategory('learning_report_exported'), 'io');
+  assert.strictEqual(M.eventCategory('ear_test_cleared'), 'assessment');
   assert.strictEqual(M.eventCategory('learning_validation_answered'), 'assessment');
   assert.strictEqual(M.eventCategory('learning_validation_submitted'), 'assessment');
   assert.strictEqual(M.eventCategory('project_tempo_changed'), 'project');

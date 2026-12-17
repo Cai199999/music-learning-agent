@@ -187,11 +187,14 @@ return {
   planCard: !!runBox.querySelector('.transcription-plan-card'),
   steps: runBox.querySelectorAll('.transcription-plan-card .transcription-plan-steps li').length,
   hasLoad: !!runBox.querySelector('.transcription-plan-load'),
-  hasPlayAsset: runBox.querySelectorAll('.agent-play-asset').length
+  hasPlayAsset: runBox.querySelectorAll('.agent-play-asset').length,
+  allPlanCards: document.querySelectorAll('#view-planner .transcription-plan-card').length,
+  genericSteps: document.querySelectorAll('#view-planner .agent-run .agent-practice-steps').length
 };
 """)
-        if not (dom3["planCard"] and dom3["steps"] == 5 and dom3["hasLoad"]):
-            raise AssertionError("第 3 轮 Agent 面板未渲染扒谱学习计划: %r" % (dom3,))
+        if not (dom3["planCard"] and dom3["steps"] == 5 and dom3["hasLoad"]
+                and dom3["allPlanCards"] == 1 and dom3["genericSteps"] == 0):
+            raise AssertionError("第 3 轮 Agent 面板未渲染扒谱学习计划或出现重复计划: %r" % (dom3,))
 
         sync("document.querySelector('.agent-run .transcription-plan-load').click(); return true;")
         deadline = time.time() + 30

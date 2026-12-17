@@ -145,7 +145,8 @@
     participant_id_set: '设置测试编号',
     analysis_exported: '导出音频分析报告',
     teaching_asset_played: '播放教学资产片段',
-    ear_test_answered: '完成听辨小测题目'
+    ear_test_answered: '完成听辨小测题目',
+    ear_test_cleared: '清空听辨小测答题记录'
   };
 
 const EVENT_CATEGORIES = [
@@ -182,7 +183,7 @@ const EVENT_CATEGORIES = [
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted', 'learning_stage_assessed', 'learning_quiz_answered',
       'learning_validation_answered', 'learning_validation_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
-      'ear_test_answered'].indexOf(name) !== -1) return 'assessment';
+      'ear_test_answered', 'ear_test_cleared'].indexOf(name) !== -1) return 'assessment';
     if (['session_started', 'view_changed', 'consent_changed', 'consent_blocked'].indexOf(name) !== -1) return 'system';
     return 'system';
   }

@@ -1370,3 +1370,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - 按用户截图要求删除页面中的 4EX 阶段条（探索/练习/实验/展示）：移除学习面板与个人中心的 `renderFourExBar()` 调用及 `currentFourExInfo()`/`renderFourExBar()` 实现；`assessment.js` 中 `deriveFourExStage` 纯逻辑与单测保留（可用于后续需要时），但不再在界面展示该阶段条。
 - 测试：`e2e_learning_path.py` 改为校验个人中心不存在 `.four-ex-bar/.four-ex-step`；`npm test`、`npm run check`、`e2e:learning` 通过。
+
+### 2026-12-17 听辨记录可清空 / 删除路线分析冗余块 / AI 助手去重
+
+- **听辨小测可清空**：个人中心“5. 听辨小测”在有累计或上一题记录时显示 `.ear-train-clear`“清空听辨记录”按钮；确认后重置 `state.assessment.earTest = {attempts:0, correct:0, byCategory:{}, last:null}`，移除 `assessment.history` 中 `type='earTest'` 条目并清空当前待答题，记录事件 `ear_test_cleared`（assessment，input 含 previousAttempts/previousCorrect）。事件模型/测试与 `docs/theory/03_backend_contract_draft.md` 同步。
+- **删除路线分析两个冗余区块**：从 `renderPlannerAnalysis` 移除“路线分级”（level × target → 节数/反推技法文案）与“真实歌曲案例/音频实测技法 → 路线课程”卡片列表（含“路线课程还会覆盖…”）；保留意图候选、表达轴、扒谱计划与 Agent 面板。
+- **AI 助手重复生成去重**：`renderPlannerAnalysis` 在 `p.agentRun` 已包含 `build_inspiration_transcription_plan` 结果时不再额外渲染自动扒谱计划卡；`renderAgentRun` 在已有扒谱计划卡时跳过通用 `answer.practiceSteps` 列表，避免同一份 5 步计划重复显示两次；`e2e_skill_agent.py` 断言 `#view-planner .transcription-plan-card` 总数=1 且 `.agent-run .agent-practice-steps`=0。
+- 测试：`e2e_smoke.py` 新增清空听辨记录流程校验（attempts=0、last=null、history earTest 清空、按钮消失、事件记录）；`npm test`、`npm run check`、`e2e_smoke`、`e2e_skill_agent`、`e2e_dream_butterfly`、`e2e_learning_path` 通过。
