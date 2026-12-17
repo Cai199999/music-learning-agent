@@ -1377,3 +1377,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - **删除路线分析两个冗余区块**：从 `renderPlannerAnalysis` 移除“路线分级”（level × target → 节数/反推技法文案）与“真实歌曲案例/音频实测技法 → 路线课程”卡片列表（含“路线课程还会覆盖…”）；保留意图候选、表达轴、扒谱计划与 Agent 面板。
 - **AI 助手重复生成去重**：`renderPlannerAnalysis` 在 `p.agentRun` 已包含 `build_inspiration_transcription_plan` 结果时不再额外渲染自动扒谱计划卡；`renderAgentRun` 在已有扒谱计划卡时跳过通用 `answer.practiceSteps` 列表，避免同一份 5 步计划重复显示两次；`e2e_skill_agent.py` 断言 `#view-planner .transcription-plan-card` 总数=1 且 `.agent-run .agent-practice-steps`=0。
 - 测试：`e2e_smoke.py` 新增清空听辨记录流程校验（attempts=0、last=null、history earTest 清空、按钮消失、事件记录）；`npm test`、`npm run check`、`e2e_smoke`、`e2e_skill_agent`、`e2e_dream_butterfly`、`e2e_learning_path` 通过。
+
+### 2026-12-17 关闭 AI 扒谱输出：移除音符/和弦排列展示与自动预填
+
+- 按用户要求“要不就不 AI 扒谱，要不就给出多音轨扒谱”：当前先彻底关闭 AI 扒谱（无多音轨能力前不输出单音/复音/和弦排列）。
+- `demo.js`：`decodeAudioBlob` 不再提取单音旋律（`analysis.melody = null`），`startAudioAnalysis` 不再调用 Basic Pitch 模型（`modelTranscription` 不产生）；移除 `renderAudioAnalysisBlock` 中“复音音符识别（Basic Pitch ONNX，只读）”与“单音旋律提取（实验性扒谱）/导出旋律 MIDI”整块；移除“载入单音旋律试扒谱”与上传说明中的模型复音识别文案；移除路线分析中音频和弦/旋律展示；计划创建音频路线工程时不再用 chordProgression/melody 预填（用默认 Am/F/Dm/Em 骨架构与空旋律，保留速度/调性/表达轴起点）。
+- `audio-report.js`：`compactSummary` 与 `buildAnalysisReport` 移除 `chordProgression`/`melody`/`modelTranscription`（报告 features 同时剔除 `chords`/`chordProgression`）；`buildMetricRows` 移除“和弦估计”行；`audio-analysis.js` 创作方法不再输出“和弦窗口约 …”，限制说明改为“当前版本不做 AI 扒谱（不输出和弦排列/单音旋律/复音音符）”。
+- 测试：`audio-report-test.js` 与 `demo-test.js` 同步（紧凑摘要/报告不含扒谱字段、指标 7 行、音频路线工程不预填和弦/旋律、手工构造内容测试版本对比）；`e2e_smoke.py` 校验音频工程不再预填旋律且和弦为默认骨架；`e2e_transcription.py` 校验分析面板无复音/旋律/和弦估计输出且 `melody/modelTranscription` 为空；`npm test`、`npm run check`、`e2e_smoke`、`e2e_transcription`、`e2e_planner_recording`、`e2e_dream_butterfly` 通过。
+- 文档：`README.md`、`docs/theory/03_backend_contract_draft.md` 同步。

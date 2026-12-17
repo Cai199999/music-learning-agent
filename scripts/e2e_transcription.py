@@ -111,15 +111,24 @@ return {
   hasOldGenerate: !!document.querySelector('.transcription-generate-btn'),
   hasGuided: !!document.querySelector('.guided-bar-card'),
   hasDraft: !!(p.transcriptionDraft),
+  reportText: (document.querySelector('.audio-report') || {}).textContent || '',
+  reportHasModelSection: !!document.querySelector('.audio-model-section'),
+  reportHasMelodySection: !!document.querySelector('.audio-notes'),
   melodyCount: p.audioAnalysis && p.audioAnalysis.melody ? p.audioAnalysis.melody.noteCount : 0,
+  modelNotes: p.audioAnalysis && p.audioAnalysis.modelTranscription ? p.audioAnalysis.modelTranscription.noteCount : 0,
   errors: window.__errors || []
 };
 """)
         if not (bridge["exists"] and bridge["hasSend"] and bridge["hasOpenLab"]
                 and "听原声" in bridge["text"] and "复刻" in bridge["text"]
                 and not bridge["hasOldGenerate"] and not bridge["hasGuided"] and not bridge["hasDraft"]
+                and "复音音符识别" not in bridge["reportText"]
+                and "单音旋律提取" not in bridge["reportText"]
+                and "和弦估计" not in bridge["reportText"]
+                and not bridge["reportHasModelSection"] and not bridge["reportHasMelodySection"]
+                and bridge["melodyCount"] == 0 and bridge["modelNotes"] == 0
                 and not bridge["errors"]):
-            raise AssertionError("扒谱练习入口不应提供 AI 选项选择: %r" % (bridge,))
+            raise AssertionError("扒谱练习入口不应提供 AI 选项选择或 AI 扒谱输出: %r" % (bridge,))
 
         # 3. 把原声放进 8 小节实验室音轨 → 复用音频轨作为原声参考
         sync("document.querySelector('.transcription-practice-send').click(); return true;")

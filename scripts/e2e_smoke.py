@@ -159,10 +159,10 @@ return {
 """)
         if "8 小节" not in project["meta"]:
             raise AssertionError("工程预填缺少 8 小节: %r" % (project,))
-        if project["dots"] < 1:
-            raise AssertionError("音频工程未预填旋律音")
-        if len(project["chords"]) != 8:
-            raise AssertionError("工程和弦不是 8 小节: %r" % (project["chords"],))
+        if project["dots"] != 0:
+            raise AssertionError("AI 扒谱已关闭，音频工程不应预填旋律音: %r" % (project,))
+        if project["chords"] != ["Am", "F", "Dm", "Em", "Am", "F", "Dm", "Em"]:
+            raise AssertionError("音频工程应使用默认和弦骨架而非 AI 扒谱和弦排列: %r" % (project["chords"],))
         results["project_prefill"] = project
         if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '播放资产库片段');"):
             raise AssertionError("课程页缺少资产库聆听片段按钮")

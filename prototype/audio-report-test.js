@@ -20,7 +20,7 @@ function check(name, fn) {
   }
 }
 
-check('紧凑摘要：裁剪和弦到 8 个、旋律音符到 120 个，只保留必要字段', function () {
+check('紧凑摘要：只保留表达轴/技法/候选等特征，不再包含和弦排列/旋律/复音扒谱字段', function () {
   const analysis = {
     features: {
       durationSec: 17,
@@ -38,33 +38,26 @@ check('紧凑摘要：裁剪和弦到 8 个、旋律音符到 120 个，只保�
     },
     creationMethod: [{ step: 1 }],
     segments: [{ label: '安静开场' }],
-    melody: {
-      noteCount: 150,
-      range: { minMidi: 60, maxMidi: 72 },
-      notes: Array.from({ length: 150 }, function (_, i) { return { index: i + 1, midi: 60 }; }),
-      limitations: ['long']
-    }
+    melody: { noteCount: 150, range: { minMidi: 60, maxMidi: 72 }, notes: [{ midi: 60 }] },
+    modelTranscription: { engine: 'basic-pitch-onnx-v1', noteCount: 2, notes: [{ midi: 60 }] }
   };
   const summary = AR.compactSummary(analysis, 'demo.wav');
   assert.strictEqual(summary.fileName, 'demo.wav');
   assert.strictEqual(summary.durationSec, 17);
   assert.strictEqual(summary.keyLabel, 'C 大调');
-  assert.deepStrictEqual(summary.chordProgression, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'C']);
+  assert.strictEqual('chordProgression' in summary, false);
+  assert.strictEqual('melody' in summary, false);
+  assert.strictEqual('modelTranscription' in summary, false);
   assert.deepStrictEqual(summary.techniques, [
     { id: 'contrast', name: '二段式反差', confidence: 1 },
     { id: 'warm', name: '暖音色', confidence: 0.92 }
   ]);
   assert.strictEqual(summary.candidates.length, 1);
   assert.deepStrictEqual(summary.axes, { warmth: 1, brightness: -0.18 });
-  assert.strictEqual(summary.melody.noteCount, 150);
-  assert.strictEqual(summary.melody.notes.length, 120);
-  assert.strictEqual(summary.melody.notes[119].index, 120);
   assert.strictEqual(AR.compactSummary(null, 'x'), null);
-  // 残缺分析不抛异常
   const sparse = AR.compactSummary({ features: {} });
-  assert.deepStrictEqual(sparse.chordProgression, []);
   assert.deepStrictEqual(sparse.candidates, []);
-  assert.strictEqual(sparse.melody, null);
+  assert.strictEqual('melody' in sparse, false);
 });
 
 check('导出报告：schemaVersion/exportedAt/fileName 与全部分析字段完整', function () {
@@ -91,10 +84,11 @@ check('导出报告：schemaVersion/exportedAt/fileName 与全部分析字段完
   assert.deepStrictEqual(payload.creationMethod, [{ step: 1 }]);
   assert.deepStrictEqual(payload.expression, { candidates: [] });
   assert.deepStrictEqual(payload.limitations, ['heuristic']);
-  const noMelody = AR.buildAnalysisReport({ engine: 'x' });
-  assert.strictEqual(noMelody.melody, null);
-  assert.strictEqual(noMelody.fileName, '');
-  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(noMelody.exportedAt));
+  const minimal = AR.buildAnalysisReport({ engine: 'x' });
+  assert.strictEqual('melody' in minimal, false);
+  assert.strictEqual('modelTranscription' in minimal, false);
+  assert.strictEqual(minimal.fileName, '');
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(minimal.exportedAt));
 });
 
 check('指标文案：常规特征格式化、置信度、和弦截断与省略号', function () {
@@ -110,7 +104,7 @@ check('指标文案：常规特征格式化、置信度、和弦截断与省略�
     energyDeltaDb: 13.33,
     chordProgression: ['C', 'Am', 'F', 'G', 'Em', 'Dm', 'G', 'C', 'F', 'G', 'C', 'Am']
   });
-  assert.strictEqual(rows.length, 8);
+  assert.strictEqual(rows.length, 7);
   assert.deepStrictEqual(rows[0], ['时长', '75 秒（只分析前 60 秒）']);
   assert.deepStrictEqual(rows[1], ['估算速度', '100 BPM（置信 59%）']);
   assert.deepStrictEqual(rows[2], ['调性', 'C 大调（64%）']);
@@ -118,7 +112,6 @@ check('指标文案：常规特征格式化、置信度、和弦截断与省略�
   assert.deepStrictEqual(rows[4], ['起音密度', '2.65 次/秒']);
   assert.deepStrictEqual(rows[5], ['安静比例', '4%']);
   assert.deepStrictEqual(rows[6], ['前后半能量差', '+13.33 dB']);
-  assert.deepStrictEqual(rows[7], ['和弦估计', 'C → Am → F → G → Em → Dm → G → C → F → G …']);
 });
 
 check('指标文案：无速度/低置信调性/无和弦/负能量差与正好 10 个和弦', function () {
@@ -138,18 +131,19 @@ check('指标文案：无速度/低置信调性/无和弦/负能量差与正好 
   assert.deepStrictEqual(rows[2], ['调性', 'A 小调（低置信）']);
   assert.deepStrictEqual(rows[5], ['安静比例', '50%']);
   assert.deepStrictEqual(rows[6], ['前后半能量差', '-3.2 dB']);
-  assert.deepStrictEqual(rows[7], ['和弦估计', 'C → D → E → F → G → A → B → C → D → E']);
+  assert.strictEqual(rows.length, 7);
   const empty = AR.buildMetricRows({});
-  assert.deepStrictEqual(empty[7], ['和弦估计', '未识别']);
+  assert.strictEqual(empty.length, 7);
   assert.deepStrictEqual(empty[2], ['调性', '（低置信）']);
 });
 
-check('复音音符模型结果：紧凑摘要/导出报告保留只读摘要并截断音符', function () {
+check('AI 扒谱摘要/报告不再输出复音音符、旋律与和弦排列', function () {
   const notes = Array.from({ length: 150 }, function (_, i) {
     return { start: i * 0.1, dur: 0.1, midi: 60 + (i % 12), confidence: 0.9 };
   });
   const analysis = {
-    features: { durationSec: 15 },
+    features: { durationSec: 15, chordProgression: ['C', 'G'], chords: [{ label: 'C' }] },
+    melody: { noteCount: 3, notes: notes.slice(0, 3) },
     modelTranscription: {
       engine: 'basic-pitch-onnx-v1',
       model: 'basic-pitch-0.4.0-icassp2022-nmp',
@@ -161,15 +155,15 @@ check('复音音符模型结果：紧凑摘要/导出报告保留只读摘要并
     }
   };
   const compact = AR.compactSummary(analysis, 'x.wav');
-  assert.strictEqual(compact.modelTranscription.engine, 'basic-pitch-onnx-v1');
-  assert.strictEqual(compact.modelTranscription.noteCount, 150);
-  assert.strictEqual(compact.modelTranscription.notes.length, 120);
+  assert.strictEqual('modelTranscription' in compact, false);
+  assert.strictEqual('melody' in compact, false);
+  assert.strictEqual('chordProgression' in compact, false);
   const report = AR.buildAnalysisReport(analysis, { fileName: 'x.wav' });
-  assert.strictEqual(report.modelTranscription.notes.length, 150);
-  assert.deepStrictEqual(report.modelTranscription.limitations, ['readonly']);
-  assert.strictEqual(report.modelTranscription.beatTracking, null);
-  assert.strictEqual(AR.buildAnalysisReport({ engine: 'x' }).modelTranscription, null);
-  assert.strictEqual(AR.compactSummary({ features: {} }).modelTranscription, null);
+  assert.strictEqual('modelTranscription' in report, false);
+  assert.strictEqual('melody' in report, false);
+  assert.strictEqual('chordProgression' in report.features, false);
+  assert.strictEqual('chords' in report.features, false);
+  assert.strictEqual(report.features.durationSec, 15);
 });
 
 console.log('\n共 ' + passed + ' 项通过');

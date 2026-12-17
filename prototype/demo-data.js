@@ -1917,13 +1917,10 @@
   }
 
   function createProject(route) {
-    // 音频实测路线：用实测和弦/速度/调性 + 单音扒谱旋律预填 8 小节工程（用户可继续编辑或清空）
+    // 音频实测路线：只使用表达轴/速度/调性作为起点；不再用 AI 扒谱得到的和弦排列或旋律预填工程
     if (route && route.audio) {
       const audio = route.audio;
-      const detected = (audio.chordProgression || []).filter(function (name) {
-        return typeof name === 'string' && name.trim().length > 0;
-      });
-      const chords = detected.length ? repeatTo8(detected) : ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
+      const chords = ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em'];
       const bass = chords.map(bassForChord);
       const tempo = audio.bpm && audio.bpm > 0
         ? Math.max(50, Math.min(160, Math.round(audio.bpm)))
@@ -1936,7 +1933,7 @@
         tempo: tempo,
         key: audioScaleKey(audio.keyLabel),
         tracks: {
-          melody: audioMelodyToProjectNotes(audio.melody, tempo),
+          melody: [],
           chords: chords,
           bass: bass
         },

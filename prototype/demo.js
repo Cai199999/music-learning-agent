@@ -2048,12 +2048,8 @@
         for (let i = 0; i < length; i += 1) mono[i] += data[i] / channels;
       }
       const analysis = window.AudioAnalysis.analyzePcm(mono, buffer.sampleRate, { maxDurationSec: 60 });
-      // 实验性单音扒谱：和主分析共用同一段单声道 PCM
-      try {
-        analysis.melody = window.AudioAnalysis.extractMelody(mono, buffer.sampleRate, { maxDurationSec: 60 });
-      } catch (err) {
-        analysis.melody = null;
-      }
+      // 已关闭 AI 扒谱：不再输出单音旋律/复音音符/和弦排列；仅保留本地 DSP 特征与技法分析
+      analysis.melody = null;
       return analysis;
     });
   }
@@ -2083,6 +2079,9 @@
     save();
     decodeAudioBlob(blob).then(function (result) {
       if (jobId !== audioJobId) return null;
+      // 已关闭 AI 扒谱：不再调用 Basic Pitch 复音音符识别/单音旋律草稿
+      return { analysis: result, model: null };
+    /* legacy model branch retained for future multi-track transcription:
       if (!AUDIO_MODEL_CLIENT) return { analysis: result, model: null };
       p.audioModelAnalyzing = true;
       renderActive();
@@ -2123,6 +2122,7 @@
         }
         return { analysis: result, model: modelResult };
       });
+    */
     }).then(function (out) {
       if (!out || jobId !== audioJobId) return;
       const result = out.analysis;
@@ -2458,7 +2458,7 @@
     const metrics = el('div', 'audio-metrics');
     AUDIO_REPORT.buildMetricRows(f).forEach(function (pair) {
       const item = el('div', 'audio-metric');
-      const concealed = concealAnswers && (pair[0] === '估算速度' || pair[0] === '调性' || pair[0] === '和弦估计');
+      const concealed = concealAnswers && (pair[0] === '估算速度' || pair[0] === '调性');
       item.appendChild(el('span', '', pair[0]));
       item.appendChild(el('b', '', concealed ? '引导练习：先自己听辨' : pair[1]));
       metrics.appendChild(item);
@@ -2562,105 +2562,6 @@
       return seg.start + '–' + seg.end + ' 秒 ' + seg.label + '（' + seg.energyDb + ' dB，' + seg.onsetDensity + ' 次/秒）';
     }).join(' · ')));
     block.appendChild(segSection);
-
-    if (result.modelTranscription) {
-      const mt = result.modelTranscription;
-      const modelSection = el('div', 'audio-section audio-model-section');
-      modelSection.appendChild(el('h4', '', '复音音符识别（Basic Pitch ONNX，只读）'));
-      let modelContent = modelSection;
-      if (concealAnswers) {
-        modelSection.appendChild(el('p', 'demo-fine', '识别到 ' + mt.noteCount + ' 个复音音符（引导练习：音符与节拍线索已折叠，先听原声） · 引擎 ' + mt.engine +
-          (mt.model ? '（' + mt.model + '）' : '') + ' · 仅本机只读分析'));
-        const det = document.createElement('details');
-        det.className = 'analysis-answer-details';
-        const sumNode = document.createElement('summary');
-        sumNode.textContent = '展开复音音符/节拍线索（建议先自己听）';
-        det.appendChild(sumNode);
-        modelSection.appendChild(det);
-        modelContent = det;
-      }
-      if (mt.notes && mt.notes.length) {
-        let minMidi = 127;
-        let maxMidi = 0;
-        mt.notes.forEach(function (note) {
-          if (note.midi < minMidi) minMidi = note.midi;
-          if (note.midi > maxMidi) maxMidi = note.midi;
-        });
-        if (!concealAnswers) {
-          modelContent.appendChild(el('p', 'demo-fine', '识别到 ' + mt.noteCount + ' 个复音音符（' +
-            DEMO.noteNameFromMidi(minMidi) + '–' + DEMO.noteNameFromMidi(maxMidi) + '） · 引擎 ' + mt.engine +
-            (mt.model ? '（' + mt.model + '）' : '') + ' · 仅本机只读分析' + (mt.notesTruncated ? ' · 已截断' : '')));
-        }
-        const preview = mt.notes.slice(0, 20).map(function (note) {
-          return DEMO.noteNameFromMidi(note.midi) + '@' + Number(note.start).toFixed(2) + 's/' + Number(note.dur).toFixed(2) + 's';
-        }).join('  ');
-        modelContent.appendChild(el('p', 'audio-notes', preview + (mt.notes.length > 20 ? ' …（共 ' + mt.notes.length + ' 个）' : '')));
-      } else {
-        modelContent.appendChild(el('p', 'demo-fine', '模型未识别到稳定音符，可继续参考本地 DSP 分析或换清晰片段。'));
-      }
-      (mt.limitations || []).forEach(function (line) {
-        modelSection.appendChild(el('p', 'demo-fine', '· ' + line));
-      });
-      if (mt.beatTracking) {
-        const bt = mt.beatTracking;
-        if (bt.bpm) {
-          modelContent.appendChild(el('p', 'demo-fine audio-beat-info', '节拍跟踪：约 ' + bt.bpm + ' BPM（置信度 ' +
-            Math.round((bt.confidence || 0) * 100) + '%） · 拍点 ' + bt.beatCount + ' 个 · ' +
-            (bt.timeSignature || '4/4') + ' 强拍 ' + bt.downbeatCount + ' 个（相位置信度 ' +
-            Math.round((bt.downbeatConfidence || 0) * 100) + '%） · 引擎 ' + (bt.engine || 'numpy-beat-dp-v1')));
-          if (bt.beats && bt.beats.length) {
-            const beatPreview = bt.beats.slice(0, 12).map(function (t) { return Number(t).toFixed(2) + 's'; }).join('  ');
-            modelContent.appendChild(el('p', 'demo-fine', '拍点预览：' + beatPreview + (bt.beats.length > 12 ? ' …' : '')));
-          }
-        } else {
-          modelContent.appendChild(el('p', 'demo-fine audio-beat-info', '节拍跟踪：未检测到稳定速度（' + (bt.reason || 'no_stable_tempo') + '），可在扒谱草稿里手动输入 BPM。'));
-        }
-      }
-      block.appendChild(modelSection);
-    } else if (audioModelStatus.checked && !audioModelStatus.available) {
-      block.appendChild(el('p', 'demo-fine audio-model-status ' + (audioModelStatus.available ? 'llm-on' : 'llm-off'), audioModelStatusText()));
-    }
-
-    if (result.melody) {
-      const melSection = el('div', 'audio-section');
-      melSection.appendChild(el('h4', '', '单音旋律提取（实验性扒谱）'));
-      if (result.melody.notes && result.melody.notes.length) {
-        const rangeText = result.melody.range
-          ? result.melody.range.minNote + '–' + result.melody.range.maxNote
-          : '—';
-        const noteLine = result.melody.notes.slice(0, 24).map(function (note) {
-          return note.note + '@' + note.start.toFixed(2) + 's/' + note.dur.toFixed(2) + 's';
-        }).join('  ');
-        const notesBox = el('p', 'audio-notes', noteLine + (result.melody.notes.length > 24 ? ' …（共 ' + result.melody.notes.length + ' 个）' : ''));
-        const detailMeta = el('p', 'demo-fine', '提取到 ' + result.melody.noteCount + ' 个音符 · 音域 ' + rangeText +
-          ' · 当前 BPM ' + (f.bpm || '未确定') + '（MIDI 未按拍量化）');
-        let melTarget = melSection;
-        if (concealAnswers) {
-          melSection.appendChild(el('p', 'demo-fine', '提取到 ' + result.melody.noteCount + ' 个音符（引导练习：旋律音符已折叠，先听原声）'));
-          const det = document.createElement('details');
-          det.className = 'analysis-answer-details';
-          const sumNode = document.createElement('summary');
-          sumNode.textContent = '展开查看单音旋律线索（建议先自己听）';
-          det.appendChild(sumNode);
-          melSection.appendChild(det);
-          melTarget = det;
-        }
-        melTarget.appendChild(detailMeta);
-        melTarget.appendChild(notesBox);
-        if (opts.onExportMelody) {
-          const exportBtn = el('button', 'ghost small', '导出旋律 MIDI（' + result.melody.notes.length + ' 个音）');
-          exportBtn.type = 'button';
-          exportBtn.addEventListener('click', function () { opts.onExportMelody(result.melody); });
-          melTarget.appendChild(exportBtn);
-        }
-      } else {
-        melSection.appendChild(el('p', 'demo-fine', '没有提取到稳定的单音旋律（复音混音 / 噪声 / 节奏较密时不可靠）；上面的和弦与技法分析仍然可用。'));
-      }
-      (result.melody.limitations || []).forEach(function (line) {
-        melSection.appendChild(el('p', 'demo-fine', '· ' + line));
-      });
-      block.appendChild(melSection);
-    }
 
     const limitList = el('ul', 'audio-limits');
     result.limitations.forEach(function (line) {
@@ -3592,7 +3493,7 @@
     card.appendChild(row);
 
     const upload = el('div', 'upload-box');
-    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后会在浏览器本地解码做真实音频特征分析；若本机只读音频模型服务可用，会额外在本机内存中做复音音符识别；音频不会上传云端。'));
+    upload.appendChild(el('p', 'demo-muted', '可选：参考曲段 / 音频 / 录音。上传或录音后只在本机浏览器做本地特征与技法分析（不提供 AI 扒谱/音符或和弦排列输出）；音频不会上传云端。'));
     // 版权与授权确认（上传/录音前必须勾选；可选模型训练授权为独立 scope，默认关闭）
     const consentBox = el('div', 'upload-consent-box');
     const rightsLabel = el('label', 'consent-check');
@@ -3649,11 +3550,6 @@
     sampleBtn.type = 'button';
     sampleBtn.addEventListener('click', function () { loadSampleAudio(); });
     uploadActions.appendChild(sampleBtn);
-
-    const melodySampleBtn = el('button', 'ghost small', '载入单音旋律试扒谱');
-    melodySampleBtn.type = 'button';
-    melodySampleBtn.addEventListener('click', function () { loadSampleAudio('samples/demo-monophonic-melody.wav'); });
-    uploadActions.appendChild(melodySampleBtn);
 
     const recordBtn = el('button', 'ghost small', recorder && recorder.mediaRecorder && recorder.mediaRecorder.state === 'recording' ? '停止录音' : '开始录音');
     recordBtn.type = 'button';
@@ -4003,14 +3899,7 @@
       if (route.audio.fileName) audioParts.push('来源 ' + route.audio.fileName);
       if (route.audio.keyLabel) audioParts.push(route.audio.keyLabel);
       if (route.audio.bpm) audioParts.push('约 ' + route.audio.bpm + ' BPM');
-      if (route.audio.chordProgression && route.audio.chordProgression.length) {
-        audioParts.push('和弦 ' + route.audio.chordProgression.join(' → '));
-      }
       card.appendChild(el('p', 'demo-fine', '音频实测：' + audioParts.join(' · ')));
-      if (route.audio.melody && route.audio.melody.noteCount) {
-        card.appendChild(el('p', 'demo-fine', '开始课程后，8 小节工程会预填实测和弦、速度与提取到的 ' +
-          route.audio.melody.noteCount + ' 个旋律音（可自由修改或清空）。'));
-      }
     }
     if (route.case) {
       card.appendChild(el('p', 'demo-fine', '真实歌曲案例：' + route.case.title + ' · ' + route.case.source +

@@ -1026,13 +1026,10 @@
     const keyText = key.confidence >= 0.2
       ? '调性估算为 ' + key.label + '（置信度 ' + Math.round(key.confidence * 100) + '%）'
       : '调性不明确，暂按 ' + key.label + ' 参考';
-    const chordText = validChords.length
-      ? '和弦窗口约 ' + validChords.slice(0, 8).map(function (c) { return c.label; }).join(' → ') + (validChords.length > 8 ? ' …' : '')
-      : '没有识别到稳定的三和弦';
     creationMethod.push({
       step: 1,
       title: '搭和声骨架',
-      detail: keyText + '；' + chordText + '。' + (topIds.indexOf('minorColor') !== -1 ? '用小调/多利亚定暗色底色。' : '用大调或明亮和声定底色。')
+      detail: keyText + '。' + (topIds.indexOf('minorColor') !== -1 ? '用小调/多利亚定暗色底色。' : '用大调或明亮和声定底色。') + '（仅提供调性倾向；不输出 AI 扒谱的和弦排列。）'
     });
 
     let structureDetail = '前后半段能量变化 ' + (energyDeltaDb >= 0 ? '+' : '') + round(energyDeltaDb, 1) + ' dB';
@@ -1114,7 +1111,7 @@
       limitations: [
         '规则式 DSP 启发式分析，不是训练过的音频大模型；结论是可调整的候选，不是鉴定。',
         '单声道混合分析，无法分离人声/乐器、不识别歌词；技法判断来自频谱、能量、起音、和声与音区变化。',
-        '扒谱能力有限：只提供调性/和弦估计和实验性单音旋律提取（见 melody），不做多声部扒谱；复音混音、密集鼓点会明显降低旋律提取准确率。',
+        '当前版本不做 AI 扒谱：不输出和弦排列、单音旋律或复音音符；只保留本地特征与技法分析，待多音轨扒谱能力就绪后再开放。',
         '短片段（约 8–60 秒）效果最好；只分析前 ' + maxSec + ' 秒。',
         '“远近 / 空间感”只能从安静比例与频谱粗略估计，混响和声像无法可靠测量。'
       ]

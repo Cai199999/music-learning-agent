@@ -386,6 +386,21 @@ function buildAudioRoute(overrides) {
   }, overrides || {}));
 }
 
+// 测试用音频路线工程：手动写入旋律/和弦（不再由 AI 扒谱预填）
+function buildAudioProjectWithContent(route, overrides) {
+  const project = DEMO.createProject(route);
+  const data = overrides || {};
+  project.tracks.chords = (data.chords || ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'F']).slice();
+  project.tracks.bass = (data.bass || ['F2', 'G2', 'E3', 'A2', 'D3', 'G2', 'C3', 'F2']).slice();
+  project.tracks.melody = (data.melody || [
+    { bar: 0, step: 0, pitch: 60 },
+    { bar: 0, step: 2, pitch: 62 },
+    { bar: 0, step: 4, pitch: 64 },
+    { bar: 1, step: 2, pitch: 67 }
+  ]).map(function (n) { return Object.assign({}, n); });
+  return project;
+}
+
 test('音频路线包含实测来源、候选、表达轴与实测技法课程', function () {
   const route = buildAudioRoute();
   assert.strictEqual(route.mode, 'audio');
@@ -394,7 +409,6 @@ test('音频路线包含实测来源、候选、表达轴与实测技法课程',
   assert.ok(route.title.indexOf('温柔') !== -1);
   assert.strictEqual(route.intentLabel, '温柔 / 怀念');
   assert.ok(route.audio && route.audio.fileName === 'demo-4536251.wav');
-  assert.deepStrictEqual(route.audio.chordProgression, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C']);
   assert.deepStrictEqual(route.candidates.map(function (c) { return c.key; }), ['warm', 'apology', 'summerEnd']);
   assert.ok(route.keywords.indexOf('暖音色') !== -1);
   assert.strictEqual(route.axes.warmth, 1);
@@ -439,27 +453,21 @@ test('音频路线在学习中途调整感受时保留音频摘要与实测证�
 
 console.log('\n[8] 音频实测 → 8 小节工程');
 
-test('音频路线创建的 8 小节工程预填实测和弦/贝斯/速度/调性/旋律', function () {
+test('音频路线创建的 8 小节工程不再用 AI 扒谱预填和弦/旋律（仅保留速度/调性/表达轴起点）', function () {
   const route = buildAudioRoute();
   const project = DEMO.createProject(route);
   assert.strictEqual(project.source, 'audio');
   assert.strictEqual(project.tempo, 99);
   assert.strictEqual(project.key, 'C major');
   assert.strictEqual(project.tracks.chords.length, 8);
-  assert.deepStrictEqual(project.tracks.chords, ['F', 'G', 'Em', 'Am', 'Dm', 'G', 'C', 'F']);
-  assert.deepStrictEqual(project.tracks.bass, ['F2', 'G2', 'E3', 'A2', 'D3', 'G2', 'C3', 'F2']);
+  assert.deepStrictEqual(project.tracks.chords, ['Am', 'F', 'Dm', 'Em', 'Am', 'F', 'Dm', 'Em']);
+  assert.deepStrictEqual(project.tracks.bass, ['A2', 'F2', 'D3', 'E3', 'A2', 'F2', 'D3', 'E3']);
   assert.strictEqual(project.effects.space, 0.38);
   assert.strictEqual(project.effects.density, 2);
-  // 旋律按 99 BPM 八分音符网格落位，并丢弃超出 8 小节的音
-  assert.deepStrictEqual(project.tracks.melody, [
-    { bar: 0, step: 0, pitch: 60 },
-    { bar: 0, step: 2, pitch: 62 },
-    { bar: 0, step: 4, pitch: 64 },
-    { bar: 1, step: 2, pitch: 67 }
-  ]);
+  assert.deepStrictEqual(project.tracks.melody, []);
 });
 
-test('音频转写旋律最多 32 个音，且都落在 8 小节网格内', function () {
+test('即使音频摘要带有旧旋律/和弦数据，创建工程也不再自动预填', function () {
   const manyNotes = [];
   for (let i = 0; i < 50; i += 1) {
     manyNotes.push({ start: i * 0.2, dur: 0.15, midi: 60 + (i % 12) });
@@ -470,17 +478,10 @@ test('音频转写旋律最多 32 个音，且都落在 8 小节网格内', func
     })
   });
   const project = DEMO.createProject(route);
-  assert.strictEqual(project.tracks.melody.length, 32);
-  project.tracks.melody.forEach(function (note) {
-    assert.ok(note.bar >= 0 && note.bar < 8);
-    assert.ok(note.step >= 0 && note.step < 8);
-    assert.ok(note.pitch >= 36 && note.pitch <= 84);
-  });
-  const keys = project.tracks.melody.map(function (n) { return n.bar + ':' + n.step + ':' + n.pitch; });
-  assert.strictEqual(new Set(keys).size, keys.length);
+  assert.strictEqual(project.tracks.melody.length, 0);
 });
 
-test('降号调性与和弦可映射到扩展后的音阶/和弦/贝斯表', function () {
+test('降号调性仍可映射到扩展后的音阶/和弦/贝斯表', function () {
   const flatSummary = Object.assign({}, audioSummaryFixture, {
     keyLabel: 'Eb 小调',
     chordProgression: ['Bbm', 'Eb', 'Abm'],
@@ -489,8 +490,6 @@ test('降号调性与和弦可映射到扩展后的音阶/和弦/贝斯表', fun
   const route = buildAudioRoute({ audioSummary: flatSummary });
   const project = DEMO.createProject(route);
   assert.strictEqual(project.key, 'D# minor');
-  assert.deepStrictEqual(project.tracks.chords.slice(0, 3), ['Bbm', 'Eb', 'Abm']);
-  assert.deepStrictEqual(project.tracks.bass.slice(0, 3), ['Bb2', 'Eb3', 'Ab2']);
   assert.strictEqual(project.tracks.melody.length, 0);
   assert.ok(L.CHORDS['Bbm'] && L.CHORDS['Eb'] && L.CHORDS['Abm']);
   assert.ok(L.BASS_NOTES['Bb2'] && L.BASS_NOTES['Eb3'] && L.BASS_NOTES['Ab2']);
@@ -707,7 +706,7 @@ console.log('\n[12] 工程版本对比与恢复');
 
 test('compareProjects 指出未变化 / 速度 / 旋律 / 和弦 / 贝斯 / 调性差异', function () {
   const route = buildAudioRoute();
-  const project = DEMO.createProject(route);
+  const project = buildAudioProjectWithContent(route);
   const snapshot = JSON.parse(JSON.stringify(project));
 
   const same = DEMO.compareProjects(project, snapshot);
@@ -790,26 +789,25 @@ test('toggleProjectNote 支持 len（1–8 格）并夹取，默认 1 格不写 
   assert.ok(!project.tracks.melody.some(function (n) { return n.bar === 0 && n.step === 2 && n.pitch === 64; }));
 });
 
-test('音频转写旋律的时值按步长换算成 len 并保留', function () {
+test('音频摘要带旋律时工程也不再自动预填（AI 扒谱已关闭）', function () {
   const summary = Object.assign({}, audioSummaryFixture, {
     melody: {
       noteCount: 2,
       range: { minMidi: 60, maxMidi: 64, minNote: 'C4', maxNote: 'E4' },
       notes: [
-        { start: 0.0, dur: 0.62, midi: 60, note: 'C4' }, // 99 BPM 下约 2 格
-        { start: 0.62, dur: 0.3, midi: 64, note: 'E4' }  // 约 1 格
+        { start: 0.0, dur: 0.62, midi: 60, note: 'C4' },
+        { start: 0.62, dur: 0.3, midi: 64, note: 'E4' }
       ]
     }
   });
   const route = buildAudioRoute({ audioSummary: summary });
   const project = DEMO.createProject(route);
-  assert.deepStrictEqual(project.tracks.melody[0], { bar: 0, step: 0, pitch: 60, len: 2 });
-  assert.deepStrictEqual(project.tracks.melody[1], { bar: 0, step: 2, pitch: 64 });
+  assert.deepStrictEqual(project.tracks.melody, []);
 });
 
 test('版本对比能识别时值变化；移到调内时保留 len', function () {
   const route = buildAudioRoute();
-  const project = DEMO.createProject(route);
+  const project = buildAudioProjectWithContent(route);
   const snapshot = JSON.parse(JSON.stringify(project));
   project.tracks.melody[0].len = 4;
   const diff = DEMO.compareProjects(project, snapshot);
