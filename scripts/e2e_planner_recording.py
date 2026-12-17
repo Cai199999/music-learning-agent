@@ -227,7 +227,8 @@ const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks')
-  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+  && !!(project && project.referenceAudio && project.referenceAudio.blobKey)
+  && !!document.querySelector('.transcription-practice-reference-select');
 """):
                 break
             time.sleep(0.3)
@@ -243,8 +244,11 @@ return {
   recordingName: st.planner ? st.planner.recordingName : '',
   view: st.view,
   audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
+  referenceAudio: project && project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, source: project.referenceAudio.source, blobKey: project.referenceAudio.blobKey } : null,
   refId: panel ? panel.getAttribute('data-reference-track-id') : '',
+  trackCount: panel ? panel.getAttribute('data-track-count') : '',
   hasPanel: !!panel,
+  hasAudioRow: !!document.querySelector('#view-learn .audio-track-row'),
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   events: {
     recordStarted: evs.filter(e => e.name === 'audio_track_record_started').length,
@@ -253,9 +257,11 @@ return {
   errors: window.__errors || []
 };
 """)
-        if not (result["view"] == "learn" and result["hasPanel"] and len(result["audioTracks"]) == 1
-                and result["audioTracks"][0]["name"].startswith("原声参考")
-                and result["refId"] == result["audioTracks"][0]["id"]
+        if not (result["view"] == "learn" and result["hasPanel"] and len(result["audioTracks"]) == 0
+                and result["referenceAudio"] and result["referenceAudio"]["id"] == "reference-audio"
+                and result["referenceAudio"]["blobKey"] and result["referenceAudio"]["name"]
+                and result["refId"] == result["referenceAudio"]["id"]
+                and result["trackCount"] == "0" and not result["hasAudioRow"]
                 and result["importEvent"] and result["importEvent"]["input"].get("context") == "planner_audio"
                 and not result["errors"]):
             raise AssertionError("录音原声进入音轨实验室异常: %r" % (result,))

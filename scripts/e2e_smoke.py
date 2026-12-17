@@ -383,7 +383,7 @@ const firstRow = document.querySelector('.project-section-row');
 if (!firstRow) throw new Error('找不到乐段行');
 const toggles = Array.from(firstRow.querySelectorAll('.project-section-track-toggle input'));
 const baseTracks = ['主旋律', '和弦', '贝斯', '鼓组'];
-if (toggles.length !== 5) throw new Error('乐段轨道开关数量不是 5（4 软音源 + 自动导入原声）: ' + toggles.length);
+if (toggles.length !== 4) throw new Error('乐段轨道开关数量不是 4: ' + toggles.length);
 if (baseTracks.some(name => !toggles.some(cb => (cb.getAttribute('aria-label') || '').includes(name)))) throw new Error('乐段基础乐器开关缺失');
 const drumsToggle = toggles.find(cb => (cb.getAttribute('aria-label') || '').includes('鼓组'));
 if (!drumsToggle) throw new Error('找不到乐段鼓组开关');
@@ -459,20 +459,19 @@ return { ok: ok ? { input: ok.input, output: ok.output } : null, fail: fail ? { 
         stems_btn = sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '导出分轨')")
         if not stems_btn:
             raise AssertionError("缺少“导出分轨”按钮")
-        removed_auto = sync("""
-const rows = Array.from(document.querySelectorAll('.audio-track-row'));
-const autoRow = rows.find(r => (r.textContent || '').includes('原声参考 · demo-4536251.wav'));
-if (!autoRow) throw new Error('缺少自动导入的原声参考音轨');
-const details = autoRow.querySelector('.audio-track-props');
-if (details) details.open = true;
-const removeBtn = Array.from(autoRow.querySelectorAll('button')).find(b => b.textContent.trim() === '删除');
-if (!removeBtn) throw new Error('找不到原声音轨删除按钮');
-removeBtn.click();
-return true;
+        ref_only = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+return {
+  hasReference: !!(project && project.referenceAudio && project.referenceAudio.blobKey),
+  audioTrackCount: project && project.audioTracks ? project.audioTracks.length : -1,
+  audioRowCount: document.querySelectorAll('.audio-track-row').length
+};
 """)
-        time.sleep(0.4)
-        if not removed_auto:
-            raise AssertionError("自动导入原声音轨清理失败")
+        if not (ref_only["hasReference"] and ref_only["audioTrackCount"] == 0 and ref_only["audioRowCount"] == 0):
+            raise AssertionError("原声轨不应混入下方自定义音轨的时间轴: %r" % (ref_only,))
         upload_file(".project-audio-file-input", str(ROOT / "prototype" / "assets" / "audio" / "interval-major-third.wav"))
         imported = None
         import_fail = None

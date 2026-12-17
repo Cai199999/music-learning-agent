@@ -2480,6 +2480,9 @@
     if (snapshot.mix) project.mix = JSON.parse(JSON.stringify(snapshot.mix));
     if (snapshot.mastering) project.mastering = JSON.parse(JSON.stringify(snapshot.mastering));
     if (snapshot.audioTracks) project.audioTracks = JSON.parse(JSON.stringify(snapshot.audioTracks));
+    if (Object.prototype.hasOwnProperty.call(snapshot, 'referenceAudio')) {
+      project.referenceAudio = snapshot.referenceAudio ? JSON.parse(JSON.stringify(snapshot.referenceAudio)) : null;
+    }
     if (snapshot.synthTracks) project.synthTracks = JSON.parse(JSON.stringify(snapshot.synthTracks));
     if (typeof snapshot.tempo === 'number') project.tempo = snapshot.tempo;
     if (snapshot.key) project.key = snapshot.key;

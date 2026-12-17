@@ -3,9 +3,9 @@
 扒谱复刻练习 E2E（真实 UI）：
 
 - 路线规划页上传原声 → 本地分析 → “把这段原声放进音轨实验室并开始扒谱”
-- 复用 8 小节实验室已有音轨实验室：原声作为音频轨参考，不出现 AI 选项/候选确认面板
+- 复用学习页音轨实验室：原声作为独立原声轨（不混入用户自定义音轨），不出现 AI 选项/候选确认面板
 - 循环听原声 → 添加内置软音源/导入复刻音轨 → 只听我的复刻 → 原声与复刻一起听
-- 校验事件 transcription_practice_played、音频轨复用与 0 JS 错误
+- 校验事件 transcription_practice_played、原声轨/自定义音轨分离、刷新恢复与 0 JS 错误
 
 用法：python3 scripts/e2e_transcription.py [--base-url http://127.0.0.1:5183]
 """
@@ -163,7 +163,8 @@ const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks')
-  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+  && !!(project && project.referenceAudio && project.referenceAudio.blobKey && project.referenceAudio.id === 'reference-audio')
+  && !!document.querySelector('.transcription-practice-reference-select');
 """):
                 break
             time.sleep(0.3)
@@ -177,31 +178,44 @@ const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input &&
 return {
   view: st.view,
   audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
+  referenceAudio: project && project.referenceAudio ? {
+    id: project.referenceAudio.id, name: project.referenceAudio.name,
+    fileName: project.referenceAudio.fileName, blobKey: project.referenceAudio.blobKey
+  } : null,
   refId: panel ? panel.getAttribute('data-reference-track-id') : '',
+  refName: panel ? panel.getAttribute('data-reference-name') : '',
   trackCount: panel ? panel.getAttribute('data-track-count') : '',
   listened: panel ? panel.getAttribute('data-listened-reference') : '',
   attemptMaterial: panel ? panel.getAttribute('data-attempt-material') : '',
   hasSelect: !!document.querySelector('.transcription-practice-reference-select'),
+  selectText: (document.querySelector('.transcription-practice-reference-select') || {}).textContent || '',
+  hasAudioRow: !!document.querySelector('#view-learn .audio-track-row'),
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   errors: window.__errors || []
 };
 """)
-        if not (practice0["view"] == "learn" and len(practice0["audioTracks"]) == 1
-                and practice0["audioTracks"][0]["name"].startswith("原声参考")
-                and practice0["refId"] == practice0["audioTracks"][0]["id"]
-                and practice0["trackCount"] == "1" and practice0["listened"] == "false"
-                and practice0["hasSelect"]
+        if not (practice0["view"] == "learn" and len(practice0["audioTracks"]) == 0
+                and practice0["referenceAudio"]
+                and practice0["referenceAudio"]["name"] == "demo-4536251.wav"
+                and practice0["referenceAudio"]["fileName"] == "demo-4536251.wav"
+                and practice0["referenceAudio"]["blobKey"]
+                and practice0["refId"] == practice0["referenceAudio"]["id"] == "reference-audio"
+                and practice0["refName"] == "demo-4536251.wav"
+                and practice0["trackCount"] == "0" and practice0["listened"] == "false"
+                and practice0["hasSelect"] and "demo-4536251.wav" in practice0["selectText"]
+                and not practice0["hasAudioRow"]
                 and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "planner_audio"
+                and practice0["importEvent"]["output"].get("referenceAudioId") == "reference-audio"
                 and not practice0["hasOldGuided"] and not practice0["errors"]):
-            raise AssertionError("原声未正确进入音轨实验室/练习面板异常: %r" % (practice0,))
+            raise AssertionError("原声未正确成为独立原声轨/自定义音轨区应为空: %r" % (practice0,))
 
         # 3.5 刷新页面后原声仍从 IndexedDB 恢复为学习页音轨，且音轨实验室始终可见
         sync("location.reload(); return true;")
         time.sleep(1.5)
         deadline = time.time() + 15
         while time.time() < deadline:
-            if sync("return document.querySelectorAll('#view-learn .audio-track-row').length === 1;"):
+            if sync("return !!document.querySelector('#view-learn .transcription-practice-reference-select');"):
                 break
             time.sleep(0.3)
         reloaded = sync("""
@@ -214,19 +228,21 @@ const row = document.querySelector('#view-learn .audio-track-row');
 return {
   view: st.view,
   audioTracks: project ? project.audioTracks.map(t => ({ name: t.name, blobKey: t.blobKey })) : [],
+  referenceAudio: project && project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, blobKey: project.referenceAudio.blobKey } : null,
   labVisible: !!lab && !lab.classList.contains('focus-suppressed'),
   rowCount: document.querySelectorAll('#view-learn .audio-track-row').length,
-  rowText: row ? row.textContent : '',
+  selectText: (document.querySelector('#view-learn .transcription-practice-reference-select') || {}).textContent || '',
   errors: window.__errors || []
 };
 """)
-        if not (reloaded["view"] == "learn" and len(reloaded["audioTracks"]) == 1
-                and reloaded["audioTracks"][0]["name"].startswith("原声参考")
-                and reloaded["audioTracks"][0]["blobKey"]
-                and reloaded["labVisible"] and reloaded["rowCount"] == 1
-                and "原声参考" in reloaded["rowText"]
+        if not (reloaded["view"] == "learn" and len(reloaded["audioTracks"]) == 0
+                and reloaded["referenceAudio"] and reloaded["referenceAudio"]["id"] == "reference-audio"
+                and reloaded["referenceAudio"]["name"] == "demo-4536251.wav"
+                and reloaded["referenceAudio"]["blobKey"]
+                and reloaded["labVisible"] and reloaded["rowCount"] == 0
+                and "demo-4536251.wav" in reloaded["selectText"]
                 and not reloaded["errors"]):
-            raise AssertionError("刷新后学习页音轨未恢复/音轨实验室未默认显示: %r" % (reloaded,))
+            raise AssertionError("刷新后学习页原声轨未恢复/音轨实验室未默认显示: %r" % (reloaded,))
 
         # 4. 只循环听原声（隔离播放）
         sync("document.querySelector('.transcription-practice-listen-reference').click(); return true;")
@@ -292,7 +308,7 @@ const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}')
 const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const p = keys.length ? st.projects[keys[0]] : null;
-return !!(p && p.audioTracks && p.audioTracks.length >= 2);
+return !!(p && p.audioTracks && p.audioTracks.length >= 1);
 """):
                 break
             time.sleep(0.3)
@@ -313,7 +329,7 @@ return {
   errors: window.__errors || []
 };
 """)
-        if not (both["audioTracks"] == 2 and both["trackCount"] == "2" and both["mode"] == "both"
+        if not (both["audioTracks"] == 1 and both["trackCount"] == "1" and both["mode"] == "both"
                 and both["event"] and both["event"]["input"].get("mode") == "both"
                 and both["event"]["output"].get("attemptAudioTracks") == 1
                 and both["event"]["output"].get("synthTracks") == 1
@@ -339,7 +355,7 @@ return {
         print(json.dumps({
             "plannerAnalysis": {"bridgeRemoved": True, "melodyCount": analysis_ui["melodyCount"]},
             "practice": {
-                "reference": practice0["audioTracks"][0],
+                "reference": practice0["referenceAudio"],
                 "listenReference": listen_ref["event"]["input"],
                 "listenAttempt": attempt1["event"]["output"],
                 "listenBoth": both["event"]["output"],

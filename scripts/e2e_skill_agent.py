@@ -265,7 +265,8 @@ const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return !!document.querySelector('#view-learn .transcription-practice')
-  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+  && !!(project && project.referenceAudio && project.referenceAudio.blobKey)
+  && !!document.querySelector('.transcription-practice-reference-select');
 """):
                 break
             time.sleep(0.3)
@@ -282,6 +283,7 @@ return {
   hasPanel: !!panel,
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
   referenceTrackId: panel ? panel.getAttribute('data-reference-track-id') : '',
+  referenceAudio: project && project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, blobKey: project.referenceAudio.blobKey } : null,
   audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   errors: window.__errors || []
@@ -289,9 +291,11 @@ return {
 """)
         if not (practice_loaded["view"] == "learn" and practice_loaded["hasPanel"]
                 and not practice_loaded["hasOldGuided"]
-                and len(practice_loaded["audioTracks"]) == 1
-                and practice_loaded["audioTracks"][0]["name"].startswith("原声参考")
-                and practice_loaded["referenceTrackId"] == practice_loaded["audioTracks"][0]["id"]
+                and len(practice_loaded["audioTracks"]) == 0
+                and practice_loaded["referenceAudio"] and practice_loaded["referenceAudio"]["id"] == "reference-audio"
+                and practice_loaded["referenceAudio"]["name"]
+                and practice_loaded["referenceAudio"]["blobKey"]
+                and practice_loaded["referenceTrackId"] == practice_loaded["referenceAudio"]["id"]
                 and practice_loaded["importEvent"] and practice_loaded["importEvent"]["input"].get("context") == "planner_audio"
                 and not practice_loaded["errors"]):
             raise AssertionError("参考乐段进入音轨实验室扒谱练习异常: %r" % (practice_loaded,))
@@ -325,7 +329,7 @@ return {
                 "referenceEvent": loaded["event"],
                 "practice": {
                     "view": practice_loaded["view"],
-                    "referenceTrack": practice_loaded["audioTracks"][0],
+                    "referenceTrack": practice_loaded["referenceAudio"],
                     "importContext": practice_loaded["importEvent"]["input"].get("context")
                 }
             }

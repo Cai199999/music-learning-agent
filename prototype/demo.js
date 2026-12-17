@@ -632,7 +632,7 @@
     const hasContent = function (key) {
       const p = state.projects[key];
       if (!p) return false;
-      return !!(((p.audioTracks || []).length) || ((p.synthTracks || []).length) ||
+      return !!((p.referenceAudio && p.referenceAudio.blobKey) || ((p.audioTracks || []).length) || ((p.synthTracks || []).length) ||
         (p.tracks && Array.isArray(p.tracks.melody) && p.tracks.melody.length) ||
         (Array.isArray(p.versions) && p.versions.length));
     };
@@ -678,6 +678,54 @@
     return project;
   }
 
+  // 旧数据迁移：把此前混在用户 audioTracks 里的“原声参考”移到独立原声轨 referenceAudio
+  function ensureProjectReferenceAudio(project) {
+    if (!project || typeof project !== 'object') return false;
+    const tracks = Array.isArray(project.audioTracks) ? project.audioTracks : [];
+    const marker = project.plannerAudioImportedKey || '';
+    const refs = tracks.filter(function (track) {
+      if (!track) return false;
+      if (marker && track.blobKey === marker) return true;
+      return typeof track.name === 'string' && track.name.indexOf('原声参考 · ') === 0;
+    });
+    if (!refs.length) {
+      if (project.referenceAudio && !project.referenceAudio.id && project.referenceAudio.blobKey) {
+        project.referenceAudio.id = 'reference-audio';
+        return true;
+      }
+      return false;
+    }
+    const first = refs[0];
+    if (!project.referenceAudio || !project.referenceAudio.blobKey) {
+      const rawName = first.fileName || String(first.name || '').replace(/^原声参考 · /, '') || '参考音频';
+      project.referenceAudio = {
+        id: 'reference-audio',
+        name: rawName,
+        fileName: rawName,
+        role: 'reference',
+        kind: first.kind || 'instrument',
+        source: first.source || 'import',
+        blobKey: first.blobKey,
+        mimeType: first.mimeType || 'audio/*',
+        sourceDurationSec: first.sourceDurationSec || first.durationSec || 1,
+        offsetSec: first.offsetSec || 0,
+        durationSec: first.durationSec || first.sourceDurationSec || 1,
+        startBar: first.startBar || 0,
+        startStep: first.startStep || 0,
+        fadeInSec: first.fadeInSec || 0,
+        fadeOutSec: first.fadeOutSec || 0,
+        createdAt: first.createdAt || new Date().toISOString()
+      };
+    }
+    const refIds = {};
+    refs.forEach(function (t) { refIds[t.id] = true; });
+    project.audioTracks = tracks.filter(function (t) { return !t || !refIds[t.id]; });
+    if (!project.plannerAudioImportedKey) project.plannerAudioImportedKey = first.blobKey || 'reference';
+    // 清理旧参考轨在 mix / sections 里的残留通道，只保留用户自定义音轨
+    DEMO.ensureProjectDesign(project);
+    return true;
+  }
+
   function getProject() {
     migrateSystemLessonProjects();
     const key = currentProjectKey();
@@ -692,6 +740,7 @@
       });
     }
     DEMO.ensureProjectDesign(state.projects[key]);
+    ensureProjectReferenceAudio(state.projects[key]);
     const activeCtx = activeContext();
     maybeImportPlannerAudioTrack(state.projects[key], activeCtx.type === 'route' ? activeCtx.route : null);
     return state.projects[key];
@@ -2673,11 +2722,10 @@
   // 扒谱复刻练习：复用 8 小节实验室已有音轨/音源——先听原声，再自己动手复刻，最后对比
   function ensureTranscriptionPracticeState(project) {
     if (!project || typeof project !== 'object') return { projectId: '', referenceTrackId: '', listenedReference: false, compared: false, activeMode: '' };
-    const tracks = project.audioTracks || [];
     if (transcriptionPracticeState.projectId !== project.id) {
       transcriptionPracticeState = {
         projectId: project.id,
-        referenceTrackId: tracks[0] ? tracks[0].id : '',
+        referenceTrackId: '',
         listenedReference: false,
         compared: false,
         activeMode: ''
@@ -2711,7 +2759,7 @@
     const st = ensureTranscriptionPracticeState(project);
     const ref = practiceReferenceTrack(project);
     if (!ref) {
-      toast('先在音轨实验室导入或录制一段原声，作为原声参考轨');
+      toast('还没有原声轨：先在“从这里开始”上传/录制原声并生成学习计划，原声会自动出现在这里');
       return false;
     }
     const attempt = practiceAttemptSummary(project);
@@ -2808,11 +2856,10 @@
   }
 
   function hasPlannerReferenceTrack(project, source) {
-    return (project.audioTracks || []).some(function (track) {
-      if (!track) return false;
-      if (source.blobKey && track.blobKey === source.blobKey) return true;
-      return typeof track.name === 'string' && track.name.indexOf('原声参考 · ') === 0;
-    });
+    const ref = project && project.referenceAudio;
+    if (!ref || typeof ref !== 'object' || !ref.blobKey) return false;
+    if (source && source.blobKey) return ref.blobKey === source.blobKey;
+    return false;
   }
 
   function maybeImportPlannerAudioTrack(project, route) {
@@ -2823,7 +2870,6 @@
       project.plannerAudioImportedKey = project.plannerAudioImportedKey || source.blobKey || 'existing';
       return;
     }
-    if (project.plannerAudioImportedKey && (!source.blobKey || project.plannerAudioImportedKey === source.blobKey)) return;
     if (pendingPlannerAudioImports[project.id]) return;
     pendingPlannerAudioImports[project.id] = true;
     const readStored = source.blobKey && AUDIO_STORE
@@ -2846,34 +2892,47 @@
     }).then(function (info) {
       const blob = info.blob;
       const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, info.durationSec || 1));
-      const sourceName = source.fileName;
+      const sourceName = String(source.fileName || '参考音频').slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH);
       const blobKey = source.blobKey || (AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createBlobKey('planner') : 'planner-' + Date.now());
       const persist = AUDIO_STORE ? AUDIO_STORE.put(blobKey, blob) : Promise.resolve();
       return persist.then(function () {
         if (route.audio && !route.audio.blobKey) route.audio.blobKey = blobKey;
         if (!source.blobKey && state.planner && state.activeRouteId === route.id) state.planner.audioBlobKey = blobKey;
-        const res = DEMO.addProjectAudioTrack(project, {
-          name: ('原声参考 · ' + sourceName).slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
+        project.referenceAudio = {
+          id: 'reference-audio',
+          name: sourceName,
+          fileName: sourceName,
+          role: 'reference',
           kind: 'instrument',
           source: 'import',
           blobKey: blobKey,
           mimeType: blob.type || 'audio/*',
-          fileName: sourceName,
           sourceDurationSec: durationSec,
+          offsetSec: 0,
           durationSec: durationSec,
           startBar: 0,
-          startStep: 0
-        });
-        if (!res.changed) throw new Error(res.reason || '无法把参考原声加入音轨');
+          startStep: 0,
+          fadeInSec: 0,
+          fadeOutSec: 0,
+          createdAt: new Date().toISOString()
+        };
         project.plannerAudioImportedKey = blobKey;
-        ensureTranscriptionPracticeState(project).referenceTrackId = res.track.id;
+        ensureTranscriptionPracticeState(project).referenceTrackId = project.referenceAudio.id;
         logEvent('audio_track_imported', {
           input: { projectId: project.id, fileName: sourceName, sizeBytes: blob.size || 0, mimeType: blob.type || '', context: 'planner_audio' },
-          output: { trackId: res.track.id, durationSec: durationSec, audioTrackCount: project.audioTracks.length, blobKey: blobKey, persisted: AUDIO_STORE ? AUDIO_STORE.isPersistent() : false }
+          output: {
+            referenceAudioId: project.referenceAudio.id,
+            trackId: project.referenceAudio.id,
+            referenceName: sourceName,
+            durationSec: durationSec,
+            audioTrackCount: (project.audioTracks || []).length,
+            blobKey: blobKey,
+            persisted: AUDIO_STORE ? AUDIO_STORE.isPersistent() : false
+          }
         });
         save();
         renderActive();
-        toast('已把上传/录制的原声放入音轨实验室：原声参考 · ' + sourceName);
+        toast('已把上传/录制的原声设为原声轨：' + sourceName);
       });
     }).catch(function (err) {
       pendingPlannerAudioImports[project.id] = false;
@@ -2883,7 +2942,7 @@
 
   function renderTranscriptionPracticePanel(project) {
     const st = ensureTranscriptionPracticeState(project);
-    const tracks = project.audioTracks || [];
+    const userTracks = project.audioTracks || [];
     const ref = practiceReferenceTrack(project);
     const attempt = practiceAttemptSummary(project);
     const steps = TRANSCRIPTION_PRACTICE_MODEL
@@ -2891,52 +2950,41 @@
       : { listenedReference: false, hasAttemptMaterial: false, compared: false };
     const box = el('div', 'transcription-practice transcription-practice-compact');
     box.setAttribute('data-reference-track-id', ref ? ref.id : '');
+    box.setAttribute('data-reference-name', ref ? (ref.name || ref.fileName || '') : '');
     box.setAttribute('data-attempt-material', String(steps.hasAttemptMaterial));
     box.setAttribute('data-listened-reference', String(steps.listenedReference));
     box.setAttribute('data-compared', String(steps.compared));
-    box.setAttribute('data-track-count', String(tracks.length));
+    box.setAttribute('data-track-count', String(userTracks.length));
     box.setAttribute('data-active-mode', st.activeMode || '');
-    box.appendChild(el('h4', '', '原声对比（听原声 / 我的复刻 / 一起听）'));
-    if (!tracks.length) {
-      box.appendChild(el('p', 'transcription-practice-empty', '先导入或录一条原声轨，再对比复刻。'));
+    box.appendChild(el('h4', '', '原声轨（听原声 / 听我的复刻 / 一起听）'));
+    if (!ref) {
+      box.appendChild(el('p', 'transcription-practice-empty',
+        '还没有原声轨：从“从这里开始”上传/录制原声并生成学习计划后，原声会自动出现在这里；下方音轨实验室用于添加你的自定义音轨。'));
       return box;
     }
     const refRow = el('div', 'transcription-practice-reference-row');
-    refRow.appendChild(el('label', '', '原声参考：'));
+    refRow.appendChild(el('label', '', '原声轨：'));
     const select = document.createElement('select');
     select.className = 'transcription-practice-reference-select';
-    select.setAttribute('aria-label', '选择原声参考音频轨');
-    tracks.forEach(function (track) {
-      const option = document.createElement('option');
-      option.value = track.id;
-      option.textContent = track.name + '（' + AUDIO_TRACK_MODEL.formatSeconds(track.durationSec) + '）';
-      select.appendChild(option);
-    });
-    select.value = st.referenceTrackId;
-    select.addEventListener('change', function () {
-      transcriptionPracticeState.referenceTrackId = select.value;
-      transcriptionPracticeState.listenedReference = false;
-      transcriptionPracticeState.compared = false;
-      transcriptionPracticeState.activeMode = '';
-      audio.stop();
-      audio.stopMetronome();
-      save();
-      renderActive();
-      toast('已切换原声参考轨：' + (TRANSCRIPTION_PRACTICE_MODEL.findReferenceTrack(project, select.value) || {}).name);
-    });
+    select.setAttribute('aria-label', '原声轨');
+    const option = document.createElement('option');
+    option.value = ref.id;
+    option.textContent = (ref.name || ref.fileName || '原声') + '（' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec) + '）';
+    select.appendChild(option);
+    select.value = ref.id;
     refRow.appendChild(select);
     const actions = el('div', 'transcription-practice-actions');
     const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 听原声');
     listenRef.type = 'button';
-    listenRef.title = '只循环播放选中的原声参考轨';
+    listenRef.title = '只循环播放工程的原声轨';
     listenRef.addEventListener('click', function () { playTranscriptionPractice(project, 'reference'); });
     const listenAttempt = el('button', 'ghost small transcription-practice-listen-attempt', '▶ 听我的复刻');
     listenAttempt.type = 'button';
-    listenAttempt.title = '静音原声参考，只循环播放其他音轨/软音源/旋律/和弦/贝斯/鼓组';
+    listenAttempt.title = '不播放原声轨，只循环播放自定义音轨/软音源/旋律/和弦/贝斯/鼓组';
     listenAttempt.addEventListener('click', function () { playTranscriptionPractice(project, 'attempt'); });
     const listenBoth = el('button', 'ghost small transcription-practice-listen-both', '▶ 一起听');
     listenBoth.type = 'button';
-    listenBoth.title = '同时循环播放原声与你的复刻，检查差异';
+    listenBoth.title = '同时循环播放原声轨与你的复刻，检查差异';
     listenBoth.addEventListener('click', function () { playTranscriptionPractice(project, 'both'); });
     const stopBtn = el('button', 'ghost small transcription-practice-stop', '⏹ 停止');
     stopBtn.type = 'button';
@@ -5551,11 +5599,18 @@
       const p = state.projects[key];
       if (!p || found) return;
       scanTracks(p.audioTracks);
+      if (p.referenceAudio && p.referenceAudio.blobKey === blobKey) found = true;
       (p.versions || []).forEach(function (version) {
-        if (version && version.snapshot) scanTracks(version.snapshot.audioTracks);
+        if (version && version.snapshot) {
+          scanTracks(version.snapshot.audioTracks);
+          if (version.snapshot.referenceAudio && version.snapshot.referenceAudio.blobKey === blobKey) found = true;
+        }
       });
     });
-    if (state.showcase && state.showcase.snapshot) scanTracks(state.showcase.snapshot.audioTracks);
+    if (state.showcase && state.showcase.snapshot) {
+      scanTracks(state.showcase.snapshot.audioTracks);
+      if (state.showcase.snapshot.referenceAudio && state.showcase.snapshot.referenceAudio.blobKey === blobKey) found = true;
+    }
     (state.routes || []).forEach(function (route) {
       if (route && route.audio && route.audio.blobKey === blobKey) found = true;
     });
@@ -5754,8 +5809,8 @@
   // 录音 / 导入音频轨面板（Phase B / B1 + 时间轴自由度增强）
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
-    wrap.appendChild(el('h4', '', '音轨实验室（录音 / 导入音频轨 · 扒谱复刻 · 时间轴编辑）'));
-    wrap.appendChild(el('p', 'demo-fine', '音频二进制只保存在本机浏览器 IndexedDB，不上传；工程 JSON 只保存元数据与 blobKey。可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条音频轨，然后直接拖动波形移动位置、拖动左右手柄裁剪，或微调起始小节/格、裁剪起点/时长/淡入淡出；在上方乐段行还能按乐段开启/关闭该音频轨，并可在调音台里混音；所有音频轨与软音源轨都在同一条时间轴/竖线上，按添加顺序上下排列；需要“添加音轨”时在时间轴下方直接选择内置软音源轨（不导入音频）。'));
+    wrap.appendChild(el('h4', '', '音轨实验室（我的自定义音轨：录音 / 导入 / 软音源 · 时间轴编辑）'));
+    wrap.appendChild(el('p', 'demo-fine', '原声轨单独在上方作为参考播放/对比；这里是你的自定义音轨与软音源，共用一个时间轴并进入作品输出。音频二进制只保存在本机浏览器 IndexedDB，不上传；可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条自定义音频轨，拖动波形移动位置、拖左右手柄裁剪，或展开“属性”微调。'));
     wrap.appendChild(renderTranscriptionPracticePanel(project));
 
     const actions = el('div', 'project-audio-actions');
@@ -5900,7 +5955,7 @@
 
     const list = project.audioTracks || [];
     if (!list.length) {
-      wrap.appendChild(el('p', 'demo-fine', '还没有音频轨。可以先“开始录音”或“导入音频文件”；导入后会出现波形时间轴，可拖动、裁剪、复制、替换音频源。'));
+      wrap.appendChild(el('p', 'demo-fine', '还没有自定义音轨。原声轨在上方单独播放/对比；这里可以“开始录音”“导入音频文件”或添加软音源轨作为你的复刻。'));
     }
     const barSec = AUDIO_TRACK_MODEL.barSeconds(project.tempo);
     const stepSec = barSec / 8;

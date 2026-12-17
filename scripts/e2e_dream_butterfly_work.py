@@ -389,7 +389,8 @@ const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 return document.querySelector('#view-learn .transcription-practice')
-  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+  && !!(project && project.referenceAudio && project.referenceAudio.blobKey)
+  && !!document.querySelector('.transcription-practice-reference-select');
 """):
                 break
             time.sleep(0.3)
@@ -407,7 +408,8 @@ return {
     chords: project.tracks.chords.slice(), bass: project.tracks.bass.slice(),
     melodyCount: project.tracks.melody.length,
     versions: (project.versions || []).map(v => v.note), source: project.source || '',
-    audioTracks: project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source }))
+    audioTracks: project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })),
+    referenceAudio: project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, source: project.referenceAudio.source, blobKey: project.referenceAudio.blobKey } : null
   } : null,
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   practicePanel: panel ? {
@@ -425,15 +427,18 @@ return {
   view: st.view
 };
 """)
-        if not (project_initial["project"] and len(project_initial["project"]["audioTracks"]) == 1
-                and project_initial["project"]["audioTracks"][0]["name"].startswith("原声参考")
-                and project_initial["project"]["audioTracks"][0]["source"] == "import"
+        if not (project_initial["project"] and len(project_initial["project"]["audioTracks"]) == 0
+                and project_initial["project"]["referenceAudio"]
+                and project_initial["project"]["referenceAudio"]["id"] == "reference-audio"
+                and project_initial["project"]["referenceAudio"]["name"]
+                and project_initial["project"]["referenceAudio"]["source"] == "import"
+                and project_initial["project"]["referenceAudio"]["blobKey"]
                 and project_initial["importEvent"] and project_initial["importEvent"]["input"].get("context") == "planner_audio"
                 and project_initial["practicePanel"]
-                and project_initial["practicePanel"]["refId"] == project_initial["project"]["audioTracks"][0]["id"]
+                and project_initial["practicePanel"]["refId"] == project_initial["project"]["referenceAudio"]["id"]
                 and project_initial["practicePanel"]["listened"] == "true"
                 and practice_event["input"].get("mode") == "reference"
-                and practice_event["input"].get("referenceTrackId") == project_initial["project"]["audioTracks"][0]["id"]
+                and practice_event["input"].get("referenceTrackId") == project_initial["project"]["referenceAudio"]["id"]
                 and project_initial["view"] == "learn"
                 and project_initial["route"]
                 and project_initial["route"]["sourceText"] == INSPIRATION_TEXT
@@ -598,9 +603,9 @@ return {
 };
 """)
         rec_tracks = [t for t in rec_state["audioTracks"] if t["source"] == "recording"]
-        if not (len(rec_state["audioTracks"]) == 2 and len(rec_tracks) == 1
-                and rec_tracks[0]["blobKey"] and recorded["output"].get("audioTrackCount") == 2
-                and rec_state["audioTrackRows"] >= 2):
+        if not (len(rec_state["audioTracks"]) == 1 and len(rec_tracks) == 1
+                and rec_tracks[0]["blobKey"] and recorded["output"].get("audioTrackCount") == 1
+                and rec_state["audioTrackRows"] >= 1):
             raise AssertionError("工程录音阶段异常: %r" % (rec_state,))
         result["recording"] = {"event": recorded, "state": rec_state}
 
@@ -759,6 +764,7 @@ return {
     drums: project.tracks.drums,
     synthTracks: project.synthTracks.map(s => ({ id: s.id, name: s.name, instrument: s.instrument, pattern: s.pattern })),
     audioTracks: project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source, blobKey: t.blobKey, startBar: t.startBar, durationSec: t.durationSec })),
+    referenceAudio: project.referenceAudio ? { id: project.referenceAudio.id, name: project.referenceAudio.name, blobKey: project.referenceAudio.blobKey, durationSec: project.referenceAudio.durationSec } : null,
     mastering: project.mastering,
     sections: project.sections.map(s => ({ name: s.name, bars: s.bars, tracks: s.tracks }))
   } : null,

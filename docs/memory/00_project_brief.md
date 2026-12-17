@@ -1452,3 +1452,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 布局：`renderProjectStrip` 中音轨实验室移到工程小节概览之后、`乐段与配器` 之前，且 `addSectionNode` 不再对 `audio` 应用 `focus-suppressed`，所有课程都默认显示音轨实验室。
 - 状态：`state-model.js` 增加 `planner.audioBlobKey` 默认值并在 normalize 保留（空值/非字符串回退 `''`）；单测 `state-model-test.js` 覆盖。
 - 测试：`e2e_transcription.py` 增加刷新后从 IndexedDB 恢复原声音轨与音轨实验室可见断言；`e2e_learning_path.py` 增加课程切换时音轨实验室不被折叠断言；`npm test`、`npm run check`、`e2e_transcription`、`e2e_learning_path`、`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly_work`、`e2e_smoke`、`e2e_core_journey` 通过。
+
+### 2026-12-17 原声轨与用户自定义音轨分离
+
+- 问题：上方的“原声对比”和下方时间轴都在播放同一条原声，原声被混在 `project.audioTracks` 里，和用户自定义音轨/软音源/混音/导出混在一起。
+- 数据模型：`transcription-practice-model.js` 改为读取工程独立原声轨 `project.referenceAudio`（`id='reference-audio'`，带 `name/fileName/blobKey/durationSec`），不再从 `audioTracks` 解析参考轨；`summarizeAttempt`/`isolateProjectForPractice` 只把 `audioTracks` 当作用户自定义复刻；`reference`/`both` 隔离副本临时把 `referenceAudio` 注入副本的 `audioTracks` 并补默认混音通道，`attempt` 只保留自定义音轨，原工程不被修改。
+- 持久化与迁移：`maybeImportPlannerAudioTrack` 进入学习页时把规划页原声写入 `project.referenceAudio`（不再 `addProjectAudioTrack`），事件 `audio_track_imported` 仍带 `input.context='planner_audio'`，output 增加 `referenceAudioId/trackId/referenceName`；`ensureProjectReferenceAudio` 把旧数据里名称 `原声参考 · ` 或匹配 `plannerAudioImportedKey` 的音频轨迁移到 `referenceAudio` 并清理其混音/乐段通道；`isBlobKeyReferenced` 扫描 `referenceAudio`/快照引用；`applyProjectSnapshot` 同步恢复 `referenceAudio`。
+- 界面：上方 `renderTranscriptionPracticePanel` 标题改为“原声轨（听原声 / 听我的复刻 / 一起听）”，下拉显示原声文件名与时长（单条），仅作为原声轨；下方 `renderAudioTracksPanel` 标题明确为“我的自定义音轨”，时间轴只列 `audioTracks`/`synthTracks`，空态提示可录音/导入/添加软音源；原声轨不进入工程小节 `♪` 标签、乐段轨道开关、调音台或成品导出。
+- 测试：`transcription-practice-model-test.js` 重写为新模型；`e2e_transcription.py` 校验原声在 `referenceAudio`、下方 `.audio-track-row` 为 0、刷新恢复；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py`、`e2e_smoke.py` 同步（冒烟断言乐段开关恢复为 4 软音源轨、原声不进下方时间轴、上传自定义轨为 audio-1）；全部通过。
