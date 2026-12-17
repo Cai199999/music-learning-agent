@@ -1415,3 +1415,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 修复：`currentProjectKey()` 恢复为 `state.activeRouteId || 'system'`（已确认计划与系统路线共享同一份 8 小节工程，音轨/编辑跨课程保留）；新增 `migrateSystemLessonProjects()` 在无 activeRoute 时把 `system::*` 旧数据合并回 `system`，优先选择含真实编辑/音频轨/软音源/旋律/版本且最近更新的工程，避免空练习工程覆盖用户数据；工作区聚焦时若工程已有音频轨或软音源轨，`.project-audio-tracks` 面板强制保持可见，不被 `.focus-suppressed` 隐藏。
 - 课程切换差异化保留：右侧仍按课程切换 `data-focus` 聚焦面板（如混音课显示调音台、配器收起），并显示本课聚焦/路线灵感横幅与“显示全部工具”开关。
 - 测试：`e2e_learning_path.py` 课程切换断言改为校验焦点切换与共享 `system` 工程（不再要求独立 `system::*` 工程）；`npm test`、`e2e_learning_path` 通过。
+
+### 2026-12-17 音轨左侧收拢为“属性”下拉菜单
+
+- `demo.js`：音频轨行左侧只保留名称输入框 + `.audio-track-props` 下拉（summary“属性”），原平铺的类型、起始小节/格、◀1拍/1拍▶、裁剪起点、时长、淡入、淡出、复制音轨、替换音频、删除、元信息全部收进 `.audio-track-props-panel` 浮层；软音源轨行同样收拢为名称 + “属性”下拉（音色/音型/八度/删除/元信息）。
+- `demo.css`：多轨时间轴左列宽度由 `minmax(200px,260px)` 缩到 `minmax(160px,190px)`，名称输入缩窄；属性面板改为绝对定位浮层（宽 380px、可浮在时间轴上方，不把行撑宽），`.audio-timeline-stack` 允许浮层溢出。
+- 测试：既有音频轨/软音源轨 E2E（属性隐藏在下拉内仍可被脚本操作）通过：`npm test`、`npm run check`、`e2e_core_journey`、`e2e_smoke`、`e2e_transcription`。

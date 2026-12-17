@@ -5938,6 +5938,16 @@
         logEdit('name', nameInput.value, res);
       });
       controls.appendChild(nameInput);
+      const props = document.createElement('details');
+      props.className = 'audio-track-props';
+      const propsSummary = document.createElement('summary');
+      propsSummary.className = 'audio-track-props-summary';
+      propsSummary.textContent = '属性';
+      propsSummary.title = '展开调整音轨类型、起始位置、裁剪/淡入淡出、复制/替换/删除';
+      props.appendChild(propsSummary);
+      const propsPanel = el('div', 'audio-track-props-panel');
+      props.appendChild(propsPanel);
+      controls.appendChild(props);
 
       const kindSelect = document.createElement('select');
       kindSelect.className = 'audio-track-kind';
@@ -5953,9 +5963,9 @@
         const res = DEMO.updateProjectAudioTrack(project, track.id, { kind: kindSelect.value });
         logEdit('kind', kindSelect.value, res);
       });
-      controls.appendChild(kindSelect);
+      propsPanel.appendChild(kindSelect);
 
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '起始小节', ariaLabel: '第 ' + (index + 1) + ' 条音频轨起始小节',
         min: 1, max: project.bars, step: 1, value: track.startBar + 1,
         onChange: function (value) {
@@ -5963,7 +5973,7 @@
           logEdit('startBar', value - 1, res);
         }
       });
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '格(1–8)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨小节内位置',
         min: 1, max: 8, step: 1, value: track.startStep + 1,
         onChange: function (value) {
@@ -5990,9 +6000,9 @@
       nudgeRight.title = '右移 1 拍（2 个八分格，吸附网格）';
       nudgeRight.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨右移1拍');
       nudgeRight.addEventListener('click', function () { nudgePosition(2); });
-      controls.append(nudgeLeft, nudgeRight);
+      propsPanel.append(nudgeLeft, nudgeRight);
 
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '裁剪起点(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨裁剪起点',
         min: 0, max: Math.max(0, track.sourceDurationSec - AUDIO_TRACK_MODEL.MIN_CLIP_SEC), step: 0.05, value: track.offsetSec,
         onChange: function (value) {
@@ -6000,7 +6010,7 @@
           logEdit('offsetSec', value, res);
         }
       });
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '时长(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨时长',
         min: AUDIO_TRACK_MODEL.MIN_CLIP_SEC,
         max: Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, track.sourceDurationSec - track.offsetSec),
@@ -6010,7 +6020,7 @@
           logEdit('durationSec', value, res);
         }
       });
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '淡入(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡入',
         min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeInSec,
         onChange: function (value) {
@@ -6018,7 +6028,7 @@
           logEdit('fadeInSec', value, res);
         }
       });
-      appendAudioNumber(controls, {
+      appendAudioNumber(propsPanel, {
         label: '淡出(秒)', ariaLabel: '第 ' + (index + 1) + ' 条音频轨淡出',
         min: 0, max: Math.max(0, track.durationSec / 2), step: 0.05, value: track.fadeOutSec,
         onChange: function (value) {
@@ -6065,7 +6075,7 @@
         renderActive();
         toast('已复制音频轨：' + track.name + '（可拖动/裁剪新片段）');
       });
-      controls.appendChild(duplicateBtn);
+      propsPanel.appendChild(duplicateBtn);
 
       const replaceInput = makeHiddenAudioInput('audio-track-replace-input');
       replaceInput.setAttribute('aria-label', '第 ' + (index + 1) + ' 条音频轨替换音频输入');
@@ -6081,10 +6091,10 @@
         replaceInput.value = '';
         replaceInput.click();
       });
-      controls.append(replaceBtn, replaceInput);
+      propsPanel.append(replaceBtn, replaceInput);
 
       const span = AUDIO_TRACK_MODEL.trackSpanBars(track, project.tempo);
-      controls.appendChild(el('span', 'audio-track-meta',
+      propsPanel.appendChild(el('span', 'audio-track-meta',
         AUDIO_TRACK_MODEL.kindLabel(track.kind) + ' · 第 ' + (span.startBar + 1) + ' 小节第 ' + (track.startStep + 1) +
         ' 格起 · 覆盖第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) + ' 小节 · 源 ' +
         AUDIO_TRACK_MODEL.formatSeconds(track.sourceDurationSec) + ' · ' + track.source));
@@ -6107,7 +6117,7 @@
         renderActive();
         toast('已删除音频轨：' + track.name);
       });
-      controls.appendChild(removeBtn);
+      propsPanel.appendChild(removeBtn);
 
       // 8 小节时间轴：小节网格 + 可拖动/裁剪波形片段
       const lane = el('div', 'audio-track-timeline');
@@ -6212,6 +6222,16 @@
       logEdit('name', nameInput.value, res);
     });
     controls.appendChild(nameInput);
+    const props = document.createElement('details');
+    props.className = 'audio-track-props';
+    const propsSummary = document.createElement('summary');
+    propsSummary.className = 'audio-track-props-summary';
+    propsSummary.textContent = '属性';
+    propsSummary.title = '展开调整软音源音色、音型、八度或删除';
+    props.appendChild(propsSummary);
+    const propsPanel = el('div', 'audio-track-props-panel');
+    props.appendChild(propsPanel);
+    controls.appendChild(props);
 
     const instSelect = document.createElement('select');
     instSelect.className = 'soft-synth-instrument';
@@ -6227,7 +6247,7 @@
       const res = DEMO.updateProjectSynthTrack(project, track.id, { instrument: instSelect.value });
       logEdit('instrument', instSelect.value, res);
     });
-    controls.appendChild(instSelect);
+    propsPanel.appendChild(instSelect);
 
     const patSelect = document.createElement('select');
     patSelect.className = 'soft-synth-pattern';
@@ -6243,7 +6263,7 @@
       const res = DEMO.updateProjectSynthTrack(project, track.id, { pattern: patSelect.value });
       logEdit('pattern', patSelect.value, res);
     });
-    controls.appendChild(patSelect);
+    propsPanel.appendChild(patSelect);
 
     const octSelect = document.createElement('select');
     octSelect.className = 'soft-synth-octave';
@@ -6259,9 +6279,9 @@
       const res = DEMO.updateProjectSynthTrack(project, track.id, { octaveOffset: Number(octSelect.value) || 0 });
       logEdit('octaveOffset', Number(octSelect.value) || 0, res);
     });
-    controls.appendChild(octSelect);
+    propsPanel.appendChild(octSelect);
 
-    controls.appendChild(el('span', 'audio-track-meta',
+    propsPanel.appendChild(el('span', 'audio-track-meta',
       '软音源 · ' + SOFT_SYNTH_MODEL.instrumentLabel(track.instrument) + ' · ' +
       SOFT_SYNTH_MODEL.patternLabel(track.pattern) + ' · 跟随和弦自动伴奏'));
 
@@ -6278,7 +6298,7 @@
       renderActive();
       toast('已删除软音源轨：' + track.name);
     });
-    controls.appendChild(removeBtn);
+    propsPanel.appendChild(removeBtn);
 
     const totalSteps = project.bars * 8;
     const lane = el('div', 'audio-track-timeline synth-track-timeline');

@@ -3940,3 +3940,59 @@
 }
 .project-focus-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .project-focus-banner p { margin: 0; }
+
+/* 音频轨：左侧属性下拉菜单（避免所有参数平铺把时间轴挤窄） */
+.audio-timeline-stack { overflow: visible; }
+.audio-timeline-ruler-row,
+.audio-timeline-stack > .audio-track-row {
+  grid-template-columns: minmax(160px, 190px) minmax(0, 1fr);
+}
+.audio-timeline-stack .audio-track-controls {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+.audio-timeline-stack .audio-track-controls .audio-track-name {
+  width: 100px;
+  flex: 0 1 100px;
+}
+.audio-track-props { position: relative; flex: 0 0 auto; }
+.audio-track-props-summary {
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid rgba(140, 160, 200, 0.35);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #9ecbff;
+  background: rgba(10, 16, 30, 0.5);
+  user-select: none;
+  white-space: nowrap;
+}
+.audio-track-props-summary::-webkit-details-marker { display: none; }
+.audio-track-props-summary::after { content: ' ▾'; }
+.audio-track-props[open] .audio-track-props-summary::after { content: ' ▴'; }
+.audio-track-props-panel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  width: 380px;
+  max-width: min(72vw, 430px);
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgba(140, 160, 200, 0.4);
+  border-radius: 10px;
+  background: #0e1729;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+.audio-track-props-panel .audio-track-meta { flex-basis: 100%; }
+.audio-track-props-panel .audio-clip-handle { display: none; }
+
+.audio-timeline-stack .audio-track-controls .soft-synth-name {
+  width: 100px;
+  flex: 0 1 100px;
+}
