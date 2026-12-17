@@ -1861,6 +1861,10 @@
     headActions.appendChild(back);
     headActions.appendChild(el('span', 'llm-status ' + (llmStatus.available ? 'llm-on' : 'llm-off'), llmStatusText()));
     head.appendChild(headActions);
+    if (p.step === 1) {
+      shell.appendChild(renderStarterGuideCard());
+      shell.appendChild(renderExploreCard());
+    }
     shell.appendChild(head);
 
     const steps = el('div', 'planner-steps');
@@ -1869,11 +1873,7 @@
     });
     shell.appendChild(steps);
 
-    if (p.step === 1) {
-      renderPlannerMode(shell);
-      shell.appendChild(renderStarterGuideCard());
-      shell.appendChild(renderExploreCard());
-    }
+    if (p.step === 1) renderPlannerMode(shell);
     else if (p.step === 2) renderPlannerForm(shell);
     else if (p.step === 3) renderPlannerAnalysis(shell);
     else renderPlannerRoute(shell);

@@ -74,13 +74,15 @@ return {
   starterSteps: document.querySelectorAll('#view-planner .starter-guide .starter-step').length,
   hasExploreCard: !!document.querySelector('#view-planner .explore-card'),
   exploreButtons: document.querySelectorAll('#view-planner .explore-card .explore-pad-btn').length,
-  headerText: (document.querySelector('#view-planner h2') || {}).textContent || '',
+  headerText: (document.querySelector('#view-planner .planner-shell > .demo-section-head h2') || {}).textContent || '',
+  firstChildIsStarter: !!document.querySelector('#view-planner .planner-shell > .starter-guide:first-child'),
   errors: window.__errors || []
 };
 """)
         if not (started["view"] == "planner" and started["plannerStep"] == 1 and started["hasModeCards"]
                 and started["hasStarterGuide"] and started["starterSteps"] == 4
                 and started["hasExploreCard"] and started["exploreButtons"] >= 3
+                and started["firstChildIsStarter"]
                 and "学习计划" in started["headerText"] and not started["errors"]):
             raise AssertionError("空状态跳转“从这里开始”或新手引导/探索卡异常: %r" % (started,))
 
