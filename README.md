@@ -25,7 +25,7 @@
 - [工程化前收口与就绪评估](docs/theory/04_pre_engineering_readiness.md) — Phase 2→Phase 3 门槛盘点、质量门禁结果与工程化前待补清单
 - [歌曲制作五阶段演进计划](docs/theory/05_song_production_evolution_plan.md) — 词曲→编曲→录音→混音→母带：8 小节学习闭环、现状差距与 Phase A/B/C 路线
 - [平台定位 v1.0](docs/theory/06_platform_positioning_v1.md) — 第一版正式定位：音乐灵感捕获器 + 多邻国式学习平台（2026-12-16）
-- [学习效果验证方案（Phase 5 执行包）](docs/research/learning-validation-plan.md) — 含学习中心固定 30 题前测/后测独立卷操作说明
+- [学习效果验证方案（Phase 5 执行包）](docs/research/learning-validation-plan.md) — 含学习中心固定 30 题前测/后测独立卷操作说明与多参与者汇总分析脚本用法
 - [系统学习推进计划](docs/theory/09_systematic_learning_plan.md) — 五阶段技能树、掌握度证据、复习与阶段测评、8 小节到完整作品路线
 - [技法学习调度 Agent](docs/theory/08_skill_agent_orchestration.md) — 只读工具调度 Agent：查询其他音乐相似技法 + 组装具体学习计划（LLM 规划/回答 + 规则回退）
 - [项目简报](docs/memory/00_project_brief.md)
@@ -56,6 +56,8 @@ python3 scripts/test_audio_model_worker.py
 ```
 
 也可以使用 `npm test`（先跑 `npm run check` 项目完整性检查）、`npm run eval:audio`、`npm run eval:intent`、`npm run eval:intent:llm`（需自备 API Key）、`npm run e2e`（E2E 需要 geckodriver 与本地服务，或 `python3 scripts/e2e_smoke.py --server-cmd`）。
+
+**Phase 5 实验数据汇总**：收集参与者导出的学习效果报告/完整数据 JSON 后运行 `npm run aggregate:learning -- <导出目录> --out <输出目录>`（或 `node scripts/aggregate-learning-reports.js <文件或目录...> [--format md|json] [--strict]`）— 输出去标识化 `learning-validation-aggregate.json` 与 `learning-validation-report-v1.md`：前后测配对 t 检验（t/df/双侧 p）、分阶段/逐题正确率、掌握度/测验/作品/复习汇总、三条成功标准判定与数据质量警告；同一参与者多份导出自动取最新并警告，损坏文件可严格模式返回非 0。
 
 **v1.0 定位核心旅程 E2E**：`python3 scripts/e2e_core_journey.py --server-cmd`（或 `npm run e2e:journey`）— 从“灵感捕获/文字入口”开始，走通学习路线 → 8 小节实验室（词曲/编曲/录音音频轨/混音诊断/母带响度）→ 成品 WAV 与 DAW 交接包 → 数据导出与事件可追溯校验。
 

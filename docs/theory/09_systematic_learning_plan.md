@@ -116,6 +116,8 @@
 - 新增 `learning-model.buildLearningReport(state, options)`：汇总 overview/mastery/assessments/workStages/quiz/review/projects/activity/evidenceNotes，纯逻辑可复现
 - 学习中心新增“导出学习效果报告 JSON”按钮（`learning-report-<participantId>.json`），事件 `learning_report_exported`；本地完整导出也包含 `state.learning`
 - 已新增固定 30 题前测/后测独立卷：`buildValidationPaper / recordValidationPaperAnswer / submitValidationPaper / scoreValidationPaper / summarizeValidationPapers`，状态独立存于 `state.learning.validationPapers.pretest/posttest`，答完 30 题交卷锁定，两卷都交卷后解锁逐题解析与前后测对比；学习效果报告升级为 schemaVersion 2 并新增 `validation`（含 `comparison` 准确率差值与分阶段差值）
+- 已新增多参与者学习报告汇总脚本：`scripts/learning-report-aggregator.js`（纯逻辑：报告/完整数据导出解析、participantId 去重、前后测配对 t 检验、分阶段/逐题正确率、作品与复习过程汇总、成功标准判定、数据质量警告、Markdown 渲染）与 CLI `scripts/aggregate-learning-reports.js`（`npm run aggregate:learning -- <导出目录> [--out 目录] [--format md|json] [--strict]`），依赖现有报告字段与 `learning-model.buildLearningReport`
+- 仍待补充：作品盲评评分表模板与真实用户实验执行
 - 执行方案见 `docs/research/learning-validation-plan.md`（招募 5–10 名零基础用户、4–6 周、前测/后测、作品评分、指标定义、成功标准与数据导出方式）
 - 仍待执行：招募真实用户进行 4–6 周研究并按报告迭代
 

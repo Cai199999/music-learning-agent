@@ -1279,3 +1279,13 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` / `demo.css`：学习中心新增“前测 / 后测独立卷（固定 30 题）”卡片：两卷各自状态（未开始/进行中/已交卷）、展开后 30 题选项、进度与交卷按钮（不满 30 题禁用）、交卷后锁定答案并显示得分/分阶段正确率；两卷都交卷后解锁逐题解析（对/错+正确答案+解析）与“前后测对比”行；前测单独交卷仅显示分数并提示逐题解析待后测交卷后显示。学习报告导出事件输出新增 `validationPretestSubmitted/validationPosttestSubmitted`。
 - 测试：`learning-model-test.js` 增至 20 项（固定卷结构/不泄露答案/记录与交卷锁定/评分/两卷独立/前后测对比/报告 validation schemaVersion 2）；`state-model-test.js` 8 项与 `data-export-test.js` 4 项同步验证迁移与导出；`event-model-test.js` 覆盖新事件；`e2e_learning_path.py` 扩展真实 UI：前测答 24 对 6 错交卷锁定（80%）→ 后测全对交卷（100%）→ 对比 +20 个百分点 → 前测逐题解析解锁 → 报告 validation/quiz 分离校验，0 JS 错误。
 - 文档：`docs/research/learning-validation-plan.md`、`docs/theory/03_backend_contract_draft.md`、`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。
+
+### 2026-12-17 系统学习 Phase 5 实验工具：多参与者学习报告汇总分析脚本
+
+- 新增 `scripts/learning-report-aggregator.js`（纯逻辑、无依赖）：
+  - 输入解析：支持 `learning-report-*.json`（schemaVersion 1/2）与 `music-learning-data-*.json` 完整数据导出（复用 `learning-model.buildLearningReport` 转换，保留 exportedAt 作为 generatedAt），缺 participantId/旧版无 validation 给出明确警告；同一 participantId 多份导出按 generatedAt 保留最新并记录 `duplicate_participant`。
+  - 汇总：`aggregate.validation`（前测/后测交卷人数、配对样本均值/中位/最小最大变化、提升 ≥20pp 与后测 ≥80% 人数占比、配对 t 检验 mean/sd/t/df/双侧 p（内置正则化不完全 Beta 实现 Student-t 双侧 p，样本 <2/方差 0 等安全回退）、分阶段正确率、两卷都交卷后的逐题 30 题正确率对比）；`aggregate.mastery/checks/assessments/work/review/process`；作品完成按 8 小节+旋律+歌词+伴奏轨+混音诊断+成品 WAV 导出的可核查条件判定；`successCriteria` 三条达门槛判定；`dataQuality.warnings/errors/limitations`（含有效参与者 <5 人小样本警告、损坏文件列入 errors）。
+  - `renderMarkdown` 输出可复现中文报告（成功标准、前后测、分阶段/逐题、掌握度/作品、复习过程、参与者个体值、数据质量与局限）。
+- 新增 CLI `scripts/aggregate-learning-reports.js`：位置参数支持文件或目录（目录扫描 .json 并跳过 `learning-validation-aggregate.json`），`--out <目录>` 写出 `learning-validation-aggregate.json` + `learning-validation-report-v1.md`，`--format md|json` 输出 stdout，`--strict` 存在拒绝文件返回退出码 2，无有效报告返回 1；`package.json` 新增 `aggregate:learning` 并把聚合单测接入 `npm test`。
+- 测试：新增 `scripts/test-learning-report-aggregator.js` 5 项（配对 t 检验与已知 p 值/异常样本、报告与完整导出解析/损坏结构/旧版/缺 participantId、多参与者去重与全部汇总指标/逐题/警告、成功标准达标与 Markdown 章节、CLI 目录扫描/写文件/--strict/错误退出码）。
+- 文档：`docs/research/learning-validation-plan.md` 新增第 8 节脚本用法与口径，`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。

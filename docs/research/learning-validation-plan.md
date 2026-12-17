@@ -1,8 +1,8 @@
 # 系统学习效果验证方案（Phase 5 执行包）
 
 日期：2026-12-16
-状态：方案与数据采集工具已就绪，真实用户实验待执行
-关联：`prototype/learning-model.js`（学习效果报告）、`prototype/demo.js`（导出学习效果报告）、`docs/theory/09_systematic_learning_plan.md`
+状态：方案、数据采集工具与多参与者汇总分析脚本已就绪，真实用户实验待执行
+关联：`prototype/learning-model.js`（学习效果报告）、`prototype/demo.js`（导出学习效果报告）、`scripts/aggregate-learning-reports.js`（多参与者汇总）、`docs/theory/09_systematic_learning_plan.md`
 
 ## 1. 目标与待验证假设
 
@@ -70,3 +70,21 @@
 - 学习中心：点击“导出学习效果报告 JSON”（`learning-report-<participantId>.json`，schemaVersion 2）— 含 overview/mastery/assessments/workStages/quiz/validation/review/projects/activity/evidenceNotes；前后测看 `validation`。
 - 个人中心：导出“完整过程 JSON”与“全部本地数据”（含 `state.learning.reviewRecords/quizResults/validationPapers`、工程、事件、同意记录；不含音频二进制）。
 - 实验前清空本地数据时需参与者确认，避免混入上一次会话数据；前测导出报告可只做存档，正式分析以后测交卷后的完整报告为准。
+
+## 8. 多参与者汇总分析脚本（已提供）
+
+收集参与者导出的 `learning-report-<participantId>.json`（或 `music-learning-data-<participantId>.json` 完整数据导出，脚本会复用 `learning-model.buildLearningReport` 转换）后运行：
+
+```bash
+# 默认在 stdout 输出 Markdown 汇总
+node scripts/aggregate-learning-reports.js <导出目录或报告文件...>
+# 写出 learning-validation-aggregate.json + learning-validation-report-v1.md
+node scripts/aggregate-learning-reports.js <导出目录> --out <输出目录>
+# 机器可读 JSON / 严格模式（存在损坏文件返回退出码 2）
+npm run aggregate:learning -- <导出目录> --format json --strict
+```
+
+- 输出：`aggregate.validation`（前测/后测/配对样本均值、平均/中位变化、提升 ≥20pp 与后测 ≥80% 人数、配对 t 检验 t/df/双侧 p、分阶段与逐题前后测正确率）、`aggregate.mastery/checks/assessments/work/review/process`、三条可核查成功标准判定 `successCriteria`、参与者个体值 `participants`，以及 `dataQuality.warnings/errors/limitations`。
+- 防错与可追溯：同一 `participantId` 多份导出按 `generatedAt` 保留最新一份并给出 `duplicate_participant` 警告；缺少 `participantId` 回退文件名并警告；旧版报告（无 `validation`）按未交卷处理并警告；损坏/未知 JSON 列入 `rejectedFiles`/`errors`；有效参与者少于 5 人给出小样本警告。
+- 成功标准口径与第 6 节一致：平均提升 ≥20 个百分点或后测平均 ≥80%；≥70% 参与者完成 8 小节作品并导出成品 WAV（报告工程摘要含 8 小节/旋律/歌词/伴奏轨 + 事件含混音诊断与成品 WAV 导出）；≥60% 参与者技能掌握率 ≥50%。
+- 注意：脚本不读取音频、不输出原始答卷文本；事件活跃天数/逐日轨迹仍需结合完整数据导出的 `events` 另行分析。
