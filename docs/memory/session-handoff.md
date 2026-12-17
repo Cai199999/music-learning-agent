@@ -1,22 +1,23 @@
 # 会话交接摘要（Session Handoff）
 
 更新时间：2026-12-17
-最新提交：`2be51e4` style: 删除本课聚焦提示横幅并精简原声对比面板（本地提交，尚未推送）
+最新提交：`2bf51cd` fix: 移除规划页扒谱入口，原声自动带入学习页音轨实验室（本地提交，尚未推送）
 
 ## 当前状态
-- Phase 0–4 已完成；Phase 5 数据采集与验证工具链全部就绪，真实用户实验待执行
-- 顶部导航：从这里开始（原 AI 路线规划 + 灵感捕获；含新手 4 步引导与探索/即兴 4EX）/ 学习中心 / 课程中心 / 个人中心
-- 学习中心初始为空状态“还没有学习计划”→跳转从这里开始；有计划后显示学习计划卡（预留规划 Agent 修改入口）+ 掌握度/下一步/复习测评/前后测/作品里程碑；课程中心保留系统路线/完整课程地图/教学片段库
-- 扒谱已改为“听原声 → 用现有音源/音轨在音轨实验室复刻 → 对比”：原声保存为本地音频轨，复用钢琴卷帘/和弦/软音源/录音/时间轴；不再提供 AI 选项草稿/一键采用
+- Phase 0–5 完成；导航为 从这里开始 / 学习中心 / 课程中心 / 个人中心
+- 学习中心初始空态→从这里开始；确认后才有学习计划卡；扒谱=听原声+音轨实验室复刻+原声对比，不提供 AI 扒谱草稿
+- 从这里开始未规划前无扒谱入口；上传/录制/示例原声在进入对应学习页时自动写入 IndexedDB 并加入工程音轨（`audio_track_imported` context=`planner_audio`），学习页即音轨实验室与 `原声对比` 面板；无独立音频页面
+- 规划页分析说明/局限折叠为 `<details>`，不再默认铺长文
 
 ## 推荐下一步
-1. 规划 Agent：让 Agent 读取学习中心掌握度/复习/阶段测评与当前计划，输出只读修改建议并由用户确认更新 `state.planner.route` / `state.routes`
-2. 可选：3–5 人小规模试点验证；把 `assessment.earTest` 听辨小测纳入学习报告与汇总；清理 09 计划文档过期条目
+1. 规划 Agent：读取学习中心掌握度/复习/阶段测评与当前计划，输出只读修改建议并经用户确认更新规划
+2. 可选：3–5 人小规模试点；把 `assessment.earTest` 纳入学习报告与汇总
 
 ## 验证基线
-- `npm test`、`npm run check` 通过；`e2e:learning`、`e2e_core_journey`、`e2e_smoke`、`e2e:transcription`、`e2e:planner_recording`、`e2e:llm_intent`、`e2e:skill_agent`、`e2e:song-form`、`e2e:dream-butterfly` 通过
-- 需要本机音频模型断言的 E2E 用 `.venv/bin/python scripts/llm_server.py --port 5184 --bind 127.0.0.1` 启动服务
+- `npm test`、`npm run check` 通过；`e2e_smoke`、`e2e_learning_path`、`e2e_core_journey`、`e2e_transcription`、`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly_work` 通过（`e2e_song_form_work` 已随曲式规划器删除）
+- 本机音频模型断言类 E2E 用 `.venv/bin/python scripts/llm_server.py --port 5184 --bind 127.0.0.1`
 
 ## 已知坑
-- 扒谱练习隔离播放由 `TranscriptionPracticeModel.isolateProjectForPractice` 生成工程副本，不要直接改原工程 mix；旧 `transcription-model.js` 仅保留为分析实验模型
-- 前后测只存 `state.learning.validationPapers.pretest/posttest`，不要混入 `quizResults`；同 participantId 多份导出按 `generatedAt` 取最新
+- 扒谱对比播放由 `isolation` 生成工程副本，不要改原工程 mix；旧 `transcription-model.js` 仅保留分析实验
+- 乐段轨道开关包含自动导入音频轨（`section.instruments` 基础 4 轨 + 音频轨），相关 E2E 需按实际工程轨道数断言
+- 前后测只存 `state.learning.validationPapers.pretest/posttest`，不混入 `quizResults`
