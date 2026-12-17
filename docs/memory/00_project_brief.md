@@ -1408,3 +1408,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   1. **系统路线按课程独立工程**：`currentProjectKey()` 对无路线学习改为 `system::<lessonId>`，`createSystemLessonProject(lesson)` 依据该课 `reference.config` 定制标题（`<课程名> · 练习工程`）、速度、和弦、贝斯、空间/低频等起始参数（不预填旋律/歌词/软音源/音频轨，避免冒充用户作品或误触发掌握度工程检查）；切换课程即切换到不同工程状态。已确认的 AI/学习计划仍共享同一份路由工程以贯穿五阶段，但右侧工作区会随课程聚焦变化并显示“灵感输入 / 规划输出 / 本课”横幅。
   2. **按课程聚焦右侧工具**：`WORKSPACE_FOCUS` 定义 plan/melody/bass/lyrics/structure/arrangement/audio/mix/mastering/export/review 等焦点（`lessonWorkspaceFocusKey` 按课程映射），`renderProjectStrip` 给非本课面板加 `.focus-suppressed`（保留 DOM 但默认隐藏）；顶部 `.project-focus-banner` 显示“本课聚焦 + 描述 + 本课示例/灵感输入与规划输出”，并提供 `.project-focus-toggle`“显示全部工具/只显示本课工具”切换；切换课程会重置为聚焦模式。
 - 测试：`e2e_learning_path.py` 新增课程切换断言——切换到“混音基础”后 `data-focus=mix`、混音面板可见/配器面板收起、工程标题含混音基础且生成独立 `system::mixing` 工程；切回“把感受翻译成”恢复 plan 聚焦与 `system::emotion-map` 工程；`e2e_core_journey.py` 进入课程后先点“显示全部工具”覆盖全五阶段工具；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_core_journey`、`e2e_smoke`、`e2e_love_song`、`e2e_dream_butterfly` 通过。
+
+### 2026-12-17 修复课程切换后音轨消失：恢复共享工程并兼容迁移
+
+- 问题：上一轮为了让课程切换改变右侧，将系统课程工程改为 `system::<lessonId>` 独立工程；用户已在工程里导入的音频轨因此“消失”，且部分课程焦点会隐藏音频轨面板。
+- 修复：`currentProjectKey()` 恢复为 `state.activeRouteId || 'system'`（已确认计划与系统路线共享同一份 8 小节工程，音轨/编辑跨课程保留）；新增 `migrateSystemLessonProjects()` 在无 activeRoute 时把 `system::*` 旧数据合并回 `system`，优先选择含真实编辑/音频轨/软音源/旋律/版本且最近更新的工程，避免空练习工程覆盖用户数据；工作区聚焦时若工程已有音频轨或软音源轨，`.project-audio-tracks` 面板强制保持可见，不被 `.focus-suppressed` 隐藏。
+- 课程切换差异化保留：右侧仍按课程切换 `data-focus` 聚焦面板（如混音课显示调音台、配器收起），并显示本课聚焦/路线灵感横幅与“显示全部工具”开关。
+- 测试：`e2e_learning_path.py` 课程切换断言改为校验焦点切换与共享 `system` 工程（不再要求独立 `system::*` 工程）；`npm test`、`e2e_learning_path` 通过。

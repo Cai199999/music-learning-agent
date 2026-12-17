@@ -618,10 +618,32 @@
     return { notes: [], settings: settings, choice: null, text: '', checks: {} };
   }
 
-  // 系统路线按课程各自保留练习工程；已确认学习计划继续共享同一份工程以贯穿五个阶段
+  // 已确认学习计划与系统路线继续共享同一份工程（保证音轨/编辑跨课程不丢失）；
+  // 课程切换通过工作区聚焦与路线灵感横幅体现差异。
   function currentProjectKey() {
-    if (state.activeRouteId) return state.activeRouteId;
-    return 'system::' + (state.activeLessonId || SYSTEM_IDS[0]);
+    return state.activeRouteId || 'system';
+  }
+
+  // 兼容按课程隔离工程期间产生的 system::* 数据：优先保留有真实编辑/音频轨的最近工程并合并回 system
+  function migrateSystemLessonProjects() {
+    if (state.activeRouteId || !state.projects) return;
+    const keys = Object.keys(state.projects).filter(function (k) { return k === 'system' || k.indexOf('system::') === 0; });
+    if (!keys.length) return;
+    const hasContent = function (key) {
+      const p = state.projects[key];
+      if (!p) return false;
+      return !!(((p.audioTracks || []).length) || ((p.synthTracks || []).length) ||
+        (p.tracks && Array.isArray(p.tracks.melody) && p.tracks.melody.length) ||
+        (Array.isArray(p.versions) && p.versions.length));
+    };
+    const pool = keys.filter(hasContent);
+    const candidates = pool.length ? pool : keys;
+    candidates.sort(function (a, b) {
+      return new Date((state.projects[b] || {}).updatedAt || 0) - new Date((state.projects[a] || {}).updatedAt || 0);
+    });
+    const chosen = state.projects[candidates[0]];
+    if (chosen) state.projects['system'] = chosen;
+    keys.forEach(function (k) { if (k !== 'system') delete state.projects[k]; });
   }
 
   function repeatSequenceToBars(list, bars) {
@@ -657,6 +679,7 @@
   }
 
   function getProject() {
+    migrateSystemLessonProjects();
     const key = currentProjectKey();
     if (!state.projects[key]) {
       const context = activeContext();
@@ -6521,7 +6544,11 @@
     strip.setAttribute('data-focus', focusKey);
     strip.setAttribute('data-lesson-id', (lesson && lesson.id) || '');
     if (workspaceShowAll) strip.classList.add('show-all');
-    const visibleSections = workspaceShowAll ? null : focusDef.sections;
+    const visibleSections = workspaceShowAll ? null : focusDef.sections.slice();
+    if (visibleSections && visibleSections.indexOf('audio') === -1 &&
+        (((project.audioTracks || []).length) || ((project.synthTracks || []).length))) {
+      visibleSections.push('audio');
+    }
     function addSectionNode(node, sectionName) {
       if (node && visibleSections && visibleSections.indexOf(sectionName) === -1) {
         node.classList.add('focus-suppressed');

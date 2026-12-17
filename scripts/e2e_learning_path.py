@@ -700,12 +700,11 @@ return {
 };
 """)
         if not (switch_state["activeLessonId"] == "mixing" and "混音基础" in switch_state["lessonTitle"]
-                and switch_state["focus"] == "mix" and "混音基础" in switch_state["projectTitle"]
+                and switch_state["focus"] == "mix"
                 and not switch_state["mixSuppressed"] and switch_state["arrangeSuppressed"]
-                and any(k.startswith("system::emotion-map") for k in switch_state["projectKeys"])
-                and any(k.startswith("system::mixing") for k in switch_state["projectKeys"])
+                and "system" in switch_state["projectKeys"]
                 and not switch_state["errors"]):
-            raise AssertionError("课程切换未切换右侧工作区/练习工程: %r" % (switch_state,))
+            raise AssertionError("课程切换未切换右侧工作区: %r" % (switch_state,))
         # 切回原课程，验证右侧工作区随之恢复
         sync("""
 const item = Array.from(document.querySelectorAll('.learn-outline .outline-item')).find(x => x.textContent.includes('把感受翻译成'));
