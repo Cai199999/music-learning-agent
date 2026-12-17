@@ -196,6 +196,38 @@ return {
                 and not practice0["hasOldGuided"] and not practice0["errors"]):
             raise AssertionError("原声未正确进入音轨实验室/练习面板异常: %r" % (practice0,))
 
+        # 3.5 刷新页面后原声仍从 IndexedDB 恢复为学习页音轨，且音轨实验室始终可见
+        sync("location.reload(); return true;")
+        time.sleep(1.5)
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            if sync("return document.querySelectorAll('#view-learn .audio-track-row').length === 1;"):
+                break
+            time.sleep(0.3)
+        reloaded = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+const lab = document.querySelector('#view-learn .project-audio-tracks');
+const row = document.querySelector('#view-learn .audio-track-row');
+return {
+  view: st.view,
+  audioTracks: project ? project.audioTracks.map(t => ({ name: t.name, blobKey: t.blobKey })) : [],
+  labVisible: !!lab && !lab.classList.contains('focus-suppressed'),
+  rowCount: document.querySelectorAll('#view-learn .audio-track-row').length,
+  rowText: row ? row.textContent : '',
+  errors: window.__errors || []
+};
+""")
+        if not (reloaded["view"] == "learn" and len(reloaded["audioTracks"]) == 1
+                and reloaded["audioTracks"][0]["name"].startswith("原声参考")
+                and reloaded["audioTracks"][0]["blobKey"]
+                and reloaded["labVisible"] and reloaded["rowCount"] == 1
+                and "原声参考" in reloaded["rowText"]
+                and not reloaded["errors"]):
+            raise AssertionError("刷新后学习页音轨未恢复/音轨实验室未默认显示: %r" % (reloaded,))
+
         # 4. 只循环听原声（隔离播放）
         sync("document.querySelector('.transcription-practice-listen-reference').click(); return true;")
         time.sleep(0.4)

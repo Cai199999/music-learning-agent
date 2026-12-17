@@ -2116,6 +2116,23 @@
     });
   }
 
+  function persistPlannerAudioBlob(blob) {
+    const p = state.planner;
+    if (!blob || !AUDIO_STORE || !AUDIO_STORE_MODULE) return Promise.resolve('');
+    const previousKey = p.audioBlobKey || '';
+    const blobKey = AUDIO_STORE_MODULE.createBlobKey('planner');
+    return AUDIO_STORE.put(blobKey, blob).then(function () {
+      p.audioBlobKey = blobKey;
+      if (previousKey && previousKey !== blobKey && !isBlobKeyReferenced(previousKey)) {
+        AUDIO_STORE.delete(previousKey).catch(function () { /* 清理旧原声失败不影响当前流程 */ });
+      }
+      save();
+      return blobKey;
+    }).catch(function () {
+      return '';
+    });
+  }
+
   function startAudioAnalysis(blob, options) {
     const opts = options || {};
     if (!opts.platformSample && !ensureAudioRightsConsent('planner_analysis')) return;
@@ -2137,9 +2154,12 @@
       },
       output: {}
     });
+    const persistPromise = persistPlannerAudioBlob(blob);
     renderActive();
     save();
-    decodeAudioBlob(blob).then(function (result) {
+    persistPromise.then(function () {
+      return decodeAudioBlob(blob);
+    }).then(function (result) {
       if (jobId !== audioJobId) return null;
       // 已关闭 AI 扒谱：不再调用 Basic Pitch 复音音符识别/单音旋律草稿
       return { analysis: result, model: null };
@@ -2448,11 +2468,17 @@
       }
     }
     if (p.routeSource === 'audio' && p.audioAnalysis) {
-      return DEMO.buildRoute(PLANNER_MODEL.buildAudioRouteInput(
+      const route = DEMO.buildRoute(PLANNER_MODEL.buildAudioRouteInput(
         p,
         selected,
         compactAudioSummary(p.audioAnalysis, p.recordingName || p.fileName)
       ));
+      if (route && route.audio) {
+        route.audio = Object.assign({}, route.audio, {
+          blobKey: (route.audio && route.audio.blobKey) || p.audioBlobKey || ''
+        });
+      }
+      return route;
     }
     return DEMO.buildRoute(Object.assign({}, p, { selectedIntents: selected }));
   }
@@ -2760,15 +2786,58 @@
 
   const pendingPlannerAudioImports = {};
 
-  function maybeImportPlannerAudioTrack(project, route) {
+  function resolvePlannerAudioSource(route) {
     const p = state.planner || {};
-    if (!project || !p.audioUrl) return;
-    if ((project.audioTracks || []).length) return;
-    if (!route || (!route.audio && !p.audioAnalysis)) return;
+    const routeAudio = route && route.audio ? route.audio : null;
+    if (!routeAudio && !p.audioAnalysis) return null;
+    const routeKey = routeAudio && typeof routeAudio.blobKey === 'string' ? routeAudio.blobKey : '';
+    const plannerKey = typeof p.audioBlobKey === 'string' ? p.audioBlobKey : '';
+    if (routeKey) {
+      return {
+        blobKey: routeKey,
+        audioUrl: '',
+        fileName: routeAudio.fileName || p.recordingName || p.fileName || '参考音频'
+      };
+    }
+    if (!p.audioUrl && !(plannerKey && p.audioAnalysis)) return null;
+    return {
+      blobKey: plannerKey,
+      audioUrl: p.audioUrl || '',
+      fileName: p.recordingName || p.fileName || (routeAudio && routeAudio.fileName) || '参考音频'
+    };
+  }
+
+  function hasPlannerReferenceTrack(project, source) {
+    return (project.audioTracks || []).some(function (track) {
+      if (!track) return false;
+      if (source.blobKey && track.blobKey === source.blobKey) return true;
+      return typeof track.name === 'string' && track.name.indexOf('原声参考 · ') === 0;
+    });
+  }
+
+  function maybeImportPlannerAudioTrack(project, route) {
+    if (!project || !route) return;
+    const source = resolvePlannerAudioSource(route);
+    if (!source) return;
+    if (hasPlannerReferenceTrack(project, source)) {
+      project.plannerAudioImportedKey = project.plannerAudioImportedKey || source.blobKey || 'existing';
+      return;
+    }
+    if (project.plannerAudioImportedKey && (!source.blobKey || project.plannerAudioImportedKey === source.blobKey)) return;
     if (pendingPlannerAudioImports[project.id]) return;
     pendingPlannerAudioImports[project.id] = true;
-    const sourceName = p.recordingName || p.fileName || (route.audio && route.audio.fileName) || '参考音频';
-    fetch(p.audioUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+    const readStored = source.blobKey && AUDIO_STORE
+      ? AUDIO_STORE.get(source.blobKey).catch(function () { return null; })
+      : Promise.resolve(null);
+    readStored.then(function (storedBlob) {
+      if (storedBlob) return storedBlob;
+      if (!source.audioUrl) throw new Error('原声音频已不在本地，请重新上传或录制');
+      return fetch(source.audioUrl).then(function (res) {
+        if (!res.ok) throw new Error('读取原声音频失败');
+        return res.blob();
+      });
+    }).then(function (blob) {
+      if (!blob) throw new Error('原声音频为空');
       return decodeAudioBufferFromBlob(blob).then(function (buffer) {
         return { blob: blob, durationSec: buffer && buffer.duration ? buffer.duration : 1 };
       }).catch(function () {
@@ -2777,8 +2846,12 @@
     }).then(function (info) {
       const blob = info.blob;
       const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, info.durationSec || 1));
-      const blobKey = AUDIO_STORE_MODULE.createBlobKey('import');
-      return AUDIO_STORE.put(blobKey, blob).then(function () {
+      const sourceName = source.fileName;
+      const blobKey = source.blobKey || (AUDIO_STORE_MODULE ? AUDIO_STORE_MODULE.createBlobKey('planner') : 'planner-' + Date.now());
+      const persist = AUDIO_STORE ? AUDIO_STORE.put(blobKey, blob) : Promise.resolve();
+      return persist.then(function () {
+        if (route.audio && !route.audio.blobKey) route.audio.blobKey = blobKey;
+        if (!source.blobKey && state.planner && state.activeRouteId === route.id) state.planner.audioBlobKey = blobKey;
         const res = DEMO.addProjectAudioTrack(project, {
           name: ('原声参考 · ' + sourceName).slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
           kind: 'instrument',
@@ -2792,17 +2865,19 @@
           startStep: 0
         });
         if (!res.changed) throw new Error(res.reason || '无法把参考原声加入音轨');
+        project.plannerAudioImportedKey = blobKey;
         ensureTranscriptionPracticeState(project).referenceTrackId = res.track.id;
         logEvent('audio_track_imported', {
           input: { projectId: project.id, fileName: sourceName, sizeBytes: blob.size || 0, mimeType: blob.type || '', context: 'planner_audio' },
-          output: { trackId: res.track.id, durationSec: durationSec, audioTrackCount: project.audioTracks.length, blobKey: blobKey, persisted: AUDIO_STORE.isPersistent() }
+          output: { trackId: res.track.id, durationSec: durationSec, audioTrackCount: project.audioTracks.length, blobKey: blobKey, persisted: AUDIO_STORE ? AUDIO_STORE.isPersistent() : false }
         });
         save();
         renderActive();
         toast('已把上传/录制的原声放入音轨实验室：原声参考 · ' + sourceName);
       });
-    }).catch(function () {
+    }).catch(function (err) {
       pendingPlannerAudioImports[project.id] = false;
+      if (err && err.message && err.message !== '原声音频为空') toast(err.message);
     });
   }
 
@@ -3529,10 +3604,12 @@
       const clearBtn = el('button', 'ghost small', '移除');
       clearBtn.type = 'button';
       clearBtn.addEventListener('click', function () {
-            audioJobId += 1;
+        const oldBlobKey = p.audioBlobKey || '';
+        audioJobId += 1;
         p.fileName = '';
         p.recordingName = '';
         p.audioUrl = '';
+        p.audioBlobKey = '';
         p.audioAnalysis = null;
         p.audioAnalyzing = false;
         p.audioModelAnalyzing = false;
@@ -3541,6 +3618,9 @@
         p.transcriptionTempoOverride = null;
         p.audioSelectedIntents = [];
         if (p.routeSource === 'audio') p.routeSource = 'text';
+        if (oldBlobKey && !isBlobKeyReferenced(oldBlobKey) && AUDIO_STORE) {
+          AUDIO_STORE.delete(oldBlobKey).catch(function () { /* 忽略清理失败 */ });
+        }
         renderActive();
         save();
       });
@@ -5476,6 +5556,10 @@
       });
     });
     if (state.showcase && state.showcase.snapshot) scanTracks(state.showcase.snapshot.audioTracks);
+    (state.routes || []).forEach(function (route) {
+      if (route && route.audio && route.audio.blobKey === blobKey) found = true;
+    });
+    if (state.planner && state.planner.route && state.planner.route.audio && state.planner.route.audio.blobKey === blobKey) found = true;
     return found;
   }
 
@@ -6396,7 +6480,8 @@
       visibleSections.push('audio');
     }
     function addSectionNode(node, sectionName) {
-      if (node && visibleSections && visibleSections.indexOf(sectionName) === -1) {
+      // 音轨实验室是学习工作区的基石，任何课程都始终可见
+      if (node && sectionName !== 'audio' && visibleSections && visibleSections.indexOf(sectionName) === -1) {
         node.classList.add('focus-suppressed');
       }
       strip.appendChild(node);
@@ -6863,9 +6948,9 @@
     drumField.appendChild(drumSelect);
     instRow.appendChild(drumField);
     arrangeBody.appendChild(instRow);
+    addSectionNode(renderAudioTracksPanel(project, lesson), 'audio');
     addSectionNode(arrange, 'arrange');
     addSectionNode(renderLyricsPanel(project, lesson), 'lyrics');
-    addSectionNode(renderAudioTracksPanel(project, lesson), 'audio');
     addSectionNode(renderMixPanel(project, lesson), 'mix');
     addSectionNode(renderMasteringPanel(project, lesson), 'mastering');
 

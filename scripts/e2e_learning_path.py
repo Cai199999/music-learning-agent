@@ -687,6 +687,7 @@ const st = raw && raw.state ? raw.state : raw;
 const strip = document.querySelector('#view-learn .project-strip');
 const mix = document.querySelector('#view-learn .project-mix');
 const arrange = document.querySelector('#view-learn .project-arrange');
+const audioLab = document.querySelector('#view-learn .project-audio-tracks');
 const title = strip ? (strip.querySelector('.project-head h3') || {}).textContent || '' : '';
 return {
   activeLessonId: st.activeLessonId,
@@ -695,12 +696,15 @@ return {
   projectTitle: title,
   mixSuppressed: !!(mix && mix.classList.contains('focus-suppressed')),
   arrangeSuppressed: !!(arrange && arrange.classList.contains('focus-suppressed')),
+  labPresent: !!audioLab,
+  labSuppressed: !!(audioLab && audioLab.classList.contains('focus-suppressed')),
   projectKeys: Object.keys(st.projects || {}),
   errors: window.__errors || []
 };
 """)
         if not (switch_state["activeLessonId"] == "mixing" and "混音基础" in switch_state["lessonTitle"]
                 and switch_state["focus"] == "mix"
+                and switch_state["labPresent"] and not switch_state["labSuppressed"]
                 and not switch_state["mixSuppressed"] and switch_state["arrangeSuppressed"]
                 and "system" in switch_state["projectKeys"]
                 and not switch_state["errors"]):
@@ -719,15 +723,19 @@ const st = raw && raw.state ? raw.state : raw;
 const strip = document.querySelector('#view-learn .project-strip');
 const mix = document.querySelector('#view-learn .project-mix');
 const arrange = document.querySelector('#view-learn .project-arrange');
+const audioLab = document.querySelector('#view-learn .project-audio-tracks');
 return {
   activeLessonId: st.activeLessonId,
   focus: strip ? strip.getAttribute('data-focus') : '',
   mixSuppressed: !!(mix && mix.classList.contains('focus-suppressed')),
   arrangeSuppressed: !!(arrange && arrange.classList.contains('focus-suppressed')),
+  labPresent: !!audioLab,
+  labSuppressed: !!(audioLab && audioLab.classList.contains('focus-suppressed')),
   errors: window.__errors || []
 };
 """)
         if not (switch_back["activeLessonId"] == "emotion-map" and switch_back["focus"] == "plan"
+                and switch_back["labPresent"] and not switch_back["labSuppressed"]
                 and switch_back["mixSuppressed"] and not switch_back["arrangeSuppressed"]
                 and not switch_back["errors"]):
             raise AssertionError("切回课程后右侧工作区未恢复: %r" % (switch_back,))

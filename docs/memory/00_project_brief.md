@@ -1444,3 +1444,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 问题：路线规划页（从这里开始）尚未完成路线时就显示“扒谱练习”入口与一大段说明；且从音频生成路线进入学习页后，上传/录制的原声没有进入音轨实验室，看起来像两个割裂页面。
 - 修复 `demo.js`：移除规划页/路线页的 `renderTranscriptionPracticeBridge` 入口及对应长说明（删除 bridge/openTranscriptionPractice 辅助函数）；新增 `maybeImportPlannerAudioTrack(project, route)`，当从音频路线开始第一课/进入学习工程时自动把 planner 的上传/录制/示例原声写入 IndexedDB 并加入工程音频轨（`audio_track_imported` 的 `context='planner_audio'`），同时设为首选原声参考，学习页直接显示音轨标签与音轨实验室/原声对比；音频分析“分析说明与局限”折叠为 `<details>`，不再平铺长文；移除分析区“扒谱练习”旧长文案。
 - 测试：`e2e_transcription.py` 重写主流程为上传分析 → 规划路线（分析→生成学习计划→开始第一课）→ 自动导入原声音轨 → 原声对比/复刻；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py` 同步（未规划前断言无 bridge/send；`planner_audio` 导入事件）；`npm test`、`npm run check`、`e2e_transcription`、`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly` 通过。
+
+### 2026-12-17 学习页音轨实验室始终可见 + 原声音频跨刷新持久化
+
+- 问题：只把原声懒导入 `getProject()` 依赖内存 `planner.audioUrl` 与 `audioAnalysis`；刷新后 `state-model.normalizeState` 清空两者，旧流程里上传/录制/示例原声也从未写入 IndexedDB，导致学习页看不到原声音轨；同时非录音课程会按 focus 隐藏音轨实验室。
+- 修复 `demo.js`：`startAudioAnalysis` 先把原声写入 IndexedDB（`persistPlannerAudioBlob` 生成 `planner-*` blobKey，并清理不再被工程/路线引用的旧原声），`buildPlannerRoute` 把 `blobKey` 写入 `route.audio`；`maybeImportPlannerAudioTrack` 优先按 `route.audio.blobKey` 从 IndexedDB 恢复、兼容 `planner.audioBlobKey`/内存 `audioUrl`，以 `project.plannerAudioImportedKey` 与 `原声参考 ·` 轨去重；`isBlobKeyReferenced` 增加扫描路线 `audio.blobKey` 防止误删仍被计划引用的原声；清理 planner 原声时同步清空 `audioBlobKey`。
+- 布局：`renderProjectStrip` 中音轨实验室移到工程小节概览之后、`乐段与配器` 之前，且 `addSectionNode` 不再对 `audio` 应用 `focus-suppressed`，所有课程都默认显示音轨实验室。
+- 状态：`state-model.js` 增加 `planner.audioBlobKey` 默认值并在 normalize 保留（空值/非字符串回退 `''`）；单测 `state-model-test.js` 覆盖。
+- 测试：`e2e_transcription.py` 增加刷新后从 IndexedDB 恢复原声音轨与音轨实验室可见断言；`e2e_learning_path.py` 增加课程切换时音轨实验室不被折叠断言；`npm test`、`npm run check`、`e2e_transcription`、`e2e_learning_path`、`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly_work`、`e2e_smoke`、`e2e_core_journey` 通过。

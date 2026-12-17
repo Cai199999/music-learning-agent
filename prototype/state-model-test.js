@@ -77,6 +77,7 @@ check('normalizeState：清理刷新后不可恢复的音频临时字段，并�
       step: 3,
       fileName: 'demo.wav',
       audioUrl: 'blob:http://x/1',
+      audioBlobKey: 'planner-abc-123',
       audioAnalysis: { huge: true },
       audioAnalyzing: true,
       audioError: 'old error',
@@ -88,6 +89,8 @@ check('normalizeState：清理刷新后不可恢复的音频临时字段，并�
   assert.strictEqual(state.planner.step, 3);
   assert.strictEqual(state.planner.fileName, 'demo.wav');
   assert.strictEqual(state.planner.audioUrl, '');
+  assert.strictEqual(state.planner.audioBlobKey, 'planner-abc-123');
+  assert.strictEqual(SM.normalizeState({ planner: { audioBlobKey: 123 } }).planner.audioBlobKey, '');
   assert.strictEqual(state.planner.audioAnalysis, null);
   assert.strictEqual(state.planner.audioAnalyzing, false);
   assert.strictEqual(state.planner.audioError, '');

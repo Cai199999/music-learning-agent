@@ -92,6 +92,7 @@
         target: '8 小节草稿',
         fileName: '',
         audioUrl: '',
+        audioBlobKey: '',
         recordingName: '',
         audioAnalysis: null,
         audioAnalyzing: false,
@@ -129,6 +130,8 @@
     // planner：合并默认字段，并清掉跨刷新无法恢复的 blob URL / 音频分析结果
     merged.planner = Object.assign({}, defaults.planner, saved.planner || {});
     merged.planner.audioUrl = '';
+    // audioBlobKey 指向 IndexedDB 中的原始音频（刷新后可恢复到音轨实验室）
+    if (typeof merged.planner.audioBlobKey !== 'string') merged.planner.audioBlobKey = '';
     merged.planner.audioAnalysis = null;
     merged.planner.audioAnalyzing = false;
     merged.planner.audioModelAnalyzing = false;
