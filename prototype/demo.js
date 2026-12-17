@@ -1526,27 +1526,7 @@
     root.appendChild(coursesBridge);
   }
 
-  function renderCourses() {
-    const root = els.views.courses;
-    clear(root);
-
-    const hero = el('section', 'demo-hero courses-hero');
-    const copy = el('div');
-    copy.appendChild(el('span', 'eyebrow', '课程中心 · 非定制化内容'));
-    copy.appendChild(el('h1', '', '固定课程、教学片段与创作工具。'));
-    copy.appendChild(el('p', '', '这里汇集平台固定提供的非定制化内容：零基础系统路线、全部创作阶段课程地图、教学片段库，以及探索/即兴工具。你的灵感路线、掌握度、复习测验与作品进度在“学习中心”。'));
-    const actions = el('div', 'demo-actions');
-    const backCenter = el('button', 'ghost', '回学习中心看我的进度');
-    backCenter.type = 'button';
-    backCenter.addEventListener('click', function () { showView('center'); });
-    const startSys = el('button', 'primary', '直接开始系统第一课');
-    startSys.type = 'button';
-    startSys.addEventListener('click', function () { openSystemLesson(SYSTEM_IDS[0]); });
-    actions.append(startSys, backCenter);
-    copy.appendChild(actions);
-    hero.appendChild(copy);
-    root.appendChild(hero);
-
+  function renderStarterGuideCard() {
     // v1.0 新手 4 步路径：让“从哪里开始、下一步去哪”一眼可见
     const starter = el('section', 'demo-card starter-guide');
     starter.appendChild(el('div', 'demo-section-head'));
@@ -1586,41 +1566,10 @@
       starterGrid.appendChild(card);
     });
     starter.appendChild(starterGrid);
-    root.appendChild(starter);
+    return starter;
+  }
 
-    const system = el('section', 'demo-card');
-    const systemHead = el('div', 'demo-section-head');
-    const systemTitle = el('div');
-    systemTitle.appendChild(el('span', 'eyebrow', '系统学习'));
-    systemTitle.appendChild(el('h2', '', '零基础系统路线'));
-    systemHead.appendChild(systemTitle);
-    systemHead.appendChild(el('span', 'demo-muted', SYSTEM_LESSONS.length + ' 节 · 约 ' + SYSTEM_MINUTES + ' 分钟'));
-    system.appendChild(systemHead);
-    system.appendChild(el('p', 'demo-muted', '不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再去“从这里开始”生成专属学习计划。'));
-
-    const list = el('div', 'demo-system');
-    SYSTEM_LESSONS.forEach(function (lesson) {
-      const done = state.system.completed.indexOf(lesson.id) !== -1;
-      const active = state.system.active === lesson.id;
-      const item = el('button', 'demo-system-item' + (done ? ' done' : '') + (active ? ' active' : ''));
-      item.type = 'button';
-      item.appendChild(el('span', 'order', '第 ' + lesson.order + ' 课'));
-      item.appendChild(el('h4', '', lesson.title));
-      item.appendChild(el('span', '', lesson.duration + (done ? ' · 已完成' : active ? ' · 学习中' : '')));
-      item.addEventListener('click', function () { openSystemLesson(lesson.id); });
-      list.appendChild(item);
-    });
-    system.appendChild(list);
-
-    const progress = el('div', 'demo-progress');
-    const bar = el('div', 'bar');
-    const fill = el('span');
-    fill.style.width = Math.round((state.system.completed.length / SYSTEM_LESSONS.length) * 100) + '%';
-    bar.appendChild(fill);
-    progress.append(bar, el('span', '', state.system.completed.length + ' / ' + SYSTEM_LESSONS.length));
-    system.appendChild(progress);
-    root.appendChild(system);
-
+  function renderExploreCard() {
     // 探索与即兴（4EX：Exploration / Improvisation）
     const exploreCard = el('section', 'demo-card explore-card');
     const exploreHead = el('div', 'demo-section-head');
@@ -1706,7 +1655,64 @@
     });
     exploreActions.append(exploreToProject, improv, exploreClear);
     exploreCard.appendChild(exploreActions);
-    root.appendChild(exploreCard);
+    return exploreCard;
+  }
+
+  function renderCourses() {
+    const root = els.views.courses;
+    clear(root);
+
+    const hero = el('section', 'demo-hero courses-hero');
+    const copy = el('div');
+    copy.appendChild(el('span', 'eyebrow', '课程中心 · 非定制化内容'));
+    copy.appendChild(el('h1', '', '固定课程、教学片段与创作工具。'));
+    copy.appendChild(el('p', '', '这里汇集平台固定提供的非定制化内容：零基础系统路线、全部创作阶段课程地图、教学片段库，以及探索/即兴工具。你的灵感路线、掌握度、复习测验与作品进度在“学习中心”。'));
+    const actions = el('div', 'demo-actions');
+    const backCenter = el('button', 'ghost', '回学习中心看我的进度');
+    backCenter.type = 'button';
+    backCenter.addEventListener('click', function () { showView('center'); });
+    const startSys = el('button', 'primary', '直接开始系统第一课');
+    startSys.type = 'button';
+    startSys.addEventListener('click', function () { openSystemLesson(SYSTEM_IDS[0]); });
+    actions.append(startSys, backCenter);
+    copy.appendChild(actions);
+    hero.appendChild(copy);
+    root.appendChild(hero);
+
+
+    const system = el('section', 'demo-card');
+    const systemHead = el('div', 'demo-section-head');
+    const systemTitle = el('div');
+    systemTitle.appendChild(el('span', 'eyebrow', '系统学习'));
+    systemTitle.appendChild(el('h2', '', '零基础系统路线'));
+    systemHead.appendChild(systemTitle);
+    systemHead.appendChild(el('span', 'demo-muted', SYSTEM_LESSONS.length + ' 节 · 约 ' + SYSTEM_MINUTES + ' 分钟'));
+    system.appendChild(systemHead);
+    system.appendChild(el('p', 'demo-muted', '不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再去“从这里开始”生成专属学习计划。'));
+
+    const list = el('div', 'demo-system');
+    SYSTEM_LESSONS.forEach(function (lesson) {
+      const done = state.system.completed.indexOf(lesson.id) !== -1;
+      const active = state.system.active === lesson.id;
+      const item = el('button', 'demo-system-item' + (done ? ' done' : '') + (active ? ' active' : ''));
+      item.type = 'button';
+      item.appendChild(el('span', 'order', '第 ' + lesson.order + ' 课'));
+      item.appendChild(el('h4', '', lesson.title));
+      item.appendChild(el('span', '', lesson.duration + (done ? ' · 已完成' : active ? ' · 学习中' : '')));
+      item.addEventListener('click', function () { openSystemLesson(lesson.id); });
+      list.appendChild(item);
+    });
+    system.appendChild(list);
+
+    const progress = el('div', 'demo-progress');
+    const bar = el('div', 'bar');
+    const fill = el('span');
+    fill.style.width = Math.round((state.system.completed.length / SYSTEM_LESSONS.length) * 100) + '%';
+    bar.appendChild(fill);
+    progress.append(bar, el('span', '', state.system.completed.length + ' / ' + SYSTEM_LESSONS.length));
+    system.appendChild(progress);
+    root.appendChild(system);
+
 
     // 自建教学片段库（Layer A 原子 / Layer B 可循环动机）
     if (TEACHING_ASSETS && Array.isArray(TEACHING_ASSETS.assets) && TEACHING_ASSETS.assets.length) {
@@ -1863,7 +1869,11 @@
     });
     shell.appendChild(steps);
 
-    if (p.step === 1) renderPlannerMode(shell);
+    if (p.step === 1) {
+      renderPlannerMode(shell);
+      shell.appendChild(renderStarterGuideCard());
+      shell.appendChild(renderExploreCard());
+    }
     else if (p.step === 2) renderPlannerForm(shell);
     else if (p.step === 3) renderPlannerAnalysis(shell);
     else renderPlannerRoute(shell);

@@ -1321,3 +1321,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js` 从这里开始（原 AI 路线规划）：头部/步骤/文案改为“从这里开始 · 灵感捕获 × 学习规划”，统一说明灵感捕获（文字/画面/哼唱录音/参考音频/真实歌曲案例）与学习规划；步骤改为 选择起点 → 说清想法 → 分析意图 → 生成学习计划；按钮改为“生成学习计划”“保存学习计划到学习中心”“用音频分析生成学习计划”，路线页增加后续规划 Agent 修改学习计划提示；其他“AI 路线规划”文案同步改为“从这里开始/学习计划”。
 - 测试：`e2e_learning_path.py` 增加学习中心空状态→跳转从这里开始→通过真实 UI 生成学习计划→回学习中心校验计划卡/Agent 提示；`e2e_core_journey.py` 校验导航前三项为 从这里开始/学习中心/课程中心；其余 E2E 同步导航与按钮文案；`npm test`、`npm run check` 与核心 E2E（learning_path/core_journey/smoke/transcription/planner_recording/llm_intent/skill_agent/song_form/dream_butterfly）通过。
 - 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步。
+
+### 2026-12-17 从这里开始：迁入新手 4 步引导与探索/即兴 4EX
+
+- `demo.js`：把 `renderCourses` 中的“第一次用？按这 4 步走”新手引导（`.starter-guide`）与“探索与即兴 · 4EX”音块（`.explore-card`）抽成 `renderStarterGuideCard()` / `renderExploreCard()`，改为只在“从这里开始”`renderPlanner` 第 1 步（选择起点）渲染；课程中心仅保留零基础系统路线、教学片段库与完整课程地图。
+- 测试：`e2e_learning_path.py` 校验“从这里开始”第 1 步展示 4 步新手引导与 ≥3 个探索音块、课程中心不再含这两块；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_smoke` 通过。
+- 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步。

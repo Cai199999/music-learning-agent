@@ -70,13 +70,19 @@ return {
   view: st.view,
   plannerStep: st.planner ? st.planner.step : null,
   hasModeCards: document.querySelectorAll('#view-planner .mode-card').length >= 3,
+  hasStarterGuide: !!document.querySelector('#view-planner .starter-guide'),
+  starterSteps: document.querySelectorAll('#view-planner .starter-guide .starter-step').length,
+  hasExploreCard: !!document.querySelector('#view-planner .explore-card'),
+  exploreButtons: document.querySelectorAll('#view-planner .explore-card .explore-pad-btn').length,
   headerText: (document.querySelector('#view-planner h2') || {}).textContent || '',
   errors: window.__errors || []
 };
 """)
         if not (started["view"] == "planner" and started["plannerStep"] == 1 and started["hasModeCards"]
+                and started["hasStarterGuide"] and started["starterSteps"] == 4
+                and started["hasExploreCard"] and started["exploreButtons"] >= 3
                 and "学习计划" in started["headerText"] and not started["errors"]):
-            raise AssertionError("空状态跳转“从这里开始”异常: %r" % (started,))
+            raise AssertionError("空状态跳转“从这里开始”或新手引导/探索卡异常: %r" % (started,))
 
         # 通过真实 UI 生成一条学习计划，再回到学习中心
         sync("""
@@ -580,9 +586,10 @@ return {
 };
 """)
         if not (courses["view"] == "courses" and courses["hasRoot"] and courses["systemItems"] == 12
-                and courses["lessons"] >= 19 and courses["assetLibrary"] and courses["exploreCard"]
-                and courses["starterGuide"] and not courses["errors"]):
-            raise AssertionError("课程中心内容异常: %r" % (courses,))
+                and courses["lessons"] >= 19 and courses["assetLibrary"]
+                and not courses["exploreCard"] and not courses["starterGuide"]
+                and not courses["errors"]):
+            raise AssertionError("课程中心内容异常（新手引导/探索卡应已移到从这里开始）: %r" % (courses,))
 
         # 新补齐的系统课程：从课程中心完整课程地图点击“混音”课程 → 可交互 checklist + 四步协议
         sync("""
