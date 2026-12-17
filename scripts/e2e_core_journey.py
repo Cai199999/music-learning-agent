@@ -11,7 +11,7 @@
   e2e_smoke.py 覆盖主路径与历史模块回归（从音频分析入口进入）；
   本脚本覆盖平台定位 v1.0 的核心用户旅程（从“灵感捕获/文字入口”开始）：
   1. 新定位文案与本地状态初始化
-  2. 灵感捕获器：选择“我想表达一件事” → 写下一句话 → 分析意图候选 → 生成学习路线
+  2. 灵感捕获器：选择“我想表达一件事” → 写下一句话 → 分析意图候选 → 生成学习计划
   3. 进入第一课与 8 小节实验室：写音符、套用进行、标题与 8 小节校验
   4. 词曲：添加歌词句、检查词曲/可唱性
   5. 编曲/混音：鼓组、乐段配器开关、轨道音量
@@ -136,15 +136,15 @@ return {
         if "音乐灵感捕获" not in positioning["title"] or "捕获灵感" not in positioning["subtitle"]:
             raise AssertionError("第一版定位文案未生效: %r" % (positioning,))
         if not (positioning["hasCenter"] and positioning["hasCourses"]
-                and positioning["nav"][:2] == ["学习中心", "课程中心"]):
-            raise AssertionError("顶部导航缺少课程中心或顺序异常: %r" % (positioning,))
+                and positioning["nav"][:3] == ["从这里开始", "学习中心", "课程中心"]):
+            raise AssertionError("顶部导航顺序异常（应为 从这里开始 / 学习中心 / 课程中心）: %r" % (positioning,))
         results["positioning"] = positioning
         print("  ✓ 定位文案与首页加载")
 
         # ------------------------------------------------------------
-        # 1. 灵感捕获器：文字入口 → 分析意图 → 生成学习路线
+        # 1. 灵感捕获器：文字入口 → 分析意图 → 生成学习计划
         # ------------------------------------------------------------
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
         has_quick = sync("""
 return Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));
@@ -156,7 +156,7 @@ return Array.from(document.querySelectorAll('#view-planner button')).some(b => b
         time.sleep(0.2)
         click_text("学习中心", ".demo-nav-btn")
         time.sleep(0.2)
-        click_text("捕获灵感 / 生成学习路线", ".demo-actions button")
+        click_text("从这里开始规划", ".demo-actions button")
         time.sleep(0.2)
         reset_ok = sync("""
 const hasQuick = Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));
@@ -192,7 +192,7 @@ return {
         analysis_out = analysis["routeGenerated"]["output"]
         if not analysis_out.get("lessons") or len(analysis_out["lessons"]) < 4:
             raise AssertionError("意图分析路线课程不足: %r" % (analysis,))
-        click_text("生成学习路线", ".planner-footer button")
+        click_text("生成学习计划", ".planner-footer button")
         time.sleep(0.4)
         confirmed = storage_state(sync, """
 const rc = lastEvent('route_confirmed');

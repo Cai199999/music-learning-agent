@@ -86,7 +86,7 @@ return true;
         time.sleep(1.2)
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
 
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
         # 等待健康检查状态更新（状态徽标在路线规划页头部）
         deadline = time.time() + 10

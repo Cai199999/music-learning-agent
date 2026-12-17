@@ -135,7 +135,7 @@ return { project, evs, route, state: st, raw };
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
 
         # 1. 案例库选择：方大同《Love Song》
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.3)
         case_click = sync("""
 const cards = Array.from(document.querySelectorAll('.case-card'));
@@ -176,7 +176,7 @@ return {
             "caseMeta": route_planner["caseMeta"],
             "caseOpenedEvent": analysis["caseEvent"]
         }
-        click_text("生成学习路线", ".planner-footer button")
+        click_text("生成学习计划", ".planner-footer button")
         time.sleep(0.3)
         click_text("开始第一课", ".planner-footer button")
         time.sleep(0.6)

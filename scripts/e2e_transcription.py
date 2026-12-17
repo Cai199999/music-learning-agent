@@ -58,7 +58,7 @@ return true;
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
 
         # 1. 未勾选版权/授权确认时，上传应被阻止并记录 consent_blocked
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
         click_text("我想表达一件事", ".mode-card")
         time.sleep(0.3)

@@ -3787,3 +3787,19 @@
 .transcription-practice-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted, #93a4c3); }
 .transcription-practice-step.done { color: #9be7b0; }
 .transcription-practice-progress { margin: 0; color: #9ecbff; }
+
+/* 学习中心：空状态与学习计划卡 */
+.learning-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.learning-empty h2 { margin: 0; }
+.learning-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.learning-plan-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.learning-plan-agent { margin: 0; color: #f2b56b; }

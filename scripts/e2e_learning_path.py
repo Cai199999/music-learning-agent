@@ -40,10 +40,84 @@ def run(base_url):
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
         time.sleep(0.3)
 
+        # 初始学习中心为空：显示“还没有学习计划”，点击跳转到“从这里开始”
+        empty = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const box = document.querySelector('#view-center .learning-empty');
+return {
+  view: st.view,
+  hasEmpty: !!box,
+  emptyText: box ? box.textContent : '',
+  hasStart: !!document.querySelector('#view-center .learning-empty-start'),
+  hasPanel: !!document.querySelector('#view-center .learning-path'),
+  hasHeroArt: !!document.querySelector('#view-center .demo-hero-art'),
+  nav: Array.from(document.querySelectorAll('.demo-nav-btn')).map(b => b.textContent.trim()),
+  errors: window.__errors || []
+};
+""")
+        if not (empty["view"] == "center" and empty["hasEmpty"] and "还没有学习计划" in empty["emptyText"]
+                and empty["hasStart"] and not empty["hasPanel"] and not empty["hasHeroArt"]
+                and empty["nav"][:3] == ["从这里开始", "学习中心", "课程中心"] and not empty["errors"]):
+            raise AssertionError("学习中心初始空状态/导航异常: %r" % (empty,))
+
+        sync("document.querySelector('.learning-empty-start').click(); return true;")
+        time.sleep(0.4)
+        started = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return {
+  view: st.view,
+  plannerStep: st.planner ? st.planner.step : null,
+  hasModeCards: document.querySelectorAll('#view-planner .mode-card').length >= 3,
+  headerText: (document.querySelector('#view-planner h2') || {}).textContent || '',
+  errors: window.__errors || []
+};
+""")
+        if not (started["view"] == "planner" and started["plannerStep"] == 1 and started["hasModeCards"]
+                and "学习计划" in started["headerText"] and not started["errors"]):
+            raise AssertionError("空状态跳转“从这里开始”异常: %r" % (started,))
+
+        # 通过真实 UI 生成一条学习计划，再回到学习中心
+        sync("""
+const card = Array.from(document.querySelectorAll('#view-planner .mode-card')).find(x => x.textContent.includes('我想表达一件事'));
+if (!card) throw new Error('找不到“我想表达一件事”入口');
+card.click();
+return true;
+""")
+        time.sleep(0.2)
+        sync("""
+const ta = document.querySelector('#view-planner textarea');
+if (!ta) throw new Error('找不到输入框');
+ta.value = '测试学习计划：安静但有前进感。';
+ta.dispatchEvent(new Event('input', { bubbles: true }));
+ta.dispatchEvent(new Event('change', { bubbles: true }));
+const btn = Array.from(document.querySelectorAll('#view-planner .planner-form button')).find(b => b.textContent.trim().includes('分析我的意图'));
+if (!btn) throw new Error('找不到分析我的意图按钮');
+btn.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '生成学习计划');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const btn = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '生成学习计划');
+if (!btn) throw new Error('找不到生成学习计划按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        sync("document.querySelector('.demo-nav-btn[data-view=\"center\"]').click(); return true;")
+        time.sleep(0.4)
+
         initial = sync("""
 const panel = document.querySelector('.learning-path');
 return {
   exists: !!panel,
+  hasPlanCard: !!document.querySelector('.learning-plan-card'),
+  hasPlanAgent: !!document.querySelector('.learning-plan-agent'),
   masteryPercent: panel ? Number(panel.getAttribute('data-mastery-percent')) : -1,
   stages: document.querySelectorAll('.learning-path .learning-stage-card').length,
   skills: document.querySelectorAll('.learning-path .learning-skill').length,
@@ -68,10 +142,10 @@ return {
   errors: window.__errors || []
 };
 """)
-        if not (initial["exists"] and initial["masteryPercent"] == 0 and initial["stages"] == 5
+        if not (initial["exists"] and initial["hasPlanCard"] and initial["hasPlanAgent"] and initial["masteryPercent"] == 0 and initial["stages"] == 5
                 and initial["skills"] == 15 and initial["hasNextBtn"]
                 and "灵感转译" in initial["nextText"]
-                and initial["pendingChecks"] >= 30 and initial["doneChecks"] == 0
+                and initial["pendingChecks"] >= 30 and initial["doneChecks"] >= 1
                 and initial["protocolDetails"] == 15
                 and initial["hasReportExport"]
                 and initial["reviewBox"] and initial["assessmentCards"] == 5 and initial["hasAssessBtn"]
@@ -480,12 +554,13 @@ return {
   protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
   movedCount: document.querySelectorAll('#view-center .asset-library-card, #view-center .demo-lesson, #view-center .demo-system, #view-center .explore-card, #view-center .starter-guide').length,
   hasBridge: !!document.querySelector('#view-center .center-open-courses'),
+  hasPlanCard: !!document.querySelector('#view-center .learning-plan-card'),
   errors: window.__errors || []
 };
 """)
         if not (back["view"] == "center" and back["panel"] and back["skills"] == 15 and back["nextBtn"]
                 and back["protocolDetails"] == 15 and back["movedCount"] == 0 and back["hasBridge"]
-                and not back["errors"]):
+                and back["hasPlanCard"] and not back["errors"]):
             raise AssertionError("返回学习中心后学习路径面板异常或非定制内容未移走: %r" % (back,))
 
         # 课程中心：核对非定制化内容已集中到这里

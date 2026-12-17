@@ -187,7 +187,7 @@ return true;
 """)
 
         # 1. 灵感入口：我想做一种音乐 → 输入《梦蝴蝶》灵感文字 → 规则只读分析
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.3)
         click_text("我想做一种音乐", ".mode-card")
         time.sleep(0.3)

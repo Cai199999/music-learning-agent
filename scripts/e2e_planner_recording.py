@@ -48,7 +48,7 @@ return true;
         sync("localStorage.clear(); location.reload();")
         time.sleep(1.5)
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
         click_text("我想表达一件事", ".mode-card")
         time.sleep(0.3)

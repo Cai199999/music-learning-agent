@@ -82,7 +82,7 @@ return { project: project ? {
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
 
         # 1. 灵感 → 路线 → 第一课（进入 8 小节实验室）
-        click_text("AI 路线规划", ".demo-nav-btn")
+        click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.3)
         click_text("我想做一种音乐", ".mode-card")
         time.sleep(0.3)
@@ -98,7 +98,7 @@ btn.click();
 return true;
 """)
         time.sleep(0.5)
-        click_text("生成学习路线", ".planner-footer button")
+        click_text("生成学习计划", ".planner-footer button")
         time.sleep(0.4)
         click_text("开始第一课", ".planner-footer button")
         time.sleep(0.6)

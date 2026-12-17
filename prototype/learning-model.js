@@ -75,7 +75,7 @@
       prerequisites: [],
       checks: [
         { id: 'lesson', type: 'lessonAny', lessons: ['intent-map'], label: '完成课程：把感受翻译成 4 个选择' },
-        { id: 'route', type: 'event', event: 'route_generated', min: 1, label: '生成过一条学习路线', action: { view: 'planner', label: '去 AI 路线规划生成路线' } },
+        { id: 'route', type: 'event', event: 'route_generated', min: 1, label: '生成过一条学习路线', action: { view: 'planner', label: '去从这里开始生成学习计划' } },
         { id: 'listen', type: 'eventAny', events: ['analysis_finished', 'agent_run_completed', 'transcription_generated'], min: 1, label: '用音频分析、调度 Agent 或扒谱获取过学习线索', action: { view: 'planner', label: '去路线规划页分析灵感/音频' } }
       ]
     },

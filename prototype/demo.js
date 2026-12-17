@@ -1,7 +1,7 @@
 /*
  * 表达 Demo · 单页应用
  * ------------------------------------------------------------
- * 五个视图：学习中心 / 课程中心 / AI 路线规划 / 学习面板 / 个人中心
+ * 五个视图：从这里开始（原 AI 路线规划 + 灵感捕获）/ 学习中心 / 课程中心 / 学习面板 / 个人中心
  * 所有数据持久化在 localStorage；所有音频是预置片段或用户设置，不是 AI 生成。
  */
 (function () {
@@ -682,7 +682,7 @@
   // 视图
   // ============================================================
 
-  // v1.0：从首页/引导卡进入“捕获灵感”时，总是回到路线规划第 1 步（选择入口）并显示示例入口
+  // 从“学习中心/从这里开始”进入规划时，总是回到第 1 步（选择起点）并显示示例入口
   function openPlannerStart() {
     if (!state.planner || typeof state.planner !== 'object') state.planner = {};
     state.planner.step = 1;
@@ -785,7 +785,7 @@
         return true;
       }
     }
-    toast('这节课还没有出现在当前路线里：可先在 AI 路线规划选择对应感受再生成路线');
+    toast('这节课还没有出现在当前学习计划里：可先去“从这里开始”选择对应感受再生成计划');
     return false;
   }
 
@@ -1401,66 +1401,129 @@
     return card;
   }
 
+  function resolveLearningCenterPlan() {
+    const routes = Array.isArray(state.routes) ? state.routes : [];
+    let route = null;
+    if (state.activeRouteId) {
+      route = routes.filter(function (r) { return r && r.id === state.activeRouteId; })[0] || null;
+    }
+    if (!route && state.planner && state.planner.route) route = state.planner.route;
+    if (!route && routes.length) route = routes[routes.length - 1];
+    if (route) return { type: 'route', route: route };
+    if (state.system && ((state.system.active) || (Array.isArray(state.system.completed) && state.system.completed.length))) {
+      return { type: 'system' };
+    }
+    return null;
+  }
+
   function renderCenter() {
     const root = els.views.center;
     clear(root);
 
     const hero = el('section', 'demo-hero');
     const copy = el('div');
-    copy.appendChild(el('span', 'eyebrow', '音乐灵感捕获器 · 多邻国式闯关学习'));
-    copy.appendChild(el('h1', '', '抓住灵感，像闯关一样学创作。'));
-    copy.appendChild(el('p', '', '这里只保留与你有关的学习进度：掌握度、下一步推荐、复习/测评、随堂测验、前测后测与作品里程碑。固定课程、完整课程地图、教学片段库与探索工具已移到“课程中心”。先捕获一句话、画面、哼唱或一段参考音频，生成专属路线；或去课程中心看系统课程。'));
+    copy.appendChild(el('span', 'eyebrow', '学习中心 · 个性化学习进度'));
+    copy.appendChild(el('h1', '', '我的学习计划与进度。'));
+    copy.appendChild(el('p', '', '这里显示由“从这里开始”生成的专属学习计划，以及你的掌握度、下一步推荐、复习/测评、随堂测验、前测后测与作品里程碑。固定课程与教学片段在“课程中心”。'));
     const actions = el('div', 'demo-actions');
-    const plan = el('button', 'primary', '① 捕获灵感 / 生成学习路线');
+    const plan = el('button', 'primary center-start-plan', '从这里开始规划');
     plan.type = 'button';
     plan.addEventListener('click', function () { openPlannerStart(); });
-    const start = el('button', 'ghost', '② 去课程中心看系统课程');
+    const start = el('button', 'ghost', '去课程中心看固定课程');
     start.type = 'button';
-    start.addEventListener('click', function () {
-      showView('courses');
-    });
+    start.addEventListener('click', function () { showView('courses'); });
     actions.append(plan, start);
     if (state.activeLessonId) {
       const resume = el('button', 'ghost', '继续上次：' + (activeLesson() ? activeLesson().title : state.activeLessonId));
       resume.type = 'button';
-      resume.addEventListener('click', function () {
-        if (state.activeRouteId) showView('learn');
-        else showView('personal');
-      });
+      resume.addEventListener('click', function () { showView('learn'); });
       actions.appendChild(resume);
     }
     copy.appendChild(actions);
-    copy.appendChild(el('p', 'demo-fine', 'AI 只做分析、路线与反馈，不生成音频；所有音乐决定由你来做。'));
-
-    const art = el('div', 'demo-hero-art');
-    [
-      ['感受', '孤独 / 想说的话 / 一个画面'],
-      ['技法', '留白、下行旋律、低频脉冲……'],
-      ['片段', '听一段免费示例，标注用了什么'],
-      ['练习', '自己动手，AI 只给反馈']
-    ].forEach(function (item) {
-      const line = el('div', 'art-line');
-      line.appendChild(el('div', 'art-dot'));
-      line.appendChild(el('b', '', item[0]));
-      line.appendChild(el('span', '', item[1]));
-      art.appendChild(line);
-    });
-    hero.append(copy, art);
+    copy.appendChild(el('p', 'demo-fine', 'AI 只做分析、规划与反馈，不生成音频；所有音乐决定由你来做。'));
+    hero.appendChild(copy);
     root.appendChild(hero);
+
+    const currentPlan = resolveLearningCenterPlan();
+    if (!currentPlan) {
+      const empty = el('section', 'demo-card learning-empty');
+      empty.appendChild(el('span', 'eyebrow', '学习中心'));
+      empty.appendChild(el('h2', '', '还没有学习计划'));
+      empty.appendChild(el('p', 'demo-muted', '点击“开始规划”，到“从这里开始”说出你想表达的内容或想要的声音，生成一条学习计划；生成后会在这里显示计划、掌握度、下一步推荐与作品里程碑。'));
+      const startBtn = el('button', 'primary learning-empty-start', '开始规划');
+      startBtn.type = 'button';
+      startBtn.addEventListener('click', function () { openPlannerStart(); });
+      empty.appendChild(startBtn);
+      empty.appendChild(el('p', 'demo-fine learning-empty-agent-note', '后续接入的规划 Agent 会根据你的学习进度与反馈修改这里的学习计划。'));
+      root.appendChild(empty);
+      return;
+    }
+
+    const planCard = el('section', 'demo-card learning-plan-card');
+    planCard.appendChild(el('span', 'eyebrow', '我的学习计划'));
+    if (currentPlan.type === 'route') {
+      const route = currentPlan.route;
+      planCard.appendChild(el('h2', '', route.title || '学习计划'));
+      if (route.summary) planCard.appendChild(el('p', 'demo-muted', route.summary));
+      const meta = el('div', 'route-meta');
+      if (route.intentLabel) meta.appendChild(el('span', '', route.intentLabel));
+      if (route.level) meta.appendChild(el('span', '', route.level));
+      if (route.target) meta.appendChild(el('span', '', route.target));
+      if (Array.isArray(route.lessons)) meta.appendChild(el('span', '', route.lessons.length + ' 节课'));
+      planCard.appendChild(meta);
+      const lessons = Array.isArray(route.lessons) ? route.lessons : [];
+      const activeId = state.activeRouteId === route.id && state.activeLessonId
+        ? state.activeLessonId
+        : ((route.progress && route.progress.active) || (lessons[0] && lessons[0].id));
+      const lesson = lessons.filter(function (l) { return l.id === activeId; })[0] || lessons[0];
+      const planActions = el('div', 'learning-plan-actions');
+      if (lesson) {
+        const cont = el('button', 'primary small learning-plan-continue', '继续学习：' + lesson.title);
+        cont.type = 'button';
+        cont.addEventListener('click', function () {
+          if (!(state.routes || []).some(function (r) { return r && r.id === route.id; })) saveRoute(route);
+          else save();
+          state.activeRouteId = route.id;
+          state.activeLessonId = lesson.id;
+          state.practice = freshPractice(lesson);
+          logEvent('lesson_opened', {
+            input: { lessonId: lesson.id, title: lesson.title, contextType: 'route' },
+            output: { order: lesson.order, type: lesson.type, techniques: (lesson.techniques || []).map(function (t) { return t.id; }) }
+          });
+          showView('learn');
+        });
+        planActions.appendChild(cont);
+      }
+      const adjust = el('button', 'ghost small learning-plan-adjust', '调整计划：去从这里开始');
+      adjust.type = 'button';
+      adjust.addEventListener('click', function () { openPlannerStart(); });
+      planActions.appendChild(adjust);
+      planCard.appendChild(planActions);
+    } else {
+      planCard.appendChild(el('h2', '', '零基础系统路线'));
+      const doneCount = state.system && Array.isArray(state.system.completed) ? state.system.completed.length : 0;
+      planCard.appendChild(el('p', 'demo-muted', '你正在学习固定系统路线：' + doneCount + ' / ' + SYSTEM_IDS.length + ' 节已完成。'));
+      const nextId = (state.system && state.system.active) ||
+        SYSTEM_IDS.filter(function (id) { return !(state.system && Array.isArray(state.system.completed) && state.system.completed.indexOf(id) !== -1); })[0] ||
+        SYSTEM_IDS[0];
+      const cont = el('button', 'primary small learning-plan-continue', '继续系统课程');
+      cont.type = 'button';
+      cont.addEventListener('click', function () { openSystemLesson(nextId); });
+      planCard.appendChild(cont);
+    }
+    planCard.appendChild(el('p', 'demo-fine learning-plan-agent', '规划 Agent（后续接入）：将根据你的掌握度、复习与阶段测评反馈修改这份学习计划。'));
+    root.appendChild(planCard);
 
     if (LEARNING_MODEL) root.appendChild(renderLearningPathPanel());
 
     const coursesBridge = el('section', 'demo-card center-courses-bridge');
     coursesBridge.appendChild(el('h3', '', '找固定课程、教学片段或探索工具？'));
-    coursesBridge.appendChild(el('p', 'demo-muted', '非定制化的内容已统一放到“课程中心”：零基础系统路线、全部创作阶段课程地图、教学片段库与探索/即兴工具。学习中心只保留你的个人进度与下一步。'));
+    coursesBridge.appendChild(el('p', 'demo-muted', '非定制化的内容已统一放到“课程中心”：零基础系统路线、全部创作阶段课程地图、教学片段库与探索/即兴工具。学习中心只保留你的个人计划与进度。'));
     const goCourses = el('button', 'ghost small center-open-courses', '打开课程中心');
     goCourses.type = 'button';
     goCourses.addEventListener('click', function () { showView('courses'); });
     coursesBridge.appendChild(goCourses);
     root.appendChild(coursesBridge);
-
-
-
   }
 
   function renderCourses() {
@@ -1500,8 +1563,8 @@
         btn: '① 去捕获灵感', run: function () { openPlannerStart(); }
       },
       {
-        n: '2', title: '生成学习路线', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习路线（也可以直接走系统路线）。',
-        btn: '② 打开 AI 路线规划', run: function () { openPlannerStart(); }
+        n: '2', title: '生成学习计划', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习计划（也可以直接走系统路线）。',
+        btn: '② 去从这里开始规划', run: function () { openPlannerStart(); }
       },
       {
         n: '3', title: '进入 8 小节实验室', desc: '每课 5–10 分钟：听示例 → 在工程里动手（词曲/编曲/录音音频轨/混音/母带从上到下）→ 完成本课。',
@@ -1533,7 +1596,7 @@
     systemHead.appendChild(systemTitle);
     systemHead.appendChild(el('span', 'demo-muted', SYSTEM_LESSONS.length + ' 节 · 约 ' + SYSTEM_MINUTES + ' 分钟'));
     system.appendChild(systemHead);
-    system.appendChild(el('p', 'demo-muted', '不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再用 AI 路线规划。'));
+    system.appendChild(el('p', 'demo-muted', '不依赖 AI 规划，按固定顺序走完基础能力。想按自己的表达目标走，再去“从这里开始”生成专属学习计划。'));
 
     const list = el('div', 'demo-system');
     SYSTEM_LESSONS.forEach(function (lesson) {
@@ -1737,7 +1800,7 @@
           });
         } else {
           card.addEventListener('click', function () {
-            toast('先用系统路线或 AI 路线规划；完整课程后续开放。');
+            toast('先用系统路线或去“从这里开始”生成学习计划；完整课程后续开放。');
           });
         }
         lessons.appendChild(card);
@@ -1759,7 +1822,7 @@
   }
 
   // ============================================================
-  // AI 路线规划
+  // 从这里开始（灵感捕获 + 学习规划）
   // ============================================================
 
   function renderPlanner() {
@@ -1771,9 +1834,9 @@
     const shell = el('div', 'planner-shell');
     const head = el('div', 'demo-section-head');
     const title = el('div');
-    title.appendChild(el('span', 'eyebrow', '① 灵感捕获 → ② 学习路线'));
-    title.appendChild(el('h2', '', '从你想表达的东西出发'));
-    title.appendChild(el('p', 'demo-muted', '在这里捕获一次灵感并生成路线；下一步会进入 8 小节实验室。AI 只给候选与路线，不生成音频。'));
+    title.appendChild(el('span', 'eyebrow', '从这里开始 · 灵感捕获 × 学习规划'));
+    title.appendChild(el('h2', '', '先说出你想做什么，生成你的学习计划'));
+    title.appendChild(el('p', 'demo-muted', '这里统一承接灵感捕获（一句话、画面、哼唱/录音、参考音频、真实歌曲案例）与学习规划：分析后生成一条可执行的学习计划，并进入 8 小节实验室；后续规划 Agent 可根据学习中心的进度与反馈修改这份计划。AI 只给候选与计划，不生成音频。'));
     head.appendChild(title);
     const headActions = el('div', 'planner-head-actions');
     if (p.step > 1) {
@@ -1795,7 +1858,7 @@
     shell.appendChild(head);
 
     const steps = el('div', 'planner-steps');
-    ['1 选择输入', '2 说清楚', '3 AI 分析', '4 学习路线'].forEach(function (label, index) {
+    ['1 选择起点', '2 说清想法', '3 分析意图', '4 生成学习计划'].forEach(function (label, index) {
       steps.appendChild(el('span', 'planner-step' + (p.step === index + 1 ? ' active' : ''), label));
     });
     shell.appendChild(steps);
@@ -1811,7 +1874,7 @@
   function renderPlannerMode(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card');
-    card.appendChild(el('p', 'demo-muted', '第 1 步：选一个灵感入口（三个都可以，点完在下一步写一句话）→ 分析意图 → 生成学习路线 → 进入 8 小节实验室。'));
+    card.appendChild(el('p', 'demo-muted', '从这里开始：先选一个灵感入口（也可以上传/录制参考音频，或直接点下方任意真实歌曲/平台学习案例）→ 写清楚你想表达什么 → 分析意图 → 生成学习计划 → 进入 8 小节实验室。'));
     const quickRow = el('div', 'planner-quick');
     const quickSample = el('button', 'ghost small', '没灵感？用示例音频体验');
     quickSample.type = 'button';
@@ -2561,7 +2624,7 @@
     block.appendChild(limitList);
 
     const hint = opts.onToggle
-      ? '点击上面的候选感受可多选；然后点底部“用音频分析生成路线”。分析结果只读，不会自动改你的文本路线。'
+      ? '点击上面的候选感受可多选；然后点底部“用音频分析生成学习计划”。分析结果只读，不会自动改你的文本学习计划。'
       : '以上结果只读，不会自动改路线；它是对这段音频特征的可解释说明，不是确定感受。';
     block.appendChild(el('p', 'demo-fine', hint));
     return block;
@@ -3635,7 +3698,7 @@
     footer.appendChild(back);
     footer.appendChild(analyze);
     if (p.audioAnalysis) {
-      const audioRouteBtn = el('button', 'primary', '用音频分析生成路线');
+      const audioRouteBtn = el('button', 'primary', '用音频分析生成学习计划');
       audioRouteBtn.type = 'button';
       audioRouteBtn.addEventListener('click', function () {
         if (!p.audioSelectedIntents.length) {
@@ -3870,7 +3933,7 @@
     const back = el('button', 'ghost small', '改一改');
     back.type = 'button';
     back.addEventListener('click', function () { p.step = 2; renderActive(); save(); });
-    const next = el('button', 'primary', '生成学习路线');
+    const next = el('button', 'primary', '生成学习计划');
     next.type = 'button';
     next.addEventListener('click', function () {
       p.route = buildPlannerRoute(p.selectedIntents);
@@ -3899,7 +3962,7 @@
     const card = el('div', 'demo-card');
     const head = el('div', 'route-head');
     const title = el('div');
-    title.appendChild(el('span', 'eyebrow', '学习路线'));
+    title.appendChild(el('span', 'eyebrow', '我的学习计划'));
     title.appendChild(el('h2', '', route.title));
     title.appendChild(el('p', 'demo-muted', route.summary));
     head.appendChild(title);
@@ -3974,12 +4037,13 @@
     });
     card.appendChild(list);
 
+    card.appendChild(el('p', 'demo-fine planner-plan-agent-note', '这份学习计划会保存到学习中心；后续接入的规划 Agent 可根据你的掌握度与学习反馈修改它。'));
     const footer = el('div', 'planner-footer');
-    const saveBtn = el('button', 'ghost', '保存到个人中心');
+    const saveBtn = el('button', 'ghost', '保存学习计划到学习中心');
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', function () {
       saveRoute(route);
-      toast('已保存到个人中心');
+      toast('学习计划已保存到学习中心');
       save();
     });
     const start = el('button', 'primary', '开始第一课');
@@ -4090,7 +4154,7 @@
     const grid = el('div', 'learn-grid');
 
     const outline = el('aside', 'demo-card learn-outline');
-    outline.appendChild(el('h3', '', context.type === 'route' ? 'AI 路线' : '系统路线'));
+    outline.appendChild(el('h3', '', context.type === 'route' ? '学习计划' : '系统路线'));
     const progress = el('div', 'demo-progress');
     const bar = el('div', 'bar');
     const fill = el('span');
@@ -4111,7 +4175,7 @@
     });
 
     const stage = el('section', 'demo-card learn-stage');
-    stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? 'AI 路线' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
+    stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? '学习计划' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
     if (ASSESS) stage.appendChild(renderFourExBar());
     stage.appendChild(el('h2', '', lesson.title));
     stage.appendChild(el('p', 'demo-muted', lesson.why));
@@ -8521,7 +8585,7 @@
     routesCard.appendChild(el('h2', '', '我的路线'));
     const routesList = el('div', 'personal-list');
     if (!state.routes.length) {
-      routesList.appendChild(el('div', 'empty', '还没有路线。去“AI 路线规划”生成一条，或从学习中心开始系统路线。'));
+      routesList.appendChild(el('div', 'empty', '还没有学习计划。去“从这里开始”生成一条，或从课程中心开始系统路线。'));
     } else {
       state.routes.forEach(function (route) {
         const done = route.progress ? route.progress.completed.length : 0;

@@ -130,14 +130,14 @@ def run_checks(base_url):
 
         # 1. 音频分析 → 路线 → 第一课 → 工程预填
         sync("""
-const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '用音频分析生成路线');
-if (!b) throw new Error('找不到“用音频分析生成路线”');
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '用音频分析生成学习计划');
+if (!b) throw new Error('找不到“用音频分析生成学习计划”');
 b.click();
 """)
         time.sleep(0.4)
         sync("""
-const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '生成学习路线');
-if (!b) throw new Error('找不到“生成学习路线”');
+const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === '生成学习计划');
+if (!b) throw new Error('找不到“生成学习计划”');
 b.click();
 """)
         time.sleep(0.4)

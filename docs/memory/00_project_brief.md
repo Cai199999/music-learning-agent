@@ -1313,3 +1313,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：从 `renderCenter` 迁出非定制化内容到 `renderCourses`：新手 4 步引导、零基础系统路线（12 节系统课）、探索与即兴 4EX 工具、教学片段库（Layer A/B）、完整课程地图（`CURRICULUM`）；学习中心保留 hero（按钮改为“去课程中心看系统课程”）、五阶段能力路径/复习/测评/随堂测验/前后测/作品里程碑等个性化内容，并新增“打开课程中心”桥接卡片 `.center-open-courses`。
 - 测试：`e2e_learning_path.py` 校验学习中心不含已迁移模块且含课程中心入口、课程中心展示系统路线 12 项/课程地图 ≥19 项/教学片段库/探索卡/新手引导并从地图打开混音实践课；`e2e_smoke.py` 教学片段库改在课程中心校验且确认学习中心已清空非定制内容；`e2e_core_journey.py` 校验导航前两项为“学习中心 / 课程中心”；`npm test`、`npm run check`、3 个相关 E2E 通过。
 - 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步导航信息架构。
+
+### 2026-12-17 导航与学习中心改版：从这里开始 / 空状态 / 计划卡
+
+- `demo.html`：顶部导航顺序改为 **从这里开始（`data-view="planner"`）→ 学习中心 → 课程中心 → 个人中心**，删除独立“AI 路线规划”入口标签；`#view-planner` aria-label 改为“从这里开始”。
+- `demo.js` 学习中心：删除 hero 右侧 `.demo-hero-art` 示例要点图；新增 `resolveLearningCenterPlan()`（识别 activeRoute/planner.route/routes/系统路线），无计划时只显示 `.learning-empty` 空状态“还没有学习计划”+ `.learning-empty-start`“开始规划”按钮（跳转 `openPlannerStart()`，即从这里开始第 1 步）；有计划时新增 `.learning-plan-card`（显示路线标题/摘要/元信息、继续学习按钮、调整计划去从这里开始；系统路线显示进度与继续系统课程）、`.learning-plan-agent` 预留“规划 Agent（后续接入）可根据掌握度/复习/阶段测评反馈修改这份学习计划”说明，之后继续渲染五阶段能力路径等个性化面板与课程中心桥接卡。
+- `demo.js` 从这里开始（原 AI 路线规划）：头部/步骤/文案改为“从这里开始 · 灵感捕获 × 学习规划”，统一说明灵感捕获（文字/画面/哼唱录音/参考音频/真实歌曲案例）与学习规划；步骤改为 选择起点 → 说清想法 → 分析意图 → 生成学习计划；按钮改为“生成学习计划”“保存学习计划到学习中心”“用音频分析生成学习计划”，路线页增加后续规划 Agent 修改学习计划提示；其他“AI 路线规划”文案同步改为“从这里开始/学习计划”。
+- 测试：`e2e_learning_path.py` 增加学习中心空状态→跳转从这里开始→通过真实 UI 生成学习计划→回学习中心校验计划卡/Agent 提示；`e2e_core_journey.py` 校验导航前三项为 从这里开始/学习中心/课程中心；其余 E2E 同步导航与按钮文案；`npm test`、`npm run check` 与核心 E2E（learning_path/core_journey/smoke/transcription/planner_recording/llm_intent/skill_agent/song_form/dream_butterfly）通过。
+- 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步。
