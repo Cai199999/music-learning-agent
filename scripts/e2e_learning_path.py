@@ -673,6 +673,66 @@ return {
                 and len(coach_reply["text"].strip()) > 4 and not coach_reply["errors"]):
             raise AssertionError("AI 教练交流异常: %r" % (coach_reply,))
 
+        # 左侧课程切换应真正切换右侧工作区与练习工程（按课程聚焦 + 系统课程独立工程）
+        sync("""
+const item = Array.from(document.querySelectorAll('.learn-outline .outline-item')).find(x => x.textContent.includes('混音基础'));
+if (!item) throw new Error('找不到混音基础课程');
+item.click();
+return true;
+""")
+        time.sleep(0.5)
+        switch_state = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const strip = document.querySelector('#view-learn .project-strip');
+const mix = document.querySelector('#view-learn .project-mix');
+const arrange = document.querySelector('#view-learn .project-arrange');
+const title = strip ? (strip.querySelector('.project-head h3') || {}).textContent || '' : '';
+return {
+  activeLessonId: st.activeLessonId,
+  lessonTitle: (document.querySelector('#view-learn h2') || {}).textContent || '',
+  focus: strip ? strip.getAttribute('data-focus') : '',
+  projectTitle: title,
+  mixSuppressed: !!(mix && mix.classList.contains('focus-suppressed')),
+  arrangeSuppressed: !!(arrange && arrange.classList.contains('focus-suppressed')),
+  projectKeys: Object.keys(st.projects || {}),
+  errors: window.__errors || []
+};
+""")
+        if not (switch_state["activeLessonId"] == "mixing" and "混音基础" in switch_state["lessonTitle"]
+                and switch_state["focus"] == "mix" and "混音基础" in switch_state["projectTitle"]
+                and not switch_state["mixSuppressed"] and switch_state["arrangeSuppressed"]
+                and any(k.startswith("system::emotion-map") for k in switch_state["projectKeys"])
+                and any(k.startswith("system::mixing") for k in switch_state["projectKeys"])
+                and not switch_state["errors"]):
+            raise AssertionError("课程切换未切换右侧工作区/练习工程: %r" % (switch_state,))
+        # 切回原课程，验证右侧工作区随之恢复
+        sync("""
+const item = Array.from(document.querySelectorAll('.learn-outline .outline-item')).find(x => x.textContent.includes('把感受翻译成'));
+if (!item) throw new Error('找不到原课程');
+item.click();
+return true;
+""")
+        time.sleep(0.5)
+        switch_back = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const strip = document.querySelector('#view-learn .project-strip');
+const mix = document.querySelector('#view-learn .project-mix');
+const arrange = document.querySelector('#view-learn .project-arrange');
+return {
+  activeLessonId: st.activeLessonId,
+  focus: strip ? strip.getAttribute('data-focus') : '',
+  mixSuppressed: !!(mix && mix.classList.contains('focus-suppressed')),
+  arrangeSuppressed: !!(arrange && arrange.classList.contains('focus-suppressed')),
+  errors: window.__errors || []
+};
+""")
+        if not (switch_back["activeLessonId"] == "emotion-map" and switch_back["focus"] == "plan"
+                and switch_back["mixSuppressed"] and not switch_back["arrangeSuppressed"]
+                and not switch_back["errors"]):
+            raise AssertionError("切回课程后右侧工作区未恢复: %r" % (switch_back,))
+
         # 回到学习中心：面板仍在；通过真实 UI 完成本课不应破坏面板
         sync("document.querySelector('.demo-nav-btn[data-view=\"center\"]').click(); return true;")
         time.sleep(0.4)

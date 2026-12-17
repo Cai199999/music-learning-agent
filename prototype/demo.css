@@ -3925,3 +3925,18 @@
   .learn-grid { grid-template-columns: 1fr; }
   .learn-coach { position: static; }
 }
+
+/* 学习页：按课程聚焦工作区 */
+.project-strip .focus-suppressed { display: none !important; }
+.project-focus-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  margin: 8px 0 10px;
+  border: 1px solid rgba(120, 169, 255, 0.28);
+  border-radius: 9px;
+  background: rgba(120, 169, 255, 0.06);
+}
+.project-focus-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.project-focus-banner p { margin: 0; }

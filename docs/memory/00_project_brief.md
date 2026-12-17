@@ -1401,3 +1401,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
   - CSS：`.learn-grid` 在 ≤1100px 仍保持“课程列表 / 工作区 / AI 教练”三列（180px / 1fr / 250px），≤820px 才单列；新增听感栏、折叠说明、教练线程/输入框样式。
   - 工程 meta 中音频来源标签由“音频转写”改为“音频起点”。
 - 测试：`e2e_learning_path.py` 增加学习页布局校验（听原曲/听输出按钮、音轨工作区、折叠说明、AI 教练输入框）并实际点击快捷问题验证教练回复；`e2e_smoke.py` 改为校验“▶ 听原曲”按钮；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_smoke`、`e2e_core_journey`、`e2e_love_song`、`e2e_dream_butterfly` 通过。
+
+### 2026-12-17 学习页课程切换真正切换右侧：按课程聚焦工作区 + 系统课程独立练习工程
+
+- 问题：左侧 12 节课程切换时右侧始终是同一个“系统学习工程”，只有标题变化，课程列表失去意义。采用两条结合的方法：
+  1. **系统路线按课程独立工程**：`currentProjectKey()` 对无路线学习改为 `system::<lessonId>`，`createSystemLessonProject(lesson)` 依据该课 `reference.config` 定制标题（`<课程名> · 练习工程`）、速度、和弦、贝斯、空间/低频等起始参数（不预填旋律/歌词/软音源/音频轨，避免冒充用户作品或误触发掌握度工程检查）；切换课程即切换到不同工程状态。已确认的 AI/学习计划仍共享同一份路由工程以贯穿五阶段，但右侧工作区会随课程聚焦变化并显示“灵感输入 / 规划输出 / 本课”横幅。
+  2. **按课程聚焦右侧工具**：`WORKSPACE_FOCUS` 定义 plan/melody/bass/lyrics/structure/arrangement/audio/mix/mastering/export/review 等焦点（`lessonWorkspaceFocusKey` 按课程映射），`renderProjectStrip` 给非本课面板加 `.focus-suppressed`（保留 DOM 但默认隐藏）；顶部 `.project-focus-banner` 显示“本课聚焦 + 描述 + 本课示例/灵感输入与规划输出”，并提供 `.project-focus-toggle`“显示全部工具/只显示本课工具”切换；切换课程会重置为聚焦模式。
+- 测试：`e2e_learning_path.py` 新增课程切换断言——切换到“混音基础”后 `data-focus=mix`、混音面板可见/配器面板收起、工程标题含混音基础且生成独立 `system::mixing` 工程；切回“把感受翻译成”恢复 plan 聚焦与 `system::emotion-map` 工程；`e2e_core_journey.py` 进入课程后先点“显示全部工具”覆盖全五阶段工具；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_core_journey`、`e2e_smoke`、`e2e_love_song`、`e2e_dream_butterfly` 通过。

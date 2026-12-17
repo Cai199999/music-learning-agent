@@ -110,6 +110,8 @@
   let projectEditor = null;
   // 工程版本对比面板开关（只存在内存）
   let projectVersionsOpen = null;
+  // 学习页是否显示全部音轨工具（默认按课程聚焦显示相关工具）
+  let workspaceShowAll = false;
   // 评估 UI 临时状态（只存在内存）
   let selfReportFormOpen = false;
   let assessRecorder = null;
@@ -576,7 +578,7 @@
     if (!Array.isArray(state.events)) state.events = [];
     state.eventSeq = (state.eventSeq || 0) + 1;
     const p = state.planner || {};
-    const projectKey = state.activeRouteId || 'system';
+    const projectKey = currentProjectKey();
     const activeProject = state.projects && state.projects[projectKey];
     const ctx = extra || {};
     const now = new Date();
@@ -616,14 +618,53 @@
     return { notes: [], settings: settings, choice: null, text: '', checks: {} };
   }
 
+  // 系统路线按课程各自保留练习工程；已确认学习计划继续共享同一份工程以贯穿五个阶段
+  function currentProjectKey() {
+    if (state.activeRouteId) return state.activeRouteId;
+    return 'system::' + (state.activeLessonId || SYSTEM_IDS[0]);
+  }
+
+  function repeatSequenceToBars(list, bars) {
+    const source = Array.isArray(list) && list.length ? list : [];
+    const out = [];
+    for (let i = 0; i < bars; i += 1) {
+      if (source.length) out.push(source[i % source.length]);
+      else out.push('');
+    }
+    return out;
+  }
+
+  function createSystemLessonProject(lesson) {
+    const project = DEMO.createProject(null);
+    if (!lesson) return project;
+    const ref = lesson.reference && lesson.reference.config ? lesson.reference.config : null;
+    project.title = (lesson.title || '课程练习') + ' · 练习工程';
+    if (ref) {
+      if (ref.tempo) project.tempo = Math.max(30, Math.min(240, Math.round(Number(ref.tempo) || 72)));
+      if (Array.isArray(ref.chords) && ref.chords.length) project.tracks.chords = repeatSequenceToBars(ref.chords, project.bars);
+      if (Array.isArray(ref.bass) && ref.bass.length) project.tracks.bass = repeatSequenceToBars(ref.bass, project.bars);
+      if (typeof ref.space === 'number') project.effects.space = ref.space;
+      if (typeof ref.bassLevel === 'number') project.effects.bassLevel = ref.bassLevel;
+      if (typeof ref.pulse === 'number') project.effects.pulse = ref.pulse;
+    }
+    // 按课程重点微调起始参数（不预填旋律/歌词/软音源/音频轨，避免把示例冒充为用户作品）
+    const focus = lessonWorkspaceFocusKey(lesson);
+    if (focus === 'bass') project.effects.bassLevel = Math.min(1, (project.effects.bassLevel || 0.5) + 0.15);
+    if (focus === 'melody') project.effects.space = Math.min(0.75, (project.effects.space || 0.34) + 0.08);
+    DEMO.ensureProjectDesign(project);
+    project.updatedAt = new Date().toISOString();
+    return project;
+  }
+
   function getProject() {
-    const key = state.activeRouteId || 'system';
+    const key = currentProjectKey();
     if (!state.projects[key]) {
       const context = activeContext();
       const route = context.type === 'route' ? context.route : null;
-      state.projects[key] = DEMO.createProject(route);
+      const lesson = activeLesson();
+      state.projects[key] = route ? DEMO.createProject(route) : createSystemLessonProject(lesson);
       logEvent('project_created', {
-        input: { source: route && route.audio ? 'audio' : route && route.case ? 'case' : 'default', routeId: route ? route.id : null },
+        input: { source: route && route.audio ? 'audio' : route && route.case ? 'case' : (route ? 'route' : 'lesson'), routeId: route ? route.id : null, lessonId: lesson ? lesson.id : null },
         output: { projectId: state.projects[key].id, title: state.projects[key].title, chords: state.projects[key].tracks.chords.slice() }
       });
     }
@@ -4039,6 +4080,7 @@
     if (state.activeLessonId !== lesson.id) {
       state.activeLessonId = lesson.id;
       state.practice = freshPractice(lesson);
+      workspaceShowAll = false;
     }
 
     const grid = el('div', 'learn-grid');
@@ -4556,6 +4598,7 @@
     if (!lesson) return;
     state.activeLessonId = lesson.id;
     state.practice = freshPractice(lesson);
+    workspaceShowAll = false;
     if (context.type === 'system') state.system.active = lesson.id;
     else if (context.route) context.route.progress.active = lesson.id;
     logEvent('lesson_opened', {
@@ -6436,10 +6479,56 @@
     return wrap;
   }
 
+  const WORKSPACE_FOCUS = {
+    plan: { label: '计划与和弦', desc: '看灵感输入/规划输出，调整速度、调性和和弦骨架', sections: ['arrange', 'actions'] },
+    melody: { label: '旋律与表达', desc: '写旋律、编辑和弦/贝斯，配合歌词与听感对比', sections: ['lyrics', 'actions'] },
+    bass: { label: '低频与重量', desc: '调贝斯、低频与空间，让重量稳但不抢', sections: ['arrange', 'actions'] },
+    lyrics: { label: '歌词与可唱性', desc: '写歌词句并检查词曲对位与可唱性', sections: ['lyrics', 'actions'] },
+    structure: { label: '乐段与结构', desc: '划分 A/B 乐段，安排进入、对比与回来', sections: ['arrange', 'actions'] },
+    arrangement: { label: '编曲与配器', desc: '切换音色/鼓组、乐段配器与内置软音源轨', sections: ['arrange', 'audio', 'actions'] },
+    audio: { label: '录音与音频轨', desc: '录音/导入音频轨、时间轴编辑与扒谱复刻', sections: ['audio', 'actions'] },
+    mix: { label: '混音与平衡', desc: '调音台 EQ/压缩/发送、独奏对比与混音诊断', sections: ['audio', 'mix', 'actions'] },
+    mastering: { label: '母带与响度', desc: '母带总线、限制器、目标响度与成品 WAV', sections: ['mastering', 'actions'] },
+    export: { label: '导出与交接', desc: '成品 WAV、MIDI/JSON、分轨与 DAW 交接包', sections: ['mastering', 'actions'] },
+    review: { label: '版本与复盘', desc: '检查、保存/对比版本并复盘反馈', sections: ['actions'] },
+    all: { label: '完整工作区', desc: '显示全部工具', sections: ['arrange', 'lyrics', 'audio', 'mix', 'mastering', 'actions'] }
+  };
+
+  function lessonWorkspaceFocusKey(lesson) {
+    const id = (lesson && lesson.id) || '';
+    const tpl = TEMPLATE_MAP[id] || id;
+    if (id === 'emotion-map' || tpl === 'intent-map') return 'plan';
+    if (id === 'low-pulse' || tpl === 'low-pulse') return 'bass';
+    if (id === 'lyrics-hook' || tpl === 'lyrics-hook' || id === 'vocal-melody' || tpl === 'vocal-melody') return 'lyrics';
+    if (id === 'space' || tpl === 'space-descending' || id === 'motif' || tpl === 'motif' ||
+        id === 'apology' || id === 'summer' || id === 'fedup') return 'melody';
+    if (id === 'structure' || tpl === 'structure') return 'structure';
+    if (id === 'arrangement' || tpl === 'arrangement') return 'arrangement';
+    if (id === 'recording' || tpl === 'recording') return 'audio';
+    if (id === 'mixing' || tpl === 'mixing' || tpl === 'mix') return 'mix';
+    if (id === 'mastering' || tpl === 'mastering') return 'mastering';
+    if (id === 'daw-project' || tpl === 'daw-project' || id === 'finish' || tpl === 'finish') return 'export';
+    if (id === 'feedback' || tpl === 'feedback') return 'review';
+    return 'melody';
+  }
+
   function renderProjectStrip(lesson, context) {
     const project = getProject();
     DEMO.ensureProjectDesign(project);
     const strip = el('div', 'project-strip');
+    const focusKey = lessonWorkspaceFocusKey(lesson);
+    const focusDef = WORKSPACE_FOCUS[focusKey] || WORKSPACE_FOCUS.melody;
+    strip.setAttribute('data-focus', focusKey);
+    strip.setAttribute('data-lesson-id', (lesson && lesson.id) || '');
+    if (workspaceShowAll) strip.classList.add('show-all');
+    const visibleSections = workspaceShowAll ? null : focusDef.sections;
+    function addSectionNode(node, sectionName) {
+      if (node && visibleSections && visibleSections.indexOf(sectionName) === -1) {
+        node.classList.add('focus-suppressed');
+      }
+      strip.appendChild(node);
+      return node;
+    }
     const editing = projectEditor && projectEditor.projectId === project.id ? projectEditor : null;
 
     const head = el('div', 'project-head');
@@ -6456,7 +6545,30 @@
     if (project.source === 'audio') meta.appendChild(el('span', '', '音频起点'));
     head.appendChild(meta);
     strip.appendChild(head);
-    strip.appendChild(el('p', 'demo-fine project-guide', '8 小节实验室从上到下：编曲与乐段 → 歌词与词曲对位 → 录音/音频轨 → 调音台（EQ/压缩/发送/混音诊断）→ 母带（限制器/响度/成品 WAV/DAW 交接包）；底部是播放、检查与导出按钮。'));
+    const focusBanner = el('div', 'project-focus-banner');
+    const focusTop = el('div', 'project-focus-top');
+    focusTop.appendChild(el('strong', '', '本课聚焦：' + focusDef.label));
+    focusTop.appendChild(el('span', 'demo-fine', focusDef.desc));
+    const showAllBtn = el('button', 'ghost small project-focus-toggle', workspaceShowAll ? '只显示本课工具' : '显示全部工具');
+    showAllBtn.type = 'button';
+    showAllBtn.addEventListener('click', function () {
+      workspaceShowAll = !workspaceShowAll;
+      renderActive();
+    });
+    focusTop.appendChild(showAllBtn);
+    focusBanner.appendChild(focusTop);
+    if (context.type === 'route' && context.route) {
+      const route = context.route;
+      const inputText = String(route.sourceText || '').trim();
+      const outputText = [route.intentLabel, route.title].filter(Boolean).join(' · ');
+      focusBanner.appendChild(el('p', 'demo-fine project-focus-route',
+        (inputText ? '灵感输入：' + (inputText.length > 48 ? inputText.slice(0, 48) + '…' : inputText) + ' · ' : '') +
+        '规划输出：' + (outputText || '专属学习计划') + ' · 本课：' + (lesson.title || '')));
+    } else if (lesson && lesson.reference) {
+      focusBanner.appendChild(el('p', 'demo-fine project-focus-ref',
+        '本课练习工程已按示例《' + lesson.reference.title + '》定制和弦/速度/空间起点（旋律留给你自己写）。'));
+    }
+    strip.appendChild(focusBanner);
 
     const offKeyCount = project.tracks.melody.filter(function (n) {
       return !DEMO.isPitchInScale(n.pitch, project.key);
@@ -6889,11 +7001,11 @@
     drumField.appendChild(drumSelect);
     instRow.appendChild(drumField);
     arrange.appendChild(instRow);
-    strip.appendChild(arrange);
-    strip.appendChild(renderLyricsPanel(project, lesson));
-    strip.appendChild(renderAudioTracksPanel(project, lesson));
-    strip.appendChild(renderMixPanel(project, lesson));
-    strip.appendChild(renderMasteringPanel(project, lesson));
+    addSectionNode(arrange, 'arrange');
+    addSectionNode(renderLyricsPanel(project, lesson), 'lyrics');
+    addSectionNode(renderAudioTracksPanel(project, lesson), 'audio');
+    addSectionNode(renderMixPanel(project, lesson), 'mix');
+    addSectionNode(renderMasteringPanel(project, lesson), 'mastering');
 
     if (offKeyCount > 0) {
       strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
@@ -7172,14 +7284,14 @@
       actions.appendChild(snap);
     }
     actions.appendChild(reset);
-    strip.appendChild(actions);
+    addSectionNode(actions, 'actions');
     strip.appendChild(midiInput);
     strip.appendChild(jsonInput);
     strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 内置软音源轨 + 录音/导入音频轨 + 调音台（EQ/压缩/混响延迟/电平表/诊断），可导出 MIDI / JSON / 混音 WAV / 分轨。'
       : '8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 内置软音源轨（钢琴/电钢/弦乐/合成/贝斯等自动伴奏）+ 录音/导入音频轨（本地 IndexedDB）+ 调音台；可导出 MIDI / JSON / 混音 WAV / 分轨 / 成品 WAV / DAW 交接包。'));
-    if (editing) strip.appendChild(renderProjectEditor(project, editing));
-    if (versionOpen) strip.appendChild(renderProjectVersions(project));
+    if (editing) addSectionNode(renderProjectEditor(project, editing), 'actions');
+    if (versionOpen) addSectionNode(renderProjectVersions(project), 'actions');
 
     // 点式微理论：由当前工程检查问题自动映射，折叠展示
     const theories = DEMO.microTheoriesForProject ? DEMO.microTheoriesForProject(project) : [];
@@ -7238,7 +7350,7 @@
       const restore = el('button', 'ghost small', '恢复此版本');
       restore.type = 'button';
       restore.addEventListener('click', function () {
-        const key = state.activeRouteId || 'system';
+        const key = currentProjectKey();
         restoreVersion(key, version);
       });
       actions.appendChild(restore);
@@ -8092,14 +8204,14 @@
 
   function resetProject(project) {
     if (!window.confirm('清空当前 8 小节工程？')) return;
-    const key = state.activeRouteId || 'system';
+    const key = currentProjectKey();
     const context = activeContext();
     projectEditor = null;
     projectVersionsOpen = null;
     audio.stop();
     stopTimelinePlayhead(null);
     timelinePlayhead.positionSec = 0;
-    state.projects[key] = DEMO.createProject(context.type === 'route' ? context.route : null);
+    state.projects[key] = context.type === 'route' ? DEMO.createProject(context.route) : createSystemLessonProject(activeLesson());
     logEvent('project_reset', { input: { key: key }, output: {} });
     save();
     renderActive();
@@ -8836,7 +8948,7 @@
   }
 
   function getActiveOrLatestProject() {
-    const activeKey = state.activeRouteId || 'system';
+    const activeKey = currentProjectKey();
     if (state.projects && state.projects[activeKey]) {
       return { key: activeKey, project: state.projects[activeKey] };
     }

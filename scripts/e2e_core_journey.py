@@ -214,6 +214,13 @@ return { routeConfirmed: rc ? { input: rc.input, output: rc.output } : null };
         click_text("开始第一课", ".planner-footer button")
         time.sleep(0.6)
         wait_js("document.querySelector('.project-strip')", 10, "进入第一课后未渲染 8 小节工程")
+        # 核心旅程覆盖全部五阶段工具：先切到“显示全部工具”（默认按课程聚焦会隐藏无关面板）
+        sync("""
+const btn = document.querySelector('.project-focus-toggle');
+if (btn) btn.click();
+return !!document.querySelector('.project-strip');
+""")
+        time.sleep(0.4)
         project_init = storage_state(sync, """
 return {
   bars: project ? project.bars : 0,
