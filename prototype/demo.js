@@ -690,6 +690,16 @@
     save();
   }
 
+  function jumpToPlannerEntry() {
+    if (state.view !== 'planner' || !state.planner || state.planner.step !== 1) {
+      openPlannerStart();
+    }
+    setTimeout(function () {
+      const target = document.querySelector('.planner-mode-card');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
   function showView(view) {
     const previousView = state.view;
     if (view === 'learn' && !state.activeLessonId) {
@@ -1540,11 +1550,11 @@
     [
       {
         n: '1', title: '捕获灵感', desc: '写一句话/一个画面，或上传音频、载入示例音频、选真实歌曲案例；AI 只给候选与方向。',
-        btn: '① 去捕获灵感', run: function () { openPlannerStart(); }
+        btn: '① 去捕获灵感', run: function () { jumpToPlannerEntry(); }
       },
       {
         n: '2', title: '生成学习计划', desc: '选一个入口 → 写清楚想表达什么 → 分析意图 → 生成学习计划（也可以直接走系统路线）。',
-        btn: '② 去从这里开始规划', run: function () { openPlannerStart(); }
+        btn: '② 去从这里开始规划', run: function () { jumpToPlannerEntry(); }
       },
       {
         n: '3', title: '进入 8 小节实验室', desc: '每课 5–10 分钟：听示例 → 在工程里动手（词曲/编曲/录音音频轨/混音/母带从上到下）→ 完成本课。',
@@ -1883,7 +1893,7 @@
 
   function renderPlannerMode(shell) {
     const p = state.planner;
-    const card = el('div', 'demo-card');
+    const card = el('div', 'demo-card planner-mode-card');
     card.appendChild(el('p', 'demo-muted', '从这里开始：先选一个灵感入口（也可以上传/录制参考音频，或直接点下方任意真实歌曲/平台学习案例）→ 写清楚你想表达什么 → 分析意图 → 生成学习计划 → 进入 8 小节实验室。'));
     const quickRow = el('div', 'planner-quick');
     const quickSample = el('button', 'ghost small', '没灵感？用示例音频体验');

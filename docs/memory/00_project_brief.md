@@ -1325,5 +1325,6 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 ### 2026-12-17 从这里开始：迁入新手 4 步引导与探索/即兴 4EX
 
 - `demo.js`：把 `renderCourses` 中的“第一次用？按这 4 步走”新手引导（`.starter-guide`）与“探索与即兴 · 4EX”音块（`.explore-card`）抽成 `renderStarterGuideCard()` / `renderExploreCard()`，改为只在“从这里开始”`renderPlanner` 第 1 步（选择起点）渲染；课程中心仅保留零基础系统路线、教学片段库与完整课程地图。
-- 测试：`e2e_learning_path.py` 校验“从这里开始”第 1 步最顶部（页面第一块）为 4 步新手引导、其下为探索音块（≥3 个）再进入页面标题与入口卡片、课程中心不再含这两块；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_smoke` 通过。
+- 测试：`e2e_learning_path.py` 校验“从这里开始”第 1 步最顶部（页面第一块）为 4 步新手引导、其下为探索音块（≥3 个）再进入页面标题与入口卡片、课程中心不再含这两块，并校验新手引导前两个按钮点击后滚动跳转到入口卡片 `.planner-mode-card`；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_smoke` 通过。
+- 修复：新手引导前两个按钮（去捕获灵感/去从这里开始规划）原先调用 `openPlannerStart()`，在已处于从这里开始页面时表现为无反应；新增 `jumpToPlannerEntry()`：必要时回到从这里开始第 1 步，并平滑滚动到入口卡片 `.planner-mode-card`。
 - 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步。

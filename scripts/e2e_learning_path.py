@@ -86,6 +86,22 @@ return {
                 and "学习计划" in started["headerText"] and not started["errors"]):
             raise AssertionError("空状态跳转“从这里开始”或新手引导/探索卡异常: %r" % (started,))
 
+        # 新手 4 步引导前两个按钮应能跳转到入口卡片（滚动可见）
+        for idx in (0, 1):
+            sync("window.scrollTo(0, 0); const btns = document.querySelectorAll('#view-planner .starter-guide .starter-step button'); if (!btns[%d]) throw new Error('缺少新手按钮'); btns[%d].click(); return true;" % (idx, idx))
+            time.sleep(0.6)
+            jumped = sync("""
+const card = document.querySelector('.planner-mode-card');
+const rect = card ? card.getBoundingClientRect() : null;
+return {
+  scrollY: window.scrollY,
+  inView: !!(rect && rect.top < window.innerHeight && rect.bottom > 0),
+  errors: window.__errors || []
+};
+""")
+            if not (jumped["scrollY"] > 0 and jumped["inView"] and not jumped["errors"]):
+                raise AssertionError("新手引导按钮 %d 未跳转到入口卡片: %r" % (idx + 1, jumped))
+
         # 通过真实 UI 生成一条学习计划，再回到学习中心
         sync("""
 const card = Array.from(document.querySelectorAll('#view-planner .mode-card')).find(x => x.textContent.includes('我想表达一件事'));
