@@ -1432,3 +1432,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 
 - 用户明确核心差异化：平台不是 AI 生成音乐平台，而是**轻量化的零基础音乐教学平台**，将**音乐学习与音乐素养培养（听辨、节奏、和声、表达、创作习惯）融入日常**。
 - 同步更新 `docs/theory/06_platform_positioning_v1.md`（一页结论/Why/变更记录新增差异化对比表：vs 生成式 AI、vs 乐器陪练、vs 乐理工具、vs 云 DAW）、`docs/research/competitor-research-2026-12-17.md`（定位基准与结论新增“轻量日常化”判断及日常化产品建议）、`README.md` 顶部定位与 `docs/memory/session-handoff.md`。
+
+### 2026-12-17 删除“本课聚焦”提示横幅，精简“原声对比”面板
+
+- 删除工程区顶部 `.project-focus-banner`（本课聚焦标签/说明/示例行），将“全部工具/只看本课工具”开关 `.project-focus-toggle` 收入工程标题行，按课程聚焦逻辑保留但不再占一整块。
+- “扒谱复刻练习”功能保留（听原声→用音源/音轨复刻→对比是轻量音乐素养教学的核心动作），但精简为紧凑“原声对比（听原声 / 我的复刻 / 一起听）”一条：保留原声参考轨选择与 `听原声 / 听我的复刻 / 一起听 / 停止` 按钮及 data 属性，删除长说明、3 步清单、素材统计与底部操作提示文字；无音轨时仅显示一行导入/录音提示。
+- 测试：`e2e_transcription.py`、`e2e_dream_butterfly_work.py` 移除对旧清单/步骤数量的断言，`e2e_learning_path` / `e2e_core_journey` 继续通过；`npm test`、`npm run check` 通过。

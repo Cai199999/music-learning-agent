@@ -2871,24 +2871,20 @@
     const steps = TRANSCRIPTION_PRACTICE_MODEL
       ? TRANSCRIPTION_PRACTICE_MODEL.evaluatePracticeSteps(st, attempt)
       : { listenedReference: false, hasAttemptMaterial: false, compared: false };
-    const box = el('div', 'transcription-practice');
+    const box = el('div', 'transcription-practice transcription-practice-compact');
     box.setAttribute('data-reference-track-id', ref ? ref.id : '');
     box.setAttribute('data-attempt-material', String(steps.hasAttemptMaterial));
     box.setAttribute('data-listened-reference', String(steps.listenedReference));
     box.setAttribute('data-compared', String(steps.compared));
     box.setAttribute('data-track-count', String(tracks.length));
     box.setAttribute('data-active-mode', st.activeMode || '');
-    box.appendChild(el('h4', '', '扒谱复刻练习（听原声 → 用音源/音轨复刻 → 对比）'));
-    box.appendChild(el('p', 'demo-fine',
-      '扒谱是你自己听、自己尝试用音源复刻：选一条音频轨作为原声参考循环听，' +
-      '再用工程上方的主旋律/和弦/贝斯/鼓组、时间轴里的内置软音源轨，或“开始录音 / 导入音频文件”' +
-      '录下自己的复刻；最后切换“只听我的复刻”和原声对比修正。这里不提供 AI 选项替你选答案。'));
+    box.appendChild(el('h4', '', '原声对比（听原声 / 我的复刻 / 一起听）'));
     if (!tracks.length) {
-      box.appendChild(el('p', 'transcription-practice-empty', '还没有原声参考：先用上方“导入音频文件”或“开始录音”把要扒的音频放进音轨实验室，再回来开始复刻。'));
+      box.appendChild(el('p', 'transcription-practice-empty', '先导入或录一条原声轨，再对比复刻。'));
       return box;
     }
     const refRow = el('div', 'transcription-practice-reference-row');
-    refRow.appendChild(el('label', '', '原声参考轨：'));
+    refRow.appendChild(el('label', '', '原声参考：'));
     const select = document.createElement('select');
     select.className = 'transcription-practice-reference-select';
     select.setAttribute('aria-label', '选择原声参考音频轨');
@@ -2911,52 +2907,25 @@
       toast('已切换原声参考轨：' + (TRANSCRIPTION_PRACTICE_MODEL.findReferenceTrack(project, select.value) || {}).name);
     });
     refRow.appendChild(select);
-    if (ref) {
-      refRow.appendChild(el('span', 'demo-fine', '时长 ' + AUDIO_TRACK_MODEL.formatSeconds(ref.durationSec) + ' · ' + AUDIO_TRACK_MODEL.kindLabel(ref.kind)));
-    }
-    box.appendChild(refRow);
-
     const actions = el('div', 'transcription-practice-actions');
-    const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 循环听原声');
+    const listenRef = el('button', 'ghost small transcription-practice-listen-reference', '▶ 听原声');
     listenRef.type = 'button';
-    listenRef.title = '只循环播放选中的原声参考轨，先听清旋律/和弦/节奏与段落';
+    listenRef.title = '只循环播放选中的原声参考轨';
     listenRef.addEventListener('click', function () { playTranscriptionPractice(project, 'reference'); });
-    const listenAttempt = el('button', 'ghost small transcription-practice-listen-attempt', '▶ 只听我的复刻');
+    const listenAttempt = el('button', 'ghost small transcription-practice-listen-attempt', '▶ 听我的复刻');
     listenAttempt.type = 'button';
-    listenAttempt.title = '静音原声参考，只循环播放你的复刻（其他音频轨/软音源/旋律/和弦/贝斯/鼓组）';
+    listenAttempt.title = '静音原声参考，只循环播放其他音轨/软音源/旋律/和弦/贝斯/鼓组';
     listenAttempt.addEventListener('click', function () { playTranscriptionPractice(project, 'attempt'); });
-    const listenBoth = el('button', 'ghost small transcription-practice-listen-both', '▶ 原声与复刻一起听');
+    const listenBoth = el('button', 'ghost small transcription-practice-listen-both', '▶ 一起听');
     listenBoth.type = 'button';
-    listenBoth.title = '同时循环播放原声与你的复刻，检查哪里还不像';
+    listenBoth.title = '同时循环播放原声与你的复刻，检查差异';
     listenBoth.addEventListener('click', function () { playTranscriptionPractice(project, 'both'); });
     const stopBtn = el('button', 'ghost small transcription-practice-stop', '⏹ 停止');
     stopBtn.type = 'button';
     stopBtn.addEventListener('click', function () { stopTranscriptionPractice(project); });
     actions.append(listenRef, listenAttempt, listenBoth, stopBtn);
-    box.appendChild(actions);
-
-    const list = document.createElement('ol');
-    list.className = 'transcription-practice-steps';
-    [
-      { key: 'listenedReference', text: '① 听原声：循环听原声参考轨，听清旋律、和弦、节奏与乐段' },
-      { key: 'hasAttemptMaterial', text: '② 用音源复刻：写旋律/和弦/贝斯/鼓组、添加内置软音源轨，或录/导入自己的复刻音轨' },
-      { key: 'compared', text: '③ 对比修正：先听原声，再只听我的复刻 / 一起听，标出差异继续改' }
-    ].forEach(function (item) {
-      const li = el('li', 'transcription-practice-step' + (steps[item.key] ? ' done' : ''), (steps[item.key] ? '✓ ' : '○ ') + item.text);
-      li.setAttribute('data-step', item.key);
-      li.setAttribute('data-done', String(!!steps[item.key]));
-      list.appendChild(li);
-    });
-    box.appendChild(list);
-
-    const summary = el('p', 'demo-fine transcription-practice-progress',
-      '原声参考：' + (ref ? ref.name : '—') +
-      ' · 复刻素材：音频轨 ' + attempt.audioTracks + ' 条 / 软音源 ' + attempt.synthTracks + ' 条 / 旋律 ' + attempt.melodyNotes +
-      ' 音 / 和弦 ' + attempt.chordsFilled + ' 小节 / 贝斯 ' + attempt.bassFilled + ' 小节 / 鼓组 ' + attempt.drumsFilled + ' 小节');
-    box.appendChild(summary);
-    box.appendChild(el('p', 'demo-fine',
-      '录音复用上方“开始录音”（可先循环听原声或播放工程跟录）；写旋律/和弦在工程上方钢琴卷帘与和弦编辑；' +
-      '添加内置软音源在时间轴下方；导入复刻音频用“导入音频文件”。时间轴上会同时显示原声与你的复刻，方便逐段对比。'));
+    refRow.appendChild(actions);
+    box.appendChild(refRow);
     return box;
   }
 
@@ -6507,31 +6476,15 @@
     meta.appendChild(el('span', '', (project.lyrics && project.lyrics.lines ? project.lyrics.lines.length : 0) + ' 句词'));
     if (project.source === 'audio') meta.appendChild(el('span', '', '音频起点'));
     head.appendChild(meta);
-    strip.appendChild(head);
-    const focusBanner = el('div', 'project-focus-banner');
-    const focusTop = el('div', 'project-focus-top');
-    focusTop.appendChild(el('strong', '', '本课聚焦：' + focusDef.label));
-    focusTop.appendChild(el('span', 'demo-fine', focusDef.desc));
-    const showAllBtn = el('button', 'ghost small project-focus-toggle', workspaceShowAll ? '只显示本课工具' : '显示全部工具');
+    const showAllBtn = el('button', 'ghost small project-focus-toggle', workspaceShowAll ? '只看本课工具' : '全部工具');
     showAllBtn.type = 'button';
+    showAllBtn.title = '切换显示全部音轨工具或只显示本课相关工具';
     showAllBtn.addEventListener('click', function () {
       workspaceShowAll = !workspaceShowAll;
       renderActive();
     });
-    focusTop.appendChild(showAllBtn);
-    focusBanner.appendChild(focusTop);
-    if (context.type === 'route' && context.route) {
-      const route = context.route;
-      const inputText = String(route.sourceText || '').trim();
-      const outputText = [route.intentLabel, route.title].filter(Boolean).join(' · ');
-      focusBanner.appendChild(el('p', 'demo-fine project-focus-route',
-        (inputText ? '灵感输入：' + (inputText.length > 48 ? inputText.slice(0, 48) + '…' : inputText) + ' · ' : '') +
-        '规划输出：' + (outputText || '专属学习计划') + ' · 本课：' + (lesson.title || '')));
-    } else if (lesson && lesson.reference) {
-      focusBanner.appendChild(el('p', 'demo-fine project-focus-ref',
-        '本课练习工程已按示例《' + lesson.reference.title + '》定制和弦/速度/空间起点（旋律留给你自己写）。'));
-    }
-    strip.appendChild(focusBanner);
+    head.appendChild(showAllBtn);
+    strip.appendChild(head);
 
     const offKeyCount = project.tracks.melody.filter(function (n) {
       return !DEMO.isPitchInScale(n.pitch, project.key);

@@ -354,7 +354,7 @@ return {
 
         sync("document.querySelector('.transcription-practice-send').click(); return true;")
         wait_js("document.querySelector('#view-learn .transcription-practice')", 20, "原声未进入 8 小节实验室音轨实验室")
-        click_text("循环听原声", ".transcription-practice button")
+        click_text("听原声", ".transcription-practice button")
         practice_event = wait_event(sync, "transcription_practice_played", 10)
         time.sleep(0.3)
 
@@ -373,8 +373,7 @@ return {
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   practicePanel: panel ? {
     refId: panel.getAttribute('data-reference-track-id'),
-    listened: panel.getAttribute('data-listened-reference'),
-    stepCount: panel.querySelectorAll('.transcription-practice-step').length
+    listened: panel.getAttribute('data-listened-reference')
   } : null,
   route: route ? { id: route.id, title: route.title, sourceText: route.sourceText, intentLabel: route.intentLabel, lessons: route.lessons.map(l => l.id) } : null,
   activeRouteId: st.activeRouteId,
@@ -394,7 +393,6 @@ return {
                 and project_initial["practicePanel"]
                 and project_initial["practicePanel"]["refId"] == project_initial["project"]["audioTracks"][0]["id"]
                 and project_initial["practicePanel"]["listened"] == "true"
-                and project_initial["practicePanel"]["stepCount"] == 3
                 and practice_event["input"].get("mode") == "reference"
                 and practice_event["input"].get("referenceTrackId") == project_initial["project"]["audioTracks"][0]["id"]
                 and project_initial["view"] == "learn"

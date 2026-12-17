@@ -151,7 +151,6 @@ return {
   trackCount: panel ? panel.getAttribute('data-track-count') : '',
   listened: panel ? panel.getAttribute('data-listened-reference') : '',
   attemptMaterial: panel ? panel.getAttribute('data-attempt-material') : '',
-  steps: panel ? panel.querySelectorAll('.transcription-practice-step').length : 0,
   hasSelect: !!document.querySelector('.transcription-practice-reference-select'),
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
@@ -162,7 +161,7 @@ return {
                 and practice0["audioTracks"][0]["name"].startswith("原声参考")
                 and practice0["refId"] == practice0["audioTracks"][0]["id"]
                 and practice0["trackCount"] == "1" and practice0["listened"] == "false"
-                and practice0["steps"] == 3 and practice0["hasSelect"]
+                and practice0["hasSelect"]
                 and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "transcription_practice"
                 and not practice0["hasOldGuided"] and not practice0["errors"]):
             raise AssertionError("原声未正确进入音轨实验室/练习面板异常: %r" % (practice0,))
@@ -180,14 +179,12 @@ return {
   listened: panel ? panel.getAttribute('data-listened-reference') : '',
   mode: panel ? panel.getAttribute('data-active-mode') : '',
   event: ev ? { input: ev.input, output: ev.output } : null,
-  doneSteps: Array.from(document.querySelectorAll('.transcription-practice-step.done')).map(x => x.getAttribute('data-step')),
   errors: window.__errors || []
 };
 """)
         if not (listen_ref["listened"] == "true" and listen_ref["mode"] == "reference"
                 and listen_ref["event"] and listen_ref["event"]["input"].get("mode") == "reference"
                 and listen_ref["event"]["input"].get("projectId")
-                and "listenedReference" in listen_ref["doneSteps"]
                 and not listen_ref["errors"]):
             raise AssertionError("循环听原声事件/状态异常: %r" % (listen_ref,))
 
