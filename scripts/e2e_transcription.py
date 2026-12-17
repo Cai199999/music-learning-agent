@@ -201,10 +201,7 @@ return {
     const sel = document.querySelector('.transcription-practice-reference-select');
     return !!(box && sel && getComputedStyle(box).display !== 'none' && sel.offsetParent !== null);
   })(),
-  barsCollapsed: (() => {
-    const d = document.querySelector('.project-bars-details');
-    return !!(d && !d.open && d.querySelector('.project-bars'));
-  })(),
+  barsRemoved: !document.querySelector('.project-bars, .project-bars-details'),
   longTextHidden: Array.from(document.querySelectorAll('#view-learn .explain-note, #view-learn .learn-why, #view-learn .learn-intent'))
     .every(n => getComputedStyle(n).display === 'none'),
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
@@ -223,7 +220,7 @@ return {
                 and practice0["hasSelect"] and "demo-4536251.wav" in practice0["selectText"]
                 and not practice0["hasAudioRow"]
                 and practice0["refBeforeCustom"] and practice0["refVisible"]
-                and practice0["barsCollapsed"] and practice0["longTextHidden"]
+                and practice0["barsRemoved"] and practice0["longTextHidden"]
                 and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "planner_audio"
                 and practice0["importEvent"]["output"].get("referenceAudioId") == "reference-audio"
                 and not practice0["hasOldGuided"] and not practice0["errors"]):

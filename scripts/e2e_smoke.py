@@ -150,11 +150,16 @@ b.click();
         project = sync("""
 const strip = document.querySelector('.project-strip');
 if (!strip) throw new Error('工程条未渲染');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const p = keys.length ? st.projects[keys[0]] : null;
 return {
   title: strip.querySelector('h3') ? strip.querySelector('h3').textContent : '',
   meta: Array.from(strip.querySelectorAll('.project-meta span')).map(s => s.textContent),
-  dots: strip.querySelectorAll('.project-dot').length,
-  chords: Array.from(strip.querySelectorAll('.project-chord')).map(n => n.textContent)
+  dots: p ? p.tracks.melody.length : -1,
+  chords: p ? p.tracks.chords.slice() : [],
+  hasBarsGrid: !!document.querySelector('.project-bars, .project-bars-details')
 };
 """)
         if "8 小节" not in project["meta"]:
@@ -163,6 +168,8 @@ return {
             raise AssertionError("AI 扒谱已关闭，音频工程不应预填旋律音: %r" % (project,))
         if project["chords"] != ["Am", "F", "Dm", "Em", "Am", "F", "Dm", "Em"]:
             raise AssertionError("音频工程应使用默认和弦骨架而非 AI 扒谱和弦排列: %r" % (project["chords"],))
+        if project["hasBarsGrid"]:
+            raise AssertionError("8 小节格子组件已删除，不应再渲染: %r" % (project,))
         results["project_prefill"] = project
         if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '▶ 听原曲');"):
             raise AssertionError("课程页缺少“听原曲”按钮")
@@ -180,10 +187,13 @@ if (!ed) throw new Error('编辑器未展开');
 const sel = ed.querySelector('.bar-progression select');
 sel.value = '1645';
 sel.dispatchEvent(new Event('change', { bubbles: true }));
-const strip = document.querySelector('.project-strip');
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const p = keys.length ? st.projects[keys[0]] : null;
 return {
-  chords: Array.from(strip.querySelectorAll('.project-chord')).map(n => n.textContent),
-  bass: Array.from(strip.querySelectorAll('.project-bass')).map(n => n.textContent),
+  chords: p ? p.tracks.chords.slice() : [],
+  bass: p ? p.tracks.bass.slice() : [],
   toast: document.getElementById('toast').textContent
 };
 """)
@@ -265,15 +275,12 @@ const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}')
 const st = raw && raw.state ? raw.state : raw;
 const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
-const drumTag = document.querySelector('.project-drum');
 return {
   drums: project ? project.tracks.drums : null,
-  bar0: project ? project.tracks.drums[0] : null,
-  hasBarTag: !!drumTag,
-  tagText: drumTag ? drumTag.textContent : ''
+  bar0: project ? project.tracks.drums[0] : null
 };
 """)
-        if not (bar_drum["bar0"] == "fill" and bar_drum["hasBarTag"] and "过门" in bar_drum["tagText"]):
+        if not (bar_drum["bar0"] == "fill"):
             raise AssertionError("逐小节鼓组编辑异常: %r" % (bar_drum,))
         results["bar_drum"] = bar_drum
 
@@ -548,7 +555,7 @@ return {
   mix: project ? project.mix : null,
   editedEvents: names.audio_track_edited || 0,
   mixEvents: names.track_mix_changed || 0,
-  hasAudioTag: !!document.querySelector('.project-audio-tag'),
+  hasAudioRow: !!document.querySelector('.audio-track-row'),
   hasMeter: !!document.querySelector('.project-mix-meter-fill[data-track="audio-1"]'),
   mixRowCount: document.querySelectorAll('.project-mix-row').length
 };
@@ -561,7 +568,7 @@ return {
                 and phase_b_mix["mix"]["tracks"]["melody"]["delaySend"] == 0.1
                 and phase_b_mix["editedEvents"] >= 2
                 and phase_b_mix["mixEvents"] >= 4
-                and phase_b_mix["hasMeter"] and phase_b_mix["mixRowCount"] >= 5):
+                and phase_b_mix["hasAudioRow"] and phase_b_mix["hasMeter"] and phase_b_mix["mixRowCount"] >= 5):
             raise AssertionError("音频轨编辑/调音台参数异常: %r" % (phase_b_mix,))
         results["phase_b_mix"] = phase_b_mix
 

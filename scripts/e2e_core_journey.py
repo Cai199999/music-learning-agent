@@ -425,13 +425,13 @@ return {
   startBar: f.project.audioTracks[0].startBar,
   startStep: f.project.audioTracks[0].startStep,
   editedEvent: f.has('audio_track_edited'),
-  audioTag: !!document.querySelector('.project-audio-tag'),
+  audioRow: !!document.querySelector('.audio-track-row'),
   hasWaveCanvas: !!document.querySelector('.audio-clip-wave'),
   hasHandles: document.querySelectorAll('.audio-clip-handle').length >= 2
 };
 """)
         if not (aligned["startBar"] == 1 and aligned["startStep"] == 4 and aligned["editedEvent"]
-                and aligned["audioTag"] and aligned["hasWaveCanvas"] and aligned["hasHandles"]):
+                and aligned["audioRow"] and aligned["hasWaveCanvas"] and aligned["hasHandles"]):
             raise AssertionError("音频轨对齐/拍内对齐/拖动控件异常: %r" % (aligned,))
 
         # 复制音轨（共享 blobKey）→ 删除副本 → 替换音频源

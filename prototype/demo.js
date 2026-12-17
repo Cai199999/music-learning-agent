@@ -6570,72 +6570,6 @@
       return !DEMO.isPitchInScale(n.pitch, project.key);
     }).length;
 
-    const bars = el('div', 'project-bars');
-    for (let bar = 0; bar < project.bars; bar += 1) {
-      const cell = el('div', 'project-bar');
-      const barSection = DEMO.sectionAtBar(project, bar);
-      if (barSection && barSection.startBar === bar && project.sections.length > 1) {
-        cell.appendChild(el('span', 'project-section-tag', barSection.name));
-      }
-      cell.appendChild(el('span', 'project-bar-num', '第 ' + (bar + 1) + ' 小节'));
-      const melody = el('div', 'project-melody');
-      const notes = project.tracks.melody.filter(function (n) { return n.bar === bar; }).slice().sort(function (a, b) {
-        return a.step - b.step || a.pitch - b.pitch;
-      });
-      if (notes.length) {
-        notes.forEach(function (note) {
-          const inScale = DEMO.isPitchInScale(note.pitch, project.key);
-          const label = DEMO.noteNameFromMidi(note.pitch);
-          const noteLen = Math.max(1, Math.min(8, Math.round(note.len || 1)));
-          const dot = el('button', 'project-dot' + (inScale ? '' : ' off-key'));
-          dot.type = 'button';
-          if (noteLen > 1) dot.style.width = Math.min(24, 7 + (noteLen - 1) * 3) + 'px';
-          dot.title = label + ' · 第 ' + (note.step + 1) + ' 格' +
-            (noteLen > 1 ? ' · 时值 ' + noteLen + ' 格' : '') +
-            (inScale ? '' : '（调外音）') + ' · 点击删除';
-          dot.setAttribute('aria-label', dot.title);
-          dot.addEventListener('click', function (event) {
-            event.stopPropagation();
-            project.tracks.melody = project.tracks.melody.filter(function (n) {
-              return !(n.bar === note.bar && n.step === note.step && n.pitch === note.pitch);
-            });
-            project.updatedAt = new Date().toISOString();
-            save();
-            renderActive();
-            toast('已删除旋律音 ' + label);
-          });
-          melody.appendChild(dot);
-        });
-      } else {
-        melody.appendChild(el('span', 'project-empty', '—'));
-      }
-      cell.appendChild(melody);
-      cell.appendChild(el('div', 'project-chord', project.tracks.chords[bar] || '—'));
-      cell.appendChild(el('div', 'project-bass', project.tracks.bass[bar] || '—'));
-      const barDrum = (project.tracks.drums || [])[bar] || 'none';
-      if (barDrum !== 'none') {
-        const drumTag = el('div', 'project-drum', '鼓 ' + DEMO.drumPatternShort(barDrum));
-        drumTag.title = DEMO.drumPatternLabel(barDrum);
-        cell.appendChild(drumTag);
-      }
-      (project.audioTracks || []).forEach(function (audioTrack) {
-        if (audioTrack.startBar !== bar) return;
-        const span = AUDIO_TRACK_MODEL.trackSpanBars(audioTrack, project.tempo);
-        const audioTag = el('div', 'project-audio-tag', '♪ ' + audioTrack.name);
-        audioTag.title = AUDIO_TRACK_MODEL.kindLabel(audioTrack.kind) + ' · 第 ' + (span.startBar + 1) + '–' + (span.endBar + 1) +
-          ' 小节 · ' + AUDIO_TRACK_MODEL.formatSeconds(audioTrack.durationSec);
-        cell.appendChild(audioTag);
-      });
-      bars.appendChild(cell);
-    }
-    const barsDetails = document.createElement('details');
-    barsDetails.className = 'project-bars-details';
-    const barsSummary = document.createElement('summary');
-    barsSummary.textContent = '8 小节工程概览（' + project.bars + ' 小节 · 旋律 / 和弦 / 贝斯 / 鼓组）';
-    barsDetails.appendChild(barsSummary);
-    barsDetails.appendChild(bars);
-    strip.appendChild(barsDetails);
-
     // 自定义乐段 + 乐器音色 + 鼓组节奏
     const arrange = el('div', 'project-arrange');
     const arrangeDetails = document.createElement('details');
@@ -7013,10 +6947,6 @@
     addSectionNode(renderLyricsPanel(project, lesson), 'lyrics');
     addSectionNode(renderMixPanel(project, lesson), 'mix');
     addSectionNode(renderMasteringPanel(project, lesson), 'mastering');
-
-    if (offKeyCount > 0) {
-      strip.appendChild(el('p', 'demo-fine explain-note', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
-    }
 
     const actions = el('div', 'project-actions');
     const play = el('button', 'primary small', '播放工程');

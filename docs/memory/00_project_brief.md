@@ -1468,3 +1468,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 8 小节格子：它是只读工程概览（每小节显示乐段标签、旋律点、和弦、贝斯、鼓组与自定义音频轨标签；用于快速看结构，编辑在“编辑旋律/乐段与配器/时间轴”），改为默认折叠的 `<details class="project-bars-details">`，DOM 中保留 `.project-bars/.project-chord/.project-bass/.project-dot` 等供测试与展开查看。
 - 旧数据迁移落盘：`getProject()` 在 `ensureProjectReferenceAudio` 迁移旧 `原声参考 ·` 音频轨后立即 `save()`，避免仅内存迁移；刷新后原声仍在。
 - 测试：`e2e_transcription.py` 增加原声面板位于自定义音轨标题之前且可见、8 小节概览默认折叠、`.explain-note/.learn-why/.learn-intent` 已隐藏断言；`e2e_smoke`、`e2e_learning_path`、`e2e_core_journey`、`e2e_dream_butterfly_work` 回归通过。
+
+### 2026-12-17 删除学习页 8 小节格子组件
+
+- 评估：只读 8 小节格子（乐段标签/旋律点/和弦/贝斯/鼓组/自定义音频轨标签）与编辑器/时间轴重复，且在截图里占据首屏。
+- 删除 `renderProjectStrip` 中整个 `.project-bars` / `.project-bars-details` 渲染及相关调外音红点说明；保留 `.project-bars-field`/`.project-total-bars`（乐段与配器里的总小节数设置）和 `.project-actions` 的“把调外音移到调内”按钮。和弦/贝斯/逐小节鼓组编辑仍通过“编辑旋律”编辑器，音频轨仍在时间轴，听原声/听输出保留。
+- 测试：`e2e_smoke.py` 改为从 localStorage 工程状态断言预填旋律/和弦、常见进行模板、逐小节鼓组与音频行；`e2e_core_journey.py` 用 `.audio-track-row` 替代 `.project-audio-tag`；`e2e_transcription.py` 断言 `.project-bars` 不再渲染；全部通过。
