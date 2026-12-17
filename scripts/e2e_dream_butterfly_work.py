@@ -303,6 +303,7 @@ return {
   analyzing: !!(st.planner && (st.planner.audioAnalyzing || st.planner.audioModelAnalyzing)),
   hasAnalysis: !!(st.planner && st.planner.audioAnalysis),
   error: (st.planner && st.planner.audioError) || '',
+  hasBridge: !!document.querySelector('.transcription-practice-bridge'),
   hasSend: !!document.querySelector('.transcription-practice-send'),
   refEvent: (() => { const l = evs.filter(e => e.name === 'transcription_reference_loaded'); return l.length ? { input: l[l.length - 1].input, output: l[l.length - 1].output } : null; })(),
   modelAnalyzed: evs.some(e => e.name === 'audio_model_analyzed'),
@@ -316,7 +317,7 @@ return {
   } : null
 };
 """)
-            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasSend"]:
+            if loaded["hasAnalysis"] and not loaded["analyzing"] and not loaded["hasSend"]:
                 break
             if loaded["error"]:
                 break
@@ -324,7 +325,7 @@ return {
         if not (loaded and loaded["hasAnalysis"] and not loaded["error"]
                 and loaded["step"] == 2 and loaded["fileName"] == segment["title"]
                 and loaded["refEvent"] and loaded["refEvent"]["input"].get("audioPath") == segment["audioPath"]
-                and loaded["hasSend"]):
+                and not loaded["hasBridge"] and not loaded["hasSend"]):
             raise AssertionError("载入参考乐段失败: %r" % (loaded,))
         result["reference_loaded"] = {
             "fileName": loaded["fileName"],
@@ -333,7 +334,7 @@ return {
             "analysis": loaded["analysis"]
         }
 
-        # 4. 扒谱复刻练习：把原声放进 8 小节实验室音轨 → 听原声 → 用已有音源自己复刻（不再提供 AI 选项草稿）
+        # 4. 先完成学习计划并开始第一课 → 原声自动带入音轨实验室 → 听原声、对比复刻
         bridge = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
 const st = raw && raw.state ? raw.state : raw;
@@ -341,25 +342,63 @@ const planner = st.planner || {};
 const box = document.querySelector('.transcription-practice-bridge');
 return {
   hasBridge: !!box,
-  hasSend: !!(box && box.querySelector('.transcription-practice-send')),
+  hasSend: !!document.querySelector('.transcription-practice-send'),
   hasOldGenerate: !!document.querySelector('.transcription-generate-btn'),
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
   hasDraft: !!planner.transcriptionDraft,
   errors: window.__errors || []
 };
 """)
-        if not (bridge["hasBridge"] and bridge["hasSend"] and not bridge["hasOldGenerate"]
+        if not (not bridge["hasBridge"] and not bridge["hasSend"] and not bridge["hasOldGenerate"]
                 and not bridge["hasOldGuided"] and not bridge["hasDraft"] and not bridge["errors"]):
-            raise AssertionError("扒谱复刻入口/旧选项面板清理异常: %r" % (bridge,))
+            raise AssertionError("规划前不应出现扒谱入口/旧选项面板: %r" % (bridge,))
 
-        sync("document.querySelector('.transcription-practice-send').click(); return true;")
-        wait_js("document.querySelector('#view-learn .transcription-practice')", 20, "原声未进入 8 小节实验室音轨实验室")
+        sync("""
+const analyzeBtn = Array.from(document.querySelectorAll('.planner-form button')).find(b => b.textContent.trim().includes('分析我的意图'));
+if (!analyzeBtn) throw new Error('找不到分析我的意图按钮');
+analyzeBtn.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '生成学习计划');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const gen = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '生成学习计划');
+if (!gen) throw new Error('找不到生成学习计划按钮');
+gen.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '开始第一课');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const start = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '开始第一课');
+if (!start) throw new Error('找不到开始第一课按钮');
+start.click();
+return true;
+""")
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            if sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+return document.querySelector('#view-learn .transcription-practice')
+  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+"""):
+                break
+            time.sleep(0.3)
         click_text("听原声", ".transcription-practice button")
         practice_event = wait_event(sync, "transcription_practice_played", 10)
         time.sleep(0.3)
 
         project_initial = read_state("""
-const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'planner_audio').slice(-1)[0] || null;
 const panel = document.querySelector('.transcription-practice');
 const planCard = document.querySelector('#view-learn .transcription-plan-card');
 return {
@@ -389,7 +428,7 @@ return {
         if not (project_initial["project"] and len(project_initial["project"]["audioTracks"]) == 1
                 and project_initial["project"]["audioTracks"][0]["name"].startswith("原声参考")
                 and project_initial["project"]["audioTracks"][0]["source"] == "import"
-                and project_initial["importEvent"] and project_initial["importEvent"]["input"].get("context") == "transcription_practice"
+                and project_initial["importEvent"] and project_initial["importEvent"]["input"].get("context") == "planner_audio"
                 and project_initial["practicePanel"]
                 and project_initial["practicePanel"]["refId"] == project_initial["project"]["audioTracks"][0]["id"]
                 and project_initial["practicePanel"]["listened"] == "true"

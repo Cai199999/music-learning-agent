@@ -92,22 +92,19 @@ return true;
         upload_file(".planner-audio-file-input", audio_file)
         deadline = time.time() + 30
         while time.time() < deadline:
-            if sync("return !!document.querySelector('.transcription-practice-bridge') && !!document.querySelector('.transcription-practice-send');"):
+            if sync("return !!document.querySelector('.audio-report');"):
                 break
             time.sleep(0.3)
-        if not sync("return !!document.querySelector('.transcription-practice-bridge') && !!document.querySelector('.transcription-practice-send');"):
-            raise AssertionError("授权确认后音频分析或扒谱练习入口未出现")
+        if not sync("return !!document.querySelector('.audio-report');"):
+            raise AssertionError("授权确认后音频分析未出现")
 
-        bridge = sync("""
-const box = document.querySelector('.transcription-practice-bridge');
+        analysis_ui = sync("""
 const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
 const st = raw && raw.state ? raw.state : raw;
 const p = st.planner || {};
 return {
-  exists: !!box,
-  text: box ? box.textContent : '',
-  hasSend: !!box.querySelector('.transcription-practice-send'),
-  hasOpenLab: !!box.querySelector('.transcription-practice-open-lab'),
+  hasBridge: !!document.querySelector('.transcription-practice-bridge'),
+  hasSend: !!document.querySelector('.transcription-practice-send'),
   hasOldGenerate: !!document.querySelector('.transcription-generate-btn'),
   hasGuided: !!document.querySelector('.guided-bar-card'),
   hasDraft: !!(p.transcriptionDraft),
@@ -119,22 +116,55 @@ return {
   errors: window.__errors || []
 };
 """)
-        if not (bridge["exists"] and bridge["hasSend"] and bridge["hasOpenLab"]
-                and "听原声" in bridge["text"] and "复刻" in bridge["text"]
-                and not bridge["hasOldGenerate"] and not bridge["hasGuided"] and not bridge["hasDraft"]
-                and "复音音符识别" not in bridge["reportText"]
-                and "单音旋律提取" not in bridge["reportText"]
-                and "和弦估计" not in bridge["reportText"]
-                and not bridge["reportHasModelSection"] and not bridge["reportHasMelodySection"]
-                and bridge["melodyCount"] == 0 and bridge["modelNotes"] == 0
-                and not bridge["errors"]):
-            raise AssertionError("扒谱练习入口不应提供 AI 选项选择或 AI 扒谱输出: %r" % (bridge,))
+        if not (not analysis_ui["hasBridge"] and not analysis_ui["hasSend"]
+                and not analysis_ui["hasOldGenerate"] and not analysis_ui["hasGuided"] and not analysis_ui["hasDraft"]
+                and "复音音符识别" not in analysis_ui["reportText"]
+                and "单音旋律提取" not in analysis_ui["reportText"]
+                and "和弦估计" not in analysis_ui["reportText"]
+                and not analysis_ui["reportHasModelSection"] and not analysis_ui["reportHasMelodySection"]
+                and analysis_ui["melodyCount"] == 0 and analysis_ui["modelNotes"] == 0
+                and not analysis_ui["errors"]):
+            raise AssertionError("未规划路线前不应出现扒谱入口，且分析面板不应输出 AI 扒谱: %r" % (analysis_ui,))
 
-        # 3. 把原声放进 8 小节实验室音轨 → 复用音频轨作为原声参考
-        sync("document.querySelector('.transcription-practice-send').click(); return true;")
+        # 3. 先完成学习路线规划并开始第一课 → 原声自动带入音轨实验室
+        sync("""
+const audioBtn = Array.from(document.querySelectorAll('.planner-form button')).find(b => b.textContent.trim().includes('用音频分析生成学习计划'));
+if (!audioBtn) throw new Error('找不到用音频分析生成学习计划按钮');
+audioBtn.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '生成学习计划');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const gen = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '生成学习计划');
+if (!gen) throw new Error('找不到生成学习计划按钮');
+gen.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '开始第一课');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const start = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '开始第一课');
+if (!start) throw new Error('找不到开始第一课按钮');
+start.click();
+return true;
+""")
         deadline = time.time() + 20
         while time.time() < deadline:
-            if sync("return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks');"):
+            if sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+return !!document.querySelector('#view-learn .transcription-practice') && !!document.querySelector('.project-audio-tracks')
+  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+"""):
                 break
             time.sleep(0.3)
         practice0 = sync("""
@@ -143,7 +173,7 @@ const st = raw && raw.state ? raw.state : raw;
 const project = st.projects ? st.projects[Object.keys(st.projects)[0]] : null;
 const panel = document.querySelector('.transcription-practice');
 const evs = st.events || [];
-const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'planner_audio').slice(-1)[0] || null;
 return {
   view: st.view,
   audioTracks: project ? project.audioTracks.map(t => ({ id: t.id, name: t.name, source: t.source })) : [],
@@ -162,7 +192,7 @@ return {
                 and practice0["refId"] == practice0["audioTracks"][0]["id"]
                 and practice0["trackCount"] == "1" and practice0["listened"] == "false"
                 and practice0["hasSelect"]
-                and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "transcription_practice"
+                and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "planner_audio"
                 and not practice0["hasOldGuided"] and not practice0["errors"]):
             raise AssertionError("原声未正确进入音轨实验室/练习面板异常: %r" % (practice0,))
 
@@ -275,7 +305,7 @@ return {
 
         print("PASS: transcription practice E2E")
         print(json.dumps({
-            "bridge": {"text": bridge["text"][:120], "melodyCount": bridge["melodyCount"]},
+            "plannerAnalysis": {"bridgeRemoved": True, "melodyCount": analysis_ui["melodyCount"]},
             "practice": {
                 "reference": practice0["audioTracks"][0],
                 "listenReference": listen_ref["event"]["input"],

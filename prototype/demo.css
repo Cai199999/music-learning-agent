@@ -4013,3 +4013,7 @@
 .transcription-practice-compact .transcription-practice-reference-row { gap: 6px; }
 .transcription-practice-compact .transcription-practice-actions { gap: 4px; }
 .transcription-practice-compact .transcription-practice-actions button { padding: 3px 7px; font-size: 11px; }
+
+.audio-limits-details > summary { cursor: pointer; font-size: 12px; color: var(--muted, #93a4c3); }
+.audio-limits-details[open] > summary { margin-bottom: 6px; }
+.audio-limits-details .audio-limits { margin: 0; }

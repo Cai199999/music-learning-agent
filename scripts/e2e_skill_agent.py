@@ -213,11 +213,12 @@ return {
   hasAnalysis: !!p.audioAnalysis,
   error: p.audioError || '',
   event: ev ? { input: ev.input, output: ev.output } : null,
+  hasBridge: !!document.querySelector('.transcription-practice-bridge'),
   hasSend: !!document.querySelector('.transcription-practice-send'),
   hasOldGenerate: !!document.querySelector('.transcription-generate-btn')
 };
 """)
-            if loaded["hasAnalysis"] and not loaded["analyzing"] and loaded["hasSend"]:
+            if loaded["hasAnalysis"] and not loaded["analyzing"] and not loaded["hasSend"]:
                 break
             if loaded["error"]:
                 break
@@ -225,13 +226,47 @@ return {
         if not (loaded and loaded["hasAnalysis"] and not loaded["analyzing"] and not loaded["error"]
                 and loaded["step"] == 2 and loaded["fileName"] == segment["title"]
                 and loaded["event"] and loaded["event"]["input"].get("audioPath") == segment["audioPath"]
-                and loaded["hasSend"] and not loaded["hasOldGenerate"]):
+                and not loaded["hasBridge"] and not loaded["hasSend"] and not loaded["hasOldGenerate"]):
             raise AssertionError("载入参考乐段/分析流程异常: %r / segment=%r" % (loaded, segment))
 
-        sync("document.querySelector('.transcription-practice-send').click(); return true;")
+        sync("""
+const audioBtn = Array.from(document.querySelectorAll('.planner-form button')).find(b => b.textContent.trim().includes('用音频分析生成学习计划'));
+if (!audioBtn) throw new Error('找不到用音频分析生成学习计划按钮');
+audioBtn.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '生成学习计划');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const gen = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '生成学习计划');
+if (!gen) throw new Error('找不到生成学习计划按钮');
+gen.click();
+return true;
+""")
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if sync("return Array.from(document.querySelectorAll('.planner-footer button')).some(b => b.textContent.trim() === '开始第一课');"):
+                break
+            time.sleep(0.2)
+        sync("""
+const start = Array.from(document.querySelectorAll('.planner-footer button')).find(b => b.textContent.trim() === '开始第一课');
+if (!start) throw new Error('找不到开始第一课按钮');
+start.click();
+return true;
+""")
         deadline = time.time() + 20
         while time.time() < deadline:
-            if sync("return !!document.querySelector('#view-learn .transcription-practice');"):
+            if sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const keys = Object.keys(st.projects || {});
+const project = keys.length ? st.projects[keys[0]] : null;
+return !!document.querySelector('#view-learn .transcription-practice')
+  && !!(project && project.audioTracks && project.audioTracks.length === 1);
+"""):
                 break
             time.sleep(0.3)
         practice_loaded = sync("""
@@ -241,7 +276,7 @@ const keys = Object.keys(st.projects || {});
 const project = keys.length ? st.projects[keys[0]] : null;
 const panel = document.querySelector('.transcription-practice');
 const evs = st.events || [];
-const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'transcription_practice').slice(-1)[0] || null;
+const importEv = evs.filter(e => e.name === 'audio_track_imported' && e.input && e.input.context === 'planner_audio').slice(-1)[0] || null;
 return {
   view: st.view,
   hasPanel: !!panel,
@@ -257,7 +292,7 @@ return {
                 and len(practice_loaded["audioTracks"]) == 1
                 and practice_loaded["audioTracks"][0]["name"].startswith("原声参考")
                 and practice_loaded["referenceTrackId"] == practice_loaded["audioTracks"][0]["id"]
-                and practice_loaded["importEvent"] and practice_loaded["importEvent"]["input"].get("context") == "transcription_practice"
+                and practice_loaded["importEvent"] and practice_loaded["importEvent"]["input"].get("context") == "planner_audio"
                 and not practice_loaded["errors"]):
             raise AssertionError("参考乐段进入音轨实验室扒谱练习异常: %r" % (practice_loaded,))
 

@@ -692,6 +692,8 @@
       });
     }
     DEMO.ensureProjectDesign(state.projects[key]);
+    const activeCtx = activeContext();
+    maybeImportPlannerAudioTrack(state.projects[key], activeCtx.type === 'route' ? activeCtx.route : null);
     return state.projects[key];
   }
 
@@ -2623,11 +2625,17 @@
     }).join(' · ')));
     block.appendChild(segSection);
 
+    const limitDetails = document.createElement('details');
+    limitDetails.className = 'audio-limits-details';
+    const limitSummary = document.createElement('summary');
+    limitSummary.textContent = '分析说明与局限';
+    limitDetails.appendChild(limitSummary);
     const limitList = el('ul', 'audio-limits');
     result.limitations.forEach(function (line) {
       limitList.appendChild(el('li', '', line));
     });
-    block.appendChild(limitList);
+    limitDetails.appendChild(limitList);
+    block.appendChild(limitDetails);
 
     const hint = opts.onToggle
       ? '点击上面的候选感受可多选；然后点底部“用音频分析生成学习计划”。分析结果只读，不会自动改你的文本学习计划。'
@@ -2750,37 +2758,16 @@
     toast('已停止扒谱练习播放');
   }
 
-  function openTranscriptionPracticeInLab(prepare) {
-    const p = state.planner;
-    if (!state.activeLessonId) {
-      const route = p && p.route ? p.route : null;
-      if (route) {
-        saveRoute(route);
-        state.activeRouteId = route.id;
-        state.activeLessonId = route.lessons[0].id;
-        state.practice = freshPractice(route.lessons[0]);
-      } else {
-        state.activeRouteId = null;
-        state.activeLessonId = SYSTEM_IDS[0];
-        state.system.active = SYSTEM_IDS[0];
-        state.practice = freshPractice(SYSTEM_LESSONS[0]);
-      }
-    }
-    if (typeof prepare === 'function') prepare();
-    showView('learn');
-    setTimeout(function () {
-      const target = document.querySelector('.transcription-practice');
-      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 180);
-  }
+  const pendingPlannerAudioImports = {};
 
-  function openTranscriptionPracticeWithPlannerAudio() {
-    const p = state.planner;
-    if (!p || !p.audioUrl) {
-      toast('还没有可用的原声音频，请先上传或录制');
-      return;
-    }
-    const sourceName = p.recordingName || p.fileName || '原声音频';
+  function maybeImportPlannerAudioTrack(project, route) {
+    const p = state.planner || {};
+    if (!project || !p.audioUrl) return;
+    if ((project.audioTracks || []).length) return;
+    if (!route || (!route.audio && !p.audioAnalysis)) return;
+    if (pendingPlannerAudioImports[project.id]) return;
+    pendingPlannerAudioImports[project.id] = true;
+    const sourceName = p.recordingName || p.fileName || (route.audio && route.audio.fileName) || '参考音频';
     fetch(p.audioUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       return decodeAudioBufferFromBlob(blob).then(function (buffer) {
         return { blob: blob, durationSec: buffer && buffer.duration ? buffer.duration : 1 };
@@ -2792,75 +2779,31 @@
       const durationSec = Math.max(AUDIO_TRACK_MODEL.MIN_CLIP_SEC, Math.min(AUDIO_TRACK_MODEL.MAX_CLIP_SEC, info.durationSec || 1));
       const blobKey = AUDIO_STORE_MODULE.createBlobKey('import');
       return AUDIO_STORE.put(blobKey, blob).then(function () {
-        openTranscriptionPracticeInLab(function () {
-          const project = getProject();
-          const res = DEMO.addProjectAudioTrack(project, {
-            name: ('原声参考 · ' + sourceName).slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
-            kind: 'instrument',
-            source: 'import',
-            blobKey: blobKey,
-            mimeType: blob.type || 'audio/*',
-            fileName: p.fileName || p.recordingName || '',
-            sourceDurationSec: durationSec,
-            durationSec: durationSec,
-            startBar: 0,
-            startStep: 0
-          });
-          if (!res.changed) throw new Error(res.reason || '无法添加原声参考音轨');
-          transcriptionPracticeState = {
-            projectId: project.id,
-            referenceTrackId: res.track.id,
-            listenedReference: false,
-            compared: false,
-            activeMode: ''
-          };
-          logEvent('audio_track_imported', {
-            input: {
-              projectId: project.id,
-              fileName: sourceName,
-              sizeBytes: blob.size || 0,
-              mimeType: blob.type || '',
-              context: 'transcription_practice'
-            },
-            output: {
-              trackId: res.track.id,
-              durationSec: durationSec,
-              audioTrackCount: project.audioTracks.length,
-              blobKey: blobKey,
-              persisted: AUDIO_STORE.isPersistent()
-            }
-          });
-          save();
+        const res = DEMO.addProjectAudioTrack(project, {
+          name: ('原声参考 · ' + sourceName).slice(0, AUDIO_TRACK_MODEL.MAX_NAME_LENGTH),
+          kind: 'instrument',
+          source: 'import',
+          blobKey: blobKey,
+          mimeType: blob.type || 'audio/*',
+          fileName: sourceName,
+          sourceDurationSec: durationSec,
+          durationSec: durationSec,
+          startBar: 0,
+          startStep: 0
         });
-        toast('已把原声放入音轨实验室：先循环听原声，再用现有音源复刻');
+        if (!res.changed) throw new Error(res.reason || '无法把参考原声加入音轨');
+        ensureTranscriptionPracticeState(project).referenceTrackId = res.track.id;
+        logEvent('audio_track_imported', {
+          input: { projectId: project.id, fileName: sourceName, sizeBytes: blob.size || 0, mimeType: blob.type || '', context: 'planner_audio' },
+          output: { trackId: res.track.id, durationSec: durationSec, audioTrackCount: project.audioTracks.length, blobKey: blobKey, persisted: AUDIO_STORE.isPersistent() }
+        });
+        save();
+        renderActive();
+        toast('已把上传/录制的原声放入音轨实验室：原声参考 · ' + sourceName);
       });
-    }).catch(function (err) {
-      toast('放入音轨实验室失败：' + (err && err.message ? err.message : '未知错误'));
+    }).catch(function () {
+      pendingPlannerAudioImports[project.id] = false;
     });
-  }
-
-  function renderTranscriptionPracticeBridge(p) {
-    const box = el('div', 'transcription-panel transcription-practice-bridge');
-    box.appendChild(el('h4', 'transcription-title', '扒谱练习：听原声 → 用音源在音轨实验室复刻'));
-    box.appendChild(el('p', 'demo-fine',
-      '扒谱不是从 AI 选项里选答案：先循环听原声，自己判断旋律、和弦、节奏与段落，' +
-      '再用 8 小节实验室已有的音源和音轨把它复刻出来（写旋律/和弦/贝斯/鼓组、添加内置软音源轨、' +
-      '或录/导入一条自己的复刻音频轨），最后切换原声/我的复刻对比修正。'));
-    const actions = el('div', 'transcription-actions');
-    if (p && p.audioAnalysis && p.audioUrl) {
-      const sendBtn = el('button', 'primary small transcription-practice-send', '把这段原声放进音轨实验室并开始扒谱');
-      sendBtn.type = 'button';
-      sendBtn.title = '把当前原声保存为本地音频轨，进入 8 小节实验室按“听原声→用音源复刻→对比”练习';
-      sendBtn.addEventListener('click', function () { openTranscriptionPracticeWithPlannerAudio(); });
-      actions.appendChild(sendBtn);
-    }
-    const goBtn = el('button', 'ghost small transcription-practice-open-lab', '去 8 小节实验室音轨实验室（自己导入/录制原声）');
-    goBtn.type = 'button';
-    goBtn.addEventListener('click', function () { openTranscriptionPracticeInLab(); });
-    actions.appendChild(goBtn);
-    box.appendChild(actions);
-    box.appendChild(el('p', 'demo-fine', '上方本地音频分析结果只作为参考特征，不会自动写进工程；复刻结果由你自己在旋律/和弦/音频轨/软音源轨里完成。'));
-    return box;
   }
 
   function renderTranscriptionPracticePanel(project) {
@@ -3637,7 +3580,6 @@
           save();
         }
       }));
-      card.appendChild(renderTranscriptionPracticeBridge(p));
     }
 
     const footer = el('div', 'planner-footer');
@@ -3847,7 +3789,6 @@
         onExportMelody: exportMelodyMidi,
         onExportAnalysis: exportAudioAnalysisReport
       }));
-      card.appendChild(renderTranscriptionPracticeBridge(p));
     }
     if (AGENT_CONTRACT && AGENT_TOOLS && AGENT_ORCHESTRATOR) {
       card.appendChild(renderAgentPanel(p));

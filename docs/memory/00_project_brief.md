@@ -1438,3 +1438,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 删除工程区顶部 `.project-focus-banner`（本课聚焦标签/说明/示例行），将“全部工具/只看本课工具”开关 `.project-focus-toggle` 收入工程标题行，按课程聚焦逻辑保留但不再占一整块。
 - “扒谱复刻练习”功能保留（听原声→用音源/音轨复刻→对比是轻量音乐素养教学的核心动作），但精简为紧凑“原声对比（听原声 / 我的复刻 / 一起听）”一条：保留原声参考轨选择与 `听原声 / 听我的复刻 / 一起听 / 停止` 按钮及 data 属性，删除长说明、3 步清单、素材统计与底部操作提示文字；无音轨时仅显示一行导入/录音提示。
 - 测试：`e2e_transcription.py`、`e2e_dream_butterfly_work.py` 移除对旧清单/步骤数量的断言，`e2e_learning_path` / `e2e_core_journey` 继续通过；`npm test`、`npm run check` 通过。
+
+### 2026-12-17 修复规划前出现扒谱入口、原声音轨未带入学习页
+
+- 问题：路线规划页（从这里开始）尚未完成路线时就显示“扒谱练习”入口与一大段说明；且从音频生成路线进入学习页后，上传/录制的原声没有进入音轨实验室，看起来像两个割裂页面。
+- 修复 `demo.js`：移除规划页/路线页的 `renderTranscriptionPracticeBridge` 入口及对应长说明（删除 bridge/openTranscriptionPractice 辅助函数）；新增 `maybeImportPlannerAudioTrack(project, route)`，当从音频路线开始第一课/进入学习工程时自动把 planner 的上传/录制/示例原声写入 IndexedDB 并加入工程音频轨（`audio_track_imported` 的 `context='planner_audio'`），同时设为首选原声参考，学习页直接显示音轨标签与音轨实验室/原声对比；音频分析“分析说明与局限”折叠为 `<details>`，不再平铺长文；移除分析区“扒谱练习”旧长文案。
+- 测试：`e2e_transcription.py` 重写主流程为上传分析 → 规划路线（分析→生成学习计划→开始第一课）→ 自动导入原声音轨 → 原声对比/复刻；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py` 同步（未规划前断言无 bridge/send；`planner_audio` 导入事件）；`npm test`、`npm run check`、`e2e_transcription`、`e2e_planner_recording`、`e2e_skill_agent`、`e2e_dream_butterfly` 通过。
