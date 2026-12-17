@@ -984,10 +984,10 @@ return {
             raise AssertionError("页面 JS 错误: %r" % (events["errors"],))
         results["events"] = events
 
-        # 7. 学习中心教学片段库
+        # 7. 课程中心教学片段库（非定制化内容已从学习中心移到课程中心）
         sync("""
 document.querySelectorAll('.demo-nav-btn').forEach(b => {
-  if (b.textContent.trim() === '学习中心') b.click();
+  if (b.textContent.trim() === '课程中心') b.click();
 });
 """)
         time.sleep(0.4)
@@ -1010,10 +1010,14 @@ return {
   allHavePlay: cards.every(c => c.hasPlay)
 };
 """)
+        asset_lib["centerClean"] = sync("""
+return document.querySelectorAll('#view-center .asset-library-card, #view-center .demo-lesson, #view-center .demo-system, #view-center .explore-card, #view-center .starter-guide').length;
+""")
         if not (asset_lib["hasAssetLibrary"] and asset_lib["hasLayerB"] and asset_lib["hasLayerA"]
                 and asset_lib["assetCards"] >= 23 and asset_lib["waltzOk"] and asset_lib["sixEightOk"]
-                and asset_lib["tempoVariantCards"] >= 4 and asset_lib["allHavePlay"]):
-            raise AssertionError("教学片段库卡片缺失: %r" % (asset_lib,))
+                and asset_lib["tempoVariantCards"] >= 4 and asset_lib["allHavePlay"]
+                and asset_lib["centerClean"] == 0):
+            raise AssertionError("教学片段库卡片缺失或学习中心仍残留非定制内容: %r" % (asset_lib,))
         results["asset_library"] = asset_lib
         return results
     finally:

@@ -6,7 +6,7 @@
 
 ## 主入口
 
-**[需求 Demo（当前主原型）](prototype/demo.html)** — 灵感捕获/音频分析 + 学习路线 + 8 小节实验室（词曲/编曲/录音/混音/母带）+ 个人中心。
+**[需求 Demo（当前主原型）](prototype/demo.html)** — 顶部导航：学习中心（个人掌握度/下一步/复习测评/前后测等个性化进度）· 课程中心（非定制化内容：系统路线、完整课程地图、教学片段库、探索/即兴、新手 4 步）· AI 路线规划 · 个人中心；灵感捕获/音频分析 + 学习路线 + 8 小节实验室（词曲/编曲/录音/混音/母带）。
 
 *(早期概念原型：[学习中心](prototype/center.html)、[课程播放器](prototype/journey.html)、[8 小节工作室](prototype/index.html)；后续按定位 v1.0 收拢。)*
 
@@ -72,7 +72,7 @@ python3 scripts/test_audio_model_worker.py
 
 **长曲完整链路 E2E**：`python3 scripts/e2e_long_song_pipeline.py`（或 `npm run e2e:long-song`）— 64 小节完整歌曲在 120 BPM 下端到端验证混音诊断、母带响度检查、成品 WAV（约 130 秒）与 DAW 交接包（MIDI + 5 条分轨 WAV + 说明 JSON 的 ZIP），校验事件可追溯与 0 JS 错误。
 
-**学习路径掌握度 E2E**：`python3 scripts/e2e_learning_path.py`（或 `npm run e2e:learning`）— 校验学习效果报告导出事件、五阶段 15 技能面板、复习队列与 5 个阶段测评卡片、运行词曲阶段测评给出未通过原因与事件、随堂测验先答错进入错题回顾并显示解析再答对移除、前测/后测固定 30 题独立卷作答/交卷锁定/前后测对比与逐题解析解锁、下一步推荐真实跳转到对应系统课程、返回学习中心、从完整课程地图打开新增混音实践课验证四步协议与 checklist，无 JS 错误。
+**学习路径掌握度 E2E**：`python3 scripts/e2e_learning_path.py`（或 `npm run e2e:learning`）— 校验学习效果报告导出事件、五阶段 15 技能面板、复习队列与 5 个阶段测评卡片、运行词曲阶段测评给出未通过原因与事件、随堂测验先答错进入错题回顾并显示解析再答对移除、前测/后测固定 30 题独立卷作答/交卷锁定/前后测对比与逐题解析解锁、下一步推荐真实跳转到对应系统课程、返回学习中心（不含非定制内容、含课程中心入口）、课程中心集中展示系统路线/课程地图/教学片段库/探索/新手引导、从课程中心完整课程地图打开新增混音实践课验证四步协议与 checklist，无 JS 错误。
 
 **灵感来源完整作品测试**：`python3 scripts/e2e_dream_butterfly_work.py`（或 `npm run e2e:dream-butterfly`）— 以“灵感来自方大同《梦蝴蝶》”（仅文字灵感，不上传版权音频/歌词）为输入，走通路线分析 → Agent 检索 CC0 参考乐段与 5 步扒谱学习计划 → 载入参考乐段 → 把原声放进音轨实验室并听原声复刻 → 词曲/编曲/录音/混音/母带 → 成品 WAV/DAW 交接包 → 导出校验；测试记录见 [docs/research/dream-butterfly-work-test.md](docs/research/dream-butterfly-work-test.md)。
 

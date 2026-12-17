@@ -1306,3 +1306,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `learning-model.js`：`listening_transcription` 技能改名“听辨与扒谱复刻”，3 个检查项改为 `listen`（transcription_practice_played）/`replicate`（note_added/chord_changed/progression_applied/synth_track_added/audio_track_recorded/audio_track_imported/audio_track_edited）/`compare`（transcription_practice_compared），四步协议、词曲阶段测评与随堂测验 q-song-2 同步；报告 activity 增加 `transcription_practice_compared`。
 - `agent-tools.js` / `agent-orchestrator.js`：灵感扒谱计划 5 步改为 listen → replicate（载入参考乐段后把原声放进音轨实验室，用现有音源复刻）→ compare（只听我的复刻/一起听对比修正）→ transfer → review，按钮文案与 cautions 同步。
 - 测试：`e2e_transcription.py` 重写为真实 UI 验证上传→分析→练习入口（无旧选项面板/草稿）→原声进音轨实验室→循环听原声→加软音源/导入复刻音轨→只听我的复刻→一起听→事件/状态/0 JS 错误；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py` 同步并全部通过；重新生成 `docs/research/dream-butterfly-work-result.json` 与 `dream-butterfly-work-test.md`；全量 `npm test`、`npm run check` 通过。
+
+### 2026-12-17 导航信息架构：新增课程中心并迁移非定制化内容
+
+- `demo.html`：顶部导航在“学习中心”右侧新增“课程中心”（`data-view="courses"`，`#view-courses`）；`els.views` 与 `renderActive` 新增 `courses` 视图（`renderCourses`）。
+- `demo.js`：从 `renderCenter` 迁出非定制化内容到 `renderCourses`：新手 4 步引导、零基础系统路线（12 节系统课）、探索与即兴 4EX 工具、教学片段库（Layer A/B）、完整课程地图（`CURRICULUM`）；学习中心保留 hero（按钮改为“去课程中心看系统课程”）、五阶段能力路径/复习/测评/随堂测验/前后测/作品里程碑等个性化内容，并新增“打开课程中心”桥接卡片 `.center-open-courses`。
+- 测试：`e2e_learning_path.py` 校验学习中心不含已迁移模块且含课程中心入口、课程中心展示系统路线 12 项/课程地图 ≥19 项/教学片段库/探索卡/新手引导并从地图打开混音实践课；`e2e_smoke.py` 教学片段库改在课程中心校验且确认学习中心已清空非定制内容；`e2e_core_journey.py` 校验导航前两项为“学习中心 / 课程中心”；`npm test`、`npm run check`、3 个相关 E2E 通过。
+- 文档：`README.md`、`docs/theory/06_platform_positioning_v1.md` 同步导航信息架构。

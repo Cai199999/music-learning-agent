@@ -1,7 +1,7 @@
 /*
  * 表达 Demo · 单页应用
  * ------------------------------------------------------------
- * 四个视图：学习中心 / AI 路线规划 / 学习面板 / 个人中心
+ * 五个视图：学习中心 / 课程中心 / AI 路线规划 / 学习面板 / 个人中心
  * 所有数据持久化在 localStorage；所有音频是预置片段或用户设置，不是 AI 生成。
  */
 (function () {
@@ -98,6 +98,7 @@
     reset: $('reset-demo'),
     views: {
       center: $('view-center'),
+      courses: $('view-courses'),
       planner: $('view-planner'),
       learn: $('view-learn'),
       personal: $('view-personal')
@@ -722,6 +723,7 @@
 
   function renderActive() {
     if (state.view === 'center') renderCenter();
+    else if (state.view === 'courses') renderCourses();
     else if (state.view === 'planner') renderPlanner();
     else if (state.view === 'learn') renderLearn();
     else renderPersonal();
@@ -1407,15 +1409,15 @@
     const copy = el('div');
     copy.appendChild(el('span', 'eyebrow', '音乐灵感捕获器 · 多邻国式闯关学习'));
     copy.appendChild(el('h1', '', '抓住灵感，像闯关一样学创作。'));
-    copy.appendChild(el('p', '', '先捕获一句话、画面、哼唱或一段参考音频；再用 5–10 分钟小步关卡，在 8 小节实验室里从词曲 → 编曲 → 录音 → 混音 → 母带，一步步做出自己的作品。'));
+    copy.appendChild(el('p', '', '这里只保留与你有关的学习进度：掌握度、下一步推荐、复习/测评、随堂测验、前测后测与作品里程碑。固定课程、完整课程地图、教学片段库与探索工具已移到“课程中心”。先捕获一句话、画面、哼唱或一段参考音频，生成专属路线；或去课程中心看系统课程。'));
     const actions = el('div', 'demo-actions');
     const plan = el('button', 'primary', '① 捕获灵感 / 生成学习路线');
     plan.type = 'button';
     plan.addEventListener('click', function () { openPlannerStart(); });
-    const start = el('button', 'ghost', '② 直接走系统路线');
+    const start = el('button', 'ghost', '② 去课程中心看系统课程');
     start.type = 'button';
     start.addEventListener('click', function () {
-      openSystemLesson(SYSTEM_IDS[0]);
+      showView('courses');
     });
     actions.append(plan, start);
     if (state.activeLessonId) {
@@ -1444,6 +1446,42 @@
       art.appendChild(line);
     });
     hero.append(copy, art);
+    root.appendChild(hero);
+
+    if (LEARNING_MODEL) root.appendChild(renderLearningPathPanel());
+
+    const coursesBridge = el('section', 'demo-card center-courses-bridge');
+    coursesBridge.appendChild(el('h3', '', '找固定课程、教学片段或探索工具？'));
+    coursesBridge.appendChild(el('p', 'demo-muted', '非定制化的内容已统一放到“课程中心”：零基础系统路线、全部创作阶段课程地图、教学片段库与探索/即兴工具。学习中心只保留你的个人进度与下一步。'));
+    const goCourses = el('button', 'ghost small center-open-courses', '打开课程中心');
+    goCourses.type = 'button';
+    goCourses.addEventListener('click', function () { showView('courses'); });
+    coursesBridge.appendChild(goCourses);
+    root.appendChild(coursesBridge);
+
+
+
+  }
+
+  function renderCourses() {
+    const root = els.views.courses;
+    clear(root);
+
+    const hero = el('section', 'demo-hero courses-hero');
+    const copy = el('div');
+    copy.appendChild(el('span', 'eyebrow', '课程中心 · 非定制化内容'));
+    copy.appendChild(el('h1', '', '固定课程、教学片段与创作工具。'));
+    copy.appendChild(el('p', '', '这里汇集平台固定提供的非定制化内容：零基础系统路线、全部创作阶段课程地图、教学片段库，以及探索/即兴工具。你的灵感路线、掌握度、复习测验与作品进度在“学习中心”。'));
+    const actions = el('div', 'demo-actions');
+    const backCenter = el('button', 'ghost', '回学习中心看我的进度');
+    backCenter.type = 'button';
+    backCenter.addEventListener('click', function () { showView('center'); });
+    const startSys = el('button', 'primary', '直接开始系统第一课');
+    startSys.type = 'button';
+    startSys.addEventListener('click', function () { openSystemLesson(SYSTEM_IDS[0]); });
+    actions.append(startSys, backCenter);
+    copy.appendChild(actions);
+    hero.appendChild(copy);
     root.appendChild(hero);
 
     // v1.0 新手 4 步路径：让“从哪里开始、下一步去哪”一眼可见
@@ -1486,7 +1524,6 @@
     });
     starter.appendChild(starterGrid);
     root.appendChild(starter);
-    if (LEARNING_MODEL) root.appendChild(renderLearningPathPanel());
 
     const system = el('section', 'demo-card');
     const systemHead = el('div', 'demo-section-head');
@@ -1662,6 +1699,7 @@
       root.appendChild(libCard);
     }
 
+
     const curriculum = el('section', 'demo-card');
     const curriculumHead = el('div', 'demo-section-head');
     const curriculumTitle = el('div');
@@ -1708,6 +1746,7 @@
       curriculum.appendChild(block);
     });
     root.appendChild(curriculum);
+
   }
 
   function openSystemLesson(lessonId) {

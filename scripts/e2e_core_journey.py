@@ -129,11 +129,15 @@ return {
   title: document.title,
   subtitle: (document.querySelector('.demo-topbar .brand p') || {}).textContent || '',
   nav: Array.from(document.querySelectorAll('.demo-nav-btn')).map(b => b.textContent.trim()),
-  hasCenter: !!document.querySelector('#view-center')
+  hasCenter: !!document.querySelector('#view-center'),
+  hasCourses: !!document.querySelector('#view-courses')
 };
 """)
         if "音乐灵感捕获" not in positioning["title"] or "捕获灵感" not in positioning["subtitle"]:
             raise AssertionError("第一版定位文案未生效: %r" % (positioning,))
+        if not (positioning["hasCenter"] and positioning["hasCourses"]
+                and positioning["nav"][:2] == ["学习中心", "课程中心"]):
+            raise AssertionError("顶部导航缺少课程中心或顺序异常: %r" % (positioning,))
         results["positioning"] = positioning
         print("  ✓ 定位文案与首页加载")
 

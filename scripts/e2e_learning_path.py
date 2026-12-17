@@ -478,16 +478,40 @@ return {
   skills: document.querySelectorAll('.learning-path .learning-skill').length,
   nextBtn: !!document.querySelector('.learning-next-action'),
   protocolDetails: document.querySelectorAll('.learning-path .learning-protocol-details').length,
+  movedCount: document.querySelectorAll('#view-center .asset-library-card, #view-center .demo-lesson, #view-center .demo-system, #view-center .explore-card, #view-center .starter-guide').length,
+  hasBridge: !!document.querySelector('#view-center .center-open-courses'),
   errors: window.__errors || []
 };
 """)
         if not (back["view"] == "center" and back["panel"] and back["skills"] == 15 and back["nextBtn"]
-                and back["protocolDetails"] == 15 and not back["errors"]):
-            raise AssertionError("返回学习中心后学习路径面板异常: %r" % (back,))
+                and back["protocolDetails"] == 15 and back["movedCount"] == 0 and back["hasBridge"]
+                and not back["errors"]):
+            raise AssertionError("返回学习中心后学习路径面板异常或非定制内容未移走: %r" % (back,))
 
-        # 新补齐的系统课程：从学习中心完整课程地图点击“混音”课程 → 可交互 checklist + 四步协议
+        # 课程中心：核对非定制化内容已集中到这里
+        sync("document.querySelector('.demo-nav-btn[data-view=\"courses\"]').click(); return true;")
+        time.sleep(0.4)
+        courses = sync("""
+const root = document.querySelector('#view-courses');
+return {
+  view: (JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}').state || JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}')).view,
+  hasRoot: !!root,
+  systemItems: root ? root.querySelectorAll('.demo-system-item').length : 0,
+  lessons: root ? root.querySelectorAll('.demo-lesson').length : 0,
+  assetLibrary: !!(root && root.querySelector('.asset-library-card')),
+  exploreCard: !!(root && root.querySelector('.explore-card')),
+  starterGuide: !!(root && root.querySelector('.starter-guide')),
+  errors: window.__errors || []
+};
+""")
+        if not (courses["view"] == "courses" and courses["hasRoot"] and courses["systemItems"] == 12
+                and courses["lessons"] >= 19 and courses["assetLibrary"] and courses["exploreCard"]
+                and courses["starterGuide"] and not courses["errors"]):
+            raise AssertionError("课程中心内容异常: %r" % (courses,))
+
+        # 新补齐的系统课程：从课程中心完整课程地图点击“混音”课程 → 可交互 checklist + 四步协议
         sync("""
-const cards = Array.from(document.querySelectorAll('.demo-lesson'));
+const cards = Array.from(document.querySelectorAll('#view-courses .demo-lesson'));
 const card = cards.find(c => c.textContent.includes('混音基础'));
 if (!card) throw new Error('找不到混音课程卡片');
 if (!card.classList.contains('clickable')) throw new Error('混音课程卡片不是可点击系统课');
@@ -538,6 +562,7 @@ return {
             },
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
+            "courses": courses,
             "newLesson": new_lesson,
             "errors": after["errors"] + back["errors"] + new_lesson["errors"]
         }, ensure_ascii=False, indent=2))
