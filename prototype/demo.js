@@ -4227,7 +4227,6 @@
 
     const stage = el('section', 'demo-card learn-stage');
     stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? '学习计划' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
-    if (ASSESS) stage.appendChild(renderFourExBar());
     stage.appendChild(el('h2', '', lesson.title));
     stage.appendChild(el('p', 'demo-muted', lesson.why));
     if (context.type === 'route') {
@@ -8628,7 +8627,6 @@
     back.addEventListener('click', function () { showView('center'); });
     head.appendChild(back);
     root.appendChild(head);
-    if (ASSESS) root.appendChild(renderFourExBar());
 
     const grid = el('div', 'personal-grid');
 
@@ -8855,42 +8853,6 @@
       return new Date(state.projects[b].updatedAt || 0) - new Date(state.projects[a].updatedAt || 0);
     });
     return { key: keys[0], project: state.projects[keys[0]] };
-  }
-
-  function currentFourExInfo() {
-    const projects = state.projects || {};
-    const routes = Array.isArray(state.routes) ? state.routes : [];
-    const confirmedRoutes = routes.filter(function (r) { return r && r.addedToCenter; });
-    const hasProjectWork = Object.keys(projects).some(function (key) {
-      const project = projects[key];
-      return !!(project && project.tracks && project.tracks.melody && project.tracks.melody.length >= 3);
-    });
-    // 只有用户已确认添加的学习计划才算进入“练习”；计划预览/案例预览/仅点过课程按钮不算
-    const hasRoute = confirmedRoutes.length > 0;
-    const hasLessons = (Array.isArray(state.system.completed) ? state.system.completed.length : 0) > 0 ||
-      routes.some(function (r) { return r && r.progress && r.progress.completed && r.progress.completed.length > 0; }) ||
-      (state.events || []).some(function (e) { return e && e.name === 'lesson_completed'; });
-    const hasExhibition = !!state.showcase || (state.events || []).some(function (e) {
-      return ['version_saved', 'midi_exported', 'json_exported', 'showcase_saved'].indexOf(e.name) !== -1;
-    }) || Object.keys(projects).some(function (key) {
-      return projects[key] && projects[key].versions && projects[key].versions.length > 0;
-    });
-    return { hasRoute: hasRoute, hasLessons: hasLessons, hasProjectWork: hasProjectWork, hasExhibition: hasExhibition };
-  }
-
-  function renderFourExBar() {
-    const current = ASSESS.deriveFourExStage(currentFourExInfo());
-    const bar = el('div', 'four-ex-bar');
-    ASSESS.STAGE_DEFS.forEach(function (def, index) {
-      const active = def.id === current.stage;
-      const done = index + 1 < current.order;
-      const item = el('div', 'four-ex-step' + (active ? ' active' : '') + (done ? ' done' : ''));
-      item.appendChild(el('span', 'four-ex-num', done ? '✓' : String(index + 1)));
-      item.appendChild(el('b', '', def.label));
-      item.appendChild(el('span', 'four-ex-desc', def.desc));
-      bar.appendChild(item);
-    });
-    return bar;
   }
 
   function renderRadarSvg(dims) {

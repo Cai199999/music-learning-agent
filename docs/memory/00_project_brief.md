@@ -1365,3 +1365,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 用户反馈过程记录属于开发阶段内容，不应出现在个人中心。移除 `renderEventsCard(root)` UI 调用、函数实现及个人中心事件筛选状态/相关未用常量；事件日志本身继续在内部记录（`state.events`），供学习效果报告、Phase 5 验证与“导出全部本地数据”追溯使用。
 - 测试：`e2e_smoke.py` 个人中心断言改为确认 `.event-log-card` 已不存在（`hasEventLogRemoved`）；`npm test`、`npm run check`、`e2e_smoke` 通过。
 - 文档：`docs/theory/06_platform_positioning_v1.md`、`prototype/README.md` 同步。
+
+### 2026-12-17 移除 4EX 阶段条界面
+
+- 按用户截图要求删除页面中的 4EX 阶段条（探索/练习/实验/展示）：移除学习面板与个人中心的 `renderFourExBar()` 调用及 `currentFourExInfo()`/`renderFourExBar()` 实现；`assessment.js` 中 `deriveFourExStage` 纯逻辑与单测保留（可用于后续需要时），但不再在界面展示该阶段条。
+- 测试：`e2e_learning_path.py` 改为校验个人中心不存在 `.four-ex-bar/.four-ex-step`；`npm test`、`npm run check`、`e2e:learning` 通过。
