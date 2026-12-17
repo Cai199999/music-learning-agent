@@ -33,9 +33,11 @@ function sampleProject() {
       bass: ['C3', 'A2', 'F2', 'G2', 'C3', 'A2', 'F2', 'G2'],
       drums: ['basic', 'none', 'basic', 'fill', 'basic', 'basic', 'basic', 'fill']
     },
+    formId: 'chorus-30s',
+    formTitle: '30 秒副歌',
     sections: [
-      { id: 'sec-a', name: '主歌', startBar: 0, bars: 4, tracks: { melody: true, chords: true, bass: true, drums: false } },
-      { id: 'sec-b', name: '副歌', startBar: 4, bars: 4, tracks: { melody: true, chords: true, bass: true, drums: true } }
+      { id: 'sec-a', name: '主歌', startBar: 0, bars: 4, energy: 0.4, tracks: { melody: true, chords: true, bass: true, drums: false } },
+      { id: 'sec-b', name: '副歌', startBar: 4, bars: 4, energy: 0.86, tracks: { melody: true, chords: true, bass: true, drums: true } }
     ],
     instruments: { melody: 'piano', chords: 'guitar', bass: 'bass' },
     lyrics: { lines: [{ id: 'line-1', text: '夏天的风吹过', startBar: 0, bars: 4 }] },
@@ -65,8 +67,12 @@ check('buildProjectNotes 汇总工程/歌词/混音/母带/音频轨/文件清�
   assert.strictEqual(notes.project.bars, 8);
   assert.strictEqual(notes.project.tempo, 82);
   assert.strictEqual(notes.project.timeSignature, '4/4');
+  assert.strictEqual(notes.project.formId, 'chorus-30s');
+  assert.strictEqual(notes.project.formTitle, '30 秒副歌');
   assert.strictEqual(notes.sections.length, 2);
   assert.strictEqual(notes.sections[0].tracks.drums, false);
+  assert.strictEqual(notes.sections[0].energy, 0.4);
+  assert.strictEqual(notes.sections[1].energy, 0.86);
   assert.deepStrictEqual(notes.harmony.chords, project.tracks.chords);
   assert.deepStrictEqual(notes.harmony.drums, project.tracks.drums);
   assert.deepStrictEqual(notes.melody, [{ bar: 0, step: 0, pitch: 60, len: 2 }]);

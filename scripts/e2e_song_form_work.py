@@ -4,7 +4,7 @@ Phase 4 曲式规划器 E2E（真实 UI）：
 
 - 从灵感文字生成路线并进入 8 小节实验室
 - 钢琴卷帘写入基础旋律后，在“曲式规划器”套用 30 秒副歌（16 小节/4 乐段）
-- 再套用 3 分钟完整歌曲（64 小节/8 乐段），校验版本快照与 project_form_applied 事件
+- 再套用主歌—副歌短版（36 小节/5 乐段）与 3 分钟完整歌曲（64 小节/8 乐段），校验版本快照与 project_form_applied 事件
 - 返回学习中心校验“作品进阶里程碑”三项全部达成
 
 用法：python3 scripts/e2e_song_form_work.py [--base-url http://127.0.0.1:5183]
@@ -147,7 +147,7 @@ return {
             "suggest": initial_dom["suggest"]
         }
         if not (added == 4 and initial["project"]["bars"] == 8 and initial["project"]["melodyCount"] == 4
-                and initial["formButtons"] == 3 and initial["energyBars"] == 2
+                and initial["formButtons"] == 4 and initial["energyBars"] == 2
                 and "8 小节草稿" in initial["status"] and "16 小节" in initial["suggest"]):
             raise AssertionError("曲式规划器初始状态异常: %r / added=%s" % (initial, added))
 
@@ -181,7 +181,39 @@ return {
                 and chorus_dom["activeForm"] == "chorus-30s"):
             raise AssertionError("30 秒副歌曲式应用异常: %r / %r" % (chorus, chorus_dom))
 
-        # 3. 套用 3 分钟完整歌曲（64 小节 / 8 乐段）
+        # 3. 套用主歌—副歌短版（36 小节 / 5 乐段）
+        sync("document.querySelector('.project-form-btn[data-form-id=\"verse-chorus-36\"]').click(); return true;")
+        short_song = wait_bars(36)
+        time.sleep(0.3)
+        short_dom = sync("""
+const planner = document.querySelector('.project-form-planner');
+return {
+  status: planner ? (planner.querySelector('.project-form-status') || {}).textContent || '' : '',
+  energyBars: document.querySelectorAll('.project-energy-bar').length,
+  sectionRows: document.querySelectorAll('.project-section-row').length,
+  activeForm: (document.querySelector('.project-form-btn.active') || {}).getAttribute ? document.querySelector('.project-form-btn.active').getAttribute('data-form-id') : '',
+  suggest: planner ? (planner.querySelector('.project-form-suggest') || {}).textContent || '' : ''
+};
+""")
+        p = short_song["project"]
+        short_sections = ["主歌 1", "副歌 1", "主歌 2", "副歌 2", "尾奏"]
+        if not (p["formId"] == "verse-chorus-36" and p["formTitle"] == "主歌—副歌短版"
+                and p["bars"] == 36 and len(p["sections"]) == 5
+                and [s["name"] for s in p["sections"]] == short_sections
+                and sum(s["bars"] for s in p["sections"]) == 36
+                and len(p["chords"]) == 36 and len(p["bass"]) == 36 and len(p["drums"]) == 36
+                and p["melodyCount"] >= 12
+                and any("套用曲式「主歌—副歌短版」前" in v for v in p["versions"])
+                and len(short_song["formEvents"]) == 2
+                and short_song["formEvents"][1]["output"].get("bars") == 36
+                and short_song["formEvents"][1]["output"].get("durationSec", 0) >= 80
+                and "主歌—副歌短版" in short_dom["status"] and "36 小节" in short_dom["status"]
+                and short_dom["energyBars"] == 5 and short_dom["sectionRows"] == 5
+                and short_dom["activeForm"] == "verse-chorus-36"
+                and "64 小节" in short_dom["suggest"]):
+            raise AssertionError("主歌—副歌短版曲式应用异常: %r / %r" % (short_song, short_dom))
+
+        # 4. 套用 3 分钟完整歌曲（64 小节 / 8 乐段）
         sync("document.querySelector('.project-form-btn[data-form-id=\"full-song\"]').click(); return true;")
         full = wait_bars(64)
         time.sleep(0.4)
@@ -196,6 +228,7 @@ return {
 };
 """)
         p = full["project"]
+        chorus_sections = ["副歌 A1", "副歌 A2", "副歌 B", "尾句"]
         expected_sections = ["主歌 1", "预副歌", "副歌 1", "主歌 2", "副歌 2", "桥段", "副歌 3", "尾奏"]
         if not (p["formId"] == "full-song" and p["formTitle"] == "3 分钟完整歌曲"
                 and p["bars"] == 64 and len(p["sections"]) == 8
@@ -205,16 +238,17 @@ return {
                 and p["melodyCount"] >= 16
                 and any("套用曲式「3 分钟完整歌曲」前" in v for v in p["versions"])
                 and any("套用曲式「30 秒副歌」前" in v for v in p["versions"])
-                and len(full["formEvents"]) == 2
-                and full["formEvents"][1]["output"].get("bars") == 64
-                and full["formEvents"][1]["output"].get("durationSec", 0) >= 120
+                and any("套用曲式「主歌—副歌短版」前" in v for v in p["versions"])
+                and len(full["formEvents"]) == 3
+                and full["formEvents"][2]["output"].get("bars") == 64
+                and full["formEvents"][2]["output"].get("durationSec", 0) >= 120
                 and "3 分钟完整歌曲" in full_dom["status"] and "64 小节" in full_dom["status"]
                 and full_dom["energyBars"] == 8 and full_dom["sectionRows"] == 8
                 and full_dom["activeForm"] == "full-song"
                 and "完整歌曲曲式长度" in full_dom["suggest"]):
             raise AssertionError("3 分钟完整歌曲曲式应用异常: %r / %r" % (full, full_dom))
 
-        # 4. 返回学习中心：作品进阶里程碑 3 项全部达成
+        # 5. 返回学习中心：作品进阶里程碑 3 项全部达成
         click_text("学习中心", ".demo-nav-btn")
         time.sleep(0.5)
         work = sync("""
@@ -235,8 +269,9 @@ return {
         print("PASS: song form work E2E")
         print(json.dumps({
             "initial": {"bars": initial["project"]["bars"], "melodyCount": initial["project"]["melodyCount"]},
-            "chorus": {"bars": p["bars"] if False else 16, "sections": expected_sections[:4], "event": chorus["formEvents"][0]["output"]},
-            "fullSong": {"bars": 64, "sections": expected_sections, "event": full["formEvents"][1]["output"]},
+            "chorus": {"bars": p["bars"] if False else 16, "sections": chorus_sections, "event": chorus["formEvents"][0]["output"]},
+            "shortSong": {"bars": 36, "sections": short_sections, "event": short_song["formEvents"][1]["output"]},
+            "fullSong": {"bars": 64, "sections": expected_sections, "event": full["formEvents"][2]["output"]},
             "versions": full["project"]["versions"],
             "workStages": {"title": work["title"], "achieved": work["achieved"]},
             "errors": work["errors"]

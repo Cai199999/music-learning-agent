@@ -56,6 +56,20 @@ check('normalizeAudioTracks 只保留白名单字段并夹取范围', function (
   assert.deepStrictEqual(ATM.normalizeAudioTracks(null, 8), []);
 });
 
+check('长录音：MAX_CLIP_SEC 为 300 秒（可覆盖 3 分钟完整歌曲），超界仍会夹取', function () {
+  assert.strictEqual(ATM.MAX_CLIP_SEC, 300);
+  const longClip = ATM.addAudioTrack([], { sourceDurationSec: 185, name: '整首人声', startBar: 0 }, 64);
+  assert.strictEqual(longClip.changed, true);
+  assert.strictEqual(longClip.audioTracks[0].sourceDurationSec, 185);
+  assert.strictEqual(longClip.audioTracks[0].durationSec, 185);
+  assert.ok(longClip.audioTracks[0].fadeOutSec <= 92.5);
+  const normalized = ATM.normalizeAudioTracks([{ sourceDurationSec: 999, durationSec: 999 }], 64);
+  assert.strictEqual(normalized[0].sourceDurationSec, 300);
+  assert.strictEqual(normalized[0].durationSec, 300);
+  const span = ATM.trackSpanBars({ startBar: 0, startStep: 0, durationSec: 185 }, 70);
+  assert.ok(span.barsOccupied >= 54 && span.barsOccupied <= 64, '70 BPM 185 秒应覆盖约 54 小节: ' + span.barsOccupied);
+});
+
 check('addAudioTrack 生成 id/默认值，限制最多 8 条', function () {
   let list = [];
   const res = ATM.addAudioTrack(list, { sourceDurationSec: 8, blobKey: 'blob-a', name: '主唱', startBar: 2, startStep: 3 }, 8);

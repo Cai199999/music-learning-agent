@@ -19,7 +19,7 @@
   const MAX_AUDIO_TRACKS = 8;
   const MAX_NAME_LENGTH = 24;
   const MIN_CLIP_SEC = 0.2;
-  const MAX_CLIP_SEC = 120;
+  const MAX_CLIP_SEC = 300; // 5 分钟：支持 3 分钟完整歌曲的人声/乐器长录音
   const KINDS = [
     { id: 'vocal', label: '人声' },
     { id: 'instrument', label: '乐器' }

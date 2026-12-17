@@ -1262,3 +1262,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 方案文档：新增 `docs/research/learning-validation-plan.md`（招募 5–10 名零基础用户、4–6 周时间线、前测/后测、作品盲评、指标定义、分析方法、成功标准与导出方式）。
 - 测试：`learning-model-test.js` 增至 18 项（报告汇总字段/会话/课程/测验/复习/作品里程碑/不改入参）；`data-export-test.js` 4 项同步；`e2e_learning_path.py` 增加点击导出报告并校验 `learning_report_exported` 事件；全量 `npm test` / `npm run check` / 10 个 E2E 通过；README/03/09 同步。
 
+
+### 2026-12-17 系统学习 Phase 4 深化：主歌—副歌短版曲式、64 小节长曲链路 E2E 与录音/导出上限
+
+- `song-form-model.js`：新增 `verse-chorus-36`（主歌 1 8 / 副歌 1 8 / 主歌 2 8 / 副歌 2 8 / 尾奏 4，共 36 小节，高能量副歌开启鼓组与软音源）；`FORM_ORDER` 四模板；`findFormByBars` 优先精确匹配模板小节数、否则取不超过当前小节数的最大模板；`suggestNextForm` 按模板升序给出下一阶段（8→16→36→64）。
+- `audio-track-model.js`：`MAX_CLIP_SEC` 120→300 秒（5 分钟，支持 3 分钟完整歌曲长录音）；补充长录音单测。
+- `demo.js`：修复混音诊断/响度检查/成品 WAV/分轨/DAW 导出/播放/试听/检查工程前隐式调用 `applyParams(project, state.practice.settings)` 覆盖工程速度的问题——工程速度与参数以工程自身为准，练习参数只在“播放我的设置/检查”显式应用；长曲 E2E 验证 120 BPM 工程导出不再被回退到 70 BPM。
+- `daw-package.js`：工程说明 JSON 的 `project` 增加 `formId/formTitle`，`sections[]` 增加 `energy`（如有）。
+- 测试：`song-form-model-test.js` 5 项、`demo-test.js` 102 项、`audio-track-model-test.js` 7 项、`daw-package-test.js` 4 项；`e2e_song_form_work.py` 覆盖 30 秒副歌 → 主歌—副歌短版 → 完整歌曲；新增 `scripts/e2e_long_song_pipeline.py`（`npm run e2e:long-song`）真实 UI 验证 64 小节/120 BPM 混音诊断、响度检查、成品 WAV（129.8 秒/约 22.9 MB）与 DAW 交接包（MIDI + 5 条分轨 + 说明 JSON，114.5 MB ZIP），全程 0 JS 错误；全量 `npm test`、`npm run check` 与核心 E2E 回归通过；README/03/09 同步。

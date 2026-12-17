@@ -41,10 +41,12 @@ function sampleProject(overrides) {
   }, overrides || {});
 }
 
-check('曲式模板：8 小节草稿 / 30 秒副歌 / 3 分钟完整歌曲的结构小节数一致', function () {
-  assert.deepStrictEqual(SF.FORM_ORDER, ['draft-8', 'chorus-30s', 'full-song']);
+check('曲式模板：8 小节草稿 / 30 秒副歌 / 主歌—副歌短版 / 3 分钟完整歌曲的结构小节数一致', function () {
+  assert.deepStrictEqual(SF.FORM_ORDER, ['draft-8', 'chorus-30s', 'verse-chorus-36', 'full-song']);
   assert.strictEqual(SF.getForm('chorus-30s').bars, 16);
   assert.strictEqual(SF.getForm('chorus-30s').sections.length, 4);
+  assert.strictEqual(SF.getForm('verse-chorus-36').bars, 36);
+  assert.strictEqual(SF.getForm('verse-chorus-36').sections.length, 5);
   assert.strictEqual(SF.getForm('full-song').bars, 64);
   assert.strictEqual(SF.getForm('full-song').sections.length, 8);
   SF.listForms().forEach(function (form) {
@@ -80,6 +82,34 @@ check('expandProject：纯函数展开 30 秒副歌（16 小节/4 乐段/复制�
   assert.strictEqual(res.tracks.chords[8], 'C');
 });
 
+check('expandProject：展开主歌—副歌短版（36 小节/5 乐段/主副歌配器交替）', function () {
+  const project = sampleProject();
+  const before = JSON.stringify(project);
+  const res = SF.expandProject(project, 'verse-chorus-36');
+  assert.strictEqual(res.valid, true);
+  assert.strictEqual(res.bars, 36);
+  assert.strictEqual(res.sections.length, 5);
+  assert.deepStrictEqual(res.sections.map(function (s) { return s.name; }), ['主歌 1', '副歌 1', '主歌 2', '副歌 2', '尾奏']);
+  assert.deepStrictEqual(res.sections.map(function (s) { return s.bars; }), [8, 8, 8, 8, 4]);
+  assert.strictEqual(res.sections.reduce(function (sum, s) { return sum + s.bars; }, 0), 36);
+  assert.strictEqual(res.tracks.chords.length, 36);
+  assert.strictEqual(res.tracks.bass.length, 36);
+  assert.strictEqual(res.tracks.drums.length, 36);
+  // 主歌复制 base 0 起素材，副歌复制 base 4 起素材；旋律 4 小节源素材每段复制 2 次
+  assert.strictEqual(res.tracks.chords[0], 'C');
+  assert.strictEqual(res.tracks.chords[8], 'C');
+  assert.strictEqual(res.tracks.melody.length, 9);
+  assert.strictEqual(res.sections[0].tracks.drums, false);
+  assert.strictEqual(res.sections[1].tracks.drums, true);
+  assert.strictEqual(res.sections[2].tracks.drums, false);
+  assert.strictEqual(res.sections[3].tracks.drums, true);
+  assert.strictEqual(res.sections[4].tracks['synth-1'], false);
+  assert.strictEqual(res.sections[1].tracks['synth-1'], true);
+  const duration = SF.estimateDurationSec(res.bars, 84);
+  assert.ok(duration >= 95 && duration <= 110, '84 BPM 36 小节应约 1 分 43 秒: ' + duration);
+  assert.strictEqual(JSON.stringify(project), before);
+});
+
 check('expandProject：展开 3 分钟完整歌曲（64 小节/8 乐段/预计时长≥2 分钟）', function () {
   const project = sampleProject();
   const res = SF.expandProject(project, 'full-song');
@@ -109,9 +139,19 @@ check('analyzeProjectForm / suggestNextForm / energyCurve：阶段判断与能�
   const next = SF.suggestNextForm(p);
   assert.strictEqual(next.id, 'chorus-30s');
   const p16 = Object.assign({}, p, { bars: 16 });
-  assert.strictEqual(SF.suggestNextForm(p16).id, 'full-song');
+  assert.strictEqual(SF.suggestNextForm(p16).id, 'verse-chorus-36');
+  const p36 = Object.assign({}, p, { bars: 36 });
+  assert.strictEqual(SF.suggestNextForm(p36).id, 'full-song');
   const p64 = Object.assign({}, p, { bars: 64 });
   assert.strictEqual(SF.suggestNextForm(p64), null);
+  assert.strictEqual(SF.findFormByBars(8), 'draft-8');
+  assert.strictEqual(SF.findFormByBars(16), 'chorus-30s');
+  assert.strictEqual(SF.findFormByBars(36), 'verse-chorus-36');
+  assert.strictEqual(SF.findFormByBars(20), 'chorus-30s');
+  assert.strictEqual(SF.findFormByBars(40), 'verse-chorus-36');
+  assert.strictEqual(SF.findFormByBars(64), 'full-song');
+  assert.strictEqual(SF.analyzeProjectForm({ bars: 36 }).formId, 'verse-chorus-36');
+  assert.strictEqual(SF.analyzeProjectForm({ bars: 36 }).matchesTemplate, true);
   const curve = SF.energyCurve({
     bars: 8,
     tempo: 100,

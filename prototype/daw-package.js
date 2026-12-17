@@ -37,13 +37,17 @@
     const tracks = p.tracks && typeof p.tracks === 'object' ? p.tracks : {};
     const bars = Math.max(1, Math.round(Number(p.bars) || 8));
     const sections = Array.isArray(p.sections) ? p.sections.map(function (sec, index) {
-      return {
+      const item = {
         id: sec.id || ('sec-' + (index + 1)),
         name: sec.name || ('乐段 ' + (index + 1)),
         startBar: Math.round(Number(sec.startBar) || 0),
         bars: Math.max(1, Math.round(Number(sec.bars) || 1)),
         tracks: sec.tracks ? Object.assign({}, sec.tracks) : { melody: true, chords: true, bass: true, drums: true }
       };
+      if (typeof sec.energy === 'number' && isFinite(sec.energy)) {
+        item.energy = Math.max(0, Math.min(1, sec.energy));
+      }
+      return item;
     }) : [];
     const lyrics = p.lyrics && Array.isArray(p.lyrics.lines)
       ? p.lyrics.lines.map(function (line) {
@@ -112,7 +116,9 @@
         tempo: Math.round(Number(p.tempo) || 72),
         key: p.key || 'A minor',
         timeSignature: opts.timeSignature || '4/4',
-        source: p.source || 'default'
+        source: p.source || 'default',
+        formId: p.formId || null,
+        formTitle: p.formTitle || null
       },
       sections: sections,
       harmony: {

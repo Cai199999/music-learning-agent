@@ -50,6 +50,22 @@
         { name: '尾句', bars: 4, sourceStartBar: 4, energy: 0.55, tracks: VERSE_TRACKS }
       ]
     },
+    'verse-chorus-36': {
+      id: 'verse-chorus-36',
+      stage: 2,
+      title: '主歌—副歌短版',
+      description: '36 小节短版：主歌 1 / 副歌 1 / 主歌 2 / 副歌 2 / 尾奏简版，按当前速度约 1:40–2:10。',
+      bars: 36,
+      targetDurationSec: 120,
+      minDurationSec: 80,
+      sections: [
+        { name: '主歌 1', bars: 8, sourceStartBar: 0, energy: 0.38, tracks: VERSE_TRACKS },
+        { name: '副歌 1', bars: 8, sourceStartBar: 4, energy: 0.82, tracks: BUILD_TRACKS },
+        { name: '主歌 2', bars: 8, sourceStartBar: 0, energy: 0.45, tracks: VERSE_TRACKS },
+        { name: '副歌 2', bars: 8, sourceStartBar: 4, energy: 0.9, tracks: BUILD_TRACKS },
+        { name: '尾奏', bars: 4, sourceStartBar: 4, energy: 0.32, tracks: VERSE_TRACKS }
+      ]
+    },
     'full-song': {
       id: 'full-song',
       stage: 3,
@@ -71,7 +87,7 @@
     }
   };
 
-  const FORM_ORDER = ['draft-8', 'chorus-30s', 'full-song'];
+  const FORM_ORDER = ['draft-8', 'chorus-30s', 'verse-chorus-36', 'full-song'];
 
   function clamp(value, min, max, fallback) {
     const n = Number(value);
@@ -182,9 +198,17 @@
 
   function findFormByBars(bars) {
     const n = Math.round(Number(bars) || 0);
-    if (n >= FORMS['full-song'].bars) return 'full-song';
-    if (n >= FORMS['chorus-30s'].bars) return 'chorus-30s';
-    return 'draft-8';
+    let exact = null;
+    FORM_ORDER.forEach(function (id) {
+      if (FORMS[id].bars === n) exact = id;
+    });
+    if (exact) return exact;
+    let best = 'draft-8';
+    FORM_ORDER.forEach(function (id) {
+      const form = FORMS[id];
+      if (form.bars <= n && form.bars >= FORMS[best].bars) best = id;
+    });
+    return best;
   }
 
   function analyzeProjectForm(project) {
@@ -208,8 +232,10 @@
 
   function suggestNextForm(project) {
     const bars = Math.round(Number(project && project.bars) || 8);
-    if (bars < FORMS['chorus-30s'].bars) return getForm('chorus-30s');
-    if (bars < FORMS['full-song'].bars) return getForm('full-song');
+    for (let i = 0; i < FORM_ORDER.length; i += 1) {
+      const form = FORMS[FORM_ORDER[i]];
+      if (form.bars > bars) return getForm(form.id);
+    }
     return null;
   }
 

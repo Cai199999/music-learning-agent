@@ -2218,6 +2218,14 @@ test('Phase 4 曲式规划：applySongForm 展开 30 秒副歌与 3 分钟完整
   assert.strictEqual(project.sections[0].tracks['synth-1'], false);
   assert.strictEqual(project.sections[1].tracks['synth-1'], true);
   assert.ok(chorus.durationSec >= 20 && chorus.durationSec <= 55);
+  const shortSong = DEMO.applySongForm(project, 'verse-chorus-36');
+  assert.strictEqual(shortSong.changed, true);
+  assert.strictEqual(shortSong.formId, 'verse-chorus-36');
+  assert.strictEqual(project.bars, 36);
+  assert.strictEqual(project.sections.length, 5);
+  assert.deepStrictEqual(project.sections.map(function (s) { return s.name; }), ['主歌 1', '副歌 1', '主歌 2', '副歌 2', '尾奏']);
+  assert.strictEqual(project.tracks.chords.length, 36);
+  assert.strictEqual(project.tracks.drums[0], 'none');
   const full = DEMO.applySongForm(project, 'full-song');
   assert.strictEqual(full.changed, true);
   assert.strictEqual(project.bars, 64);

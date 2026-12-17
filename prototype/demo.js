@@ -445,7 +445,6 @@
 
   // 播放当前工程（可选从时间轴竖线处开始）；页面底部播放/循环与时间轴工具条共用
   function triggerProjectPlay(project, looping) {
-    DEMO.applyParams(project, state.practice.settings || {});
     save();
     const cfg = DEMO.projectToLoopConfig(project);
     const startOffsetSec = Math.max(0, Number(timelinePlayhead.positionSec) || 0);
@@ -6728,7 +6727,6 @@
       auditionSec.addEventListener('click', function () {
         const cfg = DEMO.projectSectionConfig(project, index);
         if (!cfg) return;
-        DEMO.applyParams(project, state.practice.settings || {});
         playPreparedConfig(cfg, false);
         logEvent('section_auditioned', {
           input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
@@ -6743,7 +6741,6 @@
       loopSec.addEventListener('click', function () {
         const cfg = DEMO.projectSectionConfig(project, index);
         if (!cfg) return;
-        DEMO.applyParams(project, state.practice.settings || {});
         playPreparedConfig(cfg, true);
         logEvent('section_looped', {
           input: { index: index, sectionId: sec.id, name: sec.name, startBar: sec.startBar, bars: sec.bars },
@@ -6969,7 +6966,6 @@
     const check = el('button', 'ghost small', '检查工程');
     check.type = 'button';
     check.addEventListener('click', function () {
-      DEMO.applyParams(project, state.practice.settings || {});
       const feedback = DEMO.analyzeProject(project);
       logEvent('project_checked', {
         input: {
@@ -7334,7 +7330,6 @@
       toast('离线导出模块未加载');
       return;
     }
-    DEMO.applyParams(project, state.practice.settings || {});
     const config = DEMO.projectToLoopConfig(project);
     const inputSummary = {
       projectId: project.id,
@@ -7393,7 +7388,6 @@
       toast('音频分析模块未加载');
       return;
     }
-    DEMO.applyParams(project, state.practice.settings || {});
     const baseConfig = DEMO.projectToLoopConfig(project);
     const activeAudioCount = (project.audioTracks || []).filter(function (track) {
       return MIX_MODEL.isTrackAudible(project.mix, track.id);
@@ -7466,7 +7460,6 @@
   function renderProjectStems(project, options) {
     const opts = options || {};
     if (!OFFLINE_RENDER) return Promise.reject(new Error('离线导出模块未加载'));
-    DEMO.applyParams(project, state.practice.settings || {});
     const baseConfig = DEMO.projectToLoopConfig(project);
     const audioIds = (project.audioTracks || []).map(function (track) { return track.id; });
     const synthIds = (project.synthTracks || []).map(function (track) { return track.id; });
@@ -7564,7 +7557,6 @@
   }
 
   function runLoudnessCheck(project, lesson) {
-    DEMO.applyParams(project, state.practice.settings || {});
     const baseConfig = DEMO.projectToLoopConfig(project);
     const reference = referenceForProject(project);
     toast('正在离线渲染并检查响度…');
@@ -7627,7 +7619,6 @@
   }
 
   function exportProjectFinalWav(project, lesson) {
-    DEMO.applyParams(project, state.practice.settings || {});
     const baseConfig = DEMO.projectToLoopConfig(project);
     const reference = referenceForProject(project);
     const inputSummary = {
