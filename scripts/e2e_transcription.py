@@ -190,6 +190,23 @@ return {
   hasSelect: !!document.querySelector('.transcription-practice-reference-select'),
   selectText: (document.querySelector('.transcription-practice-reference-select') || {}).textContent || '',
   hasAudioRow: !!document.querySelector('#view-learn .audio-track-row'),
+  refBeforeCustom: (() => {
+    const lab = document.querySelector('.project-audio-tracks');
+    const refBox = lab ? lab.querySelector('.transcription-practice') : null;
+    const customHead = lab ? Array.from(lab.querySelectorAll('h4')).find(h => h.textContent.includes('我的自定义音轨')) : null;
+    return !!(refBox && customHead && (refBox.compareDocumentPosition(customHead) & Node.DOCUMENT_POSITION_FOLLOWING));
+  })(),
+  refVisible: (() => {
+    const box = document.querySelector('.transcription-practice');
+    const sel = document.querySelector('.transcription-practice-reference-select');
+    return !!(box && sel && getComputedStyle(box).display !== 'none' && sel.offsetParent !== null);
+  })(),
+  barsCollapsed: (() => {
+    const d = document.querySelector('.project-bars-details');
+    return !!(d && !d.open && d.querySelector('.project-bars'));
+  })(),
+  longTextHidden: Array.from(document.querySelectorAll('#view-learn .explain-note, #view-learn .learn-why, #view-learn .learn-intent'))
+    .every(n => getComputedStyle(n).display === 'none'),
   hasOldGuided: !!document.querySelector('.guided-bar-card'),
   importEvent: importEv ? { input: importEv.input, output: importEv.output } : null,
   errors: window.__errors || []
@@ -205,6 +222,8 @@ return {
                 and practice0["trackCount"] == "0" and practice0["listened"] == "false"
                 and practice0["hasSelect"] and "demo-4536251.wav" in practice0["selectText"]
                 and not practice0["hasAudioRow"]
+                and practice0["refBeforeCustom"] and practice0["refVisible"]
+                and practice0["barsCollapsed"] and practice0["longTextHidden"]
                 and practice0["importEvent"] and practice0["importEvent"]["input"].get("context") == "planner_audio"
                 and practice0["importEvent"]["output"].get("referenceAudioId") == "reference-audio"
                 and not practice0["hasOldGuided"] and not practice0["errors"]):

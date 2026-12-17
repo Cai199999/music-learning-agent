@@ -1460,3 +1460,11 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 持久化与迁移：`maybeImportPlannerAudioTrack` 进入学习页时把规划页原声写入 `project.referenceAudio`（不再 `addProjectAudioTrack`），事件 `audio_track_imported` 仍带 `input.context='planner_audio'`，output 增加 `referenceAudioId/trackId/referenceName`；`ensureProjectReferenceAudio` 把旧数据里名称 `原声参考 · ` 或匹配 `plannerAudioImportedKey` 的音频轨迁移到 `referenceAudio` 并清理其混音/乐段通道；`isBlobKeyReferenced` 扫描 `referenceAudio`/快照引用；`applyProjectSnapshot` 同步恢复 `referenceAudio`。
 - 界面：上方 `renderTranscriptionPracticePanel` 标题改为“原声轨（听原声 / 听我的复刻 / 一起听）”，下拉显示原声文件名与时长（单条），仅作为原声轨；下方 `renderAudioTracksPanel` 标题明确为“我的自定义音轨”，时间轴只列 `audioTracks`/`synthTracks`，空态提示可录音/导入/添加软音源；原声轨不进入工程小节 `♪` 标签、乐段轨道开关、调音台或成品导出。
 - 测试：`transcription-practice-model-test.js` 重写为新模型；`e2e_transcription.py` 校验原声在 `referenceAudio`、下方 `.audio-track-row` 为 0、刷新恢复；`e2e_planner_recording.py`、`e2e_skill_agent.py`、`e2e_dream_butterfly_work.py`、`e2e_smoke.py` 同步（冒烟断言乐段开关恢复为 4 软音源轨、原声不进下方时间轴、上传自定义轨为 audio-1）；全部通过。
+
+### 2026-12-17 学习页隐藏解释长文、折叠小节概览并固定原声轨位置
+
+- 学习页 `#view-learn`：新增 `.explain-note` 标记并隐藏全部解释性长段（音轨实验室说明、工程编辑/歌词/混音/软音源/母带操作说明、调参说明、调外音说明、工程底部功能清单、调整感受说明、教练边界说明等）；`learn-why`（本课原因）与 `learn-intent`（路线总结长文）同样隐藏，保留“调整感受”按钮。说明性长文仅保留折叠区或短状态/空态文案。
+- 原声轨位置：`renderAudioTracksPanel` 改为先渲染上方独立“原声轨”面板（`renderTranscriptionPracticePanel`），再渲染下方“我的自定义音轨（录音 / 导入 / 软音源 · 时间轴编辑）”标题与操作/时间轴，确保上方原声优先可见；空原声态文案缩短为一行提示。
+- 8 小节格子：它是只读工程概览（每小节显示乐段标签、旋律点、和弦、贝斯、鼓组与自定义音频轨标签；用于快速看结构，编辑在“编辑旋律/乐段与配器/时间轴”），改为默认折叠的 `<details class="project-bars-details">`，DOM 中保留 `.project-bars/.project-chord/.project-bass/.project-dot` 等供测试与展开查看。
+- 旧数据迁移落盘：`getProject()` 在 `ensureProjectReferenceAudio` 迁移旧 `原声参考 ·` 音频轨后立即 `save()`，避免仅内存迁移；刷新后原声仍在。
+- 测试：`e2e_transcription.py` 增加原声面板位于自定义音轨标题之前且可见、8 小节概览默认折叠、`.explain-note/.learn-why/.learn-intent` 已隐藏断言；`e2e_smoke`、`e2e_learning_path`、`e2e_core_journey`、`e2e_dream_butterfly_work` 回归通过。

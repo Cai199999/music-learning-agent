@@ -740,7 +740,7 @@
       });
     }
     DEMO.ensureProjectDesign(state.projects[key]);
-    ensureProjectReferenceAudio(state.projects[key]);
+    if (ensureProjectReferenceAudio(state.projects[key])) save();
     const activeCtx = activeContext();
     maybeImportPlannerAudioTrack(state.projects[key], activeCtx.type === 'route' ? activeCtx.route : null);
     return state.projects[key];
@@ -2959,7 +2959,7 @@
     box.appendChild(el('h4', '', '原声轨（听原声 / 听我的复刻 / 一起听）'));
     if (!ref) {
       box.appendChild(el('p', 'transcription-practice-empty',
-        '还没有原声轨：从“从这里开始”上传/录制原声并生成学习计划后，原声会自动出现在这里；下方音轨实验室用于添加你的自定义音轨。'));
+        '还没有原声轨：请从“从这里开始”上传或录制原声并生成学习计划。'));
       return box;
     }
     const refRow = el('div', 'transcription-practice-reference-row');
@@ -4489,7 +4489,7 @@
     });
     inputRow.appendChild(sendBtn);
     coach.appendChild(inputRow);
-    coach.appendChild(el('p', 'demo-fine coach-boundary', 'AI 只给只读建议，不写音符、不生成音频；所有决定由你做。'));
+    coach.appendChild(el('p', 'demo-fine coach-boundary explain-note', 'AI 只给只读建议，不写音符、不生成音频；所有决定由你做。'));
     return coach;
   }
 
@@ -4502,7 +4502,7 @@
     };
     const head = el('div', 'adjust-head');
     head.appendChild(el('h4', '', '调整感受'));
-    head.appendChild(el('p', 'demo-fine', '路线会按新感受重新选技法；已完成且仍然存在的课会保留。已经写下的旋律不会动；还没写旋律时，工程的和声/速度会跟着新感受更新。'));
+    head.appendChild(el('p', 'demo-fine explain-note', '路线会按新感受重新选技法；已完成且仍然存在的课会保留。已经写下的旋律不会动；还没写旋律时，工程的和声/速度会跟着新感受更新。'));
     panel.appendChild(head);
 
     // 候选 + 已选 + 说不清，保证当前选中的感受一定可见
@@ -4952,7 +4952,7 @@
     });
     actions.append(audition, loopBar, stopBar, clearBar, close);
     wrap.appendChild(actions);
-    wrap.appendChild(el('p', 'demo-fine', '点空格按“新音符时值”写入，点已有音符删除（想改时值：先选时值，删掉再写一次）；红格是相对当前调性的调外音；下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
+    wrap.appendChild(el('p', 'demo-fine explain-note', '点空格按“新音符时值”写入，点已有音符删除（想改时值：先选时值，删掉再写一次）；红格是相对当前调性的调外音；下方可改当前小节的和弦 / 贝斯（改和弦时贝斯自动跟随根音）。改完自动保存，可随时点“播放工程”听。'));
     return wrap;
   }
 
@@ -4960,7 +4960,7 @@
   function renderLyricsPanel(project, lesson) {
     const wrap = el('div', 'project-lyrics');
     wrap.appendChild(el('h4', '', '歌词与词曲对位（8 小节）'));
-    wrap.appendChild(el('p', 'demo-fine', '每句绑定到起始小节与持续小节。系统只检查音节数、句尾字与旋律音数量，不会自动改词；押韵请朗读确认。'));
+    wrap.appendChild(el('p', 'demo-fine explain-note', '每句绑定到起始小节与持续小节。系统只检查音节数、句尾字与旋律音数量，不会自动改词；押韵请朗读确认。'));
 
     const report = LYRICS_MODEL.analyzeLyrics(project.lyrics, project);
     const vocal = VOCAL_CHECK.analyzeVocal(project.tracks.melody);
@@ -5245,7 +5245,7 @@
   function renderMixPanel(project, lesson) {
     const wrap = el('div', 'project-mix');
     wrap.appendChild(el('h4', '', '调音台（实时试听、离线 WAV 与混音诊断共用）'));
-    wrap.appendChild(el('p', 'demo-fine', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。电平表需播放工程时查看。'));
+    wrap.appendChild(el('p', 'demo-fine explain-note', '每个参数修改都会记录前后值；任一轨独奏时其它轨自动静音。电平表需播放工程时查看。'));
 
     function commitMix(track, patch, field, value, toastText, source) {
       const res = DEMO.setProjectTrackMix(project, track, patch);
@@ -5809,9 +5809,8 @@
   // 录音 / 导入音频轨面板（Phase B / B1 + 时间轴自由度增强）
   function renderAudioTracksPanel(project, lesson) {
     const wrap = el('div', 'project-audio-tracks');
-    wrap.appendChild(el('h4', '', '音轨实验室（我的自定义音轨：录音 / 导入 / 软音源 · 时间轴编辑）'));
-    wrap.appendChild(el('p', 'demo-fine', '原声轨单独在上方作为参考播放/对比；这里是你的自定义音轨与软音源，共用一个时间轴并进入作品输出。音频二进制只保存在本机浏览器 IndexedDB，不上传；可录音/导入最多 ' + AUDIO_TRACK_MODEL.MAX_AUDIO_TRACKS + ' 条自定义音频轨，拖动波形移动位置、拖左右手柄裁剪，或展开“属性”微调。'));
     wrap.appendChild(renderTranscriptionPracticePanel(project));
+    wrap.appendChild(el('h4', '', '我的自定义音轨（录音 / 导入 / 软音源 · 时间轴编辑）'));
 
     const actions = el('div', 'project-audio-actions');
     const recording = !!(projectRecorder && projectRecorder.state === 'recording');
@@ -5927,7 +5926,7 @@
     });
     const readout = el('span', 'timeline-time-readout', '');
     toolbar.append(playHeadBtn, stopHeadBtn, homeBtn, addLaneBtn, readout);
-    toolbar.appendChild(el('span', 'demo-fine', '拖动标尺或竖线手柄调整播放位置（吸附 1/8 格）'));
+    toolbar.appendChild(el('span', 'demo-fine explain-note', '拖动标尺或竖线手柄调整播放位置（吸附 1/8 格）'));
     board.appendChild(toolbar);
 
     const ruler = el('div', 'audio-timeline-ruler');
@@ -6385,7 +6384,7 @@
     }
     const addBox = el('div', 'soft-synth-add-block');
     addBox.appendChild(el('div', 'soft-synth-add-title', '＋ 添加音轨（内置软音源，不需要导入音频）'));
-    addBox.appendChild(el('p', 'demo-fine', '一键添加常用组合，或自定义音色/音型/八度；添加后会直接插入到上方时间轴轨道中，共用同一条竖线播放头。'));
+    addBox.appendChild(el('p', 'demo-fine explain-note', '一键添加常用组合，或自定义音色/音型/八度；添加后会直接插入到上方时间轴轨道中，共用同一条竖线播放头。'));
 
     const presetsRow = el('div', 'soft-synth-presets');
     presetsRow.appendChild(el('span', 'demo-fine', '一键添加：'));
@@ -6629,7 +6628,13 @@
       });
       bars.appendChild(cell);
     }
-    strip.appendChild(bars);
+    const barsDetails = document.createElement('details');
+    barsDetails.className = 'project-bars-details';
+    const barsSummary = document.createElement('summary');
+    barsSummary.textContent = '8 小节工程概览（' + project.bars + ' 小节 · 旋律 / 和弦 / 贝斯 / 鼓组）';
+    barsDetails.appendChild(barsSummary);
+    barsDetails.appendChild(bars);
+    strip.appendChild(barsDetails);
 
     // 自定义乐段 + 乐器音色 + 鼓组节奏
     const arrange = el('div', 'project-arrange');
@@ -7010,7 +7015,7 @@
     addSectionNode(renderMasteringPanel(project, lesson), 'mastering');
 
     if (offKeyCount > 0) {
-      strip.appendChild(el('p', 'demo-fine', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
+      strip.appendChild(el('p', 'demo-fine explain-note', '有 ' + offKeyCount + ' 个调外音（红点）：点击红点可删除，或点“把调外音移到调内”；也可以先保存版本再改。'));
     }
 
     const actions = el('div', 'project-actions');
@@ -7289,7 +7294,7 @@
     addSectionNode(actions, 'actions');
     strip.appendChild(midiInput);
     strip.appendChild(jsonInput);
-    strip.appendChild(el('p', 'demo-fine', project.source === 'audio'
+    strip.appendChild(el('p', 'demo-fine explain-note', project.source === 'audio'
       ? '音频转写工程：已按音频实测预填和弦 / 速度 / 旋律，你可以继续修改、保存版本或清空工程。8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 内置软音源轨 + 录音/导入音频轨 + 调音台（EQ/压缩/混响延迟/电平表/诊断），可导出 MIDI / JSON / 混音 WAV / 分轨。'
       : '8 小节、4 轨（旋律 / 和弦 / 贝斯 / 鼓组）+ 歌词 + 内置软音源轨（钢琴/电钢/弦乐/合成/贝斯等自动伴奏）+ 录音/导入音频轨（本地 IndexedDB）+ 调音台；可导出 MIDI / JSON / 混音 WAV / 分轨 / 成品 WAV / DAW 交接包。'));
     if (editing) addSectionNode(renderProjectEditor(project, editing), 'actions');
@@ -7997,7 +8002,7 @@
   function renderMasteringPanel(project, lesson) {
     const wrap = el('div', 'project-mastering');
     wrap.appendChild(el('h4', '', '母带（轻量总线与响度反馈）'));
-    wrap.appendChild(el('p', 'demo-fine', '母带总线默认关闭；开启后实时试听与导出成品 WAV 生效。响度为近似 BS.1770 教学估算（非认证响度计），只给方向性提示，不自动调参。'));
+    wrap.appendChild(el('p', 'demo-fine explain-note', '母带总线默认关闭；开启后实时试听与导出成品 WAV 生效。响度为近似 BS.1770 教学估算（非认证响度计），只给方向性提示，不自动调参。'));
 
     function commitMastering(patch, field, value, toastText) {
       const res = DEMO.setProjectMastering(project, patch);

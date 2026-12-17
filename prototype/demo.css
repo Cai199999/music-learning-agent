@@ -4017,3 +4017,16 @@
 .audio-limits-details > summary { cursor: pointer; font-size: 12px; color: var(--muted, #93a4c3); }
 .audio-limits-details[open] > summary { margin-bottom: 6px; }
 .audio-limits-details .audio-limits { margin: 0; }
+
+/* 学习页：折叠工程小节概览，隐藏解释性大段文字 */
+.project-bars-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted, #93a4c3);
+  padding: 6px 0;
+}
+.project-bars-details[open] > summary { margin-bottom: 4px; color: var(--text); }
+.project-bars-details .project-bars { margin-top: 4px; }
+#view-learn .explain-note,
+#view-learn .learn-why,
+#view-learn .learn-intent { display: none !important; }
