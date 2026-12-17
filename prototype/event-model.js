@@ -29,6 +29,8 @@
     learning_stage_assessed: '运行阶段通关测评',
     learning_review_rated: '记录技能复习结果',
     learning_quiz_answered: '完成随堂测验题',
+    learning_validation_answered: '完成前测/后测独立卷题目',
+    learning_validation_submitted: '交卷前测/后测独立卷',
     learning_report_exported: '导出学习效果报告',
     case_opened: '打开真实歌曲案例',
     route_generated: '生成路线候选',
@@ -176,6 +178,7 @@ const EVENT_CATEGORIES = [
     if (['project_checked', 'lyric_check_run', 'vocal_check_run', 'mix_diagnosis_run', 'mix_diagnosis_failed', 'loudness_checked', 'loudness_check_failed', 'external_audio_analyzed', 'external_audio_analysis_failed', 'version_saved', 'version_restored', 'micro_theory_opened'].indexOf(name) !== -1) return 'check';
     if (['midi_imported', 'json_imported', 'midi_exported', 'json_exported', 'learning_report_exported', 'project_wav_exported', 'project_wav_export_failed', 'project_stems_exported', 'project_stems_export_failed', 'project_final_wav_exported', 'project_final_wav_failed', 'reference_audio_loaded', 'reference_audio_load_failed', 'daw_package_exported', 'daw_package_failed'].indexOf(name) !== -1) return 'io';
     if (['self_report_submitted', 'rubric_submitted', 'hum_test_submitted', 'tap_test_submitted', 'learning_stage_assessed', 'learning_quiz_answered',
+      'learning_validation_answered', 'learning_validation_submitted',
       'showcase_saved', 'exploration_note', 'exploration_imported', 'improv_started',
       'ear_test_answered'].indexOf(name) !== -1) return 'assessment';
     if (['session_started', 'view_changed', 'consent_changed', 'consent_blocked'].indexOf(name) !== -1) return 'system';

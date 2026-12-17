@@ -23,18 +23,18 @@
 
 | 时间 | 任务 | 记录 |
 | --- | --- | --- |
-| 第 0 天（前测） | 概念测验（30 题随堂测验子集/独立卷）、听辨小测、提交“我想做什么” | 前测分数、起始掌握度、初始自评 |
+| 第 0 天（前测） | 概念测验：学习中心“前测独立卷”（固定 30 题，答完 30 题交卷锁定）、听辨小测、提交“我想做什么” | 前测分数、起始掌握度、初始自评 |
 | 第 1 周 | 捕获灵感 → 路线 → 8 小节实验室：旋律/和弦/歌词 | 事件日志、掌握度、完成课程 |
 | 第 2 周 | 编曲层次 + 录音/音频轨 + 混音诊断 | 8 小节作品初版、混音 WAV |
 | 第 3 周 | 母带/响度 + 成品 WAV + DAW 交接包 + 复习队列 | 成品导出事件、阶段测评、复习记录 |
-| 第 4 周（后测） | 同一概念测验 + 作品展示 + 访谈；可选 30 秒副歌任务 | 后测分数、学习效果报告、作品评分 |
+| 第 4 周（后测） | “后测独立卷”（与随堂测验分开保存的同一套固定 30 题）+ 作品展示 + 访谈；可选 30 秒副歌任务 | 后测分数、学习效果报告、作品评分 |
 | 第 5–6 周（可选） | 曲式规划器：30 秒副歌 / 3 分钟完整歌曲 | 作品里程碑、完整歌曲结构 |
 
 ## 4. 指标定义（全部可由平台本地数据导出）
 
 | 指标 | 定义 | 数据来源 |
 | --- | --- | --- |
-| 概念测验正确率 | 答对题数 / 已答题数（后测同卷） | `state.learning.quizResults` / 学习效果报告 `quiz` |
+| 概念测验正确率 | 答对题数 / 已答题数（前测/后测同一套固定 30 题独立卷，与随堂测验分开） | `state.learning.validationPapers.pretest/posttest` / 学习效果报告 `validation.pretest/posttest` / `validation.comparison` |
 | 技能掌握率 | 已达标技能数 / 15 | `learning-model` profile / report `mastery` |
 | 检查项完成率 | 已完成检查项 / 38 | report `mastery.completedChecks/totalChecks` |
 | 阶段测评通过数 | 5 个阶段测评通过数 | report `assessments.passed/total` |
@@ -61,8 +61,12 @@
 - 没有系统性误区（如把 AI 候选当标准答案、误以为平台会自动写工程/自动混音）。
 - 若未达标：优先迭代课程顺序、概念解释、难点技能（录音/混音/母带）四步协议与复习提醒，而不是增加新功能。
 
-## 7. 数据导出方式
+## 7. 数据导出方式与前后测操作
 
-- 学习中心：点击“导出学习效果报告 JSON”（`learning-report-<participantId>.json`）— 含 overview/mastery/assessments/workStages/quiz/review/projects/activity/evidenceNotes。
-- 个人中心：导出“完整过程 JSON”与“全部本地数据”（含 `state.learning.reviewRecords/quizResults`、工程、事件、同意记录；不含音频二进制）。
-- 实验前清空本地数据时需参与者确认，避免混入上一次会话数据。
+- 学习中心“前测 / 后测独立卷（固定 30 题）”：
+  - 前测（第 0 天）与后测（第 4 周）使用同一套固定 30 题概念卷，各自独立保存，答案写入 `state.learning.validationPapers.pretest/posttest`，不混入随堂测验 `quizResults`。
+  - 每卷需答完 30 题才能交卷，交卷后答案锁定不可修改；交卷时记录 `learning_validation_submitted` 事件（含答对/答错/正确率），每答一题记录 `learning_validation_answered`。
+  - 为避免前测答案污染后测，逐题正确与否及解析在两卷都交卷后统一显示；报告中的逐题 `items` 与 `comparison` 也只在两卷都交卷后生成。
+- 学习中心：点击“导出学习效果报告 JSON”（`learning-report-<participantId>.json`，schemaVersion 2）— 含 overview/mastery/assessments/workStages/quiz/validation/review/projects/activity/evidenceNotes；前后测看 `validation`。
+- 个人中心：导出“完整过程 JSON”与“全部本地数据”（含 `state.learning.reviewRecords/quizResults/validationPapers`、工程、事件、同意记录；不含音频二进制）。
+- 实验前清空本地数据时需参与者确认，避免混入上一次会话数据；前测导出报告可只做存档，正式分析以后测交卷后的完整报告为准。

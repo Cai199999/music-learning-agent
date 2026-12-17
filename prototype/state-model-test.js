@@ -160,21 +160,41 @@ check('planner：音频模型分析中状态与手动速度覆盖字段默认存
   assert.strictEqual(restored.planner.agentLoading, false);
 });
 
-check('learning：默认为空复习/测验记录，迁移时保留有效对象并忽略损坏数据', function () {
+check('learning：默认为空复习/测验/前后测独立卷记录，迁移时保留有效对象并忽略损坏数据', function () {
   const def = SM.createDefaultState();
-  assert.deepStrictEqual(def.learning, { reviewRecords: {}, quizResults: {} });
+  const emptyPaper = { answers: {}, startedAt: null, submittedAt: null };
+  assert.deepStrictEqual(def.learning, {
+    reviewRecords: {},
+    quizResults: {},
+    validationPapers: { pretest: emptyPaper, posttest: emptyPaper }
+  });
+  assert.notStrictEqual(def.learning.validationPapers.pretest, def.learning.validationPapers.posttest);
   const saved = SM.normalizeState({
     learning: {
       reviewRecords: { melody_motif: { reps: 2, intervalDays: 3, ease: 2.7 } },
       quizResults: { 'q-song-1': { attempts: 1, lastCorrect: false } },
+      validationPapers: {
+        pretest: { answers: { 'q-song-1': 1, bad: 'x', neg: -1 }, startedAt: '2026-12-17T09:00:00.000Z', submittedAt: '2026-12-17T09:10:00.000Z', extra: 1 },
+        posttest: 'bad'
+      },
       extra: 1
     }
   });
   assert.strictEqual(saved.learning.reviewRecords.melody_motif.reps, 2);
   assert.strictEqual(saved.learning.quizResults['q-song-1'].lastCorrect, false);
+  assert.deepStrictEqual(saved.learning.validationPapers.pretest, {
+    answers: { 'q-song-1': 1 },
+    startedAt: '2026-12-17T09:00:00.000Z',
+    submittedAt: '2026-12-17T09:10:00.000Z'
+  });
+  assert.deepStrictEqual(saved.learning.validationPapers.posttest, emptyPaper);
   assert.ok(!('extra' in saved.learning));
-  const broken = SM.normalizeState({ learning: { reviewRecords: [], quizResults: 'bad' } });
-  assert.deepStrictEqual(broken.learning, { reviewRecords: {}, quizResults: {} });
+  const broken = SM.normalizeState({ learning: { reviewRecords: [], quizResults: 'bad', validationPapers: [] } });
+  assert.deepStrictEqual(broken.learning, {
+    reviewRecords: {},
+    quizResults: {},
+    validationPapers: { pretest: emptyPaper, posttest: emptyPaper }
+  });
 });
 
 check('consents：默认关闭，旧数据迁移保留并规范化 policyVersion', function () {

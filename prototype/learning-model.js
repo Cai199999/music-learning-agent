@@ -735,6 +735,19 @@
   const QUIZ_MAP = {};
   QUIZ_QUESTIONS.forEach(function (q) { QUIZ_MAP[q.id] = q; });
 
+  // 前测/后测固定独立卷：与随堂测验共用同一套 30 题题库，但答案、交卷状态分开保存，
+  // 不参与随堂测验的错题优先/解析展示，供 Phase 5 前后测配对比较。
+  const VALIDATION_PAPERS = [
+    { id: 'pretest', label: '前测独立卷', description: '开始学习前完成固定 30 题，记录起点概念水平（与随堂测验分开保存）。' },
+    { id: 'posttest', label: '后测独立卷', description: '完成 4–6 周学习后完成同一套固定 30 题，用于前后测配对比较。' }
+  ];
+  const VALIDATION_PAPER_MAP = {};
+  VALIDATION_PAPERS.forEach(function (paper) { VALIDATION_PAPER_MAP[paper.id] = paper; });
+  const VALIDATION_PAPER_CONFIG = {
+    questionCount: QUIZ_QUESTIONS.length,
+    requireAllAnswered: true
+  };
+
   const PROJECT_CHECK_PRACTICE_EVENTS = {
     melodyAtLeast4: ['note_added', 'note_removed', 'transcription_bar_confirmed'],
     hasLyrics: ['lyrics_edited', 'lyric_check_run'],
@@ -1326,6 +1339,249 @@
     return { answered: answered, wrong: wrong, totalQuestions: QUIZ_QUESTIONS.length };
   }
 
+  function normalizeValidationPaper(raw) {
+    const safe = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const rawAnswers = safe.answers && typeof safe.answers === 'object' && !Array.isArray(safe.answers) ? safe.answers : {};
+    const answers = {};
+    Object.keys(rawAnswers).forEach(function (qid) {
+      const question = QUIZ_MAP[qid];
+      if (!question) return;
+      const idx = Number(rawAnswers[qid]);
+      if (isFinite(idx) && Math.round(idx) === idx && idx >= 0 && idx < question.options.length) {
+        answers[qid] = Math.round(idx);
+      }
+    });
+    return {
+      answers: answers,
+      startedAt: typeof safe.startedAt === 'string' && safe.startedAt ? safe.startedAt : null,
+      submittedAt: typeof safe.submittedAt === 'string' && safe.submittedAt ? safe.submittedAt : null
+    };
+  }
+
+  function buildValidationPaper(paperId, savedPaper) {
+    const def = VALIDATION_PAPER_MAP[paperId];
+    if (!def) return null;
+    const state = normalizeValidationPaper(savedPaper);
+    const answeredCount = Object.keys(state.answers).length;
+    return {
+      id: def.id,
+      label: def.label,
+      description: def.description,
+      totalQuestions: QUIZ_QUESTIONS.length,
+      answeredCount: answeredCount,
+      answers: Object.assign({}, state.answers),
+      startedAt: state.startedAt,
+      submittedAt: state.submittedAt,
+      submitted: !!state.submittedAt,
+      questions: QUIZ_QUESTIONS.map(function (q) {
+        return {
+          id: q.id,
+          stage: q.stage,
+          skillId: q.skillId,
+          question: q.question,
+          options: q.options.slice()
+        };
+      })
+    };
+  }
+
+  function recordValidationPaperAnswer(paperState, questionId, answerIndex, options) {
+    const question = QUIZ_MAP[questionId];
+    const current = normalizeValidationPaper(paperState);
+    if (!question) {
+      return { changed: false, error: '未知题目', paper: current, question: null };
+    }
+    const index = Number(answerIndex);
+    if (!isFinite(index) || Math.round(index) !== index || index < 0 || index >= question.options.length) {
+      return { changed: false, error: '选项无效', paper: current, question: null };
+    }
+    if (current.submittedAt) {
+      return { changed: false, error: '已交卷，不能再修改答案', paper: current, question: null };
+    }
+    const rounded = Math.round(index);
+    const opts = options || {};
+    const now = isFinite(Number(opts.now)) ? Number(opts.now) : Date.now();
+    if (current.answers[questionId] === rounded) {
+      return {
+        changed: false,
+        error: '',
+        reason: 'same',
+        paper: current,
+        question: { id: question.id, stage: question.stage, skillId: question.skillId, question: question.question, options: question.options.slice() },
+        answerIndex: rounded,
+        answeredCount: Object.keys(current.answers).length,
+        totalQuestions: QUIZ_QUESTIONS.length
+      };
+    }
+    const nextAnswers = Object.assign({}, current.answers);
+    nextAnswers[questionId] = rounded;
+    const nextPaper = {
+      answers: nextAnswers,
+      startedAt: current.startedAt || isoAt(now),
+      submittedAt: null
+    };
+    return {
+      changed: true,
+      error: '',
+      paper: nextPaper,
+      question: { id: question.id, stage: question.stage, skillId: question.skillId, question: question.question, options: question.options.slice() },
+      answerIndex: rounded,
+      answeredCount: Object.keys(nextAnswers).length,
+      totalQuestions: QUIZ_QUESTIONS.length
+    };
+  }
+
+  function scoreValidationPaper(input) {
+    const source = input && typeof input === 'object' && input.answers && typeof input.answers === 'object' ? input.answers : input;
+    const state = normalizeValidationPaper({ answers: source || {} });
+    const byStage = {};
+    STAGES.forEach(function (stage) {
+      byStage[stage.id] = { total: 0, answered: 0, correct: 0, wrong: 0, accuracyPercent: 0 };
+    });
+    const bySkill = {};
+    SKILLS.forEach(function (skill) {
+      bySkill[skill.id] = { total: 0, answered: 0, correct: 0, wrong: 0, accuracyPercent: 0 };
+    });
+    let answered = 0;
+    let correct = 0;
+    let wrong = 0;
+    QUIZ_QUESTIONS.forEach(function (q) {
+      const stageBucket = byStage[q.stage] || (byStage[q.stage] = { total: 0, answered: 0, correct: 0, wrong: 0, accuracyPercent: 0 });
+      const skillBucket = bySkill[q.skillId] || (bySkill[q.skillId] = { total: 0, answered: 0, correct: 0, wrong: 0, accuracyPercent: 0 });
+      stageBucket.total += 1;
+      skillBucket.total += 1;
+      if (state.answers[q.id] === undefined) return;
+      answered += 1;
+      stageBucket.answered += 1;
+      skillBucket.answered += 1;
+      if (state.answers[q.id] === q.answerIndex) {
+        correct += 1;
+        stageBucket.correct += 1;
+        skillBucket.correct += 1;
+      } else {
+        wrong += 1;
+        stageBucket.wrong += 1;
+        skillBucket.wrong += 1;
+      }
+    });
+    Object.keys(byStage).forEach(function (id) {
+      const b = byStage[id];
+      b.accuracyPercent = b.answered ? Math.round((b.correct / b.answered) * 100) : 0;
+    });
+    Object.keys(bySkill).forEach(function (id) {
+      const b = bySkill[id];
+      b.accuracyPercent = b.answered ? Math.round((b.correct / b.answered) * 100) : 0;
+    });
+    return {
+      totalQuestions: QUIZ_QUESTIONS.length,
+      answered: answered,
+      unanswered: QUIZ_QUESTIONS.length - answered,
+      correct: correct,
+      wrong: wrong,
+      accuracyPercent: answered ? Math.round((correct / answered) * 100) : 0,
+      answeredPercent: Math.round((answered / QUIZ_QUESTIONS.length) * 100),
+      byStage: byStage,
+      bySkill: bySkill
+    };
+  }
+
+  function submitValidationPaper(paperState, options) {
+    const current = normalizeValidationPaper(paperState);
+    if (current.submittedAt) {
+      return { ok: false, error: '已交卷', paper: current, result: null };
+    }
+    const score = scoreValidationPaper(current.answers);
+    if (VALIDATION_PAPER_CONFIG.requireAllAnswered && score.answered < QUIZ_QUESTIONS.length) {
+      return {
+        ok: false,
+        error: '还有 ' + (QUIZ_QUESTIONS.length - score.answered) + ' 题未作答',
+        remaining: QUIZ_QUESTIONS.length - score.answered,
+        paper: current,
+        result: null
+      };
+    }
+    const opts = options || {};
+    const now = isFinite(Number(opts.now)) ? Number(opts.now) : Date.now();
+    const nextPaper = {
+      answers: Object.assign({}, current.answers),
+      startedAt: current.startedAt || isoAt(now),
+      submittedAt: isoAt(now)
+    };
+    return { ok: true, error: '', paper: nextPaper, result: scoreValidationPaper(nextPaper.answers) };
+  }
+
+  function summarizeValidationPapers(validationPapers) {
+    const raw = validationPapers && typeof validationPapers === 'object' && !Array.isArray(validationPapers) ? validationPapers : {};
+    const summaries = {};
+    VALIDATION_PAPERS.forEach(function (def) {
+      const state = normalizeValidationPaper(raw[def.id]);
+      const score = scoreValidationPaper(state.answers);
+      const submitted = !!state.submittedAt;
+      summaries[def.id] = {
+        id: def.id,
+        label: def.label,
+        totalQuestions: QUIZ_QUESTIONS.length,
+        submitted: submitted,
+        startedAt: state.startedAt,
+        submittedAt: state.submittedAt,
+        answered: score.answered,
+        unanswered: score.unanswered,
+        correct: score.correct,
+        wrong: score.wrong,
+        accuracyPercent: score.accuracyPercent,
+        answeredPercent: score.answeredPercent,
+        byStage: score.byStage,
+        bySkill: score.bySkill,
+        items: []
+      };
+    });
+    const pretest = summaries.pretest;
+    const posttest = summaries.posttest;
+    const bothSubmitted = pretest.submitted && posttest.submitted;
+    if (bothSubmitted) {
+      const makeItems = function (paper) {
+        const paperState = normalizeValidationPaper(raw[paper.id]);
+        return QUIZ_QUESTIONS.map(function (q) {
+          const answerIndex = paperState.answers[q.id];
+          return {
+            questionId: q.id,
+            stage: q.stage,
+            skillId: q.skillId,
+            answerIndex: answerIndex === undefined ? null : answerIndex,
+            correct: answerIndex === q.answerIndex
+          };
+        });
+      };
+      pretest.items = makeItems(pretest);
+      posttest.items = makeItems(posttest);
+    }
+    const byStageDelta = {};
+    STAGES.forEach(function (stage) {
+      const pre = pretest.byStage[stage.id] || { accuracyPercent: 0, total: 0 };
+      const post = posttest.byStage[stage.id] || { accuracyPercent: 0, total: 0 };
+      byStageDelta[stage.id] = {
+        pretestAccuracyPercent: pre.accuracyPercent,
+        posttestAccuracyPercent: post.accuracyPercent,
+        deltaAccuracyPercent: bothSubmitted ? post.accuracyPercent - pre.accuracyPercent : null
+      };
+    });
+    return {
+      pretest: pretest,
+      posttest: posttest,
+      comparison: {
+        available: bothSubmitted,
+        reason: bothSubmitted ? '' : '需要前测与后测都交卷后才生成前后测比较',
+        pretestAccuracyPercent: pretest.submitted ? pretest.accuracyPercent : null,
+        posttestAccuracyPercent: posttest.submitted ? posttest.accuracyPercent : null,
+        accuracyDeltaPercent: bothSubmitted ? posttest.accuracyPercent - pretest.accuracyPercent : null,
+        pretestCorrect: pretest.submitted ? pretest.correct : null,
+        posttestCorrect: posttest.submitted ? posttest.correct : null,
+        correctDelta: bothSubmitted ? posttest.correct - pretest.correct : null,
+        byStage: byStageDelta
+      }
+    };
+  }
+
   function buildWorkStages(evidence) {
     const projects = evidence.projects.map(function (p) {
       const bars = Math.max(1, Math.round(Number(p && p.bars) || 8));
@@ -1583,6 +1839,7 @@
     const eventCounts = Object.assign({}, evidence.eventCounts);
     const learning = safe.learning && typeof safe.learning === 'object' ? safe.learning : {};
     const quizResults = learning.quizResults && typeof learning.quizResults === 'object' ? learning.quizResults : {};
+    const validationPapers = learning.validationPapers && typeof learning.validationPapers === 'object' ? learning.validationPapers : {};
     const reviewRecords = learning.reviewRecords && typeof learning.reviewRecords === 'object' ? learning.reviewRecords : {};
     const reviewOutcomes = { remembered: 0, fuzzy: 0, forgot: 0 };
     let lapses = 0;
@@ -1619,12 +1876,13 @@
       'track_mix_changed', 'mix_diagnosis_run', 'mastering_changed', 'loudness_checked',
       'project_wav_exported', 'project_final_wav_exported', 'daw_package_exported',
       'learning_stage_assessed', 'learning_review_rated', 'learning_quiz_answered',
+      'learning_validation_answered', 'learning_validation_submitted',
       'learning_next_action_opened', 'user_data_exported'
     ];
     const activity = {};
     selectedEventNames.forEach(function (name) { activity[name] = eventCounts[name] || 0; });
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       generatedAt: isoAt(now),
       participantId: safe.participantId || null,
       overview: {
@@ -1666,6 +1924,7 @@
         return { id: w.id, label: w.label, achieved: w.achieved, bestProject: w.bestProject };
       }),
       quiz: summarizeQuizByStage(quizResults),
+      validation: summarizeValidationPapers(validationPapers),
       review: {
         due: profile.reviewQueue.totalDue,
         upcoming: profile.reviewQueue.totalUpcoming,
@@ -1678,7 +1937,8 @@
       evidenceNotes: [
         '报告由本地学习状态、工程快照与事件日志实时推导；不上传音频二进制或原始歌词。',
         '掌握度/里程碑基于真实操作证据（课程完成、工程字段、过程事件），不是自评分数。',
-        '用于真实用户研究时，请结合前测/后测与作品人工评分一起分析，不与单次指标直接等同。'
+        '用于真实用户研究时，请结合前测/后测与作品人工评分一起分析，不与单次指标直接等同。',
+        '前测/后测为固定 30 题独立卷，与随堂测验分开记录；逐题结果在后测交卷后进入报告，避免提前泄露答案。'
       ]
     };
   }
@@ -1698,6 +1958,8 @@
     STAGE_ASSESSMENTS: STAGE_ASSESSMENTS,
     WORK_STAGES_CONFIG: WORK_STAGES_CONFIG,
     QUIZ_QUESTIONS: QUIZ_QUESTIONS,
+    VALIDATION_PAPERS: VALIDATION_PAPERS,
+    VALIDATION_PAPER_CONFIG: VALIDATION_PAPER_CONFIG,
     collectEvidence: collectEvidence,
     evaluateCheck: evaluateCheck,
     skillsForLesson: skillsForLesson,
@@ -1711,6 +1973,11 @@
     gradeQuizAnswer: gradeQuizAnswer,
     recordQuizAnswer: recordQuizAnswer,
     summarizeQuizResults: summarizeQuizResults,
+    buildValidationPaper: buildValidationPaper,
+    recordValidationPaperAnswer: recordValidationPaperAnswer,
+    scoreValidationPaper: scoreValidationPaper,
+    submitValidationPaper: submitValidationPaper,
+    summarizeValidationPapers: summarizeValidationPapers,
     buildAssessments: buildAssessments,
     buildWorkStages: buildWorkStages,
     buildLearningReport: buildLearningReport,

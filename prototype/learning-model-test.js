@@ -403,6 +403,115 @@ check('随堂测验：5 阶段各出 1 题、不泄露答案、答错进入错�
   assert.strictEqual(summary.wrong, 1);
 });
 
+check('前测/后测独立卷：固定 30 题同卷、两卷独立、不泄露答案，可记录/交卷/评分并比较', function () {
+  assert.deepStrictEqual(LM.VALIDATION_PAPERS.map(function (p) { return p.id; }), ['pretest', 'posttest']);
+  assert.strictEqual(LM.VALIDATION_PAPER_CONFIG.questionCount, 30);
+  const paper = LM.buildValidationPaper('pretest');
+  assert.strictEqual(paper.id, 'pretest');
+  assert.strictEqual(paper.totalQuestions, 30);
+  assert.strictEqual(paper.questions.length, 30);
+  assert.deepStrictEqual(paper.questions.map(function (q) { return q.id; }), LM.QUIZ_QUESTIONS.map(function (q) { return q.id; }));
+  assert.ok(paper.questions.every(function (q) { return !('answerIndex' in q) && !('explanation' in q); }));
+  assert.strictEqual(LM.buildValidationPaper('unknown'), null);
+
+  const now = Date.parse('2026-12-17T09:00:00.000Z');
+  let pre = { answers: {}, startedAt: null, submittedAt: null };
+  let post = { answers: {}, startedAt: null, submittedAt: null };
+  const total = LM.QUIZ_QUESTIONS.length;
+  LM.QUIZ_QUESTIONS.forEach(function (q, i) {
+    const wrongIdx = q.answerIndex === 0 ? 1 : 0;
+    const preIdx = i < 24 ? q.answerIndex : wrongIdx;
+    const r = LM.recordValidationPaperAnswer(pre, q.id, preIdx, { now: now + i });
+    assert.strictEqual(r.changed, true);
+    pre = r.paper;
+    const same = LM.recordValidationPaperAnswer(pre, q.id, preIdx, { now: now + i });
+    assert.strictEqual(same.changed, false);
+    assert.strictEqual(same.reason, 'same');
+    const r2 = LM.recordValidationPaperAnswer(post, q.id, q.answerIndex, { now: now + 100 + i });
+    assert.strictEqual(r2.changed, true);
+    post = r2.paper;
+  });
+  assert.strictEqual(Object.keys(pre.answers).length, 30);
+  assert.strictEqual(pre.startedAt, '2026-12-17T09:00:00.000Z');
+  assert.strictEqual(pre.submittedAt, null);
+  assert.strictEqual(LM.recordValidationPaperAnswer(pre, 'none', 0).changed, false);
+  assert.strictEqual(LM.recordValidationPaperAnswer(pre, LM.QUIZ_QUESTIONS[0].id, 99).changed, false);
+
+  const incomplete = { answers: Object.assign({}, pre.answers), startedAt: pre.startedAt, submittedAt: null };
+  delete incomplete.answers[LM.QUIZ_QUESTIONS[0].id];
+  const failSubmit = LM.submitValidationPaper(incomplete, { now: now });
+  assert.strictEqual(failSubmit.ok, false);
+  assert.strictEqual(failSubmit.remaining, 1);
+  assert.ok(failSubmit.error.indexOf('1 题未作答') !== -1);
+
+  const preBefore = JSON.stringify(pre);
+  const preSubmit = LM.submitValidationPaper(pre, { now: now + 5000 });
+  assert.strictEqual(JSON.stringify(pre), preBefore, '交卷不得修改入参');
+  assert.strictEqual(preSubmit.ok, true);
+  assert.strictEqual(preSubmit.paper.submittedAt, '2026-12-17T09:00:05.000Z');
+  assert.strictEqual(preSubmit.result.answered, 30);
+  assert.strictEqual(preSubmit.result.correct, 24);
+  assert.strictEqual(preSubmit.result.wrong, 6);
+  assert.strictEqual(preSubmit.result.accuracyPercent, 80);
+  assert.strictEqual(preSubmit.result.byStage.songwriting.total, 10);
+  assert.strictEqual(preSubmit.result.byStage.mastering.total, 6);
+  assert.strictEqual(preSubmit.result.bySkill.melody_motif.total, 2);
+  assert.strictEqual(LM.submitValidationPaper(preSubmit.paper).ok, false);
+  assert.strictEqual(LM.recordValidationPaperAnswer(preSubmit.paper, LM.QUIZ_QUESTIONS[0].id, 0).changed, false);
+
+  // 只有前测交卷时：可看前测分数，但不生成逐题结果/对比
+  const onlyPre = LM.summarizeValidationPapers({ pretest: preSubmit.paper, posttest: post });
+  assert.strictEqual(onlyPre.pretest.submitted, true);
+  assert.strictEqual(onlyPre.pretest.correct, 24);
+  assert.strictEqual(onlyPre.pretest.items.length, 0);
+  assert.strictEqual(onlyPre.comparison.available, false);
+  assert.strictEqual(onlyPre.comparison.accuracyDeltaPercent, null);
+
+  const postSubmit = LM.submitValidationPaper(post, { now: now + 10000 });
+  assert.strictEqual(postSubmit.ok, true);
+  assert.strictEqual(postSubmit.result.correct, 30);
+  assert.strictEqual(postSubmit.result.accuracyPercent, 100);
+  const both = LM.summarizeValidationPapers({ pretest: preSubmit.paper, posttest: postSubmit.paper });
+  assert.strictEqual(both.comparison.available, true);
+  assert.strictEqual(both.comparison.pretestAccuracyPercent, 80);
+  assert.strictEqual(both.comparison.posttestAccuracyPercent, 100);
+  assert.strictEqual(both.comparison.accuracyDeltaPercent, 20);
+  assert.strictEqual(both.comparison.correctDelta, 6);
+  assert.strictEqual(both.comparison.byStage.songwriting.deltaAccuracyPercent >= 0, true);
+  assert.strictEqual(both.pretest.items.length, 30);
+  assert.strictEqual(both.pretest.items.filter(function (it) { return it.correct; }).length, 24);
+  assert.strictEqual(both.posttest.items.filter(function (it) { return it.correct; }).length, 30);
+  // 随堂测验结果独立：不应被前测/后测写入或覆盖
+  assert.deepStrictEqual(preSubmit.paper.answers[LM.QUIZ_QUESTIONS[0].id], LM.QUIZ_QUESTIONS[0].answerIndex);
+});
+
+check('学习效果报告：包含前测/后测独立卷汇总且与随堂测验分开', function () {
+  const now = Date.parse('2026-12-17T10:00:00.000Z');
+  const state = emptyState();
+  state.learning = {
+    quizResults: { 'q-song-1': { attempts: 1, lastCorrect: true } },
+    reviewRecords: {},
+    validationPapers: { pretest: { answers: {}, startedAt: null, submittedAt: null }, posttest: { answers: {}, startedAt: null, submittedAt: null } }
+  };
+  LM.QUIZ_QUESTIONS.forEach(function (q) {
+    state.learning.validationPapers.pretest.answers[q.id] = q.answerIndex;
+  });
+  state.learning.validationPapers.pretest.startedAt = '2026-12-17T09:00:00.000Z';
+  state.learning.validationPapers.pretest.submittedAt = '2026-12-17T09:10:00.000Z';
+  state.events = [{ name: 'learning_validation_answered', ts: '2026-12-17T09:05:00.000Z', sessionId: 's1' },
+    { name: 'learning_validation_submitted', ts: '2026-12-17T09:10:00.000Z', sessionId: 's1' }];
+  const report = LM.buildLearningReport(state, { now: now });
+  assert.strictEqual(report.schemaVersion, 2);
+  assert.strictEqual(report.quiz.answered, 1);
+  assert.strictEqual(report.validation.pretest.submitted, true);
+  assert.strictEqual(report.validation.pretest.correct, 30);
+  assert.strictEqual(report.validation.posttest.submitted, false);
+  assert.strictEqual(report.validation.comparison.available, false);
+  assert.strictEqual(report.activity.learning_validation_answered, 1);
+  assert.strictEqual(report.activity.learning_validation_submitted, 1);
+  assert.ok(report.evidenceNotes.some(function (n) { return n.indexOf('前测/后测') !== -1; }));
+});
+
 check('自适应下一步：有练习中的已解锁技能时优先于未开始的后续技能', function () {
   const state = emptyState();
   state.system.completed = ['emotion-map'];
@@ -456,7 +565,7 @@ check('作品进阶里程碑：8 小节草稿 → 30 秒副歌 → 3 分钟完�
 check('学习效果报告：汇总概览/掌握度/测评/作品阶段/测验/复习/活动指标且可复现', function () {
   const now = Date.parse('2026-12-16T12:00:00.000Z');
   const empty = LM.buildLearningReport(emptyState(), { now: now });
-  assert.strictEqual(empty.schemaVersion, 1);
+  assert.strictEqual(empty.schemaVersion, 2);
   assert.strictEqual(empty.generatedAt, '2026-12-16T12:00:00.000Z');
   assert.strictEqual(empty.overview.eventCount, 0);
   assert.strictEqual(empty.overview.lessonsCompleted, 0);

@@ -1270,3 +1270,12 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：修复混音诊断/响度检查/成品 WAV/分轨/DAW 导出/播放/试听/检查工程前隐式调用 `applyParams(project, state.practice.settings)` 覆盖工程速度的问题——工程速度与参数以工程自身为准，练习参数只在“播放我的设置/检查”显式应用；长曲 E2E 验证 120 BPM 工程导出不再被回退到 70 BPM。
 - `daw-package.js`：工程说明 JSON 的 `project` 增加 `formId/formTitle`，`sections[]` 增加 `energy`（如有）。
 - 测试：`song-form-model-test.js` 5 项、`demo-test.js` 102 项、`audio-track-model-test.js` 7 项、`daw-package-test.js` 4 项；`e2e_song_form_work.py` 覆盖 30 秒副歌 → 主歌—副歌短版 → 完整歌曲；新增 `scripts/e2e_long_song_pipeline.py`（`npm run e2e:long-song`）真实 UI 验证 64 小节/120 BPM 混音诊断、响度检查、成品 WAV（129.8 秒/约 22.9 MB）与 DAW 交接包（MIDI + 5 条分轨 + 说明 JSON，114.5 MB ZIP），全程 0 JS 错误；全量 `npm test`、`npm run check` 与核心 E2E 回归通过；README/03/09 同步。
+
+### 2026-12-17 系统学习 Phase 5 实验工具：固定 30 题前测/后测独立卷
+
+- `learning-model.js`：新增 `VALIDATION_PAPERS`（`pretest`/`posttest`）与 `VALIDATION_PAPER_CONFIG`，以及 `buildValidationPaper`（固定 30 题、不含答案/解析）、`recordValidationPaperAnswer`（不可变、已交卷拒绝修改、返回已答数不泄露对错）、`scoreValidationPaper`（answered/unanswered/correct/wrong/accuracyPercent/byStage/bySkill）、`submitValidationPaper`（需 30 题全答完，交卷写入 submittedAt 并计算分数）、`summarizeValidationPapers`（前测/后测汇总；两卷都交卷后才附带逐题 `items`、`comparison` 准确率差值与分阶段差值）；`buildLearningReport` 升级 schemaVersion 2，新增 `validation` 字段与 `learning_validation_answered/submitted` 活动计数，`quiz` 仍只统计随堂测验，evidenceNotes 说明前后测独立与防泄露。
+- `state-model.js`：`state.learning` 新增 `validationPapers: {pretest, posttest}` 默认与迁移（校验 answers 为有效整数选项索引、时间字段字符串或 null，忽略损坏/额外字段）；`data-export.js` 随 `learning` 整体导出前后测数据。
+- `event-model.js`：新增 `learning_validation_answered`（assessment，记录独立卷作答但不对错）与 `learning_validation_submitted`（assessment，记录交卷分数），标签/分类测试同步。
+- `demo.js` / `demo.css`：学习中心新增“前测 / 后测独立卷（固定 30 题）”卡片：两卷各自状态（未开始/进行中/已交卷）、展开后 30 题选项、进度与交卷按钮（不满 30 题禁用）、交卷后锁定答案并显示得分/分阶段正确率；两卷都交卷后解锁逐题解析（对/错+正确答案+解析）与“前后测对比”行；前测单独交卷仅显示分数并提示逐题解析待后测交卷后显示。学习报告导出事件输出新增 `validationPretestSubmitted/validationPosttestSubmitted`。
+- 测试：`learning-model-test.js` 增至 20 项（固定卷结构/不泄露答案/记录与交卷锁定/评分/两卷独立/前后测对比/报告 validation schemaVersion 2）；`state-model-test.js` 8 项与 `data-export-test.js` 4 项同步验证迁移与导出；`event-model-test.js` 覆盖新事件；`e2e_learning_path.py` 扩展真实 UI：前测答 24 对 6 错交卷锁定（80%）→ 后测全对交卷（100%）→ 对比 +20 个百分点 → 前测逐题解析解锁 → 报告 validation/quiz 分离校验，0 JS 错误。
+- 文档：`docs/research/learning-validation-plan.md`、`docs/theory/03_backend_contract_draft.md`、`docs/theory/09_systematic_learning_plan.md`、`README.md` 同步。

@@ -117,6 +117,8 @@
   let assessHumTimer = null;
   let eventFilter = 'all';
   let lastStageAssessment = null;
+  // 学习中心前测/后测独立卷当前展开的试卷（只存在内存，不持久化）
+  let activeValidationPaperId = '';
   let assetAudio = null;
   let earCurrentQuestion = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
@@ -832,7 +834,7 @@
 
   function ensureLearningState() {
     if (!state.learning || typeof state.learning !== 'object' || Array.isArray(state.learning)) {
-      state.learning = { reviewRecords: {}, quizResults: {} };
+      state.learning = { reviewRecords: {}, quizResults: {}, validationPapers: {} };
     }
     if (!state.learning.reviewRecords || typeof state.learning.reviewRecords !== 'object' || Array.isArray(state.learning.reviewRecords)) {
       state.learning.reviewRecords = {};
@@ -840,6 +842,19 @@
     if (!state.learning.quizResults || typeof state.learning.quizResults !== 'object' || Array.isArray(state.learning.quizResults)) {
       state.learning.quizResults = {};
     }
+    if (!state.learning.validationPapers || typeof state.learning.validationPapers !== 'object' || Array.isArray(state.learning.validationPapers)) {
+      state.learning.validationPapers = {};
+    }
+    ['pretest', 'posttest'].forEach(function (paperId) {
+      const raw = state.learning.validationPapers[paperId];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        state.learning.validationPapers[paperId] = { answers: {}, startedAt: null, submittedAt: null };
+      } else {
+        if (!raw.answers || typeof raw.answers !== 'object' || Array.isArray(raw.answers)) raw.answers = {};
+        if (typeof raw.startedAt !== 'string') raw.startedAt = null;
+        if (typeof raw.submittedAt !== 'string') raw.submittedAt = null;
+      }
+    });
     return state.learning;
   }
 
@@ -933,6 +948,64 @@
       : '阶段测评未通过：还缺 ' + fresh.missing.length + ' 项（已列出原因）');
   }
 
+  function openValidationPaper(paperId) {
+    if (!LEARNING_MODEL || !LEARNING_MODEL.VALIDATION_PAPERS.some(function (p) { return p.id === paperId; })) return;
+    activeValidationPaperId = paperId;
+    renderActive();
+  }
+
+  function answerValidationPaper(paperId, questionId, answerIndex) {
+    if (!LEARNING_MODEL) return;
+    const learning = ensureLearningState();
+    const res = LEARNING_MODEL.recordValidationPaperAnswer(learning.validationPapers[paperId], questionId, answerIndex);
+    if (!res.changed) {
+      if (res.error) toast(res.error);
+      return;
+    }
+    learning.validationPapers[paperId] = res.paper;
+    logEvent('learning_validation_answered', {
+      input: {
+        paperId: paperId,
+        questionId: questionId,
+        skillId: res.question.skillId,
+        stage: res.question.stage,
+        answerIndex: res.answerIndex,
+        selectedOption: res.question.options[res.answerIndex]
+      },
+      output: {
+        answeredCount: res.answeredCount,
+        totalQuestions: res.totalQuestions
+      }
+    });
+    save();
+    renderActive();
+  }
+
+  function submitValidationPaper(paperId) {
+    if (!LEARNING_MODEL) return;
+    const learning = ensureLearningState();
+    const res = LEARNING_MODEL.submitValidationPaper(learning.validationPapers[paperId]);
+    if (!res.ok) {
+      toast(res.error || '暂不能交卷');
+      return;
+    }
+    learning.validationPapers[paperId] = res.paper;
+    logEvent('learning_validation_submitted', {
+      input: { paperId: paperId },
+      output: {
+        answered: res.result.answered,
+        correct: res.result.correct,
+        wrong: res.result.wrong,
+        accuracyPercent: res.result.accuracyPercent,
+        submittedAt: res.paper.submittedAt
+      }
+    });
+    save();
+    renderActive();
+    toast('已交卷：答对 ' + res.result.correct + ' / ' + res.result.totalQuestions +
+      '（' + res.result.accuracyPercent + '%）');
+  }
+
   function exportLearningReport() {
     if (!LEARNING_MODEL || typeof LEARNING_MODEL.buildLearningReport !== 'function') {
       toast('学习报告模块未加载');
@@ -948,7 +1021,9 @@
         fileName: fileName,
         eventCount: report.overview.eventCount,
         mastered: report.mastery.mastered,
-        workStagesAchieved: report.workStages.filter(function (w) { return w.achieved; }).length
+        workStagesAchieved: report.workStages.filter(function (w) { return w.achieved; }).length,
+        validationPretestSubmitted: !!(report.validation && report.validation.pretest && report.validation.pretest.submitted),
+        validationPosttestSubmitted: !!(report.validation && report.validation.posttest && report.validation.posttest.submitted)
       }
     });
     toast('已导出学习效果报告 JSON（供复盘/用户研究，不含音频二进制）');
@@ -1225,6 +1300,101 @@
       });
       quizBox.appendChild(quizList);
       card.appendChild(quizBox);
+    }
+
+    if (LEARNING_MODEL.buildValidationPaper && LEARNING_MODEL.summarizeValidationPapers) {
+      const validationSummary = LEARNING_MODEL.summarizeValidationPapers(learningState.validationPapers);
+      const canReview = !!(validationSummary.comparison && validationSummary.comparison.available);
+      const validationBox = el('div', 'learning-validation');
+      validationBox.appendChild(el('h4', '', '前测 / 后测独立卷（固定 30 题）'));
+      validationBox.appendChild(el('p', 'demo-fine',
+        '前测与后测使用同一套固定 30 题概念卷，答案与交卷时间独立于随堂测验保存；每卷需答完 30 题后交卷，交卷后锁定。' +
+        '为避免前后测互相影响，逐题答案与解析在前测、后测都交卷后统一显示。'));
+      LEARNING_MODEL.VALIDATION_PAPERS.forEach(function (def) {
+        const paper = LEARNING_MODEL.buildValidationPaper(def.id, learningState.validationPapers[def.id]);
+        const summary = validationSummary[def.id];
+        const paperCard = el('div', 'learning-validation-paper' +
+          (activeValidationPaperId === def.id ? ' active' : '') + (summary.submitted ? ' submitted' : ''));
+        paperCard.setAttribute('data-paper-id', def.id);
+        paperCard.setAttribute('data-submitted', String(summary.submitted));
+        paperCard.setAttribute('data-answered', String(summary.answered));
+        const head = el('div', 'learning-validation-head');
+        head.appendChild(el('strong', '', def.label + ' · ' + (summary.submitted ? '已交卷' : (summary.answered ? '进行中' : '未开始'))));
+        head.appendChild(el('span', 'demo-fine', '已答 ' + summary.answered + ' / ' + summary.totalQuestions +
+          (summary.submitted ? ' · 答对 ' + summary.correct + '（' + summary.accuracyPercent + '%）' : '')));
+        paperCard.appendChild(head);
+        paperCard.appendChild(el('p', 'demo-fine', def.description));
+        if (activeValidationPaperId !== def.id) {
+          const openBtn = el('button', 'ghost small learning-validation-open',
+            summary.submitted ? '查看' + def.label : (summary.answered ? '继续' + def.label : '开始' + def.label));
+          openBtn.type = 'button';
+          openBtn.addEventListener('click', function () { openValidationPaper(def.id); });
+          paperCard.appendChild(openBtn);
+          validationBox.appendChild(paperCard);
+          return;
+        }
+        if (summary.submitted) {
+          const stageLine = LEARNING_MODEL.STAGES.map(function (stage) {
+            const st = summary.byStage[stage.id] || { answered: 0, correct: 0, accuracyPercent: 0 };
+            return stage.label + ' ' + st.correct + '/' + st.answered + '（' + st.accuracyPercent + '%）';
+          }).join(' · ');
+          paperCard.appendChild(el('p', 'learning-validation-score', '得分：答对 ' + summary.correct + ' / ' + summary.totalQuestions +
+            '（' + summary.accuracyPercent + '%） · 交卷时间 ' + String(summary.submittedAt || '').slice(0, 10)));
+          paperCard.appendChild(el('p', 'demo-fine learning-validation-stages', stageLine));
+          if (!canReview) {
+            paperCard.appendChild(el('p', 'learning-validation-review-locked',
+              '已锁定答案。为避免影响后测，逐题答案与解析将在后测交卷后统一显示。'));
+          }
+        } else {
+          const submitBtn = el('button', 'primary small learning-validation-submit',
+            '交卷（已答 ' + summary.answered + '/' + summary.totalQuestions + '）');
+          submitBtn.type = 'button';
+          submitBtn.disabled = summary.answered < summary.totalQuestions;
+          submitBtn.title = summary.answered < summary.totalQuestions ? '答完 30 题后才能交卷' : '交卷后答案锁定，不能修改';
+          submitBtn.addEventListener('click', function () { submitValidationPaper(def.id); });
+          paperCard.appendChild(submitBtn);
+        }
+        const list = el('div', 'learning-validation-list');
+        paper.questions.forEach(function (question, index) {
+          const item = el('div', 'learning-validation-item');
+          item.setAttribute('data-question-id', question.id);
+          item.setAttribute('data-stage', question.stage);
+          item.appendChild(el('p', 'learning-validation-prompt', (index + 1) + '. ' + question.question));
+          const selectedIndex = paper.answers[question.id];
+          const graded = summary.submitted && canReview ? LEARNING_MODEL.gradeQuizAnswer(question.id, selectedIndex) : null;
+          const optionRow = el('div', 'learning-validation-options');
+          question.options.forEach(function (optionText, optIndex) {
+            let cls = 'learning-validation-option';
+            if (selectedIndex === optIndex) {
+              cls += ' selected';
+              if (graded) cls += graded.correct ? ' correct' : ' wrong';
+            }
+            const btn = el('button', cls, String.fromCharCode(65 + optIndex) + '. ' + optionText);
+            btn.type = 'button';
+            btn.setAttribute('data-index', String(optIndex));
+            btn.disabled = summary.submitted;
+            btn.addEventListener('click', function () { answerValidationPaper(def.id, question.id, optIndex); });
+            optionRow.appendChild(btn);
+          });
+          item.appendChild(optionRow);
+          if (graded) {
+            const resultText = graded.correct
+              ? '✓ 回答正确：' + graded.explanation
+              : '✗ 回答错误，正确答案：' + (graded.question ? graded.question.options[graded.correctIndex] : '') + '。' + graded.explanation;
+            item.appendChild(el('p', 'learning-validation-result ' + (graded.correct ? 'correct' : 'wrong'), resultText));
+          }
+          list.appendChild(item);
+        });
+        paperCard.appendChild(list);
+        validationBox.appendChild(paperCard);
+      });
+      if (validationSummary.comparison && validationSummary.comparison.available) {
+        const comp = validationSummary.comparison;
+        const deltaText = (comp.accuracyDeltaPercent >= 0 ? '+' : '') + comp.accuracyDeltaPercent + ' 个百分点';
+        validationBox.appendChild(el('p', 'learning-validation-comparison',
+          '前后测对比：前测 ' + comp.pretestAccuracyPercent + '% → 后测 ' + comp.posttestAccuracyPercent + '%（' + deltaText + '）'));
+      }
+      card.appendChild(validationBox);
     }
     return card;
   }

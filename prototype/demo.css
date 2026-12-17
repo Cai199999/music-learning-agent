@@ -3716,3 +3716,47 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Phase 5：固定 30 题前测/后测独立卷 */
+.learning-validation { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.learning-validation-paper {
+  border: 1px solid rgba(140, 160, 200, 0.25);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(10, 16, 30, 0.25);
+}
+.learning-validation-paper.submitted { border-color: rgba(155, 231, 176, 0.45); }
+.learning-validation-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.learning-validation-score { margin: 0; font-size: 13px; color: #9be7b0; }
+.learning-validation-comparison { margin: 0; font-size: 13px; color: #9ecbff; font-weight: 600; }
+.learning-validation-review-locked { margin: 0; font-size: 12px; color: #f2b56b; }
+.learning-validation-list { display: flex; flex-direction: column; gap: 8px; }
+.learning-validation-item {
+  border: 1px solid rgba(140, 160, 200, 0.18);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.learning-validation-prompt { margin: 0; font-size: 13px; font-weight: 600; }
+.learning-validation-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.learning-validation-option {
+  border: 1px solid rgba(140, 160, 200, 0.3);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: rgba(10, 16, 30, 0.35);
+  color: inherit;
+  cursor: pointer;
+}
+.learning-validation-option:disabled { cursor: default; opacity: 0.85; }
+.learning-validation-option.selected { border-color: rgba(158, 203, 255, 0.65); color: #9ecbff; }
+.learning-validation-option.selected.correct { border-color: rgba(155, 231, 176, 0.6); color: #9be7b0; background: rgba(155, 231, 176, 0.1); }
+.learning-validation-option.selected.wrong { border-color: rgba(242, 181, 107, 0.6); color: #f2b56b; background: rgba(242, 181, 107, 0.08); }
+.learning-validation-result { margin: 0; font-size: 12px; line-height: 1.5; }
+.learning-validation-result.correct { color: #9be7b0; }
+.learning-validation-result.wrong { color: #f2b56b; }

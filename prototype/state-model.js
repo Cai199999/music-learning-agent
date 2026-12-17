@@ -21,6 +21,25 @@
   const CURRENT_SCHEMA_VERSION = 2;
   const MAX_EVENTS = 1000;
 
+  function emptyValidationPaper() {
+    return { answers: {}, startedAt: null, submittedAt: null };
+  }
+
+  function normalizeValidationPaper(raw) {
+    const safe = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const rawAnswers = safe.answers && typeof safe.answers === 'object' && !Array.isArray(safe.answers) ? safe.answers : {};
+    const answers = {};
+    Object.keys(rawAnswers).forEach(function (qid) {
+      const idx = Number(rawAnswers[qid]);
+      if (isFinite(idx) && Math.round(idx) === idx && idx >= 0) answers[qid] = Math.round(idx);
+    });
+    return {
+      answers: answers,
+      startedAt: typeof safe.startedAt === 'string' && safe.startedAt ? safe.startedAt : null,
+      submittedAt: typeof safe.submittedAt === 'string' && safe.submittedAt ? safe.submittedAt : null
+    };
+  }
+
   function emptyAssessment() {
     return {
       selfReport: null,
@@ -50,7 +69,11 @@
       exploration: { notes: [] },
       learning: {
         reviewRecords: {},
-        quizResults: {}
+        quizResults: {},
+        validationPapers: {
+          pretest: emptyValidationPaper(),
+          posttest: emptyValidationPaper()
+        }
       },
       showcase: null,
       participantId: '',
@@ -129,13 +152,20 @@
     const savedLearning = saved.learning && typeof saved.learning === 'object' && !Array.isArray(saved.learning)
       ? saved.learning
       : {};
+    const savedValidationPapers = savedLearning.validationPapers && typeof savedLearning.validationPapers === 'object' && !Array.isArray(savedLearning.validationPapers)
+      ? savedLearning.validationPapers
+      : {};
     merged.learning = {
       reviewRecords: savedLearning.reviewRecords && typeof savedLearning.reviewRecords === 'object' && !Array.isArray(savedLearning.reviewRecords)
         ? savedLearning.reviewRecords
         : {},
       quizResults: savedLearning.quizResults && typeof savedLearning.quizResults === 'object' && !Array.isArray(savedLearning.quizResults)
         ? savedLearning.quizResults
-        : {}
+        : {},
+      validationPapers: {
+        pretest: normalizeValidationPaper(savedValidationPapers.pretest),
+        posttest: normalizeValidationPaper(savedValidationPapers.posttest)
+      }
     };
 
     merged.practice = Object.assign({}, defaults.practice, saved.practice || {});

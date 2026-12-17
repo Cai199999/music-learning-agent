@@ -54,7 +54,11 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
     assessment: { earTest: { attempts: 2 } },
     showcase: { versionId: 'v1' },
     exploration: { notes: [60] },
-    learning: { reviewRecords: { motif: { reps: 1 } }, quizResults: {} },
+    learning: {
+      reviewRecords: { motif: { reps: 1 } },
+      quizResults: {},
+      validationPapers: { pretest: { answers: { 'q-song-1': 1 }, startedAt: '2026-12-17T09:00:00.000Z', submittedAt: null }, posttest: { answers: {}, startedAt: null, submittedAt: null } }
+    },
     system: { completed: ['space'], active: 'motif' }
   };
   const payload = DE.buildUserDataExport(state, { exportedAt: '2026-12-15T01:02:03.000Z' });
@@ -89,7 +93,11 @@ check('导出结构：包含全部用户数据，工程只投影白名单字段�
   assert.deepStrictEqual(payload.events, [{ id: 'e1' }, { id: 'e2' }]);
   assert.deepStrictEqual(payload.showcase, { versionId: 'v1' });
   assert.deepStrictEqual(payload.exploration, { notes: [60] });
-  assert.deepStrictEqual(payload.learning, { reviewRecords: { motif: { reps: 1 } }, quizResults: {} });
+  assert.deepStrictEqual(payload.learning, {
+    reviewRecords: { motif: { reps: 1 } },
+    quizResults: {},
+    validationPapers: { pretest: { answers: { 'q-song-1': 1 }, startedAt: '2026-12-17T09:00:00.000Z', submittedAt: null }, posttest: { answers: {}, startedAt: null, submittedAt: null } }
+  });
   assert.deepStrictEqual(payload.system, { completed: ['space'], active: 'motif' });
 });
 

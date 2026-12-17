@@ -59,6 +59,11 @@ return {
   quizItems: document.querySelectorAll('.learning-quiz-item').length,
   quizStages: Array.from(document.querySelectorAll('.learning-quiz-item')).map(x => x.getAttribute('data-stage')).sort(),
   quizHeader: (document.querySelector('.learning-quiz h4') || {}).textContent || '',
+  validationCards: Array.from(document.querySelectorAll('.learning-validation-paper')).map(x => ({
+    id: x.getAttribute('data-paper-id'),
+    submitted: x.getAttribute('data-submitted'),
+    answered: x.getAttribute('data-answered')
+  })),
   levelLabels: Array.from(document.querySelectorAll('.learning-path .learning-skill-level')).map(x => x.textContent),
   errors: window.__errors || []
 };
@@ -73,6 +78,10 @@ return {
                 and initial["quizItems"] == 5
                 and initial["quizStages"] == ["arrangement", "mastering", "mixing", "recording", "songwriting"]
                 and "错题 0" in initial["quizHeader"]
+                and initial["validationCards"] == [
+                    {"id": "pretest", "submitted": "false", "answered": "0"},
+                    {"id": "posttest", "submitted": "false", "answered": "0"}
+                ]
                 and any("待先修" in x for x in initial["levelLabels"])
                 and not initial["errors"]):
             raise AssertionError("学习路径面板初始状态异常: %r" % (initial,))
@@ -89,6 +98,8 @@ return { event: ev ? { input: ev.input, output: ev.output } : null, errors: wind
 """)
         if not (report_export["event"] and str(report_export["event"]["output"].get("fileName", "")).startswith("learning-report-")
                 and report_export["event"]["output"].get("eventCount", 0) >= 1
+                and report_export["event"]["output"].get("validationPretestSubmitted") is False
+                and report_export["event"]["output"].get("validationPosttestSubmitted") is False
                 and not report_export["errors"]):
             raise AssertionError("学习效果报告导出异常: %r" % (report_export,))
 
@@ -198,6 +209,229 @@ return {
                 and not right_state["errors"]):
             raise AssertionError("随堂测验答对/错题移除异常: %r" % (right_state,))
 
+        # 前测/后测独立卷：固定 30 题；前测答 24 对 6 错并交卷锁定；后测全对后解锁逐题解析与前后测对比
+        sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+if (!card) throw new Error('找不到前测独立卷卡片');
+const btn = card.querySelector('.learning-validation-open');
+if (!btn) throw new Error('找不到开始前测按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        pre_open = sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+return {
+  items: card ? card.querySelectorAll('.learning-validation-item').length : 0,
+  submitDisabled: (card && card.querySelector('.learning-validation-submit')) ? card.querySelector('.learning-validation-submit').disabled : null,
+  results: card ? card.querySelectorAll('.learning-validation-result').length : -1,
+  errors: window.__errors || []
+};
+""")
+        if not (pre_open["items"] == 30 and pre_open["submitDisabled"] is True
+                and pre_open["results"] == 0 and not pre_open["errors"]):
+            raise AssertionError("前测独立卷打开异常: %r" % (pre_open,))
+
+        answered_pre = sync("""
+const qs = window.LearningModel.QUIZ_QUESTIONS;
+let clicks = 0;
+for (let i = 0; i < qs.length; i++) {
+  const q = qs[i];
+  const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+  if (!card) throw new Error('前测卡片消失');
+  const item = card.querySelector('.learning-validation-item[data-question-id="' + q.id + '"]');
+  if (!item) throw new Error('找不到前测题目: ' + q.id);
+  const idx = i < 24 ? q.answerIndex : (q.answerIndex === 0 ? 1 : 0);
+  const btn = item.querySelector('.learning-validation-option[data-index="' + idx + '"]');
+  if (!btn) throw new Error('找不到前测选项: ' + q.id);
+  btn.click();
+  clicks += 1;
+}
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const paper = st.learning && st.learning.validationPapers ? st.learning.validationPapers.pretest : null;
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+return {
+  clicks,
+  answered: paper ? Object.keys(paper.answers || {}).length : 0,
+  submittedAt: paper ? paper.submittedAt : null,
+  otherPaperAnswers: st.learning && st.learning.validationPapers && st.learning.validationPapers.posttest
+    ? Object.keys(st.learning.validationPapers.posttest.answers || {}).length : -1,
+  submitDisabled: (card && card.querySelector('.learning-validation-submit')) ? card.querySelector('.learning-validation-submit').disabled : null,
+  results: card ? card.querySelectorAll('.learning-validation-result').length : -1,
+  events: (st.events || []).filter(e => e.name === 'learning_validation_answered').length,
+  errors: window.__errors || []
+};
+""")
+        if not (answered_pre["clicks"] == 30 and answered_pre["answered"] == 30
+                and answered_pre["submittedAt"] is None and answered_pre["otherPaperAnswers"] == 0
+                and answered_pre["submitDisabled"] is False and answered_pre["results"] == 0
+                and answered_pre["events"] == 30 and not answered_pre["errors"]):
+            raise AssertionError("前测独立卷作答异常: %r" % (answered_pre,))
+
+        sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+const btn = card ? card.querySelector('.learning-validation-submit') : null;
+if (!btn || btn.disabled) throw new Error('前测交卷按钮不可用');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        pre_submitted = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const paper = st.learning.validationPapers.pretest;
+const ev = (st.events || []).filter(e => e.name === 'learning_validation_submitted').slice(-1)[0] || null;
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+return {
+  submittedAt: paper.submittedAt,
+  answered: Object.keys(paper.answers || {}).length,
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  scoreText: card ? (card.querySelector('.learning-validation-score') || {}).textContent || '' : '',
+  lockedText: card ? (card.querySelector('.learning-validation-review-locked') || {}).textContent || '' : '',
+  optionsDisabled: card ? Array.from(card.querySelectorAll('.learning-validation-option')).every(b => b.disabled) : false,
+  results: card ? card.querySelectorAll('.learning-validation-result').length : -1,
+  hasSubmit: !!(card && card.querySelector('.learning-validation-submit')),
+  comparison: !!document.querySelector('.learning-validation-comparison'),
+  errors: window.__errors || []
+};
+""")
+        if not (pre_submitted["submittedAt"] and pre_submitted["answered"] == 30
+                and pre_submitted["event"] and pre_submitted["event"]["input"].get("paperId") == "pretest"
+                and pre_submitted["event"]["output"].get("correct") == 24
+                and pre_submitted["event"]["output"].get("wrong") == 6
+                and pre_submitted["event"]["output"].get("accuracyPercent") == 80
+                and "24 / 30" in pre_submitted["scoreText"] and "80%" in pre_submitted["scoreText"]
+                and "后测" in pre_submitted["lockedText"]
+                and pre_submitted["optionsDisabled"] is True and pre_submitted["results"] == 0
+                and pre_submitted["hasSubmit"] is False and pre_submitted["comparison"] is False
+                and not pre_submitted["errors"]):
+            raise AssertionError("前测交卷/锁定异常: %r" % (pre_submitted,))
+
+        sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="posttest"]');
+if (!card) throw new Error('找不到后测独立卷卡片');
+const btn = card.querySelector('.learning-validation-open');
+if (!btn) throw new Error('找不到开始后测按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        answered_post = sync("""
+const qs = window.LearningModel.QUIZ_QUESTIONS;
+for (let i = 0; i < qs.length; i++) {
+  const q = qs[i];
+  const card = document.querySelector('.learning-validation-paper[data-paper-id="posttest"]');
+  if (!card) throw new Error('后测卡片消失');
+  const item = card.querySelector('.learning-validation-item[data-question-id="' + q.id + '"]');
+  if (!item) throw new Error('找不到后测题目: ' + q.id);
+  const btn = item.querySelector('.learning-validation-option[data-index="' + q.answerIndex + '"]');
+  if (!btn) throw new Error('找不到后测正确选项: ' + q.id);
+  btn.click();
+}
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return {
+  answered: Object.keys(st.learning.validationPapers.posttest.answers || {}).length,
+  errors: window.__errors || []
+};
+""")
+        if not (answered_post["answered"] == 30 and not answered_post["errors"]):
+            raise AssertionError("后测独立卷作答异常: %r" % (answered_post,))
+
+        sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="posttest"]');
+const btn = card ? card.querySelector('.learning-validation-submit') : null;
+if (!btn || btn.disabled) throw new Error('后测交卷按钮不可用');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        post_submitted = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const report = window.LearningModel.buildLearningReport(st);
+const ev = (st.events || []).filter(e => e.name === 'learning_validation_submitted').slice(-1)[0] || null;
+const card = document.querySelector('.learning-validation-paper[data-paper-id="posttest"]');
+return {
+  submitted: !!(st.learning.validationPapers.posttest.submittedAt),
+  event: ev ? { input: ev.input, output: ev.output } : null,
+  results: card ? card.querySelectorAll('.learning-validation-result').length : -1,
+  selectedCorrect: card ? card.querySelectorAll('.learning-validation-option.selected.correct').length : -1,
+  comparisonText: (document.querySelector('.learning-validation-comparison') || {}).textContent || '',
+  quizResultsCount: Object.keys(st.learning.quizResults || {}).length,
+  report: {
+    schemaVersion: report.schemaVersion,
+    pretestCorrect: report.validation.pretest.correct,
+    posttestCorrect: report.validation.posttest.correct,
+    pretestSubmitted: report.validation.pretest.submitted,
+    posttestSubmitted: report.validation.posttest.submitted,
+    comparison: report.validation.comparison.accuracyDeltaPercent,
+    pretestItems: report.validation.pretest.items.length,
+    posttestItems: report.validation.posttest.items.length,
+    quizAnswered: report.quiz.answered
+  },
+  errors: window.__errors || []
+};
+""")
+        if not (post_submitted["submitted"] and post_submitted["event"]
+                and post_submitted["event"]["input"].get("paperId") == "posttest"
+                and post_submitted["event"]["output"].get("correct") == 30
+                and post_submitted["event"]["output"].get("accuracyPercent") == 100
+                and post_submitted["results"] == 30 and post_submitted["selectedCorrect"] == 30
+                and "80%" in post_submitted["comparisonText"] and "100%" in post_submitted["comparisonText"]
+                and "+20 个百分点" in post_submitted["comparisonText"]
+                and post_submitted["quizResultsCount"] == 1
+                and post_submitted["report"]["schemaVersion"] == 2
+                and post_submitted["report"]["pretestCorrect"] == 24
+                and post_submitted["report"]["posttestCorrect"] == 30
+                and post_submitted["report"]["pretestSubmitted"] is True
+                and post_submitted["report"]["posttestSubmitted"] is True
+                and post_submitted["report"]["comparison"] == 20
+                and post_submitted["report"]["pretestItems"] == 30
+                and post_submitted["report"]["posttestItems"] == 30
+                and post_submitted["report"]["quizAnswered"] == 1
+                and not post_submitted["errors"]):
+            raise AssertionError("后测交卷/对比/报告异常: %r" % (post_submitted,))
+
+        sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+const btn = card ? card.querySelector('.learning-validation-open') : null;
+if (!btn) throw new Error('找不到查看前测按钮');
+btn.click();
+return true;
+""")
+        time.sleep(0.4)
+        pre_review = sync("""
+const card = document.querySelector('.learning-validation-paper[data-paper-id="pretest"]');
+return {
+  results: card ? card.querySelectorAll('.learning-validation-result').length : -1,
+  selectedCorrect: card ? card.querySelectorAll('.learning-validation-option.selected.correct').length : -1,
+  selectedWrong: card ? card.querySelectorAll('.learning-validation-option.selected.wrong').length : -1,
+  locked: !!(card && card.querySelector('.learning-validation-review-locked')),
+  errors: window.__errors || []
+};
+""")
+        if not (pre_review["results"] == 30 and pre_review["selectedCorrect"] == 24
+                and pre_review["selectedWrong"] == 6 and pre_review["locked"] is False
+                and not pre_review["errors"]):
+            raise AssertionError("前后测都交卷后前测解析解锁异常: %r" % (pre_review,))
+
+        # 再次导出学习效果报告：事件输出包含前测/后测已交卷标记
+        sync("document.querySelector('.learning-report-export').click(); return true;")
+        time.sleep(0.3)
+        report_export2 = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+const ev = (st.events || []).filter(e => e.name === 'learning_report_exported').slice(-1)[0] || null;
+return { event: ev ? { input: ev.input, output: ev.output } : null, errors: window.__errors || [] };
+""")
+        if not (report_export2["event"]
+                and report_export2["event"]["output"].get("validationPretestSubmitted") is True
+                and report_export2["event"]["output"].get("validationPosttestSubmitted") is True
+                and not report_export2["errors"]):
+            raise AssertionError("前后测后报告导出异常: %r" % (report_export2,))
+
         # 点击下一步推荐 → 打开对应系统课程（intent-map 模板映射到 emotion-map 系统课）
         sync("document.querySelector('.learning-next-action').click(); return true;")
         time.sleep(0.6)
@@ -296,6 +530,12 @@ return {
             "learningReportExport": report_export["event"],
             "stageAssessment": assessed,
             "quiz": {"questionId": quiz_wrong["qid"], "wrongResult": wrong_state["resultText"][:80], "afterCorrect": right_state["record"], "eventCount": right_state["eventCount"]},
+            "validation": {
+                "pretest": {"correct": pre_submitted["event"]["output"].get("correct"), "accuracyPercent": pre_submitted["event"]["output"].get("accuracyPercent")},
+                "posttest": {"correct": post_submitted["event"]["output"].get("correct"), "accuracyPercent": post_submitted["event"]["output"].get("accuracyPercent")},
+                "comparison": post_submitted["comparisonText"],
+                "report": post_submitted["report"]
+            },
             "openedLesson": {"id": after["activeLessonId"], "title": after["lessonTitle"], "event": after["event"], "protocol": after["protocol"]},
             "backToCenter": back["panel"],
             "newLesson": new_lesson,
