@@ -1916,7 +1916,6 @@
   function renderPlannerMode(shell) {
     const p = state.planner;
     const card = el('div', 'demo-card planner-mode-card');
-    card.appendChild(el('p', 'demo-muted', '从这里开始：先选一个灵感入口（也可以上传/录制参考音频，或直接点下方任意真实歌曲/平台学习案例）→ 写清楚你想表达什么 → 分析意图 → 生成学习计划 → 进入 8 小节实验室。'));
     const quickRow = el('div', 'planner-quick');
     const quickSample = el('button', 'ghost small', '没灵感？用示例音频体验');
     quickSample.type = 'button';
@@ -1929,27 +1928,21 @@
     const quickCase = el('span', 'demo-fine', '或者直接点下方任意一个真实歌曲/平台学习案例。');
     quickRow.append(quickSample, quickCase);
     card.appendChild(quickRow);
-    const grid = el('div', 'mode-grid');
-    [
-      { id: 'make', icon: '♪', title: '我想做一种音乐', desc: '描述你想要的音乐：氛围、场景、感觉。' },
-      { id: 'express', icon: '…', title: '我想表达一件事', desc: '一句想说的话、一个故事、一种情绪。' },
-      { id: 'inspiration', icon: '✦', title: '我有一个灵感', desc: '一个画面、一段参考曲、一段录音。' }
-    ].forEach(function (mode) {
-      const button = el('button', 'mode-card' + (p.mode === mode.id ? ' selected' : ''));
-      button.type = 'button';
-      button.appendChild(el('div', 'mode-icon', mode.icon));
-      button.appendChild(el('h3', '', mode.title));
-      button.appendChild(el('p', '', mode.desc));
-      button.addEventListener('click', function () {
-        p.mode = mode.id;
-        p.routeSource = 'text';
-        p.caseId = '';
-        p.step = 2;
-        renderActive();
-        save();
-      });
-      grid.appendChild(button);
+    const grid = el('div', 'mode-grid mode-grid-single');
+    const button = el('button', 'mode-card mode-card-merged');
+    button.type = 'button';
+    button.appendChild(el('div', 'mode-icon', '✦'));
+    button.appendChild(el('h3', '', '说出你的想法'));
+    button.appendChild(el('p', '', '一句想说的话、一个画面、一种氛围，或上传/录制一段参考音频都可以。'));
+    button.addEventListener('click', function () {
+      p.mode = 'inspiration';
+      p.routeSource = 'text';
+      p.caseId = '';
+      p.step = 2;
+      renderActive();
+      save();
     });
+    grid.appendChild(button);
     card.appendChild(grid);
 
     // 真实歌曲案例库（只含文字拆解 + 平台映射，不内置原曲音频）——折叠以保持页面清爽
@@ -3458,16 +3451,12 @@
     const audioSource = p.routeSource === 'audio' && p.audioAnalysis;
     textField.appendChild(el('span', '', audioSource
       ? '补充一句你想表达什么（可选）'
-      : (p.mode === 'make' ? '你想要的音乐是什么样？' : p.mode === 'express' ? '你想表达什么？' : '你的灵感是什么？')));
+      : '你的想法 / 灵感是什么？'));
     const textarea = document.createElement('textarea');
     textarea.value = p.text;
     textarea.placeholder = audioSource
       ? '音频分析已经给出候选；也可以补充一句话，帮助细化课程。'
-      : (p.mode === 'make'
-        ? '例如：我想要一种温柔但有前进感的电子氛围，慢一点。'
-        : p.mode === 'express'
-          ? '例如：我想对一个人说对不起，但不想太直接。'
-          : '例如：我有一段 10 秒的哼唱 / 一张雨天的照片 / 一句“我还在”。');
+      : '例如：想要一种温柔但有前进感的氛围；或想对一个人说对不起；或一段雨天的画面 / 哼唱。';
     textarea.addEventListener('input', function () {
       p.text = textarea.value;
       save();

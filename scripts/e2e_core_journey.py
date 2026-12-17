@@ -11,7 +11,7 @@
   e2e_smoke.py 覆盖主路径与历史模块回归（从音频分析入口进入）；
   本脚本覆盖平台定位 v1.0 的核心用户旅程（从“灵感捕获/文字入口”开始）：
   1. 新定位文案与本地状态初始化
-  2. 灵感捕获器：选择“我想表达一件事” → 写下一句话 → 分析意图候选 → 生成学习计划
+  2. 灵感捕获器：点“说出你的想法” → 写下一句话 → 分析意图候选 → 生成学习计划
   3. 进入第一课与 8 小节实验室：写音符、套用进行、标题与 8 小节校验
   4. 词曲：添加歌词句、检查词曲/可唱性
   5. 编曲/混音：鼓组、乐段配器开关、轨道音量
@@ -152,7 +152,7 @@ return Array.from(document.querySelectorAll('#view-planner button')).some(b => b
         if not has_quick:
             raise AssertionError("路线规划第 1 步缺少“没灵感？用示例音频体验”快捷按钮")
         # 从第 2 步返回首页，再点“捕获灵感”应总是回到第 1 步入口页（不残留上次步骤）
-        click_text("我想表达一件事", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.2)
         click_text("学习中心", ".demo-nav-btn")
         time.sleep(0.2)
@@ -160,12 +160,12 @@ return Array.from(document.querySelectorAll('#view-planner button')).some(b => b
         time.sleep(0.2)
         reset_ok = sync("""
 const hasQuick = Array.from(document.querySelectorAll('#view-planner button')).some(b => b.textContent.trim().includes('没灵感'));
-const hasModeCards = document.querySelectorAll('#view-planner .mode-card').length >= 3;
+const hasModeCards = document.querySelectorAll('#view-planner .mode-card').length === 1;
 return !!(hasQuick && hasModeCards);
 """)
         if not reset_ok:
             raise AssertionError("点击“捕获灵感”未回到第 1 步入口页")
-        click_text("我想表达一件事", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.3)
         capture = sync("""
 const ta = document.querySelector('#view-planner textarea');

@@ -69,7 +69,7 @@ const st = raw && raw.state ? raw.state : raw;
 return {
   view: st.view,
   plannerStep: st.planner ? st.planner.step : null,
-  hasModeCards: document.querySelectorAll('#view-planner .mode-card').length >= 3,
+  hasModeCards: document.querySelectorAll('#view-planner .mode-card').length === 1,
   hasStarterGuide: !!document.querySelector('#view-planner .starter-guide'),
   starterSteps: document.querySelectorAll('#view-planner .starter-guide .starter-step').length,
   hasExploreCard: !!document.querySelector('#view-planner .explore-card'),
@@ -147,8 +147,8 @@ return {
 
         # 通过真实 UI 生成一条学习计划，再回到学习中心
         sync("""
-const card = Array.from(document.querySelectorAll('#view-planner .mode-card')).find(x => x.textContent.includes('我想表达一件事'));
-if (!card) throw new Error('找不到“我想表达一件事”入口');
+const card = document.querySelector('#view-planner .mode-card');
+if (!card) throw new Error('找不到开始描述入口');
 card.click();
 return true;
 """)

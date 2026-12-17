@@ -50,7 +50,7 @@ return true;
         sync("window.__errors=[]; window.addEventListener('error', function(e){ window.__errors.push(e.message); });")
         click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
-        click_text("我想表达一件事", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.3)
 
         # 准备 mock 麦克风与示例 WAV 字节（不访问真实硬件）

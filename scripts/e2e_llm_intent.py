@@ -101,7 +101,7 @@ return node ? node.textContent : '';
             time.sleep(0.3)
         if "LLM 只读已连接" not in badge or "mock-model" not in badge:
             raise AssertionError("页面未显示 LLM 只读连接状态: %r" % (badge,))
-        click_text("我想表达一件事", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.2)
         text = "想温柔地表达喜欢，带一点暧昧的转折。"
         sync("""

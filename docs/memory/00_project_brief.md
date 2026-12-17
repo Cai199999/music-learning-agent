@@ -1385,3 +1385,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `audio-report.js`：`compactSummary` 与 `buildAnalysisReport` 移除 `chordProgression`/`melody`/`modelTranscription`（报告 features 同时剔除 `chords`/`chordProgression`）；`buildMetricRows` 移除“和弦估计”行；`audio-analysis.js` 创作方法不再输出“和弦窗口约 …”，限制说明改为“当前版本不做 AI 扒谱（不输出和弦排列/单音旋律/复音音符）”。
 - 测试：`audio-report-test.js` 与 `demo-test.js` 同步（紧凑摘要/报告不含扒谱字段、指标 7 行、音频路线工程不预填和弦/旋律、手工构造内容测试版本对比）；`e2e_smoke.py` 校验音频工程不再预填旋律且和弦为默认骨架；`e2e_transcription.py` 校验分析面板无复音/旋律/和弦估计输出且 `melody/modelTranscription` 为空；`npm test`、`npm run check`、`e2e_smoke`、`e2e_transcription`、`e2e_planner_recording`、`e2e_dream_butterfly` 通过。
 - 文档：`README.md`、`docs/theory/03_backend_contract_draft.md` 同步。
+
+### 2026-12-17 从这里开始入口精简：去掉顶部说明行，三个起点按钮合并为一个
+
+- `demo.js`：`renderPlannerMode` 删除顶部“从这里开始：先选一个灵感入口…”说明段落；原三张模式卡（我想做一种音乐 / 我想表达一件事 / 我有一个灵感）合并为单个 `.mode-card.mode-card-merged`“说出你的想法”（描述：一句想说的话、一个画面、一种氛围，或上传/录制一段参考音频都可以），点击进入第 2 步并统一使用 `mode='inspiration'`；第 2 步输入标签/占位文案统一为通用“你的想法 / 灵感是什么？”，不再按旧模式切换；保留“没灵感？用示例音频体验”与折叠案例库。
+- `demo.css`：新增 `.mode-grid-single`（单列）与 `.mode-card-merged`（横向卡片）样式。
+- 测试：相关 E2E（learning_path / core_journey / transcription / llm_intent / planner_recording / dream_butterfly / song_form / long_song）同步改为点击“.mode-card / 说出你的想法”并断言 `.mode-card` 只有 1 个；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_core_journey`、`e2e_transcription` 通过。

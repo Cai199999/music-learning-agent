@@ -84,7 +84,7 @@ return { project: project ? {
         # 1. 灵感 → 路线 → 第一课（进入 8 小节实验室）
         click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.3)
-        click_text("我想做一种音乐", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.3)
         sync("""
 const ta = document.querySelector('.planner-form textarea');

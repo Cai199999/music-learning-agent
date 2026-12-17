@@ -60,7 +60,7 @@ return true;
         # 1. 未勾选版权/授权确认时，上传应被阻止并记录 consent_blocked
         click_text("从这里开始", ".demo-nav-btn")
         time.sleep(0.2)
-        click_text("我想表达一件事", ".mode-card")
+        click_text("说出你的想法", ".mode-card")
         time.sleep(0.3)
         audio_file = str(ROOT / "prototype" / "samples" / "demo-4536251.wav")
         upload_file(".planner-audio-file-input", audio_file)
