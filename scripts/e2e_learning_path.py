@@ -623,6 +623,16 @@ return {
     checks: document.querySelectorAll('.lesson-protocol .lesson-skill-checks li').length
   },
   event: ev ? { input: ev.input, output: ev.output } : null,
+  layout: {
+    hasAudioBar: !!document.querySelector('.learn-audio-bar'),
+    hasListenOriginal: !!document.querySelector('.learn-listen-original'),
+    hasListenOutput: !!document.querySelector('.learn-listen-output'),
+    hasWorkspace: !!document.querySelector('.project-strip'),
+    hasMoreDetails: !!document.querySelector('.learn-more-details'),
+    hasCoach: !!document.querySelector('.learn-coach.coach-chat'),
+    hasCoachInput: !!document.querySelector('.coach-input'),
+    hasCoachSend: !!document.querySelector('.coach-send')
+  },
   errors: window.__errors || []
 };
 """)
@@ -633,10 +643,35 @@ return {
                 and len(after["protocol"]["stepTexts"]) == 4
                 and "本课对应技能：灵感转译" in after["protocol"]["skillText"]
                 and after["protocol"]["checks"] >= 1
+                and after["layout"]["hasAudioBar"] and after["layout"]["hasListenOriginal"]
+                and after["layout"]["hasListenOutput"] and after["layout"]["hasWorkspace"]
+                and after["layout"]["hasMoreDetails"] and after["layout"]["hasCoach"]
+                and after["layout"]["hasCoachInput"] and after["layout"]["hasCoachSend"]
                 and after["event"] and after["event"]["input"].get("skillId") == "inspiration_route"
                 and after["event"]["input"].get("lessonId") == "intent-map"
                 and not after["errors"]):
-            raise AssertionError("学习路径下一步跳转异常: %r" % (after,))
+            raise AssertionError("学习路径下一步跳转/学习页布局异常: %r" % (after,))
+
+        # AI 辅助教练交流：点击快捷问题后应出现教练回复，不报 JS 错误
+        sync("document.querySelector('.learn-coach .coach-quick-btn').click(); return true;")
+        deadline = time.time() + 8
+        coach_reply = None
+        while time.time() < deadline:
+            coach_reply = sync("""
+return {
+  count: document.querySelectorAll('.learn-coach .coach-thread .coach-msg.coach').length,
+  loading: !!document.querySelector('.learn-coach .coach-loading'),
+  text: (document.querySelector('.learn-coach .coach-thread .coach-msg.coach') || {}).textContent || '',
+  hasUser: !!document.querySelector('.learn-coach .coach-thread .coach-msg.user'),
+  errors: window.__errors || []
+};
+""")
+            if coach_reply["count"] >= 1 and not coach_reply["loading"]:
+                break
+            time.sleep(0.25)
+        if not (coach_reply and coach_reply["count"] >= 1 and coach_reply["hasUser"]
+                and len(coach_reply["text"].strip()) > 4 and not coach_reply["errors"]):
+            raise AssertionError("AI 教练交流异常: %r" % (coach_reply,))
 
         # 回到学习中心：面板仍在；通过真实 UI 完成本课不应破坏面板
         sync("document.querySelector('.demo-nav-btn[data-view=\"center\"]').click(); return true;")

@@ -1391,3 +1391,13 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：`renderPlannerMode` 删除顶部“从这里开始：先选一个灵感入口…”说明段落；原三张模式卡（我想做一种音乐 / 我想表达一件事 / 我有一个灵感）合并为单个 `.mode-card.mode-card-merged`“说出你的想法”（描述：一句想说的话、一个画面、一种氛围，或上传/录制一段参考音频都可以），点击进入第 2 步并统一使用 `mode='inspiration'`；第 2 步输入标签/占位文案统一为通用“你的想法 / 灵感是什么？”，不再按旧模式切换；保留“没灵感？用示例音频体验”与折叠案例库。
 - `demo.css`：新增 `.mode-grid-single`（单列）与 `.mode-card-merged`（横向卡片）样式。
 - 测试：相关 E2E（learning_path / core_journey / transcription / llm_intent / planner_recording / dream_butterfly / song_form / long_song）同步改为点击“.mode-card / 说出你的想法”并断言 `.mode-card` 只有 1 个；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_core_journey`、`e2e_transcription` 通过。
+
+### 2026-12-17 学习面板改版：以音轨编辑/听原曲/听输出为主 + 侧边 AI 教练交流
+
+- `demo.js` `renderLearn` 重构为工作区导向：
+  - 中间主区：紧凑课程标题/一行 why → **听感对比栏**（`.learn-audio-bar`：`▶ 听原曲` 播放本课教学资产或预置参考片段、`▶ 听输出` 循环播放当前 8 小节工程输出、`⏹ 停止`）→ **音轨编辑主工作区**（`renderProjectStrip` 直接置于听感栏下方，不再被大段文字压到页面深处）→ 保存草稿/完成本课按钮。
+  - 文字内容收进默认折叠的 `.learn-more-details`（本课技法卡、步骤、四步协议 `.lesson-protocol`、扒谱学习计划卡、聆听任务/参考说明、练习清单 `.practice-box`），保留测试与按需查看，不再首屏堆满文案；删除旧的 `.learn-path-guide` 与独立 fragment 卡片。
+  - 右侧 `.learn-coach.coach-chat` 由静态提示升级为可交流的 AI 教练：初始/反馈消息 + `.coach-thread` 对话线程 + 快捷问题（我现在该做什么 / 帮我检查当前工程问题 / 给我一个最小改动建议）+ `.coach-input` + `.coach-send`；`runCoachQuery` 复用 `makeAgentContext` + `AGENT_TOOLS` + `AGENT_ORCHESTRATOR`（LLM 可用时走只读 LLM，否则规则调度），附带当前工程检查摘要，消息线程按 lessonId 存内存（不写 localStorage）。
+  - CSS：`.learn-grid` 在 ≤1100px 仍保持“课程列表 / 工作区 / AI 教练”三列（180px / 1fr / 250px），≤820px 才单列；新增听感栏、折叠说明、教练线程/输入框样式。
+  - 工程 meta 中音频来源标签由“音频转写”改为“音频起点”。
+- 测试：`e2e_learning_path.py` 增加学习页布局校验（听原曲/听输出按钮、音轨工作区、折叠说明、AI 教练输入框）并实际点击快捷问题验证教练回复；`e2e_smoke.py` 改为校验“▶ 听原曲”按钮；`npm test`、`npm run check`、`e2e_learning_path`、`e2e_smoke`、`e2e_core_journey`、`e2e_love_song`、`e2e_dream_butterfly` 通过。

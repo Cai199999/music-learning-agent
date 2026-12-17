@@ -121,6 +121,9 @@
   let earCurrentQuestion = null;
   // 学习面板里“调整感受”的临时草稿（不持久化；只针对当前路线）
   let adjustState = null;
+  // 学习面板 AI 教练对话线程（按 lessonId 存内存，不写 localStorage）
+  const coachThreads = {};
+  let coachLoadingLessonId = '';
   // Phase B：混音诊断结果（按工程 id 临时保存在内存）与电平表定时器
   let mixDiagnosisState = null;
   let mixMeterTimer = null;
@@ -4049,7 +4052,6 @@
     bar.appendChild(fill);
     progress.append(bar, el('span', '', context.completed.length + ' / ' + context.lessons.length));
     outline.appendChild(progress);
-
     context.lessons.forEach(function (item) {
       const done = context.completed.indexOf(item.id) !== -1;
       const active = item.id === lesson.id;
@@ -4061,15 +4063,19 @@
       outline.appendChild(button);
     });
 
-    const stage = el('section', 'demo-card learn-stage');
-    stage.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? '学习计划' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
-    stage.appendChild(el('h2', '', lesson.title));
-    stage.appendChild(el('p', 'demo-muted', lesson.why));
+    const stage = el('section', 'demo-card learn-stage learn-workspace');
+    const headRow = el('div', 'learn-workspace-head');
+    const headText = el('div');
+    headText.appendChild(el('div', 'learn-kicker', (context.type === 'route' ? '学习计划' : '系统路线') + ' · 第 ' + lesson.order + ' 课'));
+    headText.appendChild(el('h2', '', lesson.title));
+    headText.appendChild(el('p', 'demo-muted learn-why', lesson.why));
+    headRow.appendChild(headText);
+    stage.appendChild(headRow);
     if (context.type === 'route') {
       if (adjustState && adjustState.routeId !== context.route.id) adjustState = null;
       const intentRow = el('div', 'learn-intent-row');
       intentRow.appendChild(el('div', 'learn-intent', context.route.summary));
-      const adjustToggle = el('button', 'ghost small adjust-toggle', adjustState ? '收起调整' : '写着写着发现不是这个感受？');
+      const adjustToggle = el('button', 'ghost small adjust-toggle', adjustState ? '收起调整' : '调整感受');
       adjustToggle.type = 'button';
       adjustToggle.addEventListener('click', function () {
         if (adjustState) {
@@ -4087,97 +4093,58 @@
       intentRow.appendChild(adjustToggle);
       stage.appendChild(intentRow);
       if (adjustState) stage.appendChild(renderAdjustPanel(context.route));
-    } else {
-      stage.appendChild(el('div', 'learn-intent', '系统学习：先把“感受 → 技法 → 使用技法”练成习惯。'));
     }
 
-    const techs = el('div', 'tech-cards');
-    lesson.techniques.forEach(function (tech) {
-      const card = el('div', 'tech-card');
-      card.appendChild(el('h4', '', tech.name));
-      card.appendChild(el('p', '', tech.why + ' · ' + tech.use));
-      techs.appendChild(card);
-    });
-    stage.appendChild(techs);
-
-    if (lesson.steps && lesson.steps.length) {
-      const stepsBox = el('div', 'lesson-steps');
-      stepsBox.appendChild(el('h4', '', '本课 ' + lesson.steps.length + ' 步'));
-      const ol = document.createElement('ol');
-      lesson.steps.forEach(function (stepText) {
-        ol.appendChild(el('li', '', stepText));
-      });
-      stepsBox.appendChild(ol);
-      if (lesson.successCriteria) {
-        stepsBox.appendChild(el('p', 'lesson-criteria', '完成标准：' + lesson.successCriteria));
-      }
-      stage.appendChild(stepsBox);
-    }
-
-    const protocolBox = renderLessonProtocol(lesson);
-    if (protocolBox) stage.appendChild(protocolBox);
-
-    if (AGENT_TOOLS) {
-      const planRoute = context.type === 'route' ? context.route : (state.planner && state.planner.route && state.planner.route.sourceText ? state.planner.route : null);
-      const learnPlan = buildInspirationTranscriptionPlanFor(planRoute, lesson);
-      const learnPlanCard = renderTranscriptionLearningPlanCard(learnPlan, {
-        heading: context.type === 'route' ? '本路线的扒谱学习计划（按灵感匹配参考乐段）' : '本课推荐扒谱练习（参考乐段）'
-      });
-      if (learnPlanCard) stage.appendChild(learnPlanCard);
-    }
-
-    // 学习路径提示：让用户知道本页从上到下的操作顺序与速跳入口
-    const learnGuide = el('div', 'learn-path-guide');
-    learnGuide.appendChild(el('p', 'demo-fine', '本页路径：① 听示例片段 → ② 在下方“当前工程（8 小节实验室）”从上到下动手（编曲 → 歌词 → 录音/音频轨 → 调音台混音 → 母带）→ ③ 点“完成本课”进入下一关。每课只改一个变量。'));
-    const jumps = el('div', 'learn-path-jumps');
-    [
-      ['跳到 8 小节实验室', '.project-strip'],
-      ['歌词与词曲对位', '.project-lyrics'],
-      ['录音 / 导入音频轨', '.project-audio-tracks'],
-      ['调音台 / 混音诊断', '.project-mix'],
-      ['母带 / 响度 / 导出', '.project-mastering']
-    ].forEach(function (pair) {
-      const btn = el('button', 'ghost small', pair[0]);
-      btn.type = 'button';
-      btn.addEventListener('click', function () {
-        const target = document.querySelector(pair[1]);
-        if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else toast('这一课还没有这个区域，继续往下看');
-      });
-      jumps.appendChild(btn);
-    });
-    learnGuide.appendChild(jumps);
-    stage.appendChild(learnGuide);
-
-    const fragment = el('div', 'fragment');
-    const fragmentBody = el('div');
-    fragmentBody.appendChild(el('h4', '', lesson.reference.title));
-    fragmentBody.appendChild(el('p', '', lesson.reference.annotation + '（免费示例片段，Demo 占位）'));
-    if (lesson.listeningPrompt) {
-      fragmentBody.appendChild(el('p', 'lesson-listening', '聆听任务：' + lesson.listeningPrompt));
-    }
-    fragment.appendChild(fragmentBody);
-    const playFrag = el('button', 'primary small', '播放片段');
-    playFrag.type = 'button';
-    playFrag.addEventListener('click', function () {
-      audio.playLoop(lesson.reference.config);
-      toast('播放预置示例片段，不是 AI 生成');
-    });
-    const stopFrag = el('button', 'ghost small', '停止');
-    stopFrag.type = 'button';
-    stopFrag.addEventListener('click', function () { audio.stop(); });
-    fragment.append(playFrag, stopFrag);
+    // 核心听感区：以听原曲 / 听输出 / 停止为主
+    const project = getProject();
     const lessonAsset = ASSET_CATALOG.assetForLesson(lesson.id, TEACHING_ASSETS);
-    if (lessonAsset) {
-      fragmentBody.appendChild(el('p', 'demo-fine', '资产库聆听片段：' + ASSET_CATALOG.lessonAssetLine(lessonAsset)));
-      const playAsset = el('button', 'ghost small', '播放资产库片段');
-      playAsset.type = 'button';
-      playAsset.addEventListener('click', function () { playAssetClip(lessonAsset); });
-      fragment.appendChild(playAsset);
-    }
-    stage.appendChild(fragment);
+    const audioBar = el('div', 'learn-audio-bar');
+    const audioMeta = el('div', 'learn-audio-meta');
+    audioMeta.appendChild(el('strong', '', '听感对比'));
+    audioMeta.appendChild(el('span', 'demo-fine', '原曲：' + (lessonAsset ? lessonAsset.title : lesson.reference.title)));
+    audioBar.appendChild(audioMeta);
+    const audioActions = el('div', 'learn-audio-actions');
+    const listenOriginal = el('button', 'primary small learn-listen-original', '▶ 听原曲');
+    listenOriginal.type = 'button';
+    listenOriginal.title = lessonAsset ? '播放本课平台教学示例片段' : '播放本课原曲示例（预置合成片段）';
+    listenOriginal.addEventListener('click', function () {
+      stopAssetClip();
+      audio.stop();
+      audio.stopMetronome();
+      audio.stopTapTask();
+      if (lessonAsset) {
+        playAssetClip(lessonAsset);
+      } else {
+        audio.playLoop(lesson.reference.config);
+        logEvent('teaching_asset_played', {
+          input: { lessonId: lesson.id, source: 'lesson_reference', title: lesson.reference.title },
+          output: { tempo: lesson.reference.config.tempo, bars: lesson.reference.config.bars }
+        });
+        toast('播放原曲示例片段（点“停止”结束）');
+      }
+    });
+    const listenOutput = el('button', 'primary small learn-listen-output', '▶ 听输出');
+    listenOutput.type = 'button';
+    listenOutput.title = '播放当前 8 小节工程输出（含你的轨道编辑与混音设置）';
+    listenOutput.addEventListener('click', function () {
+      stopAssetClip();
+      triggerProjectPlay(getProject(), true);
+      toast('循环播放当前输出（点“停止”结束）');
+    });
+    const stopAudio = el('button', 'ghost small learn-audio-stop', '⏹ 停止');
+    stopAudio.type = 'button';
+    stopAudio.addEventListener('click', function () {
+      audio.stop();
+      audio.stopMetronome();
+      stopAssetClip();
+      stopTimelinePlayhead(getProject());
+      toast('已停止播放');
+    });
+    audioActions.append(listenOriginal, listenOutput, stopAudio);
+    audioBar.appendChild(audioActions);
+    stage.appendChild(audioBar);
 
-    stage.appendChild(renderPractice(lesson));
+    // 主工作区：音轨编辑（8 小节实验室工程）
     stage.appendChild(renderProjectStrip(lesson, context));
 
     const actions = el('div', 'learn-actions');
@@ -4190,12 +4157,12 @@
     const complete = el('button', 'primary', context.completed.indexOf(lesson.id) !== -1 ? '已完成，进入下一课' : '完成本课');
     complete.type = 'button';
     complete.addEventListener('click', function () {
-      const project = getProject();
-      const warning = DEMO.projectCompletionWarning(project);
+      const currentProject = getProject();
+      const warning = DEMO.projectCompletionWarning(currentProject);
       if (warning) {
         const confirmed = window.confirm('工程检查还有提示：\n' + warning.message + '\n\n可以点“取消”先在工程里修改；点“确定”仍然完成本课。');
         logEvent('completion_warning_prompted', {
-          input: { lessonId: lesson.id, title: lesson.title, projectId: project.id, issues: warning.issues || [], message: warning.message },
+          input: { lessonId: lesson.id, title: lesson.title, projectId: currentProject.id, issues: warning.issues || [], message: warning.message },
           output: { confirmed: confirmed }
         });
         if (!confirmed) {
@@ -4213,24 +4180,214 @@
     actions.append(saveWorkBtn, complete);
     stage.appendChild(actions);
 
-    const coach = el('aside', 'demo-card learn-coach');
-    coach.appendChild(el('h2', '', 'AI 教练'));
+    // 文字/步骤/四步协议/清单等收进折叠区，默认不占满主视野
+    const details = document.createElement('details');
+    details.className = 'learn-more-details';
+    const summaryNode = document.createElement('summary');
+    summaryNode.textContent = '本课说明与练习清单（点击展开，不打扰音轨编辑）';
+    details.appendChild(summaryNode);
+    const techs = el('div', 'tech-cards');
+    (lesson.techniques || []).forEach(function (tech) {
+      const card = el('div', 'tech-card');
+      card.appendChild(el('h4', '', tech.name));
+      card.appendChild(el('p', '', tech.why + ' · ' + tech.use));
+      techs.appendChild(card);
+    });
+    if (techs.children.length) details.appendChild(techs);
+    if (lesson.steps && lesson.steps.length) {
+      const stepsBox = el('div', 'lesson-steps');
+      stepsBox.appendChild(el('h4', '', '本课 ' + lesson.steps.length + ' 步'));
+      const ol = document.createElement('ol');
+      lesson.steps.forEach(function (stepText) { ol.appendChild(el('li', '', stepText)); });
+      stepsBox.appendChild(ol);
+      if (lesson.successCriteria) stepsBox.appendChild(el('p', 'lesson-criteria', '完成标准：' + lesson.successCriteria));
+      details.appendChild(stepsBox);
+    }
+    const protocolBox = renderLessonProtocol(lesson);
+    if (protocolBox) details.appendChild(protocolBox);
+    if (AGENT_TOOLS) {
+      const planRoute = context.type === 'route' ? context.route : (state.planner && state.planner.route && state.planner.route.sourceText ? state.planner.route : null);
+      const learnPlan = buildInspirationTranscriptionPlanFor(planRoute, lesson);
+      const learnPlanCard = renderTranscriptionLearningPlanCard(learnPlan, {
+        heading: context.type === 'route' ? '本路线的扒谱学习计划（按灵感匹配参考乐段）' : '本课推荐扒谱练习（参考乐段）'
+      });
+      if (learnPlanCard) details.appendChild(learnPlanCard);
+    }
+    if (lesson.listeningPrompt || lesson.reference) {
+      const refLine = el('p', 'demo-fine lesson-listening-line',
+        (lesson.listeningPrompt ? '聆听任务：' + lesson.listeningPrompt + ' · ' : '') +
+        '原曲示例：' + lesson.reference.title + '（' + lesson.reference.annotation + '）');
+      details.appendChild(refLine);
+    }
+    details.appendChild(renderPractice(lesson));
+    stage.appendChild(details);
+
+    const coach = renderLearnCoachPanel(lesson, context);
+
+    grid.append(outline, stage, coach);
+    root.appendChild(grid);
+  }
+
+  function getCoachThread(lessonId) {
+    if (!coachThreads[lessonId]) coachThreads[lessonId] = [];
+    return coachThreads[lessonId];
+  }
+
+  function runCoachQuery(lesson, context, query) {
+    const text = String(query || '').trim();
+    if (!text) {
+      toast('先写下你想问教练的问题');
+      return;
+    }
+    if (!lesson || coachLoadingLessonId === lesson.id) return;
+    const thread = getCoachThread(lesson.id);
+    thread.push({ role: 'user', text: text });
+    coachLoadingLessonId = lesson.id;
+    renderActive();
+
+    let project = null;
+    let projectCheck = null;
+    try {
+      project = getProject();
+      projectCheck = DEMO.analyzeProject(project);
+    } catch (err) {
+      project = null;
+    }
+    const checkLine = projectCheck && projectCheck.message ? '当前工程检查：' + projectCheck.message : '';
+    function finish(replyText, steps, sourceLabel) {
+      thread.push({ role: 'coach', text: replyText, steps: Array.isArray(steps) ? steps.slice(0, 3) : [], source: sourceLabel || '' });
+      if (coachLoadingLessonId === lesson.id) coachLoadingLessonId = '';
+      renderActive();
+    }
+    function localFallback(extra) {
+      const base = '先点“听原曲”，再在音轨区只改一个变量，然后点“听输出”对比；有差异就再改一轮。';
+      finish([base, checkLine, extra].filter(Boolean).join(' '), [], '本地规则');
+    }
+    if (!AGENT_TOOLS || !AGENT_ORCHESTRATOR || !AGENT_CONTRACT) {
+      localFallback();
+      return;
+    }
+    const route = context.type === 'route' ? context.route : null;
+    const ctx = makeAgentContext({ route: route, lesson: lesson });
+    const tools = AGENT_TOOLS.createAgentTools(ctx);
+    const summaryParts = [];
+    const baseSummary = buildAgentContextSummary(null, ctx);
+    if (baseSummary) summaryParts.push(baseSummary);
+    if (project) {
+      summaryParts.push('当前课程：' + lesson.title + '；工程：' + project.bars + ' 小节 / ' + project.tempo + ' BPM / 旋律 ' +
+        project.tracks.melody.length + ' 音 / 歌词 ' + ((project.lyrics && project.lyrics.lines) ? project.lyrics.lines.length : 0) +
+        ' 句 / 音频轨 ' + (project.audioTracks || []).length + ' 条');
+    }
+    if (checkLine) summaryParts.push(checkLine);
+    const contextSummary = summaryParts.join('；');
+    const useLlm = !!(llmStatus.available && LLM_CLIENT);
+    const callLlm = useLlm ? function (prompt) {
+      return LLM_CLIENT.callChat(prompt, {
+        endpoint: '/api/llm/chat',
+        model: llmStatus.model || 'deepseek-chat',
+        timeoutMs: 25000
+      });
+    } : null;
+    logEvent('agent_run_started', {
+      input: { query: text, llmAvailable: useLlm, lessonId: lesson.id, mode: 'coach' },
+      output: {}
+    });
+    AGENT_ORCHESTRATOR.run(text, {
+      tools: tools,
+      context: ctx,
+      contextSummary: contextSummary,
+      llmAvailable: useLlm,
+      callLlm: callLlm,
+      onToolCall: function (entry) {
+        logEvent('agent_tool_called', {
+          input: { tool: entry.tool, args: entry.args || {}, mode: 'coach' },
+          output: entry.ok ? { ok: true, summary: summarizeAgentToolResult(entry.tool, entry.result) } : { ok: false, error: entry.error || '' }
+        });
+      }
+    }).then(function (run) {
+      const answer = run.answer || {};
+      let reply = (answer.headline ? answer.headline + '：' : '') + (answer.explanation || '');
+      if (!reply) reply = '先听原曲，再只改一个变量，并对比听输出。';
+      if (checkLine && /检查|问题|诊断|建议|改什么|哪里/.test(text)) reply += ' ' + checkLine;
+      logEvent('agent_run_completed', {
+        input: { query: text, llmRequested: run.llmRequested, mode: 'coach', lessonId: lesson.id },
+        output: {
+          source: run.source,
+          answerSource: run.answerSource,
+          tools: (run.toolResults || []).map(function (r) { return { tool: r.tool, ok: r.ok }; }),
+          errors: (run.errors || []).slice(0, 4),
+          headline: answer.headline || ''
+        }
+      });
+      finish(reply, answer.practiceSteps || [], run.answerSource === 'llm' ? 'AI 只读' : '规则调度');
+    }).catch(function (err) {
+      const message = err && err.message ? err.message : String(err);
+      logEvent('agent_run_failed', { input: { query: text, mode: 'coach' }, output: { error: message } });
+      finish('教练暂时不可用：' + message + '。' + checkLine, [], '错误回退');
+    });
+  }
+
+  function renderLearnCoachPanel(lesson, context) {
+    const coach = el('aside', 'demo-card learn-coach coach-chat');
+    const head = el('div', 'coach-head');
+    head.appendChild(el('h2', '', 'AI 辅助教练'));
+    head.appendChild(el('span', 'demo-fine', '只读交流 · 可问当前工程与练习'));
+    coach.appendChild(head);
     const feedback = state.feedback.filter(function (f) {
       return f.lessonId === lesson.id && (context.type === 'system' ? !f.routeId : f.routeId === context.route.id);
     })[0];
     if (feedback) {
       coach.appendChild(coachMessage(feedback.level, '反馈', feedback.message));
-    } else {
-      coach.appendChild(coachMessage('', '先做一步', practicePrompt(lesson.type)));
     }
-    coach.appendChild(coachMessage('', '本课产出', lesson.outcome));
-    const note = el('div', 'coach-note');
-    note.appendChild(el('strong', '', '边界'));
-    note.appendChild(document.createTextNode('：AI 只指出问题、给候选；不写音符、不生成音频。所有决定由你做。'));
-    coach.appendChild(note);
-
-    grid.append(outline, stage, coach);
-    root.appendChild(grid);
+    if (!getCoachThread(lesson.id).length) {
+      coach.appendChild(coachMessage('', '教练', '先点“听原曲”，再在左侧音轨区只改一个变量，点“听输出”对比；可以直接问我：这步怎么做 / 当前工程哪里有问题。'));
+    }
+    const thread = getCoachThread(lesson.id);
+    const threadBox = el('div', 'coach-thread');
+    thread.slice(-8).forEach(function (msg) {
+      const box = el('div', 'coach-msg ' + (msg.role === 'user' ? 'user' : 'coach') + ((msg.role === 'coach' && msg.source === 'AI 只读') ? ' ai' : ''));
+      box.appendChild(el('span', 'coach-label', msg.role === 'user' ? '我' : ('教练 · ' + (msg.source || '辅助'))));
+      box.appendChild(document.createTextNode(msg.text));
+      if (msg.steps && msg.steps.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'coach-steps';
+        msg.steps.forEach(function (step) { ul.appendChild(el('li', '', step)); });
+        box.appendChild(ul);
+      }
+      threadBox.appendChild(box);
+    });
+    if (coachLoadingLessonId === lesson.id) {
+      threadBox.appendChild(el('p', 'demo-fine coach-loading', '教练思考中…'));
+    }
+    coach.appendChild(threadBox);
+    const quickRow = el('div', 'coach-quick-row');
+    ['我现在该做什么？', '帮我检查当前工程问题', '给我一个最小改动建议'].forEach(function (q) {
+      const chip = el('button', 'candidate-chip coach-quick-btn', q);
+      chip.type = 'button';
+      chip.disabled = coachLoadingLessonId === lesson.id;
+      chip.addEventListener('click', function () { runCoachQuery(lesson, context, q); });
+      quickRow.appendChild(chip);
+    });
+    coach.appendChild(quickRow);
+    const inputRow = el('div', 'coach-input-row');
+    const input = document.createElement('textarea');
+    input.className = 'coach-input';
+    input.rows = 2;
+    input.placeholder = '问教练：这一步怎么做？当前工程哪里需要改？';
+    input.disabled = coachLoadingLessonId === lesson.id;
+    inputRow.appendChild(input);
+    const sendBtn = el('button', 'primary small coach-send', coachLoadingLessonId === lesson.id ? '思考中…' : '发送');
+    sendBtn.type = 'button';
+    sendBtn.disabled = coachLoadingLessonId === lesson.id;
+    sendBtn.addEventListener('click', function () {
+      const value = input.value;
+      input.value = '';
+      runCoachQuery(lesson, context, value);
+    });
+    inputRow.appendChild(sendBtn);
+    coach.appendChild(inputRow);
+    coach.appendChild(el('p', 'demo-fine coach-boundary', 'AI 只给只读建议，不写音符、不生成音频；所有决定由你做。'));
+    return coach;
   }
 
   // 学习中途重选感受：可以多选、可以说“说不清”，也可以换一句话重新识别。
@@ -6296,7 +6453,7 @@
     meta.appendChild(el('span', '', DEMO.scaleDisplayLabel(project.key)));
     meta.appendChild(el('span', '', project.tracks.melody.length + ' 个旋律音'));
     meta.appendChild(el('span', '', (project.lyrics && project.lyrics.lines ? project.lyrics.lines.length : 0) + ' 句词'));
-    if (project.source === 'audio') meta.appendChild(el('span', '', '音频转写'));
+    if (project.source === 'audio') meta.appendChild(el('span', '', '音频起点'));
     head.appendChild(meta);
     strip.appendChild(head);
     strip.appendChild(el('p', 'demo-fine project-guide', '8 小节实验室从上到下：编曲与乐段 → 歌词与词曲对位 → 录音/音频轨 → 调音台（EQ/压缩/发送/混音诊断）→ 母带（限制器/响度/成品 WAV/DAW 交接包）；底部是播放、检查与导出按钮。'));

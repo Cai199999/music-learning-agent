@@ -164,8 +164,8 @@ return {
         if project["chords"] != ["Am", "F", "Dm", "Em", "Am", "F", "Dm", "Em"]:
             raise AssertionError("音频工程应使用默认和弦骨架而非 AI 扒谱和弦排列: %r" % (project["chords"],))
         results["project_prefill"] = project
-        if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '播放资产库片段');"):
-            raise AssertionError("课程页缺少资产库聆听片段按钮")
+        if not sync("return !!Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '▶ 听原曲');"):
+            raise AssertionError("课程页缺少“听原曲”按钮")
 
         # 2. 编辑旋律 + 套用常见进行
         sync("""
