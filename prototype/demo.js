@@ -1417,7 +1417,6 @@
     if (state.activeRouteId) {
       route = routes.filter(function (r) { return r && r.id === state.activeRouteId; })[0] || null;
     }
-    if (!route && state.planner && state.planner.route) route = state.planner.route;
     if (!route && routes.length) route = routes[routes.length - 1];
     if (route) return { type: 'route', route: route };
     if (state.system && ((state.system.active) || (Array.isArray(state.system.completed) && state.system.completed.length))) {
@@ -1459,11 +1458,17 @@
       const empty = el('section', 'demo-card learning-empty');
       empty.appendChild(el('span', 'eyebrow', '学习中心'));
       empty.appendChild(el('h2', '', '还没有学习计划'));
-      empty.appendChild(el('p', 'demo-muted', '点击“开始规划”，到“从这里开始”说出你想表达的内容或想要的声音，生成一条学习计划；生成后会在这里显示计划、掌握度、下一步推荐与作品里程碑。'));
+      empty.appendChild(el('p', 'demo-muted', '学习计划不会自动添加：只有你在“从这里开始”确认 AI/规则规划结果并添加，或主动选择课程后，计划才会出现在这里。点击“开始规划”去生成一条学习计划。'));
+      const emptyActions = el('div', 'learning-plan-actions');
       const startBtn = el('button', 'primary learning-empty-start', '开始规划');
       startBtn.type = 'button';
       startBtn.addEventListener('click', function () { openPlannerStart(); });
-      empty.appendChild(startBtn);
+      emptyActions.appendChild(startBtn);
+      const coursesBtn = el('button', 'ghost small learning-empty-courses', '去课程中心选课');
+      coursesBtn.type = 'button';
+      coursesBtn.addEventListener('click', function () { showView('courses'); });
+      emptyActions.appendChild(coursesBtn);
+      empty.appendChild(emptyActions);
       empty.appendChild(el('p', 'demo-fine learning-empty-agent-note', '后续接入的规划 Agent 会根据你的学习进度与反馈修改这里的学习计划。'));
       root.appendChild(empty);
       return;
@@ -4053,16 +4058,18 @@
     });
     card.appendChild(list);
 
-    card.appendChild(el('p', 'demo-fine planner-plan-agent-note', '这份学习计划会保存到学习中心；后续接入的规划 Agent 可根据你的掌握度与学习反馈修改它。'));
+    card.appendChild(el('p', 'demo-fine planner-plan-agent-note', '计划预览（尚未添加）：确认后才会进入学习中心，不会自动添加；后续接入的规划 Agent 可根据你的掌握度与学习反馈修改这份计划。'));
     const footer = el('div', 'planner-footer');
-    const saveBtn = el('button', 'ghost', '保存学习计划到学习中心');
+    const saveBtn = el('button', 'primary planner-save-plan', '确认并添加到学习中心');
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', function () {
       saveRoute(route);
-      toast('学习计划已保存到学习中心');
+      state.activeRouteId = route.id;
       save();
+      showView('center');
+      toast('学习计划已添加到学习中心');
     });
-    const start = el('button', 'primary', '开始第一课');
+    const start = el('button', 'ghost', '开始第一课');
     start.type = 'button';
     start.addEventListener('click', function () {
       saveRoute(route);

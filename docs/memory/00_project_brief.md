@@ -1334,3 +1334,10 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：从这里开始页面顺序改为 **页面标题与步骤条 → 紧凑新手 4 步引导 → 紧凑探索与即兴 4EX → 入口卡片（3 种起点 + 折叠案例库）**；标题说明压缩为一行；新手引导去掉大标题/长说明与重复平台介绍，4 步卡片缩短描述、缩小间距；探索卡去掉大标题/长段落，只保留标题条、音块、状态与操作；歌曲/平台学习案例收进默认折叠 `<details class="case-library-details">`（`summary` 显示数量）。
 - `demo.css`：新增 `.starter-guide-compact` / `.explore-card-compact` / `.case-library-details` 紧凑样式与窄屏两列回退。
 - 测试：`e2e_learning_path.py` 适配新顺序校验（标题为首块、引导/探索位于入口卡片之前）；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey`、`e2e_love_song` 通过。
+
+### 2026-12-17 学习计划只允许显式确认/添加，修复预览/案例自动出现计划
+
+- 问题：学习中心计划解析曾把 `state.planner.route`（从这里开始的计划预览，如点过方大同案例/分析后尚未确认）当作已有计划，导致未确认的内容自动出现在学习中心。
+- 修复 `resolveLearningCenterPlan()`：只承认已保存到 `state.routes` 的计划（用户点击“确认并添加到学习中心”/“开始第一课”/路线课程）或用户主动开始的系统课程（`state.system.active/completed`），不再把 `planner.route` 预览当作学习计划。
+- `demo.js`：路线页文案改为“计划预览（尚未添加）”；保存按钮改为 primary `.planner-save-plan`“确认并添加到学习中心”，点击后保存路线、设为 activeRouteId 并跳转学习中心；空状态说明改为“学习计划不会自动添加”，新增“去课程中心选课”入口 `.learning-empty-courses`。
+- 测试：`e2e_learning_path.py` 增加校验——生成计划预览后回学习中心仍为空、不出现计划卡；回到从这里开始点击 `.planner-save-plan` 后才出现计划卡与规划 Agent 提示、routes=1；`npm test`、`npm run check`、`e2e:learning`、`e2e_core_journey` 通过。

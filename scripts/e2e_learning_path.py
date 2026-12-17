@@ -142,8 +142,37 @@ btn.click();
 return true;
 """)
         time.sleep(0.4)
+        # 计划预览不会自动加入学习中心
         sync("document.querySelector('.demo-nav-btn[data-view=\"center\"]').click(); return true;")
         time.sleep(0.4)
+        preview_center = sync("""
+return {
+  hasEmpty: !!document.querySelector('#view-center .learning-empty'),
+  hasPlanCard: !!document.querySelector('#view-center .learning-plan-card'),
+  errors: window.__errors || []
+};
+""")
+        if not (preview_center["hasEmpty"] and not preview_center["hasPlanCard"] and not preview_center["errors"]):
+            raise AssertionError("未确认的学习计划不应自动进入学习中心: %r" % (preview_center,))
+        # 回到从这里开始，由用户显式确认添加到学习中心
+        sync("document.querySelector('.demo-nav-btn[data-view=\"planner\"]').click(); return true;")
+        time.sleep(0.4)
+        sync("document.querySelector('.planner-save-plan').click(); return true;")
+        time.sleep(0.5)
+        saved_center = sync("""
+const raw = JSON.parse(localStorage.getItem('music-expression-demo-v1') || '{}');
+const st = raw && raw.state ? raw.state : raw;
+return {
+  view: st.view,
+  hasPlanCard: !!document.querySelector('#view-center .learning-plan-card'),
+  hasAgentNote: !!document.querySelector('#view-center .learning-plan-agent'),
+  routes: (st.routes || []).length,
+  errors: window.__errors || []
+};
+""")
+        if not (saved_center["view"] == "center" and saved_center["hasPlanCard"] and saved_center["hasAgentNote"]
+                and saved_center["routes"] == 1 and not saved_center["errors"]):
+            raise AssertionError("确认添加学习计划异常: %r" % (saved_center,))
 
         initial = sync("""
 const panel = document.querySelector('.learning-path');
