@@ -1427,3 +1427,8 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - `demo.js`：移除 `renderProjectFormPlanner` 与 `applyProjectSongForm` UI 逻辑及工程条调用（曲式模型 `song-form-model.js`/`DEMO.applySongForm` 保留供底层数据/学习里程碑兼容，但界面不再显示曲式规划器与能量曲线）；乐段与配器区块包进默认折叠的 `<details class="project-arrange-details">`（摘要“乐段与配器（高级设置：速度/调性/小节数/乐段/音色/鼓组）”），不再占用普通 8 小节迭代首屏。
 - 脚本/测试：删除 `scripts/e2e_song_form_work.py` 并移除 `package.json` 的 `e2e:song-form`；`e2e_long_song_pipeline.py` 改为通过工程总小节数输入扩展到 64 小节（断言 3 乐段/4 旋律音/长曲混音母带 WAV/DAW 链路）；`docs/research/competitor-research-2026-12-17.md` 新增竞品调研；`npm test`、`npm run check`、`e2e_core_journey`、`e2e_learning_path`、`e2e_smoke`、`e2e_long_song_pipeline` 通过。
 - 文档：README 删除曲式规划器 E2E/功能描述并加入竞品调研链接；`docs/memory/00_project_brief.md` 记录变更。
+
+### 2026-12-17 明确平台差异化：不是 AI 生成音乐，而是轻量零基础音乐教学与日常素养培养
+
+- 用户明确核心差异化：平台不是 AI 生成音乐平台，而是**轻量化的零基础音乐教学平台**，将**音乐学习与音乐素养培养（听辨、节奏、和声、表达、创作习惯）融入日常**。
+- 同步更新 `docs/theory/06_platform_positioning_v1.md`（一页结论/Why/变更记录新增差异化对比表：vs 生成式 AI、vs 乐器陪练、vs 乐理工具、vs 云 DAW）、`docs/research/competitor-research-2026-12-17.md`（定位基准与结论新增“轻量日常化”判断及日常化产品建议）、`README.md` 顶部定位与 `docs/memory/session-handoff.md`。
