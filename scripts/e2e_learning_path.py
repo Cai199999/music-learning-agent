@@ -131,6 +131,27 @@ return {
                 and "学习计划" in blocked_lesson["toast"] and not blocked_lesson["errors"]):
             raise AssertionError("未确认计划时“开始第一课”不应直接跳转课程: %r" % (blocked_lesson,))
 
+        # 个人中心 4EX 阶段条：没有确认计划/课程进度时，探索不应被打勾
+        sync("document.querySelector('.demo-nav-btn[data-view=\"personal\"]').click(); return true;")
+        time.sleep(0.4)
+        four_ex = sync("""
+const steps = Array.from(document.querySelectorAll('.four-ex-step'));
+return {
+  count: steps.length,
+  firstClass: steps[0] ? steps[0].className : '',
+  firstLabel: steps[0] ? (steps[0].querySelector('b') || {}).textContent || '' : '',
+  firstNum: steps[0] ? (steps[0].querySelector('.four-ex-num') || {}).textContent || '' : '',
+  activeLabel: (document.querySelector('.four-ex-step.active b') || {}).textContent || '',
+  errors: window.__errors || []
+};
+""")
+        if not (four_ex["count"] == 4 and four_ex["firstLabel"] == "探索"
+                and "done" not in four_ex["firstClass"] and four_ex["firstNum"] == "1"
+                and four_ex["activeLabel"] == "探索" and not four_ex["errors"]):
+            raise AssertionError("无学习进度时 4EX 不应把探索标记为已完成: %r" % (four_ex,))
+        sync("document.querySelector('.demo-nav-btn[data-view=\"planner\"]').click(); return true;")
+        time.sleep(0.4)
+
         # 通过真实 UI 生成一条学习计划，再回到学习中心
         sync("""
 const card = Array.from(document.querySelectorAll('#view-planner .mode-card')).find(x => x.textContent.includes('我想表达一件事'));

@@ -1353,3 +1353,9 @@ AI 规划时先问“你要做到什么程度”，再选轨道：
 - 问题：从这里开始顶部新手引导第 3 步“③ 开始第一课”原先直接 `openSystemLesson(SYSTEM_IDS[0])`，用户尚未规划/确认学习计划就被带入系统课程。
 - 修复：点击第 3 步先检查 `resolveLearningCenterPlan()`；没有已确认学习计划时滚动到入口卡片并提示“还没有确认的学习计划：先在上面选一个起点生成并确认学习计划，再开始第一课”，不写 `activeLessonId`/不记 `lesson_opened`；已有确认计划时继续该计划当前/第一节课程。
 - 测试：`e2e_learning_path.py` 新增校验——未确认计划点击第 3 个引导按钮仍停留在从这里开始第 1 步、无 activeLessonId、无 lesson_opened 事件、出现提示；`npm test`、`npm run check`、`e2e:learning` 通过。
+
+### 2026-12-17 修复个人中心 4EX 阶段条“探索”无故打勾
+
+- 问题：个人中心 4EX 阶段条（探索/练习/实验/展示）把 `state.planner.route`、`state.planner.step > 1`、旧 `state.routes` 与仅打开的 `activeLessonId` 当作已进入“练习”，导致用户尚未规划/学习时“探索”被打勾、练习高亮。
+- 修复 `currentFourExInfo()`：`hasRoute` 仅认已确认添加的计划（`state.routes` 中 `addedToCenter`）；`hasLessons` 仅认 `system.completed`、路线 progress.completed 或 `lesson_completed` 事件，不再把仅打开课程/预览算作学习；无进度时阶段条停留在第 1 步“探索”（高亮但不打勾）。
+- 测试：`e2e_learning_path.py` 新增校验空状态个人中心 4EX 首个“探索”无 done 类、序号为 1、当前高亮为探索；`npm test`、`npm run check`、`e2e:learning` 通过。

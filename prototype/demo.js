@@ -8976,18 +8976,22 @@
   }
 
   function currentFourExInfo() {
-    const hasProjectWork = Object.keys(state.projects || {}).some(function (key) {
-      const project = state.projects[key];
+    const projects = state.projects || {};
+    const routes = Array.isArray(state.routes) ? state.routes : [];
+    const confirmedRoutes = routes.filter(function (r) { return r && r.addedToCenter; });
+    const hasProjectWork = Object.keys(projects).some(function (key) {
+      const project = projects[key];
       return !!(project && project.tracks && project.tracks.melody && project.tracks.melody.length >= 3);
     });
-    const hasRoute = !!(state.activeRouteId || state.routes.length || state.planner.route || state.planner.step > 1);
-    const hasLessons = state.system.completed.length > 0 ||
-      state.routes.some(function (r) { return r.progress && r.progress.completed && r.progress.completed.length > 0; }) ||
-      !!state.activeLessonId;
+    // 只有用户已确认添加的学习计划才算进入“练习”；计划预览/案例预览/仅点过课程按钮不算
+    const hasRoute = confirmedRoutes.length > 0;
+    const hasLessons = (Array.isArray(state.system.completed) ? state.system.completed.length : 0) > 0 ||
+      routes.some(function (r) { return r && r.progress && r.progress.completed && r.progress.completed.length > 0; }) ||
+      (state.events || []).some(function (e) { return e && e.name === 'lesson_completed'; });
     const hasExhibition = !!state.showcase || (state.events || []).some(function (e) {
       return ['version_saved', 'midi_exported', 'json_exported', 'showcase_saved'].indexOf(e.name) !== -1;
-    }) || Object.keys(state.projects || {}).some(function (key) {
-      return state.projects[key] && state.projects[key].versions && state.projects[key].versions.length > 0;
+    }) || Object.keys(projects).some(function (key) {
+      return projects[key] && projects[key].versions && projects[key].versions.length > 0;
     });
     return { hasRoute: hasRoute, hasLessons: hasLessons, hasProjectWork: hasProjectWork, hasExhibition: hasExhibition };
   }
